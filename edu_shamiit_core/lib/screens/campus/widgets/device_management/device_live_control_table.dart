@@ -30,7 +30,8 @@ class CompactInteractiveTrack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clamped = value.clamp(min, max);
-    final ratio = (max > min) ? ((clamped - min) / (max - min)).clamp(0.0, 1.0) : 0.0;
+    final ratio =
+        (max > min) ? ((clamped - min) / (max - min)).clamp(0.0, 1.0) : 0.0;
 
     return SizedBox(
       width: width,
@@ -86,7 +87,10 @@ class CompactInteractiveTrack extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: activeColor, width: 2),
                       boxShadow: const [
-                        BoxShadow(color: Colors.black26, blurRadius: 2, offset: Offset(0, 1)),
+                        BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 2,
+                            offset: Offset(0, 1)),
                       ],
                     ),
                   ),
@@ -199,10 +203,16 @@ class DeviceLiveControlTable extends StatelessWidget {
       'By Scene',
     ];
 
-    final isAllSelected = devices.isNotEmpty && selectedDeviceIds.length == devices.length;
-    final hasActiveFilters = (activeLocationBreadcrumb != null && activeLocationBreadcrumb!.isNotEmpty) ||
-        (activeTypeFilter != null && activeTypeFilter!.isNotEmpty && activeTypeFilter != 'All') ||
-        (activeStatusFilter != null && activeStatusFilter!.isNotEmpty && activeStatusFilter != 'All') ||
+    final isAllSelected =
+        devices.isNotEmpty && selectedDeviceIds.length == devices.length;
+    final hasActiveFilters = (activeLocationBreadcrumb != null &&
+            activeLocationBreadcrumb!.isNotEmpty) ||
+        (activeTypeFilter != null &&
+            activeTypeFilter!.isNotEmpty &&
+            activeTypeFilter != 'All') ||
+        (activeStatusFilter != null &&
+            activeStatusFilter!.isNotEmpty &&
+            activeStatusFilter != 'All') ||
         searchQuery.trim().isNotEmpty;
 
     return Container(
@@ -237,21 +247,28 @@ class DeviceLiveControlTable extends StatelessWidget {
                           onTap: () => onTabChanged(tab),
                           borderRadius: BorderRadius.circular(6),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
                               color: isActive
-                                   ? theme.colorScheme.primary
-                                  : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                                  ? theme.colorScheme.primary
+                                  : (isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFF1F5F9)),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               tab,
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                                fontWeight: isActive
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
                                 color: isActive
                                     ? Colors.white
-                                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                    : (isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
                               ),
                             ),
                           ),
@@ -274,7 +291,8 @@ class DeviceLiveControlTable extends StatelessWidget {
                           onChanged: onSearchChanged,
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           decoration: InputDecoration(
                             hintText: 'Search device (name, ID, room)...',
@@ -282,17 +300,27 @@ class DeviceLiveControlTable extends StatelessWidget {
                               fontSize: 11.5,
                               color: Color(0xFF94A3B8),
                             ),
-                            prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
-                            contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
+                            prefixIcon: const Icon(Icons.search,
+                                size: 16, color: Color(0xFF94A3B8)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                vertical: 0, horizontal: 8),
                             filled: true,
-                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            fillColor: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(6),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              borderSide: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(6),
-                              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              borderSide: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                           ),
                         ),
@@ -306,13 +334,18 @@ class DeviceLiveControlTable extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           decoration: BoxDecoration(
                             color: hasActiveFilters
-                                ? theme.colorScheme.primary.withValues(alpha: 0.15)
-                                : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                                ? theme.colorScheme.primary
+                                    .withValues(alpha: 0.15)
+                                : (isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFF1F5F9)),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: hasActiveFilters
                                   ? theme.colorScheme.primary
-                                  : (isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0)),
+                                  : (isDark
+                                      ? const Color(0xFF475569)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                           ),
                           child: Row(
@@ -322,7 +355,9 @@ class DeviceLiveControlTable extends StatelessWidget {
                                 size: 16,
                                 color: hasActiveFilters
                                     ? theme.colorScheme.primary
-                                    : (isDark ? Colors.white : const Color(0xFF334155)),
+                                    : (isDark
+                                        ? Colors.white
+                                        : const Color(0xFF334155)),
                               ),
                               const SizedBox(width: 4),
                               Text(
@@ -332,7 +367,9 @@ class DeviceLiveControlTable extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                   color: hasActiveFilters
                                       ? theme.colorScheme.primary
-                                      : (isDark ? Colors.white : const Color(0xFF334155)),
+                                      : (isDark
+                                          ? Colors.white
+                                          : const Color(0xFF334155)),
                                 ),
                               ),
                               if (hasActiveFilters) ...[
@@ -358,8 +395,7 @@ class DeviceLiveControlTable extends StatelessWidget {
           ),
 
           // Active Filter Chips Bar (if filters are active)
-          if (hasActiveFilters)
-            _buildActiveFiltersBar(context, isDark, theme),
+          if (hasActiveFilters) _buildActiveFiltersBar(context, isDark, theme),
 
           // Multi-Selection Operations Toolbar (sticky when selectedDeviceIds is non-empty)
           if (selectedDeviceIds.isNotEmpty)
@@ -376,21 +412,26 @@ class DeviceLiveControlTable extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.devices_other, size: 40, color: Color(0xFF94A3B8)),
+                            const Icon(Icons.devices_other,
+                                size: 40, color: Color(0xFF94A3B8)),
                             const SizedBox(height: 8),
                             Text(
                               'No devices found matching current filters',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                             if (hasActiveFilters) ...[
                               const SizedBox(height: 8),
                               OutlinedButton.icon(
                                 onPressed: onResetAllFilters,
-                                icon: const Icon(Icons.refresh_rounded, size: 14),
-                                label: const Text('Reset All Filters', style: TextStyle(fontSize: 11.5)),
+                                icon:
+                                    const Icon(Icons.refresh_rounded, size: 14),
+                                label: const Text('Reset All Filters',
+                                    style: TextStyle(fontSize: 11.5)),
                               ),
                             ],
                           ],
@@ -398,7 +439,8 @@ class DeviceLiveControlTable extends StatelessWidget {
                       )
                     : LayoutBuilder(
                         builder: (context, constraints) {
-                          final tableWidth = (constraints.maxWidth.isFinite && constraints.maxWidth > 980)
+                          final tableWidth = (constraints.maxWidth.isFinite &&
+                                  constraints.maxWidth > 980)
                               ? constraints.maxWidth
                               : 980.0;
                           return SingleChildScrollView(
@@ -408,16 +450,21 @@ class DeviceLiveControlTable extends StatelessWidget {
                               child: SizedBox(
                                 width: tableWidth,
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     // Table Header Row with dynamic database sorting
-                                    _buildTableHeader(context, isDark, isAllSelected),
-                                    const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                                    _buildTableHeader(
+                                        context, isDark, isAllSelected),
+                                    const Divider(
+                                        height: 1, color: Color(0xFFE2E8F0)),
 
                                     // Table Data Rows
                                     ...devices.map((d) {
-                                      final isSelected = selectedDeviceIds.contains(d.id);
-                                      return _buildDeviceRow(context, d, isSelected, isDark);
+                                      final isSelected =
+                                          selectedDeviceIds.contains(d.id);
+                                      return _buildDeviceRow(
+                                          context, d, isSelected, isDark);
                                     }),
                                   ],
                                 ),
@@ -449,7 +496,8 @@ class DeviceLiveControlTable extends StatelessWidget {
   }
 
   // --- Active Filters Strip ---
-  Widget _buildActiveFiltersBar(BuildContext context, bool isDark, ThemeData theme) {
+  Widget _buildActiveFiltersBar(
+      BuildContext context, bool isDark, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
@@ -462,13 +510,15 @@ class DeviceLiveControlTable extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
             const SizedBox(width: 8),
 
             // Location Chip
-            if (activeLocationBreadcrumb != null && activeLocationBreadcrumb!.isNotEmpty)
+            if (activeLocationBreadcrumb != null &&
+                activeLocationBreadcrumb!.isNotEmpty)
               _buildFilterChip(
                 icon: Icons.place_rounded,
                 label: activeLocationBreadcrumb!,
@@ -477,7 +527,9 @@ class DeviceLiveControlTable extends StatelessWidget {
               ),
 
             // Type Chip
-            if (activeTypeFilter != null && activeTypeFilter!.isNotEmpty && activeTypeFilter != 'All')
+            if (activeTypeFilter != null &&
+                activeTypeFilter!.isNotEmpty &&
+                activeTypeFilter != 'All')
               _buildFilterChip(
                 icon: Icons.category_rounded,
                 label: 'Type: $activeTypeFilter',
@@ -486,7 +538,9 @@ class DeviceLiveControlTable extends StatelessWidget {
               ),
 
             // Status Chip
-            if (activeStatusFilter != null && activeStatusFilter!.isNotEmpty && activeStatusFilter != 'All')
+            if (activeStatusFilter != null &&
+                activeStatusFilter!.isNotEmpty &&
+                activeStatusFilter != 'All')
               _buildFilterChip(
                 icon: Icons.circle,
                 label: 'Status: $activeStatusFilter',
@@ -559,7 +613,8 @@ class DeviceLiveControlTable extends StatelessWidget {
               child: Icon(
                 Icons.close_rounded,
                 size: 13,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ],
@@ -569,7 +624,8 @@ class DeviceLiveControlTable extends StatelessWidget {
   }
 
   // --- Multi-Select Batch Actions Toolbar ---
-  Widget _buildMultiSelectToolbar(BuildContext context, bool isDark, ThemeData theme) {
+  Widget _buildMultiSelectToolbar(
+      BuildContext context, bool isDark, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
@@ -607,11 +663,17 @@ class DeviceLiveControlTable extends StatelessWidget {
             // Bulk Turn ON
             ElevatedButton.icon(
               onPressed: () => onBulkPowerToggle?.call(true),
-              icon: const Icon(Icons.power_settings_new_rounded, size: 14, color: Colors.white),
-              label: const Text('Turn ON', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
+              icon: const Icon(Icons.power_settings_new_rounded,
+                  size: 14, color: Colors.white),
+              label: const Text('Turn ON',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF16A34A),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -621,11 +683,17 @@ class DeviceLiveControlTable extends StatelessWidget {
             // Bulk Turn OFF
             ElevatedButton.icon(
               onPressed: () => onBulkPowerToggle?.call(false),
-              icon: const Icon(Icons.power_off_rounded, size: 14, color: Colors.white),
-              label: const Text('Turn OFF', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
+              icon: const Icon(Icons.power_off_rounded,
+                  size: 14, color: Colors.white),
+              label: const Text('Turn OFF',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -635,10 +703,16 @@ class DeviceLiveControlTable extends StatelessWidget {
             // Bulk Reboot
             OutlinedButton.icon(
               onPressed: onBulkReboot,
-              icon: Icon(Icons.restart_alt_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
-              label: Text('Reboot Selected', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+              icon: Icon(Icons.restart_alt_rounded,
+                  size: 14, color: Theme.of(context).colorScheme.primary),
+              label: Text('Reboot Selected',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.primary)),
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -648,11 +722,17 @@ class DeviceLiveControlTable extends StatelessWidget {
             // Bulk Delete
             OutlinedButton.icon(
               onPressed: onBulkDelete,
-              icon: const Icon(Icons.delete_outline_rounded, size: 14, color: Color(0xFFDC2626)),
-              label: const Text('Delete Selected', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFDC2626))),
+              icon: const Icon(Icons.delete_outline_rounded,
+                  size: 14, color: Color(0xFFDC2626)),
+              label: const Text('Delete Selected',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFDC2626))),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFFDC2626)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -667,13 +747,19 @@ class DeviceLiveControlTable extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: Row(
                   children: [
-                    Icon(Icons.close_rounded, size: 15, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    Icon(Icons.close_rounded,
+                        size: 15,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                     const SizedBox(width: 3),
                     Text(
                       'Deselect All',
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -687,7 +773,8 @@ class DeviceLiveControlTable extends StatelessWidget {
   }
 
   // --- Header Row with dynamic Database Sorting ---
-  Widget _buildTableHeader(BuildContext context, bool isDark, bool isAllSelected) {
+  Widget _buildTableHeader(
+      BuildContext context, bool isDark, bool isAllSelected) {
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
     return Container(
@@ -758,7 +845,8 @@ class DeviceLiveControlTable extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
               ),
             ),
           ),
@@ -772,7 +860,8 @@ class DeviceLiveControlTable extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
               ),
               textAlign: TextAlign.center,
             ),
@@ -805,7 +894,9 @@ class DeviceLiveControlTable extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: isSorted
                       ? const Color(0xFF2563EB)
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569)),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -813,12 +904,16 @@ class DeviceLiveControlTable extends StatelessWidget {
             const SizedBox(width: 4),
             Icon(
               isSorted
-                  ? (sortAscending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (sortAscending
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
               color: isSorted
                   ? const Color(0xFF2563EB)
-                  : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                  : (isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8)),
             ),
           ],
         ),
@@ -833,7 +928,9 @@ class DeviceLiveControlTable extends StatelessWidget {
     bool isDark,
   ) {
     final rowBg = isSelected
-        ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF))
+        ? (isDark
+            ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+            : const Color(0xFFEFF6FF))
         : (isDark ? const Color(0xFF1E293B) : Colors.white);
 
     return Container(
@@ -879,7 +976,8 @@ class DeviceLiveControlTable extends StatelessWidget {
               d.typeName,
               style: TextStyle(
                 fontSize: 11.5,
-                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -893,7 +991,8 @@ class DeviceLiveControlTable extends StatelessWidget {
               d.locationDisplay,
               style: TextStyle(
                 fontSize: 11.5,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -983,7 +1082,8 @@ class DeviceLiveControlTable extends StatelessWidget {
             width: 5,
             height: 5,
             decoration: BoxDecoration(
-              color: isOnline ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+              color:
+                  isOnline ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
               shape: BoxShape.circle,
             ),
           ),
@@ -994,7 +1094,9 @@ class DeviceLiveControlTable extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
-                color: isOnline ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                color: isOnline
+                    ? const Color(0xFF16A34A)
+                    : const Color(0xFFDC2626),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -1004,7 +1106,8 @@ class DeviceLiveControlTable extends StatelessWidget {
     );
   }
 
-  Widget _buildCapabilityControls(BuildContext context, DeviceItemModel d, bool isDark) {
+  Widget _buildCapabilityControls(
+      BuildContext context, DeviceItemModel d, bool isDark) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const ClampingScrollPhysics(),
@@ -1012,7 +1115,8 @@ class DeviceLiveControlTable extends StatelessWidget {
     );
   }
 
-  Widget _buildCapabilityControlsRow(BuildContext context, DeviceItemModel d, bool isDark) {
+  Widget _buildCapabilityControlsRow(
+      BuildContext context, DeviceItemModel d, bool isDark) {
     final state = d.currentState;
     final isPowerOn = d.powerState;
     final lowerCode = d.typeCode.toLowerCase();
@@ -1028,7 +1132,8 @@ class DeviceLiveControlTable extends StatelessWidget {
           color: isPowerOn ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(4),
           border: Border.all(
-            color: isPowerOn ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
+            color:
+                isPowerOn ? const Color(0xFF16A34A) : const Color(0xFFCBD5E1),
           ),
         ),
         child: Icon(
@@ -1050,9 +1155,13 @@ class DeviceLiveControlTable extends StatelessWidget {
     if (lowerCode.contains('ac')) {
       final temp = parseNum(state['temperature'])?.toInt() ?? 24;
       final rawMode = state['mode']?.toString() ?? 'Cool';
-      final mode = ['Cool', 'Heat', 'Fan', 'Auto', 'Dry'].contains(rawMode) ? rawMode : 'Cool';
+      final mode = ['Cool', 'Heat', 'Fan', 'Auto', 'Dry'].contains(rawMode)
+          ? rawMode
+          : 'Cool';
       final rawFan = state['fan_speed']?.toString() ?? 'Medium';
-      final fanSpeed = ['Low', 'Medium', 'High', 'Auto'].contains(rawFan) ? rawFan : 'Medium';
+      final fanSpeed = ['Low', 'Medium', 'High', 'Auto'].contains(rawFan)
+          ? rawFan
+          : 'Medium';
 
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -1064,7 +1173,10 @@ class DeviceLiveControlTable extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             decoration: BoxDecoration(
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Row(
@@ -1074,15 +1186,21 @@ class DeviceLiveControlTable extends StatelessWidget {
                   onTap: () => onSetTemperature(d, temp - 1),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 3),
-                    child: Text('-', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    child: Text('-',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                 ),
-                Text(' $temp°C ', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                Text(' $temp°C ',
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.bold)),
                 InkWell(
                   onTap: () => onSetTemperature(d, temp + 1),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 3),
-                    child: Text('+', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    child: Text('+',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
                 ),
               ],
@@ -1107,7 +1225,10 @@ class DeviceLiveControlTable extends StatelessWidget {
               height: 24,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Row(
@@ -1146,7 +1267,10 @@ class DeviceLiveControlTable extends StatelessWidget {
               height: 24,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Row(
@@ -1179,7 +1303,8 @@ class DeviceLiveControlTable extends StatelessWidget {
         children: [
           powerToggle,
           const SizedBox(width: 6),
-          const Icon(Icons.wb_sunny_outlined, size: 13, color: Color(0xFFEAB308)),
+          const Icon(Icons.wb_sunny_outlined,
+              size: 13, color: Color(0xFFEAB308)),
           const SizedBox(width: 4),
           SizedBox(
             width: 32,
@@ -1196,7 +1321,8 @@ class DeviceLiveControlTable extends StatelessWidget {
             width: 80,
             height: 16,
             activeColor: Theme.of(context).colorScheme.primary,
-            inactiveColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            inactiveColor:
+                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
             onChanged: (v) => onSetBrightness(d, v),
           ),
         ],
@@ -1221,9 +1347,14 @@ class DeviceLiveControlTable extends StatelessWidget {
                 onTap: () => onSetFanSpeed(d, s),
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isCur ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFF1F5F9)),
+                    color: isCur
+                        ? Theme.of(context).colorScheme.primary
+                        : (isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFF1F5F9)),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -1231,7 +1362,11 @@ class DeviceLiveControlTable extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: isCur ? FontWeight.w700 : FontWeight.w500,
-                      color: isCur ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      color: isCur
+                          ? Colors.white
+                          : (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ),
                 ),
@@ -1245,7 +1380,10 @@ class DeviceLiveControlTable extends StatelessWidget {
     // 4. Projector Controls (Power + Input HDMI 1 + Volume)
     if (lowerCode.contains('projector')) {
       final rawInput = state['input']?.toString() ?? 'HDMI 1';
-      final input = ['HDMI 1', 'HDMI 2', 'Type-C', 'Wireless', 'VGA'].contains(rawInput) ? rawInput : 'HDMI 1';
+      final input =
+          ['HDMI 1', 'HDMI 2', 'Type-C', 'Wireless', 'VGA'].contains(rawInput)
+              ? rawInput
+              : 'HDMI 1';
       final vol = parseNum(state['volume'])?.toDouble() ?? 70.0;
 
       return Row(
@@ -1260,18 +1398,22 @@ class DeviceLiveControlTable extends StatelessWidget {
             tooltip: 'Video Input',
             initialValue: input,
             onSelected: (val) => onSetProjectorInput(d, val),
-            itemBuilder: (context) => ['HDMI 1', 'HDMI 2', 'Type-C', 'Wireless', 'VGA']
-                .map((i) => PopupMenuItem(
-                      value: i,
-                      height: 32,
-                      child: Text(i, style: const TextStyle(fontSize: 12)),
-                    ))
-                .toList(),
+            itemBuilder: (context) =>
+                ['HDMI 1', 'HDMI 2', 'Type-C', 'Wireless', 'VGA']
+                    .map((i) => PopupMenuItem(
+                          value: i,
+                          height: 32,
+                          child: Text(i, style: const TextStyle(fontSize: 12)),
+                        ))
+                    .toList(),
             child: Container(
               height: 24,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Row(
@@ -1294,7 +1436,8 @@ class DeviceLiveControlTable extends StatelessWidget {
           const SizedBox(width: 6),
 
           // Volume Level Track
-          const Icon(Icons.volume_up_rounded, size: 13, color: Color(0xFF64748B)),
+          const Icon(Icons.volume_up_rounded,
+              size: 13, color: Color(0xFF64748B)),
           const SizedBox(width: 3),
           CompactInteractiveTrack(
             value: vol,
@@ -1303,11 +1446,14 @@ class DeviceLiveControlTable extends StatelessWidget {
             width: 65,
             height: 16,
             activeColor: Theme.of(context).colorScheme.primary,
-            inactiveColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            inactiveColor:
+                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
             onChanged: (v) => onSetProjectorVolume(d, v),
           ),
           const SizedBox(width: 3),
-          Text('${vol.toInt()}%', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+          Text('${vol.toInt()}%',
+              style:
+                  const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
         ],
       );
     }
@@ -1327,7 +1473,9 @@ class DeviceLiveControlTable extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   border: Border.all(
-                    color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1),
                   ),
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -1336,7 +1484,9 @@ class DeviceLiveControlTable extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                    color: isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF334155),
                   ),
                 ),
               ),
@@ -1352,7 +1502,8 @@ class DeviceLiveControlTable extends StatelessWidget {
       children: [
         powerToggle,
         const SizedBox(width: 6),
-        Text(isPowerOn ? 'ON' : 'OFF', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+        Text(isPowerOn ? 'ON' : 'OFF',
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
       ],
     );
   }
@@ -1367,9 +1518,12 @@ class DeviceLiveControlTable extends StatelessWidget {
         if (val == 'delete') onDeleteDevice(d);
       },
       itemBuilder: (context) => [
-        const PopupMenuItem(value: 'inspect', child: Text('View Details & Telemetry')),
+        const PopupMenuItem(
+            value: 'inspect', child: Text('View Details & Telemetry')),
         const PopupMenuItem(value: 'reboot', child: Text('Reboot Hardware')),
-        const PopupMenuItem(value: 'delete', child: Text('Delete Device', style: TextStyle(color: Colors.red))),
+        const PopupMenuItem(
+            value: 'delete',
+            child: Text('Delete Device', style: TextStyle(color: Colors.red))),
       ],
     );
   }

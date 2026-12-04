@@ -26,14 +26,14 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
   bool _showAgentLine = true;
   bool _showResolvedLine = true;
 
-  static List<Color> _palette = [
+  static final List<Color> _palette = [
     const Color(0xFF4F46E5),
-    Color(0xFF06B6D4),
-    Color(0xFF10B981),
-    Color(0xFFF59E0B),
-    Color(0xFFEC4899),
-    Color(0xFF8B5CF6),
-    Color(0xFF3B82F6),
+    const Color(0xFF06B6D4),
+    const Color(0xFF10B981),
+    const Color(0xFFF59E0B),
+    const Color(0xFFEC4899),
+    const Color(0xFF8B5CF6),
+    const Color(0xFF3B82F6),
   ];
 
   @override
@@ -48,7 +48,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
       _error = null;
     });
     try {
-      final res = await LiveChatApiService.instance.fetchReports(days: _selectedDays);
+      final res =
+          await LiveChatApiService.instance.fetchReports(days: _selectedDays);
       if (!mounted) return;
       setState(() {
         _data = res;
@@ -74,33 +75,41 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     return '${hrs}h ${mins % 60}m';
   }
 
-  int _asInt(dynamic v) => int.tryParse('${v ?? 0}') ?? (v is num ? v.toInt() : 0);
-  double _asDouble(dynamic v) => double.tryParse('${v ?? 0}') ?? (v is num ? v.toDouble() : 0.0);
+  int _asInt(dynamic v) =>
+      int.tryParse('${v ?? 0}') ?? (v is num ? v.toInt() : 0);
+  double _asDouble(dynamic v) =>
+      double.tryParse('${v ?? 0}') ?? (v is num ? v.toDouble() : 0.0);
 
   void _copyCsvReport() {
     final s = (_data['summary'] as Map?) ?? {};
-    final trend = (_data['daily_trend'] as List? ?? []).whereType<Map>().toList();
-    final cats = (_data['by_category'] as List? ?? []).whereType<Map>().toList();
+    final trend =
+        (_data['daily_trend'] as List? ?? []).whereType<Map>().toList();
+    final cats =
+        (_data['by_category'] as List? ?? []).whereType<Map>().toList();
     final buf = StringBuffer()
-      ..writeln('Live Chat & AI Support Report (Window: ${_selectedDays == 0 ? "All Time" : "Last $_selectedDays Days"})')
+      ..writeln(
+          'Live Chat & AI Support Report (Window: ${_selectedDays == 0 ? "All Time" : "Last $_selectedDays Days"})')
       ..writeln('Metric,Value')
       ..writeln('Total Conversations,${s['total_conversations'] ?? 0}')
       ..writeln('AI Handled,${s['ai_handled_count'] ?? 0}')
       ..writeln('Agent Handled,${s['agent_handled_count'] ?? 0}')
       ..writeln('Handover Rate %,${s['handover_rate_pct'] ?? 0}')
       ..writeln('Resolved,${s['resolved_count'] ?? 0}')
-      ..writeln('Avg First Response (s),${s['avg_first_response_seconds'] ?? 0}')
+      ..writeln(
+          'Avg First Response (s),${s['avg_first_response_seconds'] ?? 0}')
       ..writeln('Avg CSAT,${s['avg_csat'] ?? 0}')
       ..writeln('Enquiry Conversions,${s['enquiry_conversions'] ?? 0}')
       ..writeln()
       ..writeln('Date,Total,AI Handled,Agent Handled,Resolved');
     for (final row in trend) {
-      buf.writeln('${row['date']},${row['total'] ?? 0},${row['ai_handled'] ?? 0},${row['agent_handled'] ?? 0},${row['resolved'] ?? 0}');
+      buf.writeln(
+          '${row['date']},${row['total'] ?? 0},${row['ai_handled'] ?? 0},${row['agent_handled'] ?? 0},${row['resolved'] ?? 0}');
     }
     if (cats.isNotEmpty) {
       buf.writeln('\nCategory,Total,Agent Handled,Resolved');
       for (final c in cats) {
-        buf.writeln('"${c['category_label'] ?? c['category_code']}",${c['count'] ?? 0},${c['agent_count'] ?? 0},${c['resolved_count'] ?? 0}');
+        buf.writeln(
+            '"${c['category_label'] ?? c['category_code']}",${c['count'] ?? 0},${c['agent_count'] ?? 0},${c['resolved_count'] ?? 0}');
       }
     }
     Clipboard.setData(ClipboardData(text: buf.toString()));
@@ -131,26 +140,50 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.analytics_outlined, size: 38, color: Colors.orange),
+            const Icon(Icons.analytics_outlined,
+                size: 38, color: Colors.orange),
             const SizedBox(height: 10),
-            Text('Unable to load analytics report', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text('Unable to load analytics report',
+                style: GoogleFonts.outfit(
+                    fontSize: 16, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            Text(_error!, style: const TextStyle(color: Colors.grey, fontSize: 12.5)),
+            Text(_error!,
+                style: const TextStyle(color: Colors.grey, fontSize: 12.5)),
             const SizedBox(height: 14),
-            ElevatedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry')),
+            ElevatedButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Retry')),
           ],
         ),
       );
     }
 
     final summary = Map<String, dynamic>.from((_data['summary'] as Map?) ?? {});
-    final feedback = Map<String, dynamic>.from((_data['ai_feedback'] as Map?) ?? {});
-    final aiPerf = Map<String, dynamic>.from((_data['ai_performance'] as Map?) ?? {});
-    final trend = (_data['daily_trend'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final byCategory = (_data['by_category'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final byStatus = (_data['by_status'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final byAgent = (_data['by_agent'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final hourly = (_data['hourly_distribution'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final feedback =
+        Map<String, dynamic>.from((_data['ai_feedback'] as Map?) ?? {});
+    final aiPerf =
+        Map<String, dynamic>.from((_data['ai_performance'] as Map?) ?? {});
+    final trend = (_data['daily_trend'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final byCategory = (_data['by_category'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final byStatus = (_data['by_status'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final byAgent = (_data['by_agent'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final hourly = (_data['hourly_distribution'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
 
     final totalConvs = _asInt(summary['total_conversations']);
     final aiHandled = _asInt(summary['ai_handled_count']);
@@ -161,11 +194,17 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     final avgCsat = _asDouble(summary['avg_csat']);
     final conversions = _asInt(summary['enquiry_conversions']);
 
-    final helpfulVotes = _asInt(aiPerf['helpful_count'] ?? feedback['helpful_count']);
-    final notHelpfulVotes = _asInt(aiPerf['not_helpful_count'] ?? feedback['not_helpful_count']);
+    final helpfulVotes =
+        _asInt(aiPerf['helpful_count'] ?? feedback['helpful_count']);
+    final notHelpfulVotes =
+        _asInt(aiPerf['not_helpful_count'] ?? feedback['not_helpful_count']);
     final deflectionPct = aiPerf.containsKey('deflection_rate_pct')
         ? _asDouble(aiPerf['deflection_rate_pct'])
-        : (totalConvs > 0 ? ((totalConvs - agentHandled).clamp(0, totalConvs) * 100.0 / totalConvs) : 0.0);
+        : (totalConvs > 0
+            ? ((totalConvs - agentHandled).clamp(0, totalConvs) *
+                100.0 /
+                totalConvs)
+            : 0.0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -186,19 +225,26 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary]),
+                      gradient: LinearGradient(colors: [
+                        Theme.of(context).colorScheme.primary,
+                        Theme.of(context).colorScheme.primary
+                      ]),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.insights_rounded, color: Colors.white, size: 20),
+                    child: const Icon(Icons.insights_rounded,
+                        color: Colors.white, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Live Chat & AI Support Analytics', style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold)),
+                      Text('Live Chat & AI Support Analytics',
+                          style: GoogleFonts.outfit(
+                              fontSize: 17, fontWeight: FontWeight.bold)),
                       Text(
                         'Interactive volume trends, AI deflection efficiency, topic demand, and peak traffic windows.',
-                        style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey),
+                        style: GoogleFonts.dmSans(
+                            fontSize: 12, color: Colors.grey),
                       ),
                     ],
                   ),
@@ -218,9 +264,17 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                   ].map((entry) {
                     final selected = _selectedDays == entry.key;
                     return ChoiceChip(
-                      label: Text(entry.value, style: TextStyle(fontSize: 11.5, fontWeight: selected ? FontWeight.bold : FontWeight.w500)),
+                      label: Text(entry.value,
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: selected
+                                  ? FontWeight.bold
+                                  : FontWeight.w500)),
                       selected: selected,
-                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.3 : 0.14),
+                      selectedColor: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: isDark ? 0.3 : 0.14),
                       onSelected: (_) {
                         if (_selectedDays != entry.key) {
                           setState(() => _selectedDays = entry.key);
@@ -273,7 +327,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
             LcKpiStatCard(
               label: 'Avg First Response',
               value: _formatDuration(avgRespSec),
-              subtitle: 'Resolution Avg: ${_asDouble(summary['avg_resolution_minutes']).toStringAsFixed(1)}m',
+              subtitle:
+                  'Resolution Avg: ${_asDouble(summary['avg_resolution_minutes']).toStringAsFixed(1)}m',
               icon: Icons.timer_outlined,
               accent: Colors.amber.shade700,
             ),
@@ -293,7 +348,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 960;
             final trendCard = _buildVolumeTrendCard(context, trend, isDark);
-            final deflectionCard = _buildDeflectionDonutCard(context, totalConvs, agentHandled, resolvedCount, byStatus, isDark);
+            final deflectionCard = _buildDeflectionDonutCard(context,
+                totalConvs, agentHandled, resolvedCount, byStatus, isDark);
             if (isWide) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,7 +375,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
         LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 960;
-            final categoryCard = _buildCategoryBarCard(context, byCategory, totalConvs, isDark);
+            final categoryCard =
+                _buildCategoryBarCard(context, byCategory, totalConvs, isDark);
             final hourlyCard = _buildHourlyTrafficCard(context, hourly, isDark);
             if (isWide) {
               return Row(
@@ -346,8 +403,10 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
         LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 960;
-            final agentCard = _buildAgentLeaderboardCard(context, byAgent, isDark);
-            final aiCard = _buildAiQualityCard(context, aiPerf, feedback, conversions, isDark);
+            final agentCard =
+                _buildAgentLeaderboardCard(context, byAgent, isDark);
+            final aiCard = _buildAiQualityCard(
+                context, aiPerf, feedback, conversions, isDark);
             if (isWide) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,11 +430,21 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     );
   }
 
-  Widget _buildVolumeTrendCard(BuildContext context, List<Map<String, dynamic>> trend, bool isDark) {
+  Widget _buildVolumeTrendCard(
+      BuildContext context, List<Map<String, dynamic>> trend, bool isDark) {
     final seriesData = trend.isNotEmpty
         ? trend
         : [
-            {'label': 'Today', 'total': _asInt((_data['summary'] as Map?)?['total_conversations']), 'ai_handled': _asInt((_data['summary'] as Map?)?['ai_handled_count']), 'agent_handled': _asInt((_data['summary'] as Map?)?['agent_handled_count']), 'resolved': _asInt((_data['summary'] as Map?)?['resolved_count'])},
+            {
+              'label': 'Today',
+              'total':
+                  _asInt((_data['summary'] as Map?)?['total_conversations']),
+              'ai_handled':
+                  _asInt((_data['summary'] as Map?)?['ai_handled_count']),
+              'agent_handled':
+                  _asInt((_data['summary'] as Map?)?['agent_handled_count']),
+              'resolved': _asInt((_data['summary'] as Map?)?['resolved_count'])
+            },
           ];
 
     double maxY = 4;
@@ -389,7 +458,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     if (maxY < 4) maxY = 4;
 
     List<FlSpot> spotsFor(String key) => [
-          for (int i = 0; i < seriesData.length; i++) FlSpot(i.toDouble(), _asDouble(seriesData[i][key])),
+          for (int i = 0; i < seriesData.length; i++)
+            FlSpot(i.toDouble(), _asDouble(seriesData[i][key])),
         ];
 
     final lines = <LineChartBarData>[];
@@ -406,7 +476,10 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Theme.of(context).colorScheme.primary.withValues(alpha: 0.25), Theme.of(context).colorScheme.primary.withValues(alpha: 0.0)],
+            colors: [
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.0)
+            ],
           ),
         ),
       ));
@@ -443,7 +516,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
       ));
     }
 
-    final xStep = seriesData.length <= 8 ? 1.0 : (seriesData.length / 6).ceilToDouble();
+    final xStep =
+        seriesData.length <= 8 ? 1.0 : (seriesData.length / 6).ceilToDouble();
 
     return lcSurfaceCard(
       context,
@@ -459,18 +533,34 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Conversation Velocity & Handover Trend', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-                  Text('Daily public conversations across EduAI and live human agents.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                  Text('Conversation Velocity & Handover Trend',
+                      style: GoogleFonts.outfit(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(
+                      'Daily public conversations across EduAI and live human agents.',
+                      style:
+                          GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
                 ],
               ),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _seriesChip('Total', Theme.of(context).colorScheme.primary, _showTotalLine, () => setState(() => _showTotalLine = !_showTotalLine)),
-                  _seriesChip('EduAI', const Color(0xFF06B6D4), _showAiLine, () => setState(() => _showAiLine = !_showAiLine)),
-                  _seriesChip('Agent', const Color(0xFF10B981), _showAgentLine, () => setState(() => _showAgentLine = !_showAgentLine)),
-                  _seriesChip('Resolved', const Color(0xFFF59E0B), _showResolvedLine, () => setState(() => _showResolvedLine = !_showResolvedLine)),
+                  _seriesChip(
+                      'Total',
+                      Theme.of(context).colorScheme.primary,
+                      _showTotalLine,
+                      () => setState(() => _showTotalLine = !_showTotalLine)),
+                  _seriesChip('EduAI', const Color(0xFF06B6D4), _showAiLine,
+                      () => setState(() => _showAiLine = !_showAiLine)),
+                  _seriesChip('Agent', const Color(0xFF10B981), _showAgentLine,
+                      () => setState(() => _showAgentLine = !_showAgentLine)),
+                  _seriesChip(
+                      'Resolved',
+                      const Color(0xFFF59E0B),
+                      _showResolvedLine,
+                      () => setState(
+                          () => _showResolvedLine = !_showResolvedLine)),
                 ],
               ),
             ],
@@ -479,7 +569,10 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
           SizedBox(
             height: 245,
             child: lines.isEmpty
-                ? const Center(child: Text('Enable at least one series chip above to view the chart.', style: TextStyle(color: Colors.grey)))
+                ? const Center(
+                    child: Text(
+                        'Enable at least one series chip above to view the chart.',
+                        style: TextStyle(color: Colors.grey)))
                 : LineChart(
                     LineChartData(
                       minX: 0,
@@ -490,12 +583,18 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                         show: true,
                         drawVerticalLine: false,
                         horizontalInterval: (maxY / 4).clamp(1, 1000),
-                        getDrawingHorizontalLine: (_) => FlLine(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), strokeWidth: 1),
+                        getDrawingHorizontalLine: (_) => FlLine(
+                            color: isDark
+                                ? Colors.white10
+                                : const Color(0xFFE2E8F0),
+                            strokeWidth: 1),
                       ),
                       borderData: FlBorderData(show: false),
                       titlesData: FlTitlesData(
-                        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false)),
+                        rightTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false)),
                         leftTitles: AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
@@ -503,7 +602,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                             interval: (maxY / 4).clamp(1, 1000),
                             getTitlesWidget: (val, meta) => Text(
                               val.toInt().toString(),
-                              style: const TextStyle(fontSize: 10.5, color: Colors.grey),
+                              style: const TextStyle(
+                                  fontSize: 10.5, color: Colors.grey),
                             ),
                           ),
                         ),
@@ -514,13 +614,15 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                             interval: xStep,
                             getTitlesWidget: (val, meta) {
                               final idx = val.round();
-                              if (idx < 0 || idx >= seriesData.length) return const SizedBox.shrink();
+                              if (idx < 0 || idx >= seriesData.length)
+                                return const SizedBox.shrink();
                               return SideTitleWidget(
                                 axisSide: meta.axisSide,
                                 space: 6,
                                 child: Text(
                                   seriesData[idx]['label']?.toString() ?? '',
-                                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                  style: const TextStyle(
+                                      fontSize: 10, color: Colors.grey),
                                 ),
                               );
                             },
@@ -529,14 +631,21 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                       ),
                       lineTouchData: LineTouchData(
                         touchTooltipData: LineTouchTooltipData(
-                          tooltipBgColor: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
+                          tooltipBgColor: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFF1E293B),
                           tooltipRoundedRadius: 8,
                           getTooltipItems: (spots) => spots.map((s) {
-                            final idx = s.x.round().clamp(0, seriesData.length - 1);
-                            final dayLabel = seriesData[idx]['label']?.toString() ?? '';
+                            final idx =
+                                s.x.round().clamp(0, seriesData.length - 1);
+                            final dayLabel =
+                                seriesData[idx]['label']?.toString() ?? '';
                             return LineTooltipItem(
                               '$dayLabel: ${s.y.toInt()}',
-                              TextStyle(color: s.bar.color ?? Colors.white, fontWeight: FontWeight.bold, fontSize: 11.5),
+                              TextStyle(
+                                  color: s.bar.color ?? Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11.5),
                             );
                           }).toList(),
                         ),
@@ -550,7 +659,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     );
   }
 
-  Widget _seriesChip(String label, Color color, bool active, VoidCallback onTap) {
+  Widget _seriesChip(
+      String label, Color color, bool active, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -559,14 +669,24 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
         decoration: BoxDecoration(
           color: active ? color.withValues(alpha: 0.14) : Colors.transparent,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: active ? color : Colors.grey.withValues(alpha: 0.35)),
+          border: Border.all(
+              color: active ? color : Colors.grey.withValues(alpha: 0.35)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: active ? color : Colors.grey, shape: BoxShape.circle)),
+            Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                    color: active ? color : Colors.grey,
+                    shape: BoxShape.circle)),
             const SizedBox(width: 5),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: active ? color : Colors.grey)),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: active ? color : Colors.grey)),
           ],
         ),
       ),
@@ -587,11 +707,23 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
 
     final slices = hasData
         ? [
-            {'label': 'AI-Only Automated', 'value': aiOnly, 'color': const Color(0xFF06B6D4)},
-            {'label': 'Agent Handled', 'value': agentHandled, 'color': Theme.of(context).colorScheme.primary},
+            {
+              'label': 'AI-Only Automated',
+              'value': aiOnly,
+              'color': const Color(0xFF06B6D4)
+            },
+            {
+              'label': 'Agent Handled',
+              'value': agentHandled,
+              'color': Theme.of(context).colorScheme.primary
+            },
           ]
         : [
-            {'label': 'No Traffic Yet', 'value': 1, 'color': Colors.grey.withValues(alpha: 0.25)},
+            {
+              'label': 'No Traffic Yet',
+              'value': 1,
+              'color': Colors.grey.withValues(alpha: 0.25)
+            },
           ];
 
     return lcSurfaceCard(
@@ -599,8 +731,12 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('AI Deflection vs Escalation', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-          Text('Share of enquiries handled completely by EduAI without human escalation.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+          Text('AI Deflection vs Escalation',
+              style: GoogleFonts.outfit(
+                  fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(
+              'Share of enquiries handled completely by EduAI without human escalation.',
+              style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 14),
           SizedBox(
             height: 195,
@@ -614,7 +750,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                     pieTouchData: PieTouchData(
                       touchCallback: (ev, res) {
                         setState(() {
-                          _touchedPieIndex = (ev.isInterestedForInteractions && res?.touchedSection != null)
+                          _touchedPieIndex = (ev.isInterestedForInteractions &&
+                                  res?.touchedSection != null)
                               ? res!.touchedSection!.touchedSectionIndex
                               : -1;
                         });
@@ -623,12 +760,19 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                     sections: [
                       for (int i = 0; i < slices.length; i++)
                         PieChartSectionData(
-                          value: (slices[i]['value'] as int).toDouble().clamp(0.1, 100000),
+                          value: (slices[i]['value'] as int)
+                              .toDouble()
+                              .clamp(0.1, 100000),
                           color: slices[i]['color'] as Color,
                           radius: _touchedPieIndex == i ? 34 : 28,
                           showTitle: hasData && (slices[i]['value'] as int) > 0,
-                          title: hasData ? '${((slices[i]['value'] as int) * 100 / totalConvs).round()}%' : '',
-                          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                          title: hasData
+                              ? '${((slices[i]['value'] as int) * 100 / totalConvs).round()}%'
+                              : '',
+                          titleStyle: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold),
                         ),
                     ],
                   ),
@@ -638,9 +782,13 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                   children: [
                     Text(
                       hasData ? '${deflectionPct.toStringAsFixed(0)}%' : '—',
-                      style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: const Color(0xFF06B6D4)),
+                      style: GoogleFonts.outfit(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF06B6D4)),
                     ),
-                    const Text('AI Deflected', style: TextStyle(fontSize: 10.5, color: Colors.grey)),
+                    const Text('AI Deflected',
+                        style: TextStyle(fontSize: 10.5, color: Colors.grey)),
                   ],
                 ),
               ],
@@ -651,14 +799,22 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              LcStatusPill(label: 'AI Only: $aiOnly', color: const Color(0xFF06B6D4), showDot: true),
-              LcStatusPill(label: 'Human: $agentHandled', color: Theme.of(context).colorScheme.primary, showDot: true),
+              LcStatusPill(
+                  label: 'AI Only: $aiOnly',
+                  color: const Color(0xFF06B6D4),
+                  showDot: true),
+              LcStatusPill(
+                  label: 'Human: $agentHandled',
+                  color: Theme.of(context).colorScheme.primary,
+                  showDot: true),
               ...byStatus.take(3).map((st) {
                 final sName = st['status']?.toString() ?? 'Open';
                 final sCnt = _asInt(st['count']);
                 final c = sName == 'Resolved' || sName == 'Closed'
                     ? const Color(0xFF10B981)
-                    : (sName == 'Waiting' ? Colors.orange : const Color(0xFF3B82F6));
+                    : (sName == 'Waiting'
+                        ? Colors.orange
+                        : const Color(0xFF3B82F6));
                 return LcStatusPill(label: '$sName: $sCnt', color: c);
               }),
             ],
@@ -694,19 +850,28 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Topic & Category Breakdown', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Text('Most frequent visitor topics and human escalation split.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                    Text('Topic & Category Breakdown',
+                        style: GoogleFonts.outfit(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                        'Most frequent visitor topics and human escalation split.',
+                        style: GoogleFonts.dmSans(
+                            fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ),
-              LcStatusPill(label: '${cats.length} categories', color: Theme.of(context).colorScheme.primary),
+              LcStatusPill(
+                  label: '${cats.length} categories',
+                  color: Theme.of(context).colorScheme.primary),
             ],
           ),
           const SizedBox(height: 16),
           if (cats.isEmpty)
             const SizedBox(
               height: 210,
-              child: Center(child: Text('No categorized chats in this time window.', style: TextStyle(color: Colors.grey))),
+              child: Center(
+                  child: Text('No categorized chats in this time window.',
+                      style: TextStyle(color: Colors.grey))),
             )
           else
             SizedBox(
@@ -718,18 +883,24 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                     show: true,
                     drawVerticalLine: false,
                     horizontalInterval: (maxY / 4).clamp(1, 1000),
-                    getDrawingHorizontalLine: (_) => FlLine(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    getDrawingHorizontalLine: (_) => FlLine(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                   ),
                   borderData: FlBorderData(show: false),
                   titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
                         reservedSize: 32,
                         interval: (maxY / 4).clamp(1, 1000),
-                        getTitlesWidget: (v, _) => Text(v.toInt().toString(), style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+                        getTitlesWidget: (v, _) => Text(v.toInt().toString(),
+                            style: const TextStyle(
+                                fontSize: 10.5, color: Colors.grey)),
                       ),
                     ),
                     bottomTitles: AxisTitles(
@@ -738,13 +909,21 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                         reservedSize: 32,
                         getTitlesWidget: (v, meta) {
                           final idx = v.toInt();
-                          if (idx < 0 || idx >= cats.length) return const SizedBox.shrink();
-                          final lbl = (cats[idx]['category_label'] ?? cats[idx]['category_code'] ?? '').toString();
-                          final shortLbl = lbl.length > 12 ? '${lbl.substring(0, 11)}…' : lbl;
+                          if (idx < 0 || idx >= cats.length)
+                            return const SizedBox.shrink();
+                          final lbl = (cats[idx]['category_label'] ??
+                                  cats[idx]['category_code'] ??
+                                  '')
+                              .toString();
+                          final shortLbl = lbl.length > 12
+                              ? '${lbl.substring(0, 11)}…'
+                              : lbl;
                           return SideTitleWidget(
                             axisSide: meta.axisSide,
                             space: 6,
-                            child: Text(shortLbl, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                            child: Text(shortLbl,
+                                style: const TextStyle(
+                                    fontSize: 10, color: Colors.grey)),
                           );
                         },
                       ),
@@ -752,17 +931,27 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                   ),
                   barTouchData: BarTouchData(
                     touchTooltipData: BarTouchTooltipData(
-                      tooltipBgColor: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
+                      tooltipBgColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFF1E293B),
                       tooltipRoundedRadius: 8,
                       getTooltipItem: (group, groupIndex, rod, rodIndex) {
                         final item = cats[group.x];
-                        final name = (item['category_label'] ?? item['category_code'] ?? '').toString();
+                        final name = (item['category_label'] ??
+                                item['category_code'] ??
+                                '')
+                            .toString();
                         final cnt = _asInt(item['count']);
                         final ag = _asInt(item['agent_count']);
-                        final pct = totalConvs > 0 ? (cnt * 100 / totalConvs).toStringAsFixed(0) : '0';
+                        final pct = totalConvs > 0
+                            ? (cnt * 100 / totalConvs).toStringAsFixed(0)
+                            : '0';
                         return BarTooltipItem(
                           '$name\nTotal: $cnt ($pct%) • Agent: $ag',
-                          const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                          const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600),
                         );
                       },
                     ),
@@ -776,11 +965,14 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                             toY: _asDouble(cats[i]['count']),
                             width: 24,
                             color: _palette[i % _palette.length],
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                            borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(6)),
                             backDrawRodData: BackgroundBarChartRodData(
                               show: true,
                               toY: maxY,
-                              color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.04)
+                                  : const Color(0xFFF1F5F9),
                             ),
                           ),
                         ],
@@ -794,10 +986,17 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     );
   }
 
-  Widget _buildHourlyTrafficCard(BuildContext context, List<Map<String, dynamic>> hourly, bool isDark) {
+  Widget _buildHourlyTrafficCard(
+      BuildContext context, List<Map<String, dynamic>> hourly, bool isDark) {
     final hrs = hourly.isNotEmpty
         ? hourly
-        : List.generate(24, (i) => {'hour': i, 'label': '${i.toString().padLeft(2, '0')}:00', 'count': 0});
+        : List.generate(
+            24,
+            (i) => {
+                  'hour': i,
+                  'label': '${i.toString().padLeft(2, '0')}:00',
+                  'count': 0
+                });
 
     double maxY = 4;
     int peakHour = 9;
@@ -824,14 +1023,20 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Peak Traffic Hours (24h Distribution)', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Text('Hourly visitor load to schedule live agent shift coverage effectively.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                    Text('Peak Traffic Hours (24h Distribution)',
+                        style: GoogleFonts.outfit(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                        'Hourly visitor load to schedule live agent shift coverage effectively.',
+                        style: GoogleFonts.dmSans(
+                            fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ),
               if (peakCount > 0)
                 LcStatusPill(
-                  label: 'Peak: ${peakHour.toString().padLeft(2, '0')}:00 ($peakCount)',
+                  label:
+                      'Peak: ${peakHour.toString().padLeft(2, '0')}:00 ($peakCount)',
                   color: const Color(0xFF06B6D4),
                   showDot: true,
                 ),
@@ -847,18 +1052,23 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                   show: true,
                   drawVerticalLine: false,
                   horizontalInterval: (maxY / 4).clamp(1, 1000),
-                  getDrawingHorizontalLine: (_) => FlLine(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                  getDrawingHorizontalLine: (_) => FlLine(
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                 ),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 30,
                       interval: (maxY / 4).clamp(1, 1000),
-                      getTitlesWidget: (v, _) => Text(v.toInt().toString(), style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+                      getTitlesWidget: (v, _) => Text(v.toInt().toString(),
+                          style: const TextStyle(
+                              fontSize: 10.5, color: Colors.grey)),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -871,7 +1081,9 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                         return SideTitleWidget(
                           axisSide: meta.axisSide,
                           space: 6,
-                          child: Text('${hr.toString().padLeft(2, '0')}h', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                          child: Text('${hr.toString().padLeft(2, '0')}h',
+                              style: const TextStyle(
+                                  fontSize: 10, color: Colors.grey)),
                         );
                       },
                     ),
@@ -879,13 +1091,18 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                 ),
                 barTouchData: BarTouchData(
                   touchTooltipData: BarTouchTooltipData(
-                    tooltipBgColor: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
+                    tooltipBgColor: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFF1E293B),
                     tooltipRoundedRadius: 8,
                     getTooltipItem: (group, _, rod, __) {
                       final hr = group.x.toString().padLeft(2, '0');
                       return BarTooltipItem(
                         '$hr:00 – $hr:59\nChats: ${rod.toY.toInt()}',
-                        const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                        const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600),
                       );
                     },
                   ),
@@ -898,10 +1115,15 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                         BarChartRodData(
                           toY: _asDouble(hrs[i]['count']),
                           width: 8,
-                          color: _asInt(hrs[i]['hour']) == peakHour && peakCount > 0
+                          color: _asInt(hrs[i]['hour']) == peakHour &&
+                                  peakCount > 0
                               ? const Color(0xFF06B6D4)
-                              : Theme.of(context).colorScheme.primary.withValues(alpha: 0.78),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.78),
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4)),
                         ),
                       ],
                     ),
@@ -914,7 +1136,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     );
   }
 
-  Widget _buildAgentLeaderboardCard(BuildContext context, List<Map<String, dynamic>> byAgent, bool isDark) {
+  Widget _buildAgentLeaderboardCard(
+      BuildContext context, List<Map<String, dynamic>> byAgent, bool isDark) {
     return lcSurfaceCard(
       context,
       child: Column(
@@ -926,19 +1149,28 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Responder SLA & Resolution Leaderboard', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Text('Conversation volume, resolution completion %, and response speed per responder.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                    Text('Responder SLA & Resolution Leaderboard',
+                        style: GoogleFonts.outfit(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                        'Conversation volume, resolution completion %, and response speed per responder.',
+                        style: GoogleFonts.dmSans(
+                            fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ),
-              LcStatusPill(label: '${byAgent.length} active buckets', color: const Color(0xFF10B981)),
+              LcStatusPill(
+                  label: '${byAgent.length} active buckets',
+                  color: const Color(0xFF10B981)),
             ],
           ),
           const SizedBox(height: 14),
           if (byAgent.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: Text('No agent assignments recorded yet.', style: TextStyle(color: Colors.grey))),
+              child: Center(
+                  child: Text('No agent assignments recorded yet.',
+                      style: TextStyle(color: Colors.grey))),
             )
           else
             ...byAgent.take(8).map((row) {
@@ -946,16 +1178,20 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
               final name = rawName.contains('@') ? 'Support Agent' : rawName;
               final handled = _asInt(row['handled']);
               final resolved = _asInt(row['resolved']);
-              final pct = handled > 0 ? (resolved / handled).clamp(0.0, 1.0) : 0.0;
+              final pct =
+                  handled > 0 ? (resolved / handled).clamp(0.0, 1.0) : 0.0;
               final avgResp = _asDouble(row['avg_first_response_seconds']);
               final csat = _asDouble(row['avg_csat']);
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -964,17 +1200,32 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                       children: [
                         CircleAvatar(
                           radius: 14,
-                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
-                          child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.16),
+                          child: Text(
+                              name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(name, style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13.5), overflow: TextOverflow.ellipsis),
+                          child: Text(name,
+                              style: GoogleFonts.outfit(
+                                  fontWeight: FontWeight.bold, fontSize: 13.5),
+                              overflow: TextOverflow.ellipsis),
                         ),
-                        LcStatusPill(label: '$handled chats', color: Theme.of(context).colorScheme.primary),
+                        LcStatusPill(
+                            label: '$handled chats',
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 6),
-                        LcStatusPill(label: '${(pct * 100).round()}% resolved', color: const Color(0xFF10B981)),
+                        LcStatusPill(
+                            label: '${(pct * 100).round()}% resolved',
+                            color: const Color(0xFF10B981)),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -983,16 +1234,24 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                       child: LinearProgressIndicator(
                         value: pct > 0 ? pct : 0.04,
                         minHeight: 6,
-                        backgroundColor: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                        valueColor: AlwaysStoppedAnimation<Color>(pct >= 0.7 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary),
+                        backgroundColor:
+                            isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                        valueColor: AlwaysStoppedAnimation<Color>(pct >= 0.7
+                            ? const Color(0xFF10B981)
+                            : Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 12,
                       children: [
-                        Text('Avg First Resp: ${_formatDuration(avgResp)}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                        Text('CSAT: ${csat > 0 ? "${csat.toStringAsFixed(1)}/5" : "Unrated"}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Text('Avg First Resp: ${_formatDuration(avgResp)}',
+                            style: const TextStyle(
+                                fontSize: 11, color: Colors.grey)),
+                        Text(
+                            'CSAT: ${csat > 0 ? "${csat.toStringAsFixed(1)}/5" : "Unrated"}',
+                            style: const TextStyle(
+                                fontSize: 11, color: Colors.grey)),
                       ],
                     ),
                   ],
@@ -1012,8 +1271,10 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     bool isDark,
   ) {
     final totalMsgs = _asInt(aiPerf['total_ai_messages']);
-    final helpful = _asInt(aiPerf['helpful_count'] ?? feedback['helpful_count']);
-    final notHelpful = _asInt(aiPerf['not_helpful_count'] ?? feedback['not_helpful_count']);
+    final helpful =
+        _asInt(aiPerf['helpful_count'] ?? feedback['helpful_count']);
+    final notHelpful =
+        _asInt(aiPerf['not_helpful_count'] ?? feedback['not_helpful_count']);
     final totalVotes = helpful + notHelpful;
     final helpfulPct = totalVotes > 0 ? (helpful / totalVotes) : 1.0;
     final avgLatency = _asInt(aiPerf['avg_latency_ms']);
@@ -1025,13 +1286,19 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('EduAI Grounding & Satisfaction Telemetry', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-          Text('Public Knowledge Base citation coverage, latency, and visitor ratings.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+          Text('EduAI Grounding & Satisfaction Telemetry',
+              style: GoogleFonts.outfit(
+                  fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(
+              'Public Knowledge Base citation coverage, latency, and visitor ratings.',
+              style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 14),
           _telemetryRow(
             context,
             label: 'Visitor Helpfulness Ratio',
-            value: totalVotes > 0 ? '${(helpfulPct * 100).round()}% Positive ($helpful / $totalVotes)' : 'No feedback votes yet',
+            value: totalVotes > 0
+                ? '${(helpfulPct * 100).round()}% Positive ($helpful / $totalVotes)'
+                : 'No feedback votes yet',
             progress: totalVotes > 0 ? helpfulPct : 0.0,
             color: const Color(0xFF10B981),
             isDark: isDark,
@@ -1040,8 +1307,11 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
           _telemetryRow(
             context,
             label: 'Public KB Grounded Answers',
-            value: totalMsgs > 0 ? '$kbGrounded of $totalMsgs replies (${kbPct.toStringAsFixed(0)}%)' : '0 AI replies yet',
-            progress: totalMsgs > 0 ? (kbGrounded / totalMsgs).clamp(0.0, 1.0) : 0.0,
+            value: totalMsgs > 0
+                ? '$kbGrounded of $totalMsgs replies (${kbPct.toStringAsFixed(0)}%)'
+                : '0 AI replies yet',
+            progress:
+                totalMsgs > 0 ? (kbGrounded / totalMsgs).clamp(0.0, 1.0) : 0.0,
             color: Theme.of(context).colorScheme.primary,
             isDark: isDark,
           ),
@@ -1050,9 +1320,22 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
             spacing: 10,
             runSpacing: 10,
             children: [
-              _miniMetricTile(context, 'Total AI Replies', '$totalMsgs', Icons.smart_toy_outlined, const Color(0xFF06B6D4), isDark),
-              _miniMetricTile(context, 'Avg AI Latency', avgLatency > 0 ? '${avgLatency}ms' : '—', Icons.speed_rounded, Colors.amber.shade700, isDark),
-              _miniMetricTile(context, 'Enquiry Conversions', '$conversions', Icons.assignment_turned_in_outlined, const Color(0xFF8B5CF6), isDark),
+              _miniMetricTile(context, 'Total AI Replies', '$totalMsgs',
+                  Icons.smart_toy_outlined, const Color(0xFF06B6D4), isDark),
+              _miniMetricTile(
+                  context,
+                  'Avg AI Latency',
+                  avgLatency > 0 ? '${avgLatency}ms' : '—',
+                  Icons.speed_rounded,
+                  Colors.amber.shade700,
+                  isDark),
+              _miniMetricTile(
+                  context,
+                  'Enquiry Conversions',
+                  '$conversions',
+                  Icons.assignment_turned_in_outlined,
+                  const Color(0xFF8B5CF6),
+                  isDark),
             ],
           ),
         ],
@@ -1078,7 +1361,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(width: 8),
@@ -1088,7 +1372,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.right,
-                style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    fontSize: 11.5, color: color, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -1107,14 +1392,16 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     );
   }
 
-  Widget _miniMetricTile(BuildContext context, String label, String value, IconData icon, Color color, bool isDark) {
+  Widget _miniMetricTile(BuildContext context, String label, String value,
+      IconData icon, Color color, bool isDark) {
     return Container(
       width: 155,
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
@@ -1124,8 +1411,12 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold)),
-                Text(label, style: const TextStyle(fontSize: 10.5, color: Colors.grey), overflow: TextOverflow.ellipsis),
+                Text(value,
+                    style: GoogleFonts.outfit(
+                        fontSize: 15, fontWeight: FontWeight.bold)),
+                Text(label,
+                    style: const TextStyle(fontSize: 10.5, color: Colors.grey),
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

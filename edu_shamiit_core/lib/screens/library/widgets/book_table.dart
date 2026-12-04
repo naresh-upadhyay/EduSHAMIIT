@@ -164,9 +164,10 @@ class _BookTableState extends ConsumerState<BookTable> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   CircularProgressIndicator(
-                      color: Theme.of(context).colorScheme.primary, strokeWidth: 3),
-                  SizedBox(height: 16),
-                  Text('Loading library books catalogue...',
+                      color: Theme.of(context).colorScheme.primary,
+                      strokeWidth: 3),
+                  const SizedBox(height: 16),
+                  const Text('Loading library books catalogue...',
                       style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
                 ],
               ),
@@ -239,7 +240,9 @@ class _BookTableState extends ConsumerState<BookTable> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(
@@ -690,13 +693,19 @@ class _BookTableState extends ConsumerState<BookTable> {
             children: [
               if (isLibraryAdmin && state.selectedBookIds.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E1B4B) : const Color(0xFFEEF2FF),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                    color: isDark
+                        ? const Color(0xFF1E1B4B)
+                        : const Color(0xFFEEF2FF),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(12)),
                     border: Border(
                       bottom: BorderSide(
-                        color: isDark ? const Color(0xFF312E81) : const Color(0xFFC7D2FE),
+                        color: isDark
+                            ? const Color(0xFF312E81)
+                            : const Color(0xFFC7D2FE),
                       ),
                     ),
                   ),
@@ -709,14 +718,18 @@ class _BookTableState extends ConsumerState<BookTable> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                          Icon(Icons.checklist_rounded,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 8),
                           Text(
                             '${state.selectedBookIds.length} book(s) selected',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF312E81),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF312E81),
                             ),
                           ),
                         ],
@@ -732,12 +745,17 @@ class _BookTableState extends ConsumerState<BookTable> {
                               );
                             },
                             icon: const Icon(Icons.tune_rounded, size: 16),
-                            label: const Text('Bulk Operations', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            label: const Text('Bulk Operations',
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -761,7 +779,8 @@ class _BookTableState extends ConsumerState<BookTable> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildTableHeader(state, notifier, isDark, isLibraryAdmin),
+                        _buildTableHeader(
+                            state, notifier, isDark, isLibraryAdmin),
                         Divider(
                             height: 1,
                             thickness: 1,
@@ -789,8 +808,8 @@ class _BookTableState extends ConsumerState<BookTable> {
     );
   }
 
-  Widget _buildTableHeader(
-      BookState state, BookNotifier notifier, bool isDark, bool isLibraryAdmin) {
+  Widget _buildTableHeader(BookState state, BookNotifier notifier, bool isDark,
+      bool isLibraryAdmin) {
     final allSelected = state.books.isNotEmpty &&
         state.books.every((b) => state.selectedBookIds.contains(b.id));
     return Container(
@@ -877,7 +896,9 @@ class _BookTableState extends ConsumerState<BookTable> {
                 fontWeight: FontWeight.w600,
                 color: isCurrent
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
                 letterSpacing: 0.2,
               ),
               maxLines: 1,
@@ -887,10 +908,14 @@ class _BookTableState extends ConsumerState<BookTable> {
           const SizedBox(width: 3),
           Icon(
             isCurrent
-                ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+            color: isCurrent
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -932,9 +957,15 @@ class _BookTableState extends ConsumerState<BookTable> {
     return Container(
       decoration: BoxDecoration(
         color: isSelected
-            ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.05)
+            ? Theme.of(context)
+                .colorScheme
+                .primary
+                .withValues(alpha: isDark ? 0.14 : 0.05)
             : (isDrawerActive
-                ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.16 : 0.06)
+                ? Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: isDark ? 0.16 : 0.06)
                 : Colors.transparent),
         border: Border(
             bottom: BorderSide(
@@ -945,8 +976,10 @@ class _BookTableState extends ConsumerState<BookTable> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          hoverColor:
-              Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.08 : 0.03),
+          hoverColor: Theme.of(context)
+              .colorScheme
+              .primary
+              .withValues(alpha: isDark ? 0.08 : 0.03),
           onTap: () => notifier.selectBookForDrawer(book.id),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -1286,7 +1319,8 @@ class _BookTableState extends ConsumerState<BookTable> {
                             label: const Text('Request Hardcopy',
                                 style: TextStyle(fontSize: 11)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 6),

@@ -635,14 +635,18 @@ class _AdminSystemConfigScreenState
               Map<String, dynamic>.from(data['advanced_settings'] ?? {});
 
           // Load SMTP & SMS Sender values to controllers
-          _emailProvider = _emailSmsSettings['email_provider']?.toString() ?? 'GMAIL_SMTP';
-          final loadedHost = (_emailSmsSettings['smtp_host']?.toString() ?? '').trim();
-          _smtpHostController.text = (loadedHost.isEmpty || loadedHost == 'smtp.shamiit-infra.com')
+          _emailProvider =
+              _emailSmsSettings['email_provider']?.toString() ?? 'GMAIL_SMTP';
+          final loadedHost =
+              (_emailSmsSettings['smtp_host']?.toString() ?? '').trim();
+          _smtpHostController.text = (loadedHost.isEmpty ||
+                  loadedHost == 'smtp.shamiit-infra.com')
               ? (_emailProvider == 'GMAIL_SMTP' ? 'smtp.gmail.com' : loadedHost)
               : loadedHost;
           _smtpPortController.text =
               (_emailSmsSettings['smtp_port'] ?? 587).toString();
-          _smtpEncryption = _emailSmsSettings['smtp_encryption']?.toString() ?? 'STARTTLS';
+          _smtpEncryption =
+              _emailSmsSettings['smtp_encryption']?.toString() ?? 'STARTTLS';
           _smtpUserController.text =
               _emailSmsSettings['smtp_user']?.toString() ?? '';
           _hasSmtpPassword = _emailSmsSettings['has_smtp_password'] == true;
@@ -653,7 +657,8 @@ class _AdminSystemConfigScreenState
               _emailSmsSettings['sender_name']?.toString() ?? 'EduSHAMIIT';
           _replyToEmailController.text =
               _emailSmsSettings['reply_to_email']?.toString() ?? '';
-          _smsProvider = _emailSmsSettings['sms_provider']?.toString() ?? 'SHAMIIT_SMS_GATEWAY';
+          _smsProvider = _emailSmsSettings['sms_provider']?.toString() ??
+              'SHAMIIT_SMS_GATEWAY';
           _twilioSenderController.text =
               _emailSmsSettings['twilio_sender'] ?? '+1-888-SHAMIIT';
           _smsSenderNumberController.text =
@@ -662,7 +667,8 @@ class _AdminSystemConfigScreenState
           _isLoading = false;
         });
         if (_smsSenderNumberController.text.trim().isNotEmpty) {
-          _verifyGatewaySim(_smsSenderNumberController.text.trim(), silent: true);
+          _verifyGatewaySim(_smsSenderNumberController.text.trim(),
+              silent: true);
         }
       }
     } catch (e) {
@@ -711,10 +717,14 @@ class _AdminSystemConfigScreenState
     _emailSmsSettings['reply_to_email'] = _replyToEmailController.text.trim();
     _emailSmsSettings['sms_provider'] = _smsProvider;
     _emailSmsSettings['twilio_sender'] = _twilioSenderController.text.trim();
-    _emailSmsSettings['sms_sender_number'] = _smsSenderNumberController.text.trim();
-    if (_simVerificationResult != null && _simVerificationResult!['matched'] == true) {
-      _emailSmsSettings['sms_gateway_device_id'] = _simVerificationResult!['device_id'];
-      _emailSmsSettings['sms_gateway_subscription_id'] = _simVerificationResult!['subscription_id'];
+    _emailSmsSettings['sms_sender_number'] =
+        _smsSenderNumberController.text.trim();
+    if (_simVerificationResult != null &&
+        _simVerificationResult!['matched'] == true) {
+      _emailSmsSettings['sms_gateway_device_id'] =
+          _simVerificationResult!['device_id'];
+      _emailSmsSettings['sms_gateway_subscription_id'] =
+          _simVerificationResult!['subscription_id'];
     }
 
     // Sync Login settings to appearance_settings map
@@ -2598,9 +2608,12 @@ class _AdminSystemConfigScreenState
       if (res['success'] == true && res['data'] is Map && mounted) {
         final d = Map<String, dynamic>.from(res['data']);
         setState(() {
-          _emailProviders = List<Map<String, dynamic>>.from(d['COMM_EMAIL_PROVIDER'] ?? []);
-          _smsProviders = List<Map<String, dynamic>>.from(d['COMM_SMS_PROVIDER'] ?? []);
-          _smtpEncryptions = List<Map<String, dynamic>>.from(d['COMM_SMTP_ENCRYPTION'] ?? []);
+          _emailProviders =
+              List<Map<String, dynamic>>.from(d['COMM_EMAIL_PROVIDER'] ?? []);
+          _smsProviders =
+              List<Map<String, dynamic>>.from(d['COMM_SMS_PROVIDER'] ?? []);
+          _smtpEncryptions =
+              List<Map<String, dynamic>>.from(d['COMM_SMTP_ENCRYPTION'] ?? []);
         });
       }
     } catch (_) {}
@@ -2621,13 +2634,16 @@ class _AdminSystemConfigScreenState
     } catch (_) {}
   }
 
-  Future<void> _verifyGatewaySim(String phoneNumber, {bool silent = false}) async {
+  Future<void> _verifyGatewaySim(String phoneNumber,
+      {bool silent = false}) async {
     if (phoneNumber.trim().isEmpty) return;
     if (!silent) setState(() => _verifyingSim = true);
     try {
-      final res = await ApiService().post('/admin/system-config/sms-gateway/verify-sim', {
+      final res = await ApiService()
+          .post('/admin/system-config/sms-gateway/verify-sim', {
         'phone_number': phoneNumber.trim(),
-        if (_selectedSchoolId != "All Institutions") 'school_id': _selectedSchoolId,
+        if (_selectedSchoolId != "All Institutions")
+          'school_id': _selectedSchoolId,
       });
       if (mounted) {
         setState(() {
@@ -2650,18 +2666,24 @@ class _AdminSystemConfigScreenState
   Future<void> _testSmtpConnection({bool sendEmail = false}) async {
     String? testRecipient;
     if (sendEmail) {
-      final ctrl = TextEditingController(text: _senderEmailController.text.trim());
+      final ctrl =
+          TextEditingController(text: _senderEmailController.text.trim());
       testRecipient = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Send Test Email'),
           content: TextField(
             controller: ctrl,
-            decoration: const InputDecoration(labelText: 'Recipient Email', border: OutlineInputBorder()),
+            decoration: const InputDecoration(
+                labelText: 'Recipient Email', border: OutlineInputBorder()),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Send')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                child: const Text('Send')),
           ],
         ),
       );
@@ -2671,7 +2693,8 @@ class _AdminSystemConfigScreenState
     setState(() => _testingSmtp = true);
     try {
       final res = await ApiService().post('/admin/system-config/email/test', {
-        if (_selectedSchoolId != "All Institutions") 'school_id': _selectedSchoolId,
+        if (_selectedSchoolId != "All Institutions")
+          'school_id': _selectedSchoolId,
         'smtp_host': _smtpHostController.text.trim(),
         'smtp_port': int.tryParse(_smtpPortController.text.trim()) ?? 587,
         'smtp_encryption': _smtpEncryption,
@@ -2700,7 +2723,9 @@ class _AdminSystemConfigScreenState
             ? errText
             : 'SMTP test failed: $errText';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(displayErr), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text(displayErr),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -2715,7 +2740,9 @@ class _AdminSystemConfigScreenState
       return;
     }
     final recCtrl = TextEditingController(text: '9548450539');
-    final bodyCtrl = TextEditingController(text: 'Test SMS from EduSHAMIIT System Config via SHAMIIT SMS Gateway.');
+    final bodyCtrl = TextEditingController(
+        text:
+            'Test SMS from EduSHAMIIT System Config via SHAMIIT SMS Gateway.');
     final send = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -2725,26 +2752,34 @@ class _AdminSystemConfigScreenState
           children: [
             TextField(
               controller: recCtrl,
-              decoration: const InputDecoration(labelText: 'Receiver Mobile Number', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  labelText: 'Receiver Mobile Number',
+                  border: OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: bodyCtrl,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Message Body', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  labelText: 'Message Body', border: OutlineInputBorder()),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Queue Test SMS')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Queue Test SMS')),
         ],
       ),
     );
     if (send != true) return;
     try {
       final res = await ApiService().post('/admin/system-config/sms/test', {
-        if (_selectedSchoolId != "All Institutions") 'school_id': _selectedSchoolId,
+        if (_selectedSchoolId != "All Institutions")
+          'school_id': _selectedSchoolId,
         'sender_number': sender,
         'recipient_number': recCtrl.text.trim(),
         'message_body': bodyCtrl.text.trim(),
@@ -2752,7 +2787,8 @@ class _AdminSystemConfigScreenState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Test SMS queued (${res['queued_count'] ?? 1} item). Check Announcements > Message Queue!'),
+            content: Text(
+                'Test SMS queued (${res['queued_count'] ?? 1} item). Check Announcements > Message Queue!'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -2760,7 +2796,9 @@ class _AdminSystemConfigScreenState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Test SMS failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Test SMS failed: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -2791,7 +2829,8 @@ class _AdminSystemConfigScreenState
                         if (val != null) {
                           setState(() {
                             _emailProvider = val;
-                            final curHost = _smtpHostController.text.trim().toLowerCase();
+                            final curHost =
+                                _smtpHostController.text.trim().toLowerCase();
                             const presetHosts = {
                               '',
                               'smtp.shamiit-infra.com',
@@ -2807,7 +2846,8 @@ class _AdminSystemConfigScreenState
                                 _smtpHostController.text = 'smtp.sendgrid.net';
                                 _smtpPortController.text = '587';
                               } else if (val == 'AWS_SES') {
-                                _smtpHostController.text = 'email-smtp.ap-south-1.amazonaws.com';
+                                _smtpHostController.text =
+                                    'email-smtp.ap-south-1.amazonaws.com';
                                 _smtpPortController.text = '587';
                               }
                             }
@@ -2836,12 +2876,14 @@ class _AdminSystemConfigScreenState
                 children: [
                   Expanded(
                     flex: 3,
-                    child: _buildInputField("SMTP Gateway Endpoint", _smtpHostController, isDark, "smtp.gmail.com"),
+                    child: _buildInputField("SMTP Gateway Endpoint",
+                        _smtpHostController, isDark, "smtp.gmail.com"),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 1,
-                    child: _buildInputField("SMTP Port", _smtpPortController, isDark, "587"),
+                    child: _buildInputField(
+                        "SMTP Port", _smtpPortController, isDark, "587"),
                   ),
                 ],
               ),
@@ -2849,7 +2891,8 @@ class _AdminSystemConfigScreenState
               Row(
                 children: [
                   Expanded(
-                    child: _buildInputField("SMTP Username", _smtpUserController, isDark, "noreply@school.edu"),
+                    child: _buildInputField("SMTP Username",
+                        _smtpUserController, isDark, "noreply@school.edu"),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -2857,20 +2900,37 @@ class _AdminSystemConfigScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _hasSmtpPassword ? "SMTP Password (Stored — enter to replace)" : "SMTP Password / App Password",
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+                          _hasSmtpPassword
+                              ? "SMTP Password (Stored — enter to replace)"
+                              : "SMTP Password / App Password",
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF334155)),
                         ),
                         const SizedBox(height: 6),
                         TextField(
                           controller: _smtpPasswordController,
                           obscureText: true,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                           decoration: InputDecoration(
-                            hintText: _hasSmtpPassword ? "•••••••• (unchanged)" : "Enter SMTP app password",
+                            hintText: _hasSmtpPassword
+                                ? "•••••••• (unchanged)"
+                                : "Enter SMTP app password",
                             filled: true,
-                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            fillColor: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
                             isDense: true,
                           ),
                         ),
@@ -2883,31 +2943,44 @@ class _AdminSystemConfigScreenState
               Row(
                 children: [
                   Expanded(
-                    child: _buildInputField("Sender Email (From)", _senderEmailController, isDark, "noreply@edushamiit.com"),
+                    child: _buildInputField(
+                        "Sender Email (From)",
+                        _senderEmailController,
+                        isDark,
+                        "noreply@edushamiit.com"),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _buildInputField("Sender Display Name", _senderNameController, isDark, "EduSHAMIIT ERP"),
+                    child: _buildInputField("Sender Display Name",
+                        _senderNameController, isDark, "EduSHAMIIT ERP"),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              _buildInputField("Reply-To Email (Optional)", _replyToEmailController, isDark, "accounts@edushamiit.com"),
+              _buildInputField("Reply-To Email (Optional)",
+                  _replyToEmailController, isDark, "accounts@edushamiit.com"),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 10,
                 runSpacing: 8,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: _testingSmtp ? null : () => _testSmtpConnection(sendEmail: false),
-                    icon: Icon(Icons.verified_outlined, size: 16),
-                    label: Text(_testingSmtp ? 'Testing...' : 'Test SMTP Connection'),
+                    onPressed: _testingSmtp
+                        ? null
+                        : () => _testSmtpConnection(sendEmail: false),
+                    icon: const Icon(Icons.verified_outlined, size: 16),
+                    label: Text(
+                        _testingSmtp ? 'Testing...' : 'Test SMTP Connection'),
                   ),
                   ElevatedButton.icon(
-                    onPressed: _testingSmtp ? null : () => _testSmtpConnection(sendEmail: true),
+                    onPressed: _testingSmtp
+                        ? null
+                        : () => _testSmtpConnection(sendEmail: true),
                     icon: const Icon(Icons.mark_email_read_outlined, size: 16),
                     label: const Text('Send Test Email'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -2947,13 +3020,17 @@ class _AdminSystemConfigScreenState
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
-                      onPressed: _verifyingSim ? null : () => _verifyGatewaySim(_smsSenderNumberController.text),
-                      icon: Icon(Icons.sim_card_outlined, size: 16),
+                      onPressed: _verifyingSim
+                          ? null
+                          : () => _verifyGatewaySim(
+                              _smsSenderNumberController.text),
+                      icon: const Icon(Icons.sim_card_outlined, size: 16),
                       label: Text(_verifyingSim ? 'Checking...' : 'Verify SIM'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -2966,24 +3043,32 @@ class _AdminSystemConfigScreenState
                 ),
                 if (_gatewaySims.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  const Text("Registered SIMs in shamiit_sms_gateway:", style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  const Text("Registered SIMs in shamiit_sms_gateway:",
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
                     children: _gatewaySims.map((s) {
                       final numStr = (s['phone_number'] ?? '').toString();
-                      final label = '${s['device_name'] ?? s['device_id']} • SIM ${(s['sim_slot_index'] as int? ?? 0) + 1} (${s['carrier_name'] ?? 'SIM'}) ${numStr.isNotEmpty ? "• $numStr" : ""}';
+                      final label =
+                          '${s['device_name'] ?? s['device_id']} • SIM ${(s['sim_slot_index'] as int? ?? 0) + 1} (${s['carrier_name'] ?? 'SIM'}) ${numStr.isNotEmpty ? "• $numStr" : ""}';
                       return ActionChip(
                         avatar: Icon(
                           Icons.circle,
                           size: 10,
-                          color: (s['is_online'] == true && s['is_active'] == true) ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                          color:
+                              (s['is_online'] == true && s['is_active'] == true)
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFFF59E0B),
                         ),
-                        label: Text(label, style: const TextStyle(fontSize: 11)),
+                        label:
+                            Text(label, style: const TextStyle(fontSize: 11)),
                         onPressed: numStr.isNotEmpty
                             ? () {
-                                setState(() => _smsSenderNumberController.text = numStr);
+                                setState(() =>
+                                    _smsSenderNumberController.text = numStr);
                                 _verifyGatewaySim(numStr);
                               }
                             : null,
@@ -2998,13 +3083,17 @@ class _AdminSystemConfigScreenState
                     decoration: BoxDecoration(
                       color: (simConnected
                               ? const Color(0xFF10B981)
-                              : (simMatched ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)))
+                              : (simMatched
+                                  ? const Color(0xFFF59E0B)
+                                  : const Color(0xFFEF4444)))
                           .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: simConnected
                             ? const Color(0xFF10B981)
-                            : (simMatched ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)),
+                            : (simMatched
+                                ? const Color(0xFFF59E0B)
+                                : const Color(0xFFEF4444)),
                       ),
                     ),
                     child: Column(
@@ -3013,17 +3102,24 @@ class _AdminSystemConfigScreenState
                         Row(
                           children: [
                             Icon(
-                              simConnected ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                              simConnected
+                                  ? Icons.check_circle_rounded
+                                  : Icons.info_outline_rounded,
                               size: 18,
                               color: simConnected
                                   ? const Color(0xFF10B981)
-                                  : (simMatched ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)),
+                                  : (simMatched
+                                      ? const Color(0xFFF59E0B)
+                                      : const Color(0xFFEF4444)),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                _simVerificationResult!['message']?.toString() ?? '',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                _simVerificationResult!['message']
+                                        ?.toString() ??
+                                    '',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w700),
                               ),
                             ),
                           ],
@@ -3032,7 +3128,8 @@ class _AdminSystemConfigScreenState
                           const SizedBox(height: 6),
                           Text(
                             'Device: ${_simVerificationResult!['device_name'] ?? _simVerificationResult!['device_id']} • Online: ${_simVerificationResult!['is_online']} • Mode: ${_simVerificationResult!['usage_mode']} • Signal: ${_simVerificationResult!['signal_label'] ?? 'N/A'}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF64748B)),
                           ),
                         ],
                       ],
@@ -3046,7 +3143,8 @@ class _AdminSystemConfigScreenState
                   label: const Text('Send Test SMS via Message Queue'),
                 ),
               ] else ...[
-                _buildInputField("Twilio / External SMS Route Sender", _twilioSenderController, isDark, "+1-888-SHAMIIT"),
+                _buildInputField("Twilio / External SMS Route Sender",
+                    _twilioSenderController, isDark, "+1-888-SHAMIIT"),
               ],
             ],
           ),
@@ -3067,7 +3165,8 @@ class _AdminSystemConfigScreenState
         : [
             {'code': currentValue, 'label': currentValue},
           ];
-    final effectiveVal = opts.any((o) => (o['code'] ?? o['value_code']).toString() == currentValue)
+    final effectiveVal = opts.any(
+            (o) => (o['code'] ?? o['value_code']).toString() == currentValue)
         ? currentValue
         : (opts.first['code'] ?? opts.first['value_code']).toString();
     return Column(
@@ -3075,7 +3174,10 @@ class _AdminSystemConfigScreenState
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white70 : const Color(0xFF334155)),
         ),
         const SizedBox(height: 6),
         Container(
@@ -3084,7 +3186,8 @@ class _AdminSystemConfigScreenState
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
@@ -3094,7 +3197,9 @@ class _AdminSystemConfigScreenState
               items: opts.map<DropdownMenuItem<String>>((o) {
                 final code = (o['code'] ?? o['value_code'] ?? '').toString();
                 final text = (o['label'] ?? o['value_name'] ?? code).toString();
-                return DropdownMenuItem<String>(value: code, child: Text(text, style: const TextStyle(fontSize: 12.5)));
+                return DropdownMenuItem<String>(
+                    value: code,
+                    child: Text(text, style: const TextStyle(fontSize: 12.5)));
               }).toList(),
               onChanged: onChanged,
             ),
@@ -4524,7 +4629,7 @@ class _AdminSystemConfigScreenState
                 border:
                     OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
               ),
-              style: TextStyle(fontSize: 11),
+              style: const TextStyle(fontSize: 11),
             ),
             const SizedBox(height: 8),
             Row(

@@ -283,7 +283,10 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(Icons.send_rounded,
@@ -765,11 +768,15 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color:
-                              Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                              color: Theme.of(context).colorScheme.primary
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
                                   .withValues(alpha: 0.3)),
                         ),
                         child: Text(
@@ -801,7 +808,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                     ElevatedButton(
                       onPressed: () => setState(() => _step++),
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white),
                       child: const Text('Next'),
                     )
@@ -834,11 +842,14 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
+            color: active
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-                color:
-                    active ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1)),
+                color: active
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFFCBD5E1)),
           ),
           child: Text(
             label,

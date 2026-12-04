@@ -47,7 +47,8 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
     final randNum = 1000 + Random().nextInt(9000);
     _employeeIdController = TextEditingController(text: 'EMP-$randNum');
 
-    if (widget.initialJoiningDate != null && widget.initialJoiningDate!.isNotEmpty) {
+    if (widget.initialJoiningDate != null &&
+        widget.initialJoiningDate!.isNotEmpty) {
       try {
         _joiningDate = DateTime.parse(widget.initialJoiningDate!);
       } catch (_) {}
@@ -95,7 +96,8 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Congratulations! ${widget.candidateName} has been officially hired as ${_designationController.text.trim()}!'),
+            content: Text(
+                'Congratulations! ${widget.candidateName} has been officially hired as ${_designationController.text.trim()}!'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -139,7 +141,8 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                       color: const Color(0xFF10B981).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.verified_user_rounded, color: Color(0xFF059669), size: 24),
+                    child: const Icon(Icons.verified_user_rounded,
+                        color: Color(0xFF059669), size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -148,11 +151,15 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                       children: [
                         const Text(
                           'Confirm Official Hiring',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1E293B)),
                         ),
                         Text(
                           '${widget.candidateName} • ${widget.jobTitle}',
-                          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 13, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -176,12 +183,16 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
-                    SizedBox(width: 8),
-                    Expanded(
+                    Icon(Icons.info_outline_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 18),
+                    const SizedBox(width: 8),
+                    const Expanded(
                       child: Text(
                         'This action will update candidate stage to "Hired", increment filled vacancies on the job opening, create a system employee profile, initialize an onboarding record in the HR module, and dispatch a formal Appointment Welcome Email to the candidate.',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF), height: 1.3),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF1E40AF),
+                            height: 1.3),
                       ),
                     ),
                   ],
@@ -198,10 +209,12 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                       decoration: const InputDecoration(
                         labelText: 'Assigned Employee ID',
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Employee ID required';
+                        if (val == null || val.trim().isEmpty)
+                          return 'Employee ID required';
                         return null;
                       },
                     ),
@@ -215,8 +228,10 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                         decoration: const InputDecoration(
                           labelText: 'Official Joining Date',
                           border: OutlineInputBorder(),
-                          suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          suffixIcon:
+                              Icon(Icons.calendar_today_outlined, size: 18),
+                          contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
                         ),
                         child: Text(
                           DateFormat('dd MMM yyyy').format(_joiningDate),
@@ -238,10 +253,12 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                       decoration: const InputDecoration(
                         labelText: 'Final Designation',
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Designation required';
+                        if (val == null || val.trim().isEmpty)
+                          return 'Designation required';
                         return null;
                       },
                     ),
@@ -253,10 +270,12 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                       decoration: const InputDecoration(
                         labelText: 'Department',
                         border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Department required';
+                        if (val == null || val.trim().isEmpty)
+                          return 'Department required';
                         return null;
                       },
                     ),
@@ -268,8 +287,11 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
               // Override Checkbox
               CheckboxListTile(
                 value: _overrideVacancy,
-                onChanged: (val) => setState(() => _overrideVacancy = val ?? false),
-                title: const Text('Override vacancy limit (Authorized HR override)', style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                onChanged: (val) =>
+                    setState(() => _overrideVacancy = val ?? false),
+                title: const Text(
+                    'Override vacancy limit (Authorized HR override)',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
                 dense: true,
@@ -281,23 +303,36 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    child: const Text('Cancel',
+                        style: TextStyle(color: Color(0xFF64748B))),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
                     onPressed: _isSubmitting ? null : _submitHire,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF059669),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: _isSubmitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
+                        : const Icon(Icons.check_circle_rounded,
+                            size: 18, color: Colors.white),
                     label: Text(
-                      _isSubmitting ? 'Processing Hire...' : 'Confirm Hire & Onboard',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      _isSubmitting
+                          ? 'Processing Hire...'
+                          : 'Confirm Hire & Onboard',
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],

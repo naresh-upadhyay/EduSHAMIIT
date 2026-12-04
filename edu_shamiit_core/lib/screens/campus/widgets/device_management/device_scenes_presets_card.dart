@@ -84,7 +84,8 @@ class DeviceScenesPresetsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               children: [
-                Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                Icon(Icons.auto_awesome_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -108,14 +109,18 @@ class DeviceScenesPresetsCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                          color: isDark
+                              ? const Color(0xFF60A5FA)
+                              : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 2),
                       Icon(
                         Icons.arrow_forward_rounded,
                         size: 13,
-                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                     ],
                   ),
@@ -189,7 +194,9 @@ class DeviceScenesPresetsCard extends StatelessWidget {
                 size: 16,
                 color: isActive
                     ? Colors.white
-                    : (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)),
+                    : (isDark
+                        ? const Color(0xFF60A5FA)
+                        : const Color(0xFF2563EB)),
               ),
               const SizedBox(height: 2),
               Text(
@@ -197,7 +204,9 @@ class DeviceScenesPresetsCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: isActive ? Colors.white : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                  color: isActive
+                      ? Colors.white
+                      : (isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -207,7 +216,11 @@ class DeviceScenesPresetsCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 8.5,
                   fontWeight: FontWeight.w500,
-                  color: isActive ? Colors.white.withValues(alpha: 0.85) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  color: isActive
+                      ? Colors.white.withValues(alpha: 0.85)
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -243,7 +256,8 @@ class DeviceScenesPresetsCard extends StatelessWidget {
               Icon(
                 Icons.add_rounded,
                 size: 16,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               const SizedBox(height: 2),
               Text(
@@ -258,7 +272,9 @@ class DeviceScenesPresetsCard extends StatelessWidget {
                 '(Create New)',
                 style: TextStyle(
                   fontSize: 8.5,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
             ],

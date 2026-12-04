@@ -27,7 +27,8 @@ class CandidateDetailDrawer extends StatefulWidget {
   State<CandidateDetailDrawer> createState() => _CandidateDetailDrawerState();
 }
 
-class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with SingleTickerProviderStateMixin {
+class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
+    with SingleTickerProviderStateMixin {
   final ApiService _api = ApiService();
   bool _isLoading = true;
   String? _errorMessage;
@@ -54,7 +55,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     });
 
     try {
-      final res = await _api.get('/recruitment/candidates/${widget.candidateId}', useCache: false);
+      final res = await _api.get(
+          '/recruitment/candidates/${widget.candidateId}',
+          useCache: false);
       if (res['success'] == true) {
         setState(() {
           _data = res['data'] as Map<String, dynamic>? ?? {};
@@ -74,13 +77,15 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     }
   }
 
-  Future<void> _moveStage(String targetStage, {String? notes, bool notifyCandidate = true}) async {
+  Future<void> _moveStage(String targetStage,
+      {String? notes, bool notifyCandidate = true}) async {
     final app = _data['current_application'];
     if (app == null) return;
     final appId = app['id'].toString();
 
     try {
-      final res = await _api.post('/recruitment/applications/$appId/move-stage', {
+      final res =
+          await _api.post('/recruitment/applications/$appId/move-stage', {
         'to_stage': targetStage,
         'notes': notes ?? 'Moved via Candidate 360 Drawer',
       });
@@ -98,7 +103,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -115,7 +122,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
         jobTitle: app['job_title'],
         currentStage: app['current_stage'] ?? 'Applied',
         onConfirm: (targetStage, notes, notifyCandidate) async {
-          await _moveStage(targetStage, notes: notes, notifyCandidate: notifyCandidate);
+          await _moveStage(targetStage,
+              notes: notes, notifyCandidate: notifyCandidate);
         },
       ),
     );
@@ -140,7 +148,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Are you sure you want to reject ${_data['full_name'] ?? "this candidate"}?'),
+            Text(
+                'Are you sure you want to reject ${_data['full_name'] ?? "this candidate"}?'),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
@@ -153,10 +162,14 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white),
             child: const Text('Confirm Rejection'),
           ),
         ],
@@ -165,12 +178,16 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     if (confirm == true) {
       try {
         final res = await _api.post('/recruitment/applications/$appId/reject', {
-          'reason': reasonController.text.trim().isEmpty ? 'Not specified' : reasonController.text.trim(),
+          'reason': reasonController.text.trim().isEmpty
+              ? 'Not specified'
+              : reasonController.text.trim(),
         });
         if (res['success'] == true) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Candidate application marked as Rejected'), backgroundColor: Color(0xFFEF4444)),
+            const SnackBar(
+                content: Text('Candidate application marked as Rejected'),
+                backgroundColor: Color(0xFFEF4444)),
           );
           _fetchCandidateDetails();
           widget.onActionCompleted();
@@ -178,7 +195,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text(e.toString().replaceAll('ApiException: ', '')),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -198,21 +217,26 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     final fullUrl = _resolveFileUrl(fileUrl);
     if (fullUrl.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Document URL is not available.'), backgroundColor: Color(0xFFEF4444)),
+        const SnackBar(
+            content: Text('Document URL is not available.'),
+            backgroundColor: Color(0xFFEF4444)),
       );
       return;
     }
 
     try {
       final uri = Uri.parse(fullUrl);
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) {
         await launchUrl(uri, mode: LaunchMode.platformDefault);
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open document: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text('Could not open document: $e'),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -246,7 +270,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     final fullUrl = _resolveFileUrl(fileUrl);
     if (fullUrl.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Document URL is not available.'), backgroundColor: Color(0xFFEF4444)),
+        const SnackBar(
+            content: Text('Document URL is not available.'),
+            backgroundColor: Color(0xFFEF4444)),
       );
       return;
     }
@@ -258,15 +284,20 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       await helper.downloadFile(fullUrl, safeFilename);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Downloading $safeFilename...'), backgroundColor: const Color(0xFF10B981)),
+        SnackBar(
+            content: Text('Downloading $safeFilename...'),
+            backgroundColor: const Color(0xFF10B981)),
       );
     } catch (e) {
       try {
-        await launchUrl(Uri.parse(fullUrl), mode: LaunchMode.externalApplication);
+        await launchUrl(Uri.parse(fullUrl),
+            mode: LaunchMode.externalApplication);
       } catch (launchErr) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Download failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Download failed: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -288,11 +319,15 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-            child: const Text('Save Note', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
+            child:
+                const Text('Save Note', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -300,7 +335,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
 
     if (confirm == true && controller.text.trim().isNotEmpty) {
       try {
-        final res = await _api.post('/recruitment/candidates/${widget.candidateId}/notes', {
+        final res = await _api
+            .post('/recruitment/candidates/${widget.candidateId}/notes', {
           'note': controller.text.trim(),
         });
         if (mounted) {
@@ -315,7 +351,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text(e.toString().replaceAll('ApiException: ', '')),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -333,26 +371,37 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       child: Material(
         color: Colors.transparent,
         child: Container(
-          width: MediaQuery.of(context).size.width > 900 ? 760 : MediaQuery.of(context).size.width * 0.94,
+          width: MediaQuery.of(context).size.width > 900
+              ? 760
+              : MediaQuery.of(context).size.width * 0.94,
           height: MediaQuery.of(context).size.height,
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF13182C) : Colors.white,
             boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 20, offset: const Offset(-5, 0)),
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 20,
+                  offset: const Offset(-5, 0)),
             ],
           ),
           child: _isLoading
-              ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
+              ? Center(
+                  child: CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.primary))
               : _errorMessage != null
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 40),
+                          const Icon(Icons.error_outline_rounded,
+                              color: Color(0xFFEF4444), size: 40),
                           const SizedBox(height: 12),
-                          Text(_errorMessage!, style: const TextStyle(color: Color(0xFFEF4444))),
+                          Text(_errorMessage!,
+                              style: const TextStyle(color: Color(0xFFEF4444))),
                           const SizedBox(height: 12),
-                          ElevatedButton(onPressed: _fetchCandidateDetails, child: const Text('Retry')),
+                          ElevatedButton(
+                              onPressed: _fetchCandidateDetails,
+                              child: const Text('Retry')),
                         ],
                       ),
                     )
@@ -362,56 +411,100 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                         Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                            border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+                            color: isDark
+                                ? const Color(0xFF0B0E1B)
+                                : const Color(0xFFF8FAFC),
+                            border: Border(
+                                bottom: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF1E293B)
+                                        : const Color(0xFFE2E8F0))),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Expanded(
                                     child: Row(
                                       children: [
                                         CircleAvatar(
                                           radius: 26,
-                                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                                          backgroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.15),
                                           child: Text(
-                                            (_data['full_name'] ?? 'C')[0].toUpperCase(),
-                                            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 20, fontWeight: FontWeight.bold),
+                                            (_data['full_name'] ?? 'C')[0]
+                                                .toUpperCase(),
+                                            style: TextStyle(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                         const SizedBox(width: 14),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Row(
                                                 children: [
                                                   Flexible(
                                                     child: Text(
-                                                      _data['full_name'] ?? 'Candidate',
+                                                      _data['full_name'] ??
+                                                          'Candidate',
                                                       style: TextStyle(
                                                         fontSize: 18,
-                                                        fontWeight: FontWeight.bold,
+                                                        fontWeight:
+                                                            FontWeight.bold,
                                                         fontFamily: 'Outfit',
-                                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                        color: isDark
+                                                            ? Colors.white
+                                                            : const Color(
+                                                                0xFF0F172A),
                                                       ),
-                                                      overflow: TextOverflow.ellipsis,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
                                                     ),
                                                   ),
-                                                  if ((_data['candidate_code'] ?? '').toString().isNotEmpty) ...[
+                                                  if ((_data['candidate_code'] ??
+                                                          '')
+                                                      .toString()
+                                                      .isNotEmpty) ...[
                                                     const SizedBox(width: 10),
                                                     Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 2),
                                                       decoration: BoxDecoration(
-                                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                                                        borderRadius: BorderRadius.circular(12),
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .primary
+                                                            .withValues(
+                                                                alpha: 0.1),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(12),
                                                       ),
                                                       child: Text(
-                                                        _data['candidate_code'] ?? '',
-                                                        style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11, fontWeight: FontWeight.bold),
+                                                        _data['candidate_code'] ??
+                                                            '',
+                                                        style: TextStyle(
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .primary,
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .bold),
                                                       ),
                                                     ),
                                                   ],
@@ -420,7 +513,13 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                               const SizedBox(height: 2),
                                               Text(
                                                 '${app?['job_title'] ?? 'General Application'} • ${_data['experience_years'] ?? 0} yrs experience',
-                                                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFF94A3B8)
+                                                        : const Color(
+                                                            0xFF64748B)),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ],
@@ -451,15 +550,22 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                   // Stage Dropdown with Full Pipeline Context
                                   Builder(
                                     builder: (context) {
-                                      final stageInfo = RecruitmentPipelineStage.find(currentStage);
+                                      final stageInfo =
+                                          RecruitmentPipelineStage.find(
+                                              currentStage);
                                       final stageStep = stageInfo?.step ?? 1;
-                                      final stageColor = stageInfo?.color ?? Theme.of(context).colorScheme.primary;
+                                      final stageColor = stageInfo?.color ??
+                                          Theme.of(context).colorScheme.primary;
 
                                       return PopupMenuButton<String>(
-                                        tooltip: 'Recruitment Pipeline Progression',
+                                        tooltip:
+                                            'Recruitment Pipeline Progression',
                                         offset: const Offset(0, 42),
-                                        constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        constraints: const BoxConstraints(
+                                            minWidth: 280, maxWidth: 360),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12)),
                                         onSelected: (target) {
                                           if (target == '__open_stepper__') {
                                             _openStageProgressionDialog();
@@ -469,18 +575,23 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                             _moveStage(target);
                                           }
                                         },
-                                        itemBuilder: (ctx) => RecruitmentPipelineStage.buildPipelineMenu(
+                                        itemBuilder: (ctx) =>
+                                            RecruitmentPipelineStage
+                                                .buildPipelineMenu(
                                           context: ctx,
                                           currentStage: currentStage,
                                         ),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 8),
                                           decoration: BoxDecoration(
                                             color: stageColor,
-                                            borderRadius: BorderRadius.circular(8),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
                                             boxShadow: [
                                               BoxShadow(
-                                                color: stageColor.withValues(alpha: 0.28),
+                                                color: stageColor.withValues(
+                                                    alpha: 0.28),
                                                 blurRadius: 4,
                                                 offset: const Offset(0, 2),
                                               ),
@@ -489,17 +600,28 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Icon(stageInfo?.icon ?? Icons.circle, color: Colors.white, size: 15),
+                                              Icon(
+                                                  stageInfo?.icon ??
+                                                      Icons.circle,
+                                                  color: Colors.white,
+                                                  size: 15),
                                               const SizedBox(width: 6),
                                               Flexible(
                                                 child: Text(
                                                   'Stage: ${stageInfo?.label ?? currentStage} (Step $stageStep/8)',
-                                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                               const SizedBox(width: 4),
-                                              const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
+                                              const Icon(Icons.arrow_drop_down,
+                                                  color: Colors.white,
+                                                  size: 18),
                                             ],
                                           ),
                                         ),
@@ -513,9 +635,11 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                       if (app != null) {
                                         showDialog(
                                           context: context,
-                                          builder: (ctx) => ScheduleInterviewDialog(
+                                          builder: (ctx) =>
+                                              ScheduleInterviewDialog(
                                             applicationId: app['id'].toString(),
-                                            candidateName: _data['full_name'] ?? '',
+                                            candidateName:
+                                                _data['full_name'] ?? '',
                                             jobTitle: app['job_title'] ?? '',
                                             onScheduled: () {
                                               _fetchCandidateDetails();
@@ -525,8 +649,11 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                         );
                                       }
                                     },
-                                    icon: const Icon(Icons.calendar_today_rounded, size: 14),
-                                    label: const Text('Schedule Interview', style: TextStyle(fontSize: 12)),
+                                    icon: const Icon(
+                                        Icons.calendar_today_rounded,
+                                        size: 14),
+                                    label: const Text('Schedule Interview',
+                                        style: TextStyle(fontSize: 12)),
                                   ),
 
                                   // Assign Assessment
@@ -535,9 +662,11 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                       if (app != null) {
                                         showDialog(
                                           context: context,
-                                          builder: (ctx) => AssignAssessmentDialog(
+                                          builder: (ctx) =>
+                                              AssignAssessmentDialog(
                                             applicationId: app['id'].toString(),
-                                            candidateName: _data['full_name'] ?? '',
+                                            candidateName:
+                                                _data['full_name'] ?? '',
                                             jobTitle: app['job_title'] ?? '',
                                             onAssessmentAssigned: () {
                                               _fetchCandidateDetails();
@@ -547,8 +676,18 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                         );
                                       }
                                     },
-                                    icon: Icon(Icons.assignment_turned_in_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                                    label: Text('Assign Assessment', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                                    icon: Icon(
+                                        Icons.assignment_turned_in_outlined,
+                                        size: 14,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                    label: Text('Assign Assessment',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary)),
                                   ),
 
                                   // Create Offer
@@ -559,7 +698,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                           context: context,
                                           builder: (ctx) => CreateOfferDialog(
                                             applicationId: app['id'].toString(),
-                                            candidateName: _data['full_name'] ?? '',
+                                            candidateName:
+                                                _data['full_name'] ?? '',
                                             jobTitle: app['job_title'] ?? '',
                                             onOfferCreated: () {
                                               _fetchCandidateDetails();
@@ -569,32 +709,45 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                         );
                                       }
                                     },
-                                    icon: const Icon(Icons.local_offer_outlined, size: 14, color: Color(0xFF10B981)),
-                                    label: const Text('Create Offer', style: TextStyle(fontSize: 12, color: Color(0xFF10B981))),
+                                    icon: const Icon(Icons.local_offer_outlined,
+                                        size: 14, color: Color(0xFF10B981)),
+                                    label: const Text('Create Offer',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF10B981))),
                                   ),
 
                                   // Hire Candidate
                                   ElevatedButton.icon(
                                     onPressed: () {
                                       if (app != null) {
-                                        final offers = (_data['offers'] as List<dynamic>?) ?? [];
+                                        final offers = (_data['offers']
+                                                as List<dynamic>?) ??
+                                            [];
                                         final acceptedOffer = offers.firstWhere(
-                                          (o) => o is Map<String, dynamic> && o['status'] == 'Accepted',
+                                          (o) =>
+                                              o is Map<String, dynamic> &&
+                                              o['status'] == 'Accepted',
                                           orElse: () => null,
                                         );
-                                        final offerJoiningDate = acceptedOffer != null
-                                            ? acceptedOffer['joining_date']?.toString()
-                                            : null;
+                                        final offerJoiningDate =
+                                            acceptedOffer != null
+                                                ? acceptedOffer['joining_date']
+                                                    ?.toString()
+                                                : null;
 
                                         showDialog(
                                           context: context,
                                           builder: (ctx) => HireCandidateDialog(
                                             candidateId: widget.candidateId,
                                             applicationId: app['id'].toString(),
-                                            candidateName: _data['full_name'] ?? '',
+                                            candidateName:
+                                                _data['full_name'] ?? '',
                                             jobTitle: app['job_title'] ?? '',
-                                            department: app['department'] ?? 'Teaching',
-                                            initialJoiningDate: offerJoiningDate,
+                                            department:
+                                                app['department'] ?? 'Teaching',
+                                            initialJoiningDate:
+                                                offerJoiningDate,
                                             onHired: () {
                                               _fetchCandidateDetails();
                                               widget.onActionCompleted();
@@ -603,16 +756,25 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                         );
                                       }
                                     },
-                                    icon: const Icon(Icons.check_circle_rounded, size: 14, color: Colors.white),
-                                    label: const Text('Hire Candidate', style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold)),
-                                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                                    icon: const Icon(Icons.check_circle_rounded,
+                                        size: 14, color: Colors.white),
+                                    label: const Text('Hire Candidate',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold)),
+                                    style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF10B981)),
                                   ),
 
                                   // Add Note
                                   OutlinedButton.icon(
                                     onPressed: _addNoteDialog,
-                                    icon: const Icon(Icons.note_add_outlined, size: 14),
-                                    label: const Text('Add Note', style: TextStyle(fontSize: 12)),
+                                    icon: const Icon(Icons.note_add_outlined,
+                                        size: 14),
+                                    label: const Text('Add Note',
+                                        style: TextStyle(fontSize: 12)),
                                   ),
                                 ],
                               ),
@@ -628,8 +790,11 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                           padding: EdgeInsets.zero,
                           indicatorColor: Theme.of(context).colorScheme.primary,
                           labelColor: Theme.of(context).colorScheme.primary,
-                          unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          unselectedLabelColor: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                          labelStyle: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 13),
                           tabs: const [
                             Tab(text: 'Profile Details'),
                             Tab(text: 'Interviews & Feedback'),
@@ -665,12 +830,17 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     final curApp = _data['current_application'] as Map<String, dynamic>?;
 
     final rawSpec = _data['specialization'] ?? curApp?['specialization'];
-    final spec = (rawSpec != null && rawSpec.toString().trim().isNotEmpty) ? rawSpec.toString() : '-';
+    final spec = (rawSpec != null && rawSpec.toString().trim().isNotEmpty)
+        ? rawSpec.toString()
+        : '-';
 
     final rawSalary = _data['expected_salary'] ?? curApp?['expected_salary'];
     String salaryStr = '-';
     if (rawSalary != null) {
-      final numVal = (rawSalary is num) ? rawSalary : double.tryParse(rawSalary.toString().replaceAll(RegExp(r'[^\d.]'), ''));
+      final numVal = (rawSalary is num)
+          ? rawSalary
+          : double.tryParse(
+              rawSalary.toString().replaceAll(RegExp(r'[^\d.]'), ''));
       if (numVal != null && numVal > 0) {
         if (numVal == numVal.roundToDouble()) {
           salaryStr = '₹${NumberFormat('#,##,###').format(numVal.toInt())}';
@@ -680,7 +850,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       }
     }
 
-    final rawNotice = _data['notice_period_days'] ?? curApp?['notice_period_days'];
+    final rawNotice =
+        _data['notice_period_days'] ?? curApp?['notice_period_days'];
     final notice = (rawNotice != null && rawNotice.toString().trim().isNotEmpty)
         ? rawNotice.toString()
         : '0';
@@ -692,17 +863,22 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
         children: [
           _buildInfoRow('Email Address', _data['email'] ?? '-'),
           _buildInfoRow('Phone Number', _data['phone'] ?? '-'),
-          _buildInfoRow('Gender & DOB', '${_data['gender'] ?? '-'} • ${_data['date_of_birth'] ?? '-'}'),
-          _buildInfoRow('Location', '${_data['city'] ?? '-'}, ${_data['state'] ?? '-'}'),
+          _buildInfoRow('Gender & DOB',
+              '${_data['gender'] ?? '-'} • ${_data['date_of_birth'] ?? '-'}'),
+          _buildInfoRow(
+              'Location', '${_data['city'] ?? '-'}, ${_data['state'] ?? '-'}'),
           _buildInfoRow('Highest Qualification', _data['qualification'] ?? '-'),
           _buildInfoRow('Specialization', spec),
-          _buildInfoRow('Current Organization', _data['current_organization'] ?? '-'),
-          _buildInfoRow('Current Designation', _data['current_designation'] ?? '-'),
+          _buildInfoRow(
+              'Current Organization', _data['current_organization'] ?? '-'),
+          _buildInfoRow(
+              'Current Designation', _data['current_designation'] ?? '-'),
           _buildInfoRow('Expected Salary', salaryStr),
           _buildInfoRow('Notice Period', '$notice days'),
           _buildInfoRow('Source', _data['source'] ?? '-'),
           const SizedBox(height: 16),
-          const Text('Candidate Skills:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          const Text('Candidate Skills:',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -710,7 +886,10 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
             children: ((_data['skills'] as List<dynamic>?) ?? []).map((s) {
               return Chip(
                 label: Text(s.toString(), style: const TextStyle(fontSize: 11)),
-                backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                backgroundColor: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.08),
                 side: BorderSide.none,
               );
             }).toList(),
@@ -723,17 +902,26 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
             children: [
               Row(
                 children: [
-                  const Text('Internal Recruitment Notes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const Text('Internal Recruitment Notes',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${((_data['notes'] as List<dynamic>?) ?? []).length}',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 ],
@@ -751,9 +939,13 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: const Text(
                 'No internal notes yet. Tap "Add Note" to add interview observations or private candidate notes.',
@@ -766,7 +958,10 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -778,17 +973,27 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.sticky_note_2_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+                              Icon(Icons.sticky_note_2_outlined,
+                                  size: 15,
+                                  color: Theme.of(context).colorScheme.primary),
                               const SizedBox(width: 6),
                               Text(
                                 n['author_name'] ?? 'Recruiter',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                             ],
                           ),
                           Text(
                             n['created_at']?.toString().split('T')[0] ?? '',
-                            style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                         ],
                       ),
@@ -832,12 +1037,19 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                   children: [
                     Text(
                       '${itw['interview_round']} (${itw['mode']})',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: itw['status'] == 'Completed' ? Color(0xFF10B981).withValues(alpha: 0.1) : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: itw['status'] == 'Completed'
+                            ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                            : Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -845,28 +1057,35 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: itw['status'] == 'Completed' ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                          color: itw['status'] == 'Completed'
+                              ? const Color(0xFF10B981)
+                              : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text('Date: ${itw['scheduled_date']} from ${itw['scheduled_time_start']} to ${itw['scheduled_time_end']}'),
+                Text(
+                    'Date: ${itw['scheduled_date']} from ${itw['scheduled_time_start']} to ${itw['scheduled_time_end']}'),
                 if (itw['meeting_link_or_location'] != null)
                   Text('Location/Link: ${itw['meeting_link_or_location']}'),
                 const SizedBox(height: 12),
 
                 // Feedback list
                 if (feedbacks.isNotEmpty) ...[
-                  const Text('Interviewer Feedback:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  const Text('Interviewer Feedback:',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   const SizedBox(height: 6),
                   ...feedbacks.map((fb) {
                     return Container(
                       margin: const EdgeInsets.only(top: 6),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Column(
@@ -875,14 +1094,25 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(fb['interviewer_name'] ?? 'Interviewer', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                              Text('Rating: ${fb['overall_rating']}/5.0 • ${fb['recommendation']}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                              Text(fb['interviewer_name'] ?? 'Interviewer',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12)),
+                              Text(
+                                  'Rating: ${fb['overall_rating']}/5.0 • ${fb['recommendation']}',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary)),
                             ],
                           ),
                           if (fb['comments'] != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
-                              child: Text(fb['comments'], style: const TextStyle(fontSize: 12)),
+                              child: Text(fb['comments'],
+                                  style: const TextStyle(fontSize: 12)),
                             ),
                         ],
                       ),
@@ -906,7 +1136,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                       );
                     },
                     icon: const Icon(Icons.rate_review_outlined, size: 14),
-                    label: const Text('Submit My Feedback', style: TextStyle(fontSize: 12)),
+                    label: const Text('Submit My Feedback',
+                        style: TextStyle(fontSize: 12)),
                   ),
                 ),
               ],
@@ -923,7 +1154,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Offer sent to candidate and formal letter email dispatched to ${_data['email'] ?? 'candidate'}!'),
+            content: Text(
+                'Offer sent to candidate and formal letter email dispatched to ${_data['email'] ?? 'candidate'}!'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -933,7 +1165,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -945,7 +1179,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Offer marked as Accepted! Candidate is ready to be officially Hired.'),
+            content: Text(
+                'Offer marked as Accepted! Candidate is ready to be officially Hired.'),
             backgroundColor: Color(0xFF10B981),
           ),
         );
@@ -955,7 +1190,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -984,11 +1221,15 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.of(c).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            child: const Text('Confirm Decline', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
+            child: const Text('Confirm Decline',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -1012,7 +1253,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: const Color(0xFFEF4444)),
+            SnackBar(
+                content: Text('Error: $e'),
+                backgroundColor: const Color(0xFFEF4444)),
           );
         }
       }
@@ -1031,18 +1274,21 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-            border: Border(bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+            border: Border(
+                bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  Icon(Icons.assignment_turned_in_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.assignment_turned_in_rounded,
+                      size: 18, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     'Evaluations & Tests (${assessments.length})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ],
               ),
@@ -1064,11 +1310,14 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                   }
                 },
                 icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Assign Assessment', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                label: const Text('Assign Assessment',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
               ),
             ],
@@ -1087,21 +1336,31 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.assignment_outlined, size: 40, color: Theme.of(context).colorScheme.primary),
+                          child: Icon(Icons.assignment_outlined,
+                              size: 40,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                         const SizedBox(height: 16),
                         const Text(
                           'No Assessments Assigned Yet',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 15),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Evaluate candidate competency via Teaching Demos, Technical Problem Solving, or Written Tests with automated email invites.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.grey[400]
+                                  : const Color(0xFF64748B)),
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
@@ -1124,7 +1383,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                           icon: const Icon(Icons.add_task_rounded, size: 16),
                           label: const Text('Assign First Assessment'),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                           ),
                         ),
@@ -1138,9 +1398,15 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                   itemBuilder: (ctx, i) {
                     final ass = assessments[i];
                     final result = ass['result'] ?? 'Pending';
-                    final score = ass['score'] != null ? double.tryParse(ass['score'].toString()) : null;
-                    final maxScore = double.tryParse(ass['max_score']?.toString() ?? '100') ?? 100.0;
-                    final pct = (score != null && maxScore > 0) ? (score / maxScore).clamp(0.0, 1.0) : 0.0;
+                    final score = ass['score'] != null
+                        ? double.tryParse(ass['score'].toString())
+                        : null;
+                    final maxScore = double.tryParse(
+                            ass['max_score']?.toString() ?? '100') ??
+                        100.0;
+                    final pct = (score != null && maxScore > 0)
+                        ? (score / maxScore).clamp(0.0, 1.0)
+                        : 0.0;
 
                     Color resultColor;
                     IconData resultIcon;
@@ -1160,7 +1426,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
+                        side: BorderSide(
+                            color: Colors.grey.withValues(alpha: 0.2)),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -1177,36 +1444,57 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                     color: resultColor.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Icon(resultIcon, color: resultColor, size: 20),
+                                  child: Icon(resultIcon,
+                                      color: resultColor, size: 20),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         ass['title'] ?? 'Assessment',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14),
                                       ),
                                       const SizedBox(height: 2),
                                       Row(
                                         children: [
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                                              borderRadius: BorderRadius.circular(4),
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                                  .withValues(alpha: 0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                             ),
                                             child: Text(
-                                              ass['assessment_type'] ?? 'General',
-                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                                              ass['assessment_type'] ??
+                                                  'General',
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary),
                                             ),
                                           ),
-                                          if (ass['assessment_date'] != null) ...[
+                                          if (ass['assessment_date'] !=
+                                              null) ...[
                                             const SizedBox(width: 8),
                                             Text(
                                               'Due: ${ass['assessment_date']}',
-                                              style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: isDark
+                                                      ? Colors.grey[400]
+                                                      : const Color(
+                                                          0xFF64748B)),
                                             ),
                                           ],
                                         ],
@@ -1215,15 +1503,21 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: resultColor.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: resultColor.withValues(alpha: 0.3)),
+                                    border: Border.all(
+                                        color:
+                                            resultColor.withValues(alpha: 0.3)),
                                   ),
                                   child: Text(
                                     result.toUpperCase(),
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: resultColor),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: resultColor),
                                   ),
                                 ),
                               ],
@@ -1233,15 +1527,21 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             // Score Progress Bar
                             if (score != null) ...[
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     'Score: $score / $maxScore',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12),
                                   ),
                                   Text(
                                     '${(pct * 100).toStringAsFixed(1)}%',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: resultColor),
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        color: resultColor),
                                   ),
                                 ],
                               ),
@@ -1250,8 +1550,10 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                 borderRadius: BorderRadius.circular(4),
                                 child: LinearProgressIndicator(
                                   value: pct,
-                                  backgroundColor: Colors.grey.withValues(alpha: 0.15),
-                                  valueColor: AlwaysStoppedAnimation<Color>(resultColor),
+                                  backgroundColor:
+                                      Colors.grey.withValues(alpha: 0.15),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      resultColor),
                                   minHeight: 6,
                                 ),
                               ),
@@ -1259,23 +1561,44 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             ],
 
                             // Test Link
-                            if (ass['test_link'] != null && ass['test_link'].toString().trim().isNotEmpty) ...[
+                            if (ass['test_link'] != null &&
+                                ass['test_link']
+                                    .toString()
+                                    .trim()
+                                    .isNotEmpty) ...[
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 margin: const EdgeInsets.only(bottom: 8),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.06),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
+                                  border: Border.all(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.2)),
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(Icons.link_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                                    Icon(Icons.link_rounded,
+                                        size: 14,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
                                         ass['test_link'],
-                                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            decoration:
+                                                TextDecoration.underline),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -1285,23 +1608,34 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             ],
 
                             // Candidate Instructions
-                            if (ass['instructions'] != null && ass['instructions'].toString().trim().isNotEmpty) ...[
+                            if (ass['instructions'] != null &&
+                                ass['instructions']
+                                    .toString()
+                                    .trim()
+                                    .isNotEmpty) ...[
                               Container(
                                 padding: const EdgeInsets.all(10),
                                 margin: const EdgeInsets.only(bottom: 8),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                                  color: isDark
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF64748B)),
+                                    const Icon(Icons.info_outline_rounded,
+                                        size: 14, color: Color(0xFF64748B)),
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
                                         'Guidelines: ${ass['instructions']}',
-                                        style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[300] : const Color(0xFF334155)),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: isDark
+                                                ? Colors.grey[300]
+                                                : const Color(0xFF334155)),
                                       ),
                                     ),
                                   ],
@@ -1310,10 +1644,15 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             ],
 
                             // Remarks
-                            if (ass['remarks'] != null && ass['remarks'].toString().trim().isNotEmpty) ...[
+                            if (ass['remarks'] != null &&
+                                ass['remarks']
+                                    .toString()
+                                    .trim()
+                                    .isNotEmpty) ...[
                               Text(
                                 'Evaluator Feedback: ${ass['remarks']}',
-                                style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+                                style: const TextStyle(
+                                    fontSize: 12, fontStyle: FontStyle.italic),
                               ),
                               const SizedBox(height: 8),
                             ],
@@ -1325,9 +1664,11 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                 onPressed: () {
                                   showDialog(
                                     context: context,
-                                    builder: (c) => RecordAssessmentResultDialog(
+                                    builder: (c) =>
+                                        RecordAssessmentResultDialog(
                                       assessmentId: ass['id'].toString(),
-                                      assessmentTitle: ass['title'] ?? 'Assessment',
+                                      assessmentTitle:
+                                          ass['title'] ?? 'Assessment',
                                       candidateName: _data['full_name'] ?? '',
                                       currentScore: score,
                                       maxScore: maxScore,
@@ -1340,9 +1681,12 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                     ),
                                   );
                                 },
-                                icon: const Icon(Icons.rate_review_outlined, size: 14),
+                                icon: const Icon(Icons.rate_review_outlined,
+                                    size: 14),
                                 label: Text(
-                                  score != null ? 'Update Score & Result' : 'Record Score & Result',
+                                  score != null
+                                      ? 'Update Score & Result'
+                                      : 'Record Score & Result',
                                   style: const TextStyle(fontSize: 12),
                                 ),
                               ),
@@ -1362,7 +1706,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     final offers = (_data['offers'] as List<dynamic>?) ?? [];
     final apps = (_data['applications'] as List<dynamic>?) ?? [];
     final app = apps.isNotEmpty ? apps[0] : null;
-    final inrFormat = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+    final inrFormat =
+        NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 
     return Column(
       children: [
@@ -1371,18 +1716,21 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-            border: Border(bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+            border: Border(
+                bottom: BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.local_offer_rounded, size: 18, color: Color(0xFF10B981)),
+                  const Icon(Icons.local_offer_rounded,
+                      size: 18, color: Color(0xFF10B981)),
                   const SizedBox(width: 8),
                   Text(
                     'Employment Offers (${offers.length})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ],
               ),
@@ -1404,11 +1752,14 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                   }
                 },
                 icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Create New Offer', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                label: const Text('Create New Offer',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF10B981),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
               ),
             ],
@@ -1427,21 +1778,28 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.local_offer_outlined, size: 40, color: Color(0xFF10B981)),
+                          child: const Icon(Icons.local_offer_outlined,
+                              size: 40, color: Color(0xFF10B981)),
                         ),
                         const SizedBox(height: 16),
                         const Text(
                           'No Job Offers Created Yet',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 15),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Generate a competitive compensation package and dispatch a formal offer letter directly to the candidate.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.grey[400]
+                                  : const Color(0xFF64748B)),
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
@@ -1478,7 +1836,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                   itemBuilder: (ctx, i) {
                     final off = offers[i];
                     final status = off['status'] ?? 'Draft';
-                    final salary = double.tryParse(off['salary']?.toString() ?? '0') ?? 0.0;
+                    final salary =
+                        double.tryParse(off['salary']?.toString() ?? '0') ??
+                            0.0;
                     final annualCtc = salary * 12;
 
                     Color statusColor;
@@ -1507,7 +1867,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: statusColor.withValues(alpha: 0.3)),
+                        side: BorderSide(
+                            color: statusColor.withValues(alpha: 0.3)),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -1521,16 +1882,21 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                 Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: statusColor.withValues(alpha: 0.12),
+                                        color:
+                                            statusColor.withValues(alpha: 0.12),
                                         borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                                        border: Border.all(
+                                            color: statusColor.withValues(
+                                                alpha: 0.3)),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(statusIcon, color: statusColor, size: 14),
+                                          Icon(statusIcon,
+                                              color: statusColor, size: 14),
                                           const SizedBox(width: 4),
                                           Text(
                                             statusLabel.toUpperCase(),
@@ -1549,7 +1915,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.grey[400] : const Color(0xFF64748B),
+                                        color: isDark
+                                            ? Colors.grey[400]
+                                            : const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -1557,7 +1925,11 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                 if (off['created_at'] != null)
                                   Text(
                                     'Created: ${off['created_at'].toString().split('T')[0]}',
-                                    style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[500] : const Color(0xFF94A3B8)),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? Colors.grey[500]
+                                            : const Color(0xFF94A3B8)),
                                   ),
                               ],
                             ),
@@ -1567,36 +1939,59 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             Container(
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                                border: Border.all(
+                                    color: Colors.grey.withValues(alpha: 0.2)),
                               ),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        const Text('Monthly Compensation', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                        const Text('Monthly Compensation',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF64748B))),
                                         const SizedBox(height: 2),
                                         Text(
                                           inrFormat.format(salary),
-                                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                                          style: const TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF10B981)),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  Container(height: 32, width: 1, color: Colors.grey.withValues(alpha: 0.25)),
+                                  Container(
+                                      height: 32,
+                                      width: 1,
+                                      color:
+                                          Colors.grey.withValues(alpha: 0.25)),
                                   const SizedBox(width: 16),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        const Text('Annual CTC (Calculated)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                        const Text('Annual CTC (Calculated)',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF64748B))),
                                         const SizedBox(height: 2),
                                         Text(
                                           inrFormat.format(annualCtc),
-                                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                                          style: TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                         ),
                                       ],
                                     ),
@@ -1612,11 +2007,14 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                 Expanded(
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.event_available_rounded, size: 15, color: Color(0xFF64748B)),
+                                      const Icon(Icons.event_available_rounded,
+                                          size: 15, color: Color(0xFF64748B)),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Expected Joining: ${off['joining_date']}',
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500),
                                       ),
                                     ],
                                   ),
@@ -1624,11 +2022,14 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                 Expanded(
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.hourglass_bottom_rounded, size: 15, color: Color(0xFF64748B)),
+                                      const Icon(Icons.hourglass_bottom_rounded,
+                                          size: 15, color: Color(0xFF64748B)),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Probation: ${off['probation_period_months'] ?? 6} Months',
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500),
                                       ),
                                     ],
                                   ),
@@ -1639,11 +2040,15 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  const Icon(Icons.event_busy_rounded, size: 15, color: Color(0xFFEF4444)),
+                                  const Icon(Icons.event_busy_rounded,
+                                      size: 15, color: Color(0xFFEF4444)),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Acceptance Deadline: ${off['offer_expiry_date']}',
-                                    style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444), fontWeight: FontWeight.w600),
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFFEF4444),
+                                        fontWeight: FontWeight.w600),
                                   ),
                                 ],
                               ),
@@ -1651,7 +2056,11 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             const SizedBox(height: 10),
 
                             // Benefits
-                            if (off['benefits'] != null && off['benefits'].toString().trim().isNotEmpty) ...[
+                            if (off['benefits'] != null &&
+                                off['benefits']
+                                    .toString()
+                                    .trim()
+                                    .isNotEmpty) ...[
                               Wrap(
                                 spacing: 6,
                                 runSpacing: 6,
@@ -1659,14 +2068,20 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                     .toString()
                                     .split(',')
                                     .map((b) => Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                                            borderRadius: BorderRadius.circular(6),
+                                            color: const Color(0xFF10B981)
+                                                .withValues(alpha: 0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
                                           ),
                                           child: Text(
                                             b.trim(),
-                                            style: const TextStyle(fontSize: 11, color: Color(0xFF059669), fontWeight: FontWeight.w500),
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF059669),
+                                                fontWeight: FontWeight.w500),
                                           ),
                                         ))
                                     .toList(),
@@ -1675,16 +2090,23 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             ],
 
                             // Terms or Notes
-                            if (off['notes'] != null && off['notes'].toString().trim().isNotEmpty) ...[
+                            if (off['notes'] != null &&
+                                off['notes'].toString().trim().isNotEmpty) ...[
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                                  color: isDark
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   'Notes: ${off['notes']}',
-                                  style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[300] : const Color(0xFF334155)),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? Colors.grey[300]
+                                          : const Color(0xFF334155)),
                                 ),
                               ),
                               const SizedBox(height: 12),
@@ -1705,7 +2127,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                         offer: Map<String, dynamic>.from(off),
                                         candidateName: _data['full_name'] ?? '',
                                         candidateEmail: _data['email'] ?? '',
-                                        applicationReference: app?['application_reference'],
+                                        applicationReference:
+                                            app?['application_reference'],
                                         onOfferUpdated: () {
                                           _fetchCandidateDetails();
                                           widget.onActionCompleted();
@@ -1713,35 +2136,49 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                       ),
                                     );
                                   },
-                                  icon: const Icon(Icons.preview_rounded, size: 14),
-                                  label: const Text('Preview Offer Letter', style: TextStyle(fontSize: 12)),
+                                  icon: const Icon(Icons.preview_rounded,
+                                      size: 14),
+                                  label: const Text('Preview Offer Letter',
+                                      style: TextStyle(fontSize: 12)),
                                 ),
-
                                 Row(
                                   children: [
                                     if (status == 'Draft') ...[
                                       ElevatedButton.icon(
-                                        onPressed: () => _sendOfferEmail(off['id'].toString()),
-                                        icon: const Icon(Icons.send_rounded, size: 14),
-                                        label: const Text('Send via Email', style: TextStyle(fontSize: 12)),
+                                        onPressed: () => _sendOfferEmail(
+                                            off['id'].toString()),
+                                        icon: const Icon(Icons.send_rounded,
+                                            size: 14),
+                                        label: const Text('Send via Email',
+                                            style: TextStyle(fontSize: 12)),
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF3B82F6),
+                                          backgroundColor:
+                                              const Color(0xFF3B82F6),
                                           foregroundColor: Colors.white,
                                         ),
                                       ),
                                     ] else if (status == 'Sent') ...[
                                       OutlinedButton.icon(
-                                        onPressed: () => _rejectOfferDialog(off['id'].toString()),
-                                        icon: const Icon(Icons.close_rounded, size: 14, color: Color(0xFFEF4444)),
-                                        label: const Text('Mark Declined', style: TextStyle(color: Color(0xFFEF4444), fontSize: 12)),
+                                        onPressed: () => _rejectOfferDialog(
+                                            off['id'].toString()),
+                                        icon: const Icon(Icons.close_rounded,
+                                            size: 14, color: Color(0xFFEF4444)),
+                                        label: const Text('Mark Declined',
+                                            style: TextStyle(
+                                                color: Color(0xFFEF4444),
+                                                fontSize: 12)),
                                       ),
                                       const SizedBox(width: 8),
                                       ElevatedButton.icon(
-                                        onPressed: () => _acceptOffer(off['id'].toString()),
-                                        icon: const Icon(Icons.check_rounded, size: 14),
-                                        label: const Text('Mark Accepted', style: TextStyle(fontSize: 12)),
+                                        onPressed: () =>
+                                            _acceptOffer(off['id'].toString()),
+                                        icon: const Icon(Icons.check_rounded,
+                                            size: 14),
+                                        label: const Text('Mark Accepted',
+                                            style: TextStyle(fontSize: 12)),
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF10B981),
+                                          backgroundColor:
+                                              const Color(0xFF10B981),
                                           foregroundColor: Colors.white,
                                         ),
                                       ),
@@ -1751,13 +2188,20 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                           if (app != null) {
                                             showDialog(
                                               context: context,
-                                              builder: (ctx) => HireCandidateDialog(
+                                              builder: (ctx) =>
+                                                  HireCandidateDialog(
                                                 candidateId: widget.candidateId,
-                                                applicationId: app['id'].toString(),
-                                                candidateName: _data['full_name'] ?? '',
-                                                jobTitle: app['job_title'] ?? '',
-                                                department: app['department'] ?? 'Teaching',
-                                                initialJoiningDate: off['joining_date']?.toString(),
+                                                applicationId:
+                                                    app['id'].toString(),
+                                                candidateName:
+                                                    _data['full_name'] ?? '',
+                                                jobTitle:
+                                                    app['job_title'] ?? '',
+                                                department: app['department'] ??
+                                                    'Teaching',
+                                                initialJoiningDate:
+                                                    off['joining_date']
+                                                        ?.toString(),
                                                 onHired: () {
                                                   _fetchCandidateDetails();
                                                   widget.onActionCompleted();
@@ -1766,10 +2210,16 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                                             );
                                           }
                                         },
-                                        icon: const Icon(Icons.verified_user_rounded, size: 14),
-                                        label: const Text('Hire Candidate Now', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                        icon: const Icon(
+                                            Icons.verified_user_rounded,
+                                            size: 14),
+                                        label: const Text('Hire Candidate Now',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold)),
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(0xFF10B981),
+                                          backgroundColor:
+                                              const Color(0xFF10B981),
                                           foregroundColor: Colors.white,
                                         ),
                                       ),
@@ -1814,7 +2264,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     if (hasResume) {
       final normResume = resumeUrl.toLowerCase();
       final hasResumeInDocs = seenUrls.contains(normResume) ||
-          displayDocs.any((d) => (d['document_type'] ?? '').toString().toLowerCase() == 'resume');
+          displayDocs.any((d) =>
+              (d['document_type'] ?? '').toString().toLowerCase() == 'resume');
 
       if (!hasResumeInDocs) {
         displayDocs.insert(0, {
@@ -1831,7 +2282,10 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.folder_open_rounded, size: 48, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+            Icon(Icons.folder_open_rounded,
+                size: 48,
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
             const SizedBox(height: 12),
             const Text(
               'No documents uploaded for this candidate.',
@@ -1850,33 +2304,53 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
         final docUrl = d['file_url']?.toString();
         final docTitle = d['title']?.toString() ?? 'Document';
         final docType = d['document_type']?.toString() ?? 'Document';
-        final isResume = docType.toLowerCase() == 'resume' || docTitle.toLowerCase().contains('resume');
-        final isPdf = docTitle.toLowerCase().endsWith('.pdf') || (docUrl != null && docUrl.toLowerCase().contains('.pdf')) || isResume;
+        final isResume = docType.toLowerCase() == 'resume' ||
+            docTitle.toLowerCase().contains('resume');
+        final isPdf = docTitle.toLowerCase().endsWith('.pdf') ||
+            (docUrl != null && docUrl.toLowerCase().contains('.pdf')) ||
+            isResume;
 
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            side: BorderSide(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           child: ListTile(
-            onTap: (docUrl != null && docUrl.isNotEmpty) ? () => _viewInNewTab(docUrl, title: docTitle) : null,
+            onTap: (docUrl != null && docUrl.isNotEmpty)
+                ? () => _viewInNewTab(docUrl, title: docTitle)
+                : null,
             leading: Container(
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: (isPdf ? Color(0xFFEF4444) : Theme.of(context).colorScheme.primary).withValues(alpha: 0.1),
+                color: (isPdf
+                        ? const Color(0xFFEF4444)
+                        : Theme.of(context).colorScheme.primary)
+                    .withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                isPdf ? Icons.picture_as_pdf_rounded : Icons.description_outlined,
-                color: isPdf ? Color(0xFFEF4444) : Theme.of(context).colorScheme.primary,
+                isPdf
+                    ? Icons.picture_as_pdf_rounded
+                    : Icons.description_outlined,
+                color: isPdf
+                    ? const Color(0xFFEF4444)
+                    : Theme.of(context).colorScheme.primary,
               ),
             ),
-            title: Text(docTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            title: Text(docTitle,
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
             subtitle: Text(
               isResume ? 'Candidate Resume' : docType,
-              style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1890,7 +2364,10 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                   IconButton(
                     icon: const Icon(Icons.download_rounded, size: 18),
                     tooltip: 'Download document',
-                    onPressed: () => _downloadDocument(docUrl, filename: docTitle.toLowerCase().endsWith('.pdf') ? docTitle : '$docTitle.pdf'),
+                    onPressed: () => _downloadDocument(docUrl,
+                        filename: docTitle.toLowerCase().endsWith('.pdf')
+                            ? docTitle
+                            : '$docTitle.pdf'),
                   ),
                 ],
               ],
@@ -1912,7 +2389,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     for (final h in history) {
       final fromStage = h['from_stage']?.toString();
       final toStage = h['to_stage']?.toString() ?? 'Next Stage';
-      final stageTitle = (fromStage != null && fromStage.trim().isNotEmpty && fromStage != toStage)
+      final stageTitle = (fromStage != null &&
+              fromStage.trim().isNotEmpty &&
+              fromStage != toStage)
           ? 'Stage: $fromStage → $toStage'
           : 'Stage Advanced: $toStage';
 
@@ -1920,7 +2399,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
         'type': 'stage',
         'title': stageTitle,
         'badge': 'Stage',
-        'subtitle': _formatTimelineTimestamp(h['created_at'], h['changed_by_name']?.toString()),
+        'subtitle': _formatTimelineTimestamp(
+            h['created_at'], h['changed_by_name']?.toString()),
         'content': h['notes'],
         'created_at': h['created_at'],
         'icon': Icons.trending_up_rounded,
@@ -1943,7 +2423,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
 
     for (final a in timeline) {
       final rawAction = a['action']?.toString() ?? '';
-      if (rawAction != 'Note Added' && rawAction.toUpperCase() != 'NOTE_ADDED') { // Avoid duplicating notes
+      if (rawAction != 'Note Added' &&
+          rawAction.toUpperCase() != 'NOTE_ADDED') {
+        // Avoid duplicating notes
         final description = a['description']?.toString() ?? '';
         final entity = a['entity']?.toString();
         final title = _formatActionTitle(rawAction, description, entity);
@@ -1955,7 +2437,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
           'type': 'activity',
           'title': title,
           'badge': badge,
-          'subtitle': _formatTimelineTimestamp(a['created_at'], a['user_name']?.toString()),
+          'subtitle': _formatTimelineTimestamp(
+              a['created_at'], a['user_name']?.toString()),
           'content': description,
           'created_at': a['created_at'],
           'icon': icon,
@@ -1987,7 +2470,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ],
@@ -2016,7 +2500,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
-                  border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
+                  border: Border.all(
+                      color: color.withValues(alpha: 0.35), width: 1.5),
                 ),
                 child: Icon(icon, size: 16, color: color),
               ),
@@ -2034,18 +2519,22 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                         ),
                         if (badge.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
                               color: color.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: color.withValues(alpha: 0.3)),
+                              border: Border.all(
+                                  color: color.withValues(alpha: 0.3)),
                             ),
                             child: Text(
                               badge,
@@ -2066,7 +2555,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                         Icon(
                           Icons.access_time_rounded,
                           size: 11,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                         const SizedBox(width: 4),
                         Expanded(
@@ -2075,28 +2566,39 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    if (ev['content'] != null && ev['content'].toString().trim().isNotEmpty) ...[
+                    if (ev['content'] != null &&
+                        ev['content'].toString().trim().isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 9),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Text(
                           ev['content'],
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.45,
-                            color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                            color: isDark
+                                ? const Color(0xFFE2E8F0)
+                                : const Color(0xFF334155),
                           ),
                         ),
                       ),
@@ -2111,21 +2613,28 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     );
   }
 
-  String _formatActionTitle(String? rawAction, String? description, String? entity) {
-    if (rawAction == null || rawAction.trim().isEmpty) return 'Activity Recorded';
+  String _formatActionTitle(
+      String? rawAction, String? description, String? entity) {
+    if (rawAction == null || rawAction.trim().isEmpty)
+      return 'Activity Recorded';
     final action = rawAction.toUpperCase().trim();
     final desc = (description ?? '').toLowerCase();
 
     if (action == 'EMAIL_DISPATCHED' || action == 'EMAIL_SENT') {
       if (desc.contains('offer')) {
         return 'Offer Letter Dispatched';
-      } else if (desc.contains('assessment outcome') || desc.contains('result')) {
+      } else if (desc.contains('assessment outcome') ||
+          desc.contains('result')) {
         return 'Assessment Outcome Email Sent';
-      } else if (desc.contains('assessment invitation') || desc.contains('invitation') || desc.contains('assessment')) {
+      } else if (desc.contains('assessment invitation') ||
+          desc.contains('invitation') ||
+          desc.contains('assessment')) {
         return 'Assessment Invitation Email Sent';
       } else if (desc.contains('interview')) {
         return 'Interview Invitation Email Sent';
-      } else if (desc.contains('appointment') || desc.contains('welcome') || desc.contains('hired')) {
+      } else if (desc.contains('appointment') ||
+          desc.contains('welcome') ||
+          desc.contains('hired')) {
         return 'Appointment Welcome Email Sent';
       } else if (desc.contains('rejection') || desc.contains('declined')) {
         return 'Rejection Notice Email Sent';
@@ -2150,7 +2659,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       return 'Interview Scheduled';
     }
 
-    if (action == 'INTERVIEW_FEEDBACK' || action == 'INTERVIEW_FEEDBACK_SUBMITTED') {
+    if (action == 'INTERVIEW_FEEDBACK' ||
+        action == 'INTERVIEW_FEEDBACK_SUBMITTED') {
       return 'Interview Feedback Submitted';
     }
 
@@ -2262,8 +2772,10 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       return Icons.calendar_month_rounded;
     }
     if (action.contains('OFFER')) {
-      if (action.contains('ACCEPTED')) return Icons.check_circle_outline_rounded;
-      if (action.contains('REJECTED') || action.contains('DECLINED')) return Icons.cancel_outlined;
+      if (action.contains('ACCEPTED'))
+        return Icons.check_circle_outline_rounded;
+      if (action.contains('REJECTED') || action.contains('DECLINED'))
+        return Icons.cancel_outlined;
       if (action.contains('SENT')) return Icons.send_rounded;
       return Icons.local_offer_outlined;
     }
@@ -2308,8 +2820,10 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     }
     if (action.contains('OFFER')) {
       if (action.contains('ACCEPTED')) return const Color(0xFF16A34A); // Green
-      if (action.contains('REJECTED') || action.contains('DECLINED')) return const Color(0xFFDC2626); // Red
-      if (action.contains('SENT')) return Theme.of(context).colorScheme.primary; // Royal Blue
+      if (action.contains('REJECTED') || action.contains('DECLINED'))
+        return const Color(0xFFDC2626); // Red
+      if (action.contains('SENT'))
+        return Theme.of(context).colorScheme.primary; // Royal Blue
       return const Color(0xFF059669); // Emerald
     }
     if (action.contains('HIRED')) {
@@ -2331,7 +2845,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
   }
 
   String _getActionBadge(String? rawAction, String? entity) {
-    if (entity != null && entity.trim().isNotEmpty && entity.trim() != 'Activity') {
+    if (entity != null &&
+        entity.trim().isNotEmpty &&
+        entity.trim() != 'Activity') {
       return entity.trim();
     }
     if (rawAction == null) return 'Activity';
@@ -2343,7 +2859,8 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
     if (action.contains('HIRED') || action.contains('HIRING')) return 'Hiring';
     if (action.contains('STAGE')) return 'Stage';
     if (action.contains('NOTE')) return 'Note';
-    if (action.contains('DOCUMENT') || action.contains('RESUME')) return 'Document';
+    if (action.contains('DOCUMENT') || action.contains('RESUME'))
+      return 'Document';
     return 'Activity';
   }
 
@@ -2359,9 +2876,13 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
       if (dt != null) {
         final local = dt.toLocal();
         final now = DateTime.now();
-        final isToday = local.year == now.year && local.month == now.month && local.day == now.day;
+        final isToday = local.year == now.year &&
+            local.month == now.month &&
+            local.day == now.day;
         final yesterday = now.subtract(const Duration(days: 1));
-        final isYesterday = local.year == yesterday.year && local.month == yesterday.month && local.day == yesterday.day;
+        final isYesterday = local.year == yesterday.year &&
+            local.month == yesterday.month &&
+            local.day == yesterday.day;
 
         final timeFormatted = DateFormat('hh:mm a').format(local);
         if (isToday) {
@@ -2369,13 +2890,16 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
         } else if (isYesterday) {
           timeStr = 'Yesterday at $timeFormatted';
         } else {
-          timeStr = '${DateFormat('dd MMM yyyy').format(local)} at $timeFormatted';
+          timeStr =
+              '${DateFormat('dd MMM yyyy').format(local)} at $timeFormatted';
         }
       } else {
         timeStr = timestamp.toString().split('T')[0];
       }
     }
-    final userPart = (userName != null && userName.trim().isNotEmpty) ? ' • By $userName' : ' • By System';
+    final userPart = (userName != null && userName.trim().isNotEmpty)
+        ? ' • By $userName'
+        : ' • By System';
     return '$timeStr$userPart';
   }
 
@@ -2387,10 +2911,13 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer> with Sing
         children: [
           SizedBox(
             width: 160,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            child: Text(label,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            child: Text(value,
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           ),
         ],
       ),

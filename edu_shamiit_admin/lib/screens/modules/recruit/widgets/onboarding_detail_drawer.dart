@@ -22,7 +22,8 @@ class OnboardingDetailDrawer extends StatefulWidget {
   State<OnboardingDetailDrawer> createState() => _OnboardingDetailDrawerState();
 }
 
-class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with SingleTickerProviderStateMixin {
+class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
+    with SingleTickerProviderStateMixin {
   final ApiService _api = ApiService();
   late TabController _tabController;
   bool _isLoading = true;
@@ -58,7 +59,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
     });
 
     try {
-      final res = await _api.get('/onboarding/records/${widget.onboardingId}', useCache: false);
+      final res = await _api.get('/onboarding/records/${widget.onboardingId}',
+          useCache: false);
       if (res['success'] == true) {
         setState(() {
           _data = res['data'] as Map<String, dynamic>? ?? {};
@@ -92,11 +94,15 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981)),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Approve Document', style: TextStyle(color: Colors.white)),
+            child: const Text('Approve Document',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -106,20 +112,25 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
 
     try {
       final res = await _api.post('/onboarding/documents/$docId/verify', {
-        'remarks': remarksCtrl.text.trim().isNotEmpty ? remarksCtrl.text.trim() : null
+        'remarks':
+            remarksCtrl.text.trim().isNotEmpty ? remarksCtrl.text.trim() : null
       });
       if (res['success'] == true) {
         _fetchDetails();
         widget.onActionCompleted();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Document "$docName" verified successfully!'), backgroundColor: const Color(0xFF10B981)),
+          SnackBar(
+              content: Text('Document "$docName" verified successfully!'),
+              backgroundColor: const Color(0xFF10B981)),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -138,17 +149,22 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             onPressed: () {
               if (reasonCtrl.text.trim().length < 3) {
-                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Please provide a valid reason.')));
+                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                    content: Text('Please provide a valid reason.')));
                 return;
               }
               Navigator.of(ctx).pop(true);
             },
-            child: const Text('Reject Document', style: TextStyle(color: Colors.white)),
+            child: const Text('Reject Document',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -157,29 +173,34 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
     if (confirm != true) return;
 
     try {
-      final res = await _api.post('/onboarding/documents/$docId/reject', {
-        'reason': reasonCtrl.text.trim()
-      });
+      final res = await _api.post('/onboarding/documents/$docId/reject',
+          {'reason': reasonCtrl.text.trim()});
       if (res['success'] == true) {
         _fetchDetails();
         widget.onActionCompleted();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Document "$docName" marked as rejected.'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Document "$docName" marked as rejected.'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 
   Future<void> _toggleTaskStatus(String taskId, String currentStatus) async {
-    final newStatus = currentStatus == 'Completed' ? 'In Progress' : 'Completed';
+    final newStatus =
+        currentStatus == 'Completed' ? 'In Progress' : 'Completed';
     try {
-      final res = await _api.patch('/onboarding/tasks/$taskId', {'status': newStatus});
+      final res =
+          await _api.patch('/onboarding/tasks/$taskId', {'status': newStatus});
       if (res['success'] == true) {
         _fetchDetails();
         widget.onActionCompleted();
@@ -187,7 +208,9 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -205,7 +228,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Select New Expected Joining Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              const Text('Select New Expected Joining Date *',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               InkWell(
                 onTap: () async {
@@ -245,11 +269,14 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () {
                 if (reasonCtrl.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Reason is required.')));
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Reason is required.')));
                   return;
                 }
                 Navigator.of(ctx).pop(true);
@@ -264,7 +291,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
     if (confirm != true) return;
 
     try {
-      final res = await _api.post('/onboarding/records/${widget.onboardingId}/joining', {
+      final res = await _api
+          .post('/onboarding/records/${widget.onboardingId}/joining', {
         'joining_status': 'Rescheduled',
         'expected_joining_date': DateFormat('yyyy-MM-dd').format(newDate),
         'reschedule_reason': reasonCtrl.text.trim(),
@@ -274,13 +302,17 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
         widget.onActionCompleted();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Joining date rescheduled successfully.'), backgroundColor: Color(0xFF10B981)),
+          const SnackBar(
+              content: Text('Joining date rescheduled successfully.'),
+              backgroundColor: Color(0xFF10B981)),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -322,17 +354,21 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.notifications_active_outlined, color: Color(0xFFF59E0B), size: 20),
+              child: const Icon(Icons.notifications_active_outlined,
+                  color: Color(0xFFF59E0B), size: 20),
             ),
             const SizedBox(width: 10),
-            const Text('Send Onboarding Reminder', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text('Send Onboarding Reminder',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Send a detailed onboarding checklist reminder to $candidateName ($email).', style: const TextStyle(fontSize: 13)),
+            Text(
+                'Send a detailed onboarding checklist reminder to $candidateName ($email).',
+                style: const TextStyle(fontSize: 13)),
             const SizedBox(height: 6),
             const Text(
               'The candidate will receive an email listing their pending documents, tasks, expected joining date, and reporting venue.',
@@ -344,19 +380,24 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Custom Note to Candidate (Optional)',
-                hintText: 'e.g. Please submit pending certificates before Friday.',
+                hintText:
+                    'e.g. Please submit pending certificates before Friday.',
                 border: OutlineInputBorder(),
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton.icon(
             onPressed: () => Navigator.of(ctx).pop(true),
             icon: const Icon(Icons.send_rounded, size: 15, color: Colors.white),
-            label: const Text('Send Reminder Email', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            label: const Text('Send Reminder Email',
+                style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -365,7 +406,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
     if (confirm != true) return;
 
     try {
-      final res = await _api.post('/onboarding/records/${widget.onboardingId}/reminder', {
+      final res = await _api
+          .post('/onboarding/records/${widget.onboardingId}/reminder', {
         'custom_message': noteCtrl.text.trim(),
         'send_email': true,
       });
@@ -374,7 +416,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(res['message'] ?? 'Reminder sent successfully!'),
-          backgroundColor: emailSent ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+          backgroundColor:
+              emailSent ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -399,11 +442,15 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           'Are you sure you want to mark this candidate as Joined? This confirms employee presence and updates joining status.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981)),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Confirm Joined', style: TextStyle(color: Colors.white)),
+            child: const Text('Confirm Joined',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -412,7 +459,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
     if (confirm != true) return;
 
     try {
-      final res = await _api.post('/onboarding/records/${widget.onboardingId}/joining', {
+      final res = await _api
+          .post('/onboarding/records/${widget.onboardingId}/joining', {
         'joining_status': 'Joined',
         'actual_joining_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
       });
@@ -421,21 +469,28 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
         widget.onActionCompleted();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Candidate marked as Joined!'), backgroundColor: Color(0xFF10B981)),
+          const SnackBar(
+              content: Text('Candidate marked as Joined!'),
+              backgroundColor: Color(0xFF10B981)),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 
   Future<void> _completeOnboarding() async {
-    final completionGuard = _data['completion_guard'] as Map<String, dynamic>? ?? {};
+    final completionGuard =
+        _data['completion_guard'] as Map<String, dynamic>? ?? {};
     final isReady = completionGuard['is_ready_for_completion'] == true;
-    final blockers = (completionGuard['blockers'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
+    final blockers = (completionGuard['blockers'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toList();
 
     if (!isReady) {
       final overrideReasonCtrl = TextEditingController();
@@ -463,8 +518,13 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('• ', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
-                        Expanded(child: Text(b, style: const TextStyle(fontSize: 12))),
+                        const Text('• ',
+                            style: TextStyle(
+                                color: Color(0xFFEF4444),
+                                fontWeight: FontWeight.bold)),
+                        Expanded(
+                            child:
+                                Text(b, style: const TextStyle(fontSize: 12))),
                       ],
                     ),
                   )),
@@ -478,25 +538,32 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 controller: overrideReasonCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Override Reason *',
-                  hintText: 'e.g. Principal approved provisional joining pending degree certificate',
+                  hintText:
+                      'e.g. Principal approved provisional joining pending degree certificate',
                 ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
               onPressed: () {
                 if (overrideReasonCtrl.text.trim().length < 5) {
                   ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Please provide an override reason (min 5 chars).')),
+                    const SnackBar(
+                        content: Text(
+                            'Please provide an override reason (min 5 chars).')),
                   );
                   return;
                 }
                 Navigator.of(ctx).pop(true);
               },
-              child: const Text('Authorized Override & Complete', style: TextStyle(color: Colors.white)),
+              child: const Text('Authorized Override & Complete',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -505,7 +572,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       if (proceed != true) return;
 
       try {
-        final res = await _api.post('/onboarding/records/${widget.onboardingId}/complete', {
+        final res = await _api
+            .post('/onboarding/records/${widget.onboardingId}/complete', {
           'override_blockers': true,
           'override_reason': overrideReasonCtrl.text.trim(),
         });
@@ -514,13 +582,17 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           widget.onActionCompleted();
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(res['message'] ?? 'Onboarding completed!'), backgroundColor: const Color(0xFF10B981)),
+            SnackBar(
+                content: Text(res['message'] ?? 'Onboarding completed!'),
+                backgroundColor: const Color(0xFF10B981)),
           );
         }
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text(e.toString().replaceAll('ApiException: ', '')),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
       return;
@@ -528,7 +600,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
 
     // Direct clean complete
     try {
-      final res = await _api.post('/onboarding/records/${widget.onboardingId}/complete', {
+      final res = await _api
+          .post('/onboarding/records/${widget.onboardingId}/complete', {
         'override_blockers': false,
       });
       if (res['success'] == true) {
@@ -536,13 +609,17 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
         widget.onActionCompleted();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? 'Onboarding completed!'), backgroundColor: const Color(0xFF10B981)),
+          SnackBar(
+              content: Text(res['message'] ?? 'Onboarding completed!'),
+              backgroundColor: const Color(0xFF10B981)),
         );
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -562,7 +639,9 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       child: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(child: Text(_errorMessage!, style: const TextStyle(color: Color(0xFFEF4444))))
+              ? Center(
+                  child: Text(_errorMessage!,
+                      style: const TextStyle(color: Color(0xFFEF4444))))
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -573,7 +652,10 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                     Container(
                       decoration: BoxDecoration(
                         border: Border(
-                          bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                          bottom: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                       ),
                       child: TabBar(
@@ -582,7 +664,9 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                         tabAlignment: TabAlignment.start,
                         padding: EdgeInsets.zero,
                         labelColor: Theme.of(context).colorScheme.primary,
-                        unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        unselectedLabelColor: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                         indicatorColor: Theme.of(context).colorScheme.primary,
                         indicatorWeight: 3,
                         tabs: const [
@@ -615,7 +699,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
     );
   }
 
-  Widget _buildHeader(Map<String, dynamic> onb, double overallPct, bool isDark) {
+  Widget _buildHeader(
+      Map<String, dynamic> onb, double overallPct, bool isDark) {
     final status = onb['status'] ?? 'Pending';
     final candidateName = onb['candidate_name'] ?? 'New Hire';
     final designation = onb['designation'] ?? 'Employee';
@@ -639,7 +724,11 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
-        border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+        border: Border(
+            bottom: BorderSide(
+                color: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFE2E8F0))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,10 +740,18 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.15),
                     child: Text(
-                      candidateName.isNotEmpty ? candidateName[0].toUpperCase() : 'N',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                      candidateName.isNotEmpty
+                          ? candidateName[0].toUpperCase()
+                          : 'N',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -669,21 +766,34 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
                               fontFamily: 'Outfit',
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(6)),
-                            child: Text(status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusFg)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                                color: statusBg,
+                                borderRadius: BorderRadius.circular(6)),
+                            child: Text(status,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: statusFg)),
                           ),
                         ],
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '$code • $designation • $dept',
-                        style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     ],
                   ),
@@ -711,8 +821,11 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: (overallPct / 100).clamp(0.0, 1.0),
-                    backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                    valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
+                    backgroundColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0),
+                    valueColor: AlwaysStoppedAnimation(
+                        Theme.of(context).colorScheme.primary),
                     minHeight: 8,
                   ),
                 ),
@@ -720,7 +833,10 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
               const SizedBox(width: 12),
               Text(
                 '$overallPct% Complete',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -732,12 +848,14 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             runSpacing: 8,
             children: [
               ElevatedButton.icon(
-                icon: const Icon(Icons.published_with_changes_rounded, size: 16),
+                icon:
+                    const Icon(Icons.published_with_changes_rounded, size: 16),
                 label: const Text('Advance Stage'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
                 onPressed: _openStageTransitionDialog,
               ),
@@ -747,20 +865,25 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF10B981),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
                 onPressed: _completeOnboarding,
               ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.calendar_month_rounded, size: 16),
                 label: const Text('Reschedule'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8)),
                 onPressed: _rescheduleJoining,
               ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.notifications_active_outlined, size: 16),
                 label: const Text('Send Reminder'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8)),
                 onPressed: _sendReminderDialog,
               ),
             ],
@@ -771,7 +894,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
   }
 
   // OVERVIEW TAB
-  Widget _buildOverviewTab(Map<String, dynamic> onb, Map<String, dynamic> progress, bool isDark) {
+  Widget _buildOverviewTab(
+      Map<String, dynamic> onb, Map<String, dynamic> progress, bool isDark) {
     final docs = progress['documents'] as Map<String, dynamic>? ?? {};
     final tasks = progress['tasks'] as Map<String, dynamic>? ?? {};
     final joining = progress['joining'] as Map<String, dynamic>? ?? {};
@@ -790,15 +914,30 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   children: [
                     Row(
                       children: [
-                        _buildSmallStatCard('Documents', '${docs['verified'] ?? 0}/${docs['total'] ?? 0}', Icons.description_outlined, const Color(0xFF3B82F6), isDark),
+                        _buildSmallStatCard(
+                            'Documents',
+                            '${docs['verified'] ?? 0}/${docs['total'] ?? 0}',
+                            Icons.description_outlined,
+                            const Color(0xFF3B82F6),
+                            isDark),
                         const SizedBox(width: 10),
-                        _buildSmallStatCard('Tasks', '${tasks['completed'] ?? 0}/${tasks['total'] ?? 0}', Icons.checklist_rounded, const Color(0xFF8B5CF6), isDark),
+                        _buildSmallStatCard(
+                            'Tasks',
+                            '${tasks['completed'] ?? 0}/${tasks['total'] ?? 0}',
+                            Icons.checklist_rounded,
+                            const Color(0xFF8B5CF6),
+                            isDark),
                       ],
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        _buildSmallStatCard('Joining', joining['is_joined'] == true ? 'Joined' : 'Pending', Icons.event_available_rounded, const Color(0xFF10B981), isDark),
+                        _buildSmallStatCard(
+                            'Joining',
+                            joining['is_joined'] == true ? 'Joined' : 'Pending',
+                            Icons.event_available_rounded,
+                            const Color(0xFF10B981),
+                            isDark),
                         const SizedBox(width: 10),
                         _buildSmallStatCard(
                           'Stage',
@@ -816,11 +955,26 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
               }
               return Row(
                 children: [
-                  _buildSmallStatCard('Documents', '${docs['verified'] ?? 0}/${docs['total'] ?? 0}', Icons.description_outlined, const Color(0xFF3B82F6), isDark),
+                  _buildSmallStatCard(
+                      'Documents',
+                      '${docs['verified'] ?? 0}/${docs['total'] ?? 0}',
+                      Icons.description_outlined,
+                      const Color(0xFF3B82F6),
+                      isDark),
                   const SizedBox(width: 10),
-                  _buildSmallStatCard('Tasks', '${tasks['completed'] ?? 0}/${tasks['total'] ?? 0}', Icons.checklist_rounded, const Color(0xFF8B5CF6), isDark),
+                  _buildSmallStatCard(
+                      'Tasks',
+                      '${tasks['completed'] ?? 0}/${tasks['total'] ?? 0}',
+                      Icons.checklist_rounded,
+                      const Color(0xFF8B5CF6),
+                      isDark),
                   const SizedBox(width: 10),
-                  _buildSmallStatCard('Joining', joining['is_joined'] == true ? 'Joined' : 'Pending', Icons.event_available_rounded, const Color(0xFF10B981), isDark),
+                  _buildSmallStatCard(
+                      'Joining',
+                      joining['is_joined'] == true ? 'Joined' : 'Pending',
+                      Icons.event_available_rounded,
+                      const Color(0xFF10B981),
+                      isDark),
                   const SizedBox(width: 10),
                   _buildSmallStatCard(
                     'Stage',
@@ -837,32 +991,64 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           ),
           const SizedBox(height: 20),
 
-
           // Candidate Details Card
-          _buildSectionHeader('Candidate Profile Information', Icons.badge_outlined),
+          _buildSectionHeader(
+              'Candidate Profile Information', Icons.badge_outlined),
           const SizedBox(height: 10),
           _buildInfoGrid([
             {'label': 'Full Name', 'value': onb['candidate_name'] ?? 'N/A'},
-            {'label': 'Email Address', 'value': onb['candidate_email'] ?? 'N/A'},
+            {
+              'label': 'Email Address',
+              'value': onb['candidate_email'] ?? 'N/A'
+            },
             {'label': 'Phone Number', 'value': onb['candidate_phone'] ?? 'N/A'},
-            {'label': 'Highest Qualification', 'value': onb['qualification'] ?? 'N/A'},
-            {'label': 'Prior Experience', 'value': '${onb['experience_years'] ?? 0} Years'},
-            {'label': 'Current Organization', 'value': onb['current_organization'] ?? 'None / Fresh'},
+            {
+              'label': 'Highest Qualification',
+              'value': onb['qualification'] ?? 'N/A'
+            },
+            {
+              'label': 'Prior Experience',
+              'value': '${onb['experience_years'] ?? 0} Years'
+            },
+            {
+              'label': 'Current Organization',
+              'value': onb['current_organization'] ?? 'None / Fresh'
+            },
           ], isDark),
           const SizedBox(height: 20),
 
           // Job & Placement Information Card
-          _buildSectionHeader('Placement & Joining Formalities', Icons.work_outline_rounded),
+          _buildSectionHeader(
+              'Placement & Joining Formalities', Icons.work_outline_rounded),
           const SizedBox(height: 10),
           _buildInfoGrid([
             {'label': 'Department', 'value': onb['department'] ?? 'Academics'},
             {'label': 'Designation', 'value': onb['designation'] ?? 'Teacher'},
-            {'label': 'Employment Type', 'value': onb['employment_type'] ?? 'Full-time'},
-            {'label': 'Expected Joining Date', 'value': onb['expected_joining_date']?.toString() ?? 'N/A'},
-            {'label': 'Reporting Time & Place', 'value': '${onb['reporting_time'] ?? '09:00 AM'} (${onb['reporting_location'] ?? 'Main Campus'})'},
-            {'label': 'Probation Period', 'value': '${onb['probation_period_months'] ?? 6} Months'},
-            {'label': 'HR Owner', 'value': onb['hr_owner_name'] ?? 'HR Operations'},
-            {'label': 'Joining Status', 'value': onb['joining_status'] ?? 'Expected'},
+            {
+              'label': 'Employment Type',
+              'value': onb['employment_type'] ?? 'Full-time'
+            },
+            {
+              'label': 'Expected Joining Date',
+              'value': onb['expected_joining_date']?.toString() ?? 'N/A'
+            },
+            {
+              'label': 'Reporting Time & Place',
+              'value':
+                  '${onb['reporting_time'] ?? '09:00 AM'} (${onb['reporting_location'] ?? 'Main Campus'})'
+            },
+            {
+              'label': 'Probation Period',
+              'value': '${onb['probation_period_months'] ?? 6} Months'
+            },
+            {
+              'label': 'HR Owner',
+              'value': onb['hr_owner_name'] ?? 'HR Operations'
+            },
+            {
+              'label': 'Joining Status',
+              'value': onb['joining_status'] ?? 'Expected'
+            },
           ], isDark),
         ],
       ),
@@ -881,14 +1067,17 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Required Documents (${docs.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              Text('Required Documents (${docs.length})',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14)),
               ElevatedButton.icon(
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add Document'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 ),
                 onPressed: () async {
                   final nameCtrl = TextEditingController();
@@ -898,10 +1087,14 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                       title: const Text('Add Required Document'),
                       content: TextField(
                         controller: nameCtrl,
-                        decoration: const InputDecoration(labelText: 'Document Name', hintText: 'e.g. Police Clearance Certificate'),
+                        decoration: const InputDecoration(
+                            labelText: 'Document Name',
+                            hintText: 'e.g. Police Clearance Certificate'),
                       ),
                       actions: [
-                        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+                        TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('Cancel')),
                         ElevatedButton(
                           onPressed: () => Navigator.of(ctx).pop(true),
                           child: const Text('Add to Checklist'),
@@ -910,7 +1103,9 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                     ),
                   );
                   if (added == true && nameCtrl.text.trim().isNotEmpty) {
-                    await _api.post('/onboarding/records/${widget.onboardingId}/documents', {'document_name': nameCtrl.text.trim()});
+                    await _api.post(
+                        '/onboarding/records/${widget.onboardingId}/documents',
+                        {'document_name': nameCtrl.text.trim()});
                     _fetchDetails();
                   }
                 },
@@ -918,7 +1113,6 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             ],
           ),
           const SizedBox(height: 12),
-
           ...docs.map((d) {
             final status = d['status'] ?? 'Pending';
             final isVerified = status == 'Verified';
@@ -941,19 +1135,27 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.description_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
+                    child: Icon(Icons.description_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -962,29 +1164,47 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                       children: [
                         Row(
                           children: [
-                            Text(d['document_name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            Text(d['document_name'] ?? '',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13)),
                             if (d['is_mandatory'] == true) ...[
                               const SizedBox(width: 6),
-                              const Text('*', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+                              const Text('*',
+                                  style: TextStyle(
+                                      color: Color(0xFFEF4444),
+                                      fontWeight: FontWeight.bold)),
                             ],
                           ],
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Required for: ${d['required_for'] ?? 'All'} ${d['rejection_reason'] != null ? '• Rejection Reason: ${d['rejection_reason']}' : ''}',
-                          style: TextStyle(fontSize: 11, color: isRejected ? const Color(0xFFEF4444) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: isRejected
+                                  ? const Color(0xFFEF4444)
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(6)),
-                    child: Text(status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: badgeFg)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                        color: badgeBg, borderRadius: BorderRadius.circular(6)),
+                    child: Text(status,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: badgeFg)),
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    icon: Icon(Icons.visibility_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+                    icon: Icon(Icons.visibility_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 18),
                     tooltip: 'View / Preview Document',
                     onPressed: () {
                       showDialog(
@@ -1001,7 +1221,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.upload_file_rounded, color: Color(0xFF0EA5E9), size: 18),
+                    icon: const Icon(Icons.upload_file_rounded,
+                        color: Color(0xFF0EA5E9), size: 18),
                     tooltip: 'Upload Document (HR on behalf of Candidate)',
                     onPressed: () {
                       showDialog(
@@ -1019,19 +1240,24 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   ),
                   if (!isVerified) ...[
                     IconButton(
-                      icon: const Icon(Icons.check_circle_outline, color: Color(0xFF10B981), size: 18),
+                      icon: const Icon(Icons.check_circle_outline,
+                          color: Color(0xFF10B981), size: 18),
                       tooltip: 'Approve / Verify',
-                      onPressed: () => _verifyDocument(d['id'].toString(), d['document_name'] ?? 'Document'),
+                      onPressed: () => _verifyDocument(
+                          d['id'].toString(), d['document_name'] ?? 'Document'),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.highlight_off_rounded, color: Color(0xFFEF4444), size: 18),
+                      icon: const Icon(Icons.highlight_off_rounded,
+                          color: Color(0xFFEF4444), size: 18),
                       tooltip: 'Reject',
-                      onPressed: () => _rejectDocument(d['id'].toString(), d['document_name'] ?? 'Document'),
+                      onPressed: () => _rejectDocument(
+                          d['id'].toString(), d['document_name'] ?? 'Document'),
                     ),
                   ] else
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 18),
+                      child: Icon(Icons.verified_rounded,
+                          color: Color(0xFF10B981), size: 18),
                     ),
                 ],
               ),
@@ -1054,18 +1280,23 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Checklist Tasks (${tasks.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              Text('Checklist Tasks (${tasks.length})',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14)),
               ElevatedButton.icon(
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add Task'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 ),
                 onPressed: () async {
                   final titleCtrl = TextEditingController();
-                  final categories = await HRLookupHelper.instance.getLookupLabels('ONBOARDING_TASK_CATEGORY', forceRefresh: true);
+                  final categories = await HRLookupHelper.instance
+                      .getLookupLabels('ONBOARDING_TASK_CATEGORY',
+                          forceRefresh: true);
                   String cat = categories.isNotEmpty ? categories.first : 'HR';
                   String team = '$cat Team';
                   if (!mounted) return;
@@ -1079,12 +1310,22 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                           children: [
                             TextField(
                               controller: titleCtrl,
-                              decoration: const InputDecoration(labelText: 'Task Title', hintText: 'e.g. Issue Campus ID Card'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Task Title',
+                                  hintText: 'e.g. Issue Campus ID Card'),
                             ),
                             const SizedBox(height: 12),
-                            AppSearchableDropdownFormField<String>.fromMenuItems(
-                              initialValue: categories.contains(cat) ? cat : (categories.isNotEmpty ? categories.first : null),
-                              items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                            AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
+                              initialValue: categories.contains(cat)
+                                  ? cat
+                                  : (categories.isNotEmpty
+                                      ? categories.first
+                                      : null),
+                              items: categories
+                                  .map((c) => DropdownMenuItem(
+                                      value: c, child: Text(c)))
+                                  .toList(),
                               onChanged: (val) {
                                 if (val != null) {
                                   setDState(() {
@@ -1093,12 +1334,15 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                                   });
                                 }
                               },
-                              decoration: const InputDecoration(labelText: 'Category'),
+                              decoration:
+                                  const InputDecoration(labelText: 'Category'),
                             ),
                           ],
                         ),
                         actions: [
-                          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+                          TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('Cancel')),
                           ElevatedButton(
                             onPressed: () => Navigator.of(ctx).pop(true),
                             child: const Text('Add Task'),
@@ -1109,7 +1353,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   );
 
                   if (added == true && titleCtrl.text.trim().isNotEmpty) {
-                    await _api.post('/onboarding/records/${widget.onboardingId}/tasks', {
+                    await _api.post(
+                        '/onboarding/records/${widget.onboardingId}/tasks', {
                       'title': titleCtrl.text.trim(),
                       'category': cat,
                       'assigned_team': team,
@@ -1121,7 +1366,6 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             ],
           ),
           const SizedBox(height: 12),
-
           ...tasks.map((t) {
             final isCompleted = t['status'] == 'Completed';
             final isOverdue = t['status'] == 'Overdue';
@@ -1130,16 +1374,21 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
                   Checkbox(
                     value: isCompleted,
                     activeColor: const Color(0xFF10B981),
-                    onChanged: (_) => _toggleTaskStatus(t['id'].toString(), t['status'] ?? 'Pending'),
+                    onChanged: (_) => _toggleTaskStatus(
+                        t['id'].toString(), t['status'] ?? 'Pending'),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1151,24 +1400,36 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
-                            decoration: isCompleted ? TextDecoration.lineThrough : null,
-                            color: isCompleted ? (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)) : null,
+                            decoration:
+                                isCompleted ? TextDecoration.lineThrough : null,
+                            color: isCompleted
+                                ? (isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8))
+                                : null,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${t['category']} • Assigned to: ${t['assigned_team'] ?? 'Team'} • Due: ${t['due_date'] ?? 'On joining'}',
-                          style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: isCompleted
                           ? const Color(0xFF10B981).withValues(alpha: 0.1)
-                          : (isOverdue ? const Color(0xFFEF4444).withValues(alpha: 0.1) : const Color(0xFF3B82F6).withValues(alpha: 0.1)),
+                          : (isOverdue
+                              ? const Color(0xFFEF4444).withValues(alpha: 0.1)
+                              : const Color(0xFF3B82F6).withValues(alpha: 0.1)),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1176,7 +1437,11 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: isCompleted ? const Color(0xFF10B981) : (isOverdue ? const Color(0xFFEF4444) : const Color(0xFF3B82F6)),
+                        color: isCompleted
+                            ? const Color(0xFF10B981)
+                            : (isOverdue
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF3B82F6)),
                       ),
                     ),
                   ),
@@ -1204,7 +1469,10 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1212,29 +1480,46 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Joining Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const Text('Joining Status',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 14)),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isJoined ? const Color(0xFF10B981).withValues(alpha: 0.1) : const Color(0xFF3B82F6).withValues(alpha: 0.1),
+                        color: isJoined
+                            ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                            : const Color(0xFF3B82F6).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         joiningStatus,
-                        style: TextStyle(fontWeight: FontWeight.bold, color: isJoined ? const Color(0xFF10B981) : const Color(0xFF3B82F6)),
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: isJoined
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF3B82F6)),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                _buildReviewRow('Expected Joining Date', onb['expected_joining_date']?.toString() ?? 'N/A'),
-                _buildReviewRow('Actual Joining Date', onb['actual_joining_date']?.toString() ?? (isJoined ? 'Recorded' : 'Pending Arrival')),
-                _buildReviewRow('Reporting Time', onb['reporting_time'] ?? '09:00 AM'),
-                _buildReviewRow('Reporting Location', onb['reporting_location'] ?? 'Main Campus - HR Office'),
+                _buildReviewRow('Expected Joining Date',
+                    onb['expected_joining_date']?.toString() ?? 'N/A'),
+                _buildReviewRow(
+                    'Actual Joining Date',
+                    onb['actual_joining_date']?.toString() ??
+                        (isJoined ? 'Recorded' : 'Pending Arrival')),
+                _buildReviewRow(
+                    'Reporting Time', onb['reporting_time'] ?? '09:00 AM'),
+                _buildReviewRow('Reporting Location',
+                    onb['reporting_location'] ?? 'Main Campus - HR Office'),
                 if (onb['reschedule_reason'] != null)
-                  _buildReviewRow('Last Reschedule Reason', onb['reschedule_reason'].toString()),
+                  _buildReviewRow('Last Reschedule Reason',
+                      onb['reschedule_reason'].toString()),
                 if (onb['no_show_reason'] != null)
-                  _buildReviewRow('No Show Reason', onb['no_show_reason'].toString()),
+                  _buildReviewRow(
+                      'No Show Reason', onb['no_show_reason'].toString()),
               ],
             ),
           ),
@@ -1250,7 +1535,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF10B981),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                   ),
                   onPressed: _confirmCandidateJoined,
                 ),
@@ -1258,7 +1544,9 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 OutlinedButton.icon(
                   icon: const Icon(Icons.event_repeat_rounded, size: 16),
                   label: const Text('Reschedule Joining Date'),
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
+                  style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12)),
                   onPressed: _rescheduleJoining,
                 ),
                 const SizedBox(width: 12),
@@ -1268,7 +1556,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFEF4444),
                     side: const BorderSide(color: Color(0xFFEF4444)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                   ),
                   onPressed: () async {
                     final reasonCtrl = TextEditingController();
@@ -1278,23 +1567,34 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                         title: const Text('Mark Candidate as No-Show'),
                         content: TextField(
                           controller: reasonCtrl,
-                          decoration: const InputDecoration(labelText: 'No Show Reason *', hintText: 'Candidate did not report on expected date'),
+                          decoration: const InputDecoration(
+                              labelText: 'No Show Reason *',
+                              hintText:
+                                  'Candidate did not report on expected date'),
                         ),
                         actions: [
-                          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+                          TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('Cancel')),
                           ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444)),
                             onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('Confirm No Show', style: TextStyle(color: Colors.white)),
+                            child: const Text('Confirm No Show',
+                                style: TextStyle(color: Colors.white)),
                           ),
                         ],
                       ),
                     );
                     if (confirmed == true) {
-                      await _api.post('/onboarding/records/${widget.onboardingId}/joining', {
-                        'joining_status': 'No Show',
-                        'no_show_reason': reasonCtrl.text.trim().isNotEmpty ? reasonCtrl.text.trim() : 'Candidate did not report on expected joining date',
-                      });
+                      await _api.post(
+                          '/onboarding/records/${widget.onboardingId}/joining',
+                          {
+                            'joining_status': 'No Show',
+                            'no_show_reason': reasonCtrl.text.trim().isNotEmpty
+                                ? reasonCtrl.text.trim()
+                                : 'Candidate did not report on expected joining date',
+                          });
                       _fetchDetails();
                     }
                   },
@@ -1310,7 +1610,10 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                     children: [
                       Icon(Icons.verified, color: Color(0xFF10B981), size: 18),
                       SizedBox(width: 8),
-                      Text('Candidate has officially joined the institution.', style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+                      Text('Candidate has officially joined the institution.',
+                          style: TextStyle(
+                              color: Color(0xFF10B981),
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -1328,20 +1631,41 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Employee Communication History', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const Text('Employee Communication History',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           const SizedBox(height: 12),
           ListTile(
-            leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primary, child: Icon(Icons.email_outlined, color: Colors.white, size: 18)),
-            title: const Text('Welcome to EduSHAMIIT Email', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            subtitle: Text('Sent to ${onb['candidate_email'] ?? 'candidate'} upon offer acceptance', style: const TextStyle(fontSize: 11)),
-            trailing: const Text('Sent', style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 11)),
+            leading: CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                child: const Icon(Icons.email_outlined,
+                    color: Colors.white, size: 18)),
+            title: const Text('Welcome to EduSHAMIIT Email',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            subtitle: Text(
+                'Sent to ${onb['candidate_email'] ?? 'candidate'} upon offer acceptance',
+                style: const TextStyle(fontSize: 11)),
+            trailing: const Text('Sent',
+                style: TextStyle(
+                    color: Color(0xFF10B981),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11)),
           ),
           const Divider(height: 1),
           const ListTile(
-            leading: CircleAvatar(backgroundColor: Color(0xFF3B82F6), child: Icon(Icons.notifications_active_outlined, color: Colors.white, size: 18)),
-            title: Text('Document Submission Reminder', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            subtitle: Text('Automated reminder sent for pending documents verification', style: TextStyle(fontSize: 11)),
-            trailing: Text('Delivered', style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 11)),
+            leading: CircleAvatar(
+                backgroundColor: Color(0xFF3B82F6),
+                child: Icon(Icons.notifications_active_outlined,
+                    color: Colors.white, size: 18)),
+            title: Text('Document Submission Reminder',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            subtitle: Text(
+                'Automated reminder sent for pending documents verification',
+                style: TextStyle(fontSize: 11)),
+            trailing: Text('Delivered',
+                style: TextStyle(
+                    color: Color(0xFF10B981),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11)),
           ),
         ],
       ),
@@ -1364,21 +1688,34 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 14),
+              child: Icon(Icons.history_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 14),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_formatAction(act['action']?.toString()), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  Text(_formatAction(act['action']?.toString()),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 12)),
                   const SizedBox(height: 2),
-                  Text(act['description'] ?? '', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569))),
+                  Text(act['description'] ?? '',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569))),
                   const SizedBox(height: 2),
-                  Text(act['created_at']?.toString() ?? '', style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                  Text(act['created_at']?.toString() ?? '',
+                      style: const TextStyle(
+                          fontSize: 10, color: Color(0xFF94A3B8))),
                 ],
               ),
             ),
@@ -1403,14 +1740,18 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
         color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: onTap != null ? color.withValues(alpha: 0.4) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          color: onTap != null
+              ? color.withValues(alpha: 0.4)
+              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         ),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(6)),
             child: Icon(icon, color: color, size: 16),
           ),
           const SizedBox(width: 8),
@@ -1421,13 +1762,18 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1444,7 +1790,9 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
 
     return Expanded(
       child: Tooltip(
-        message: onTap != null ? '$title: $value (Click to transition)' : '$title: $value',
+        message: onTap != null
+            ? '$title: $value (Click to transition)'
+            : '$title: $value',
         child: onTap != null
             ? InkWell(
                 onTap: onTap,
@@ -1461,7 +1809,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       children: [
         Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
-        Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+        Text(title,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
       ],
     );
   }
@@ -1472,10 +1821,13 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
-        children: items.map((it) => _buildReviewRow(it['label']!, it['value']!)).toList(),
+        children: items
+            .map((it) => _buildReviewRow(it['label']!, it['value']!))
+            .toList(),
       ),
     );
   }
@@ -1488,7 +1840,8 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
         children: [
           SizedBox(
             width: 140,
-            child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            child: Text(label,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -1502,7 +1855,6 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
       ),
     );
   }
-
 
   String _formatAction(String? rawAction) {
     if (rawAction == null || rawAction.trim().isEmpty) return 'Action';

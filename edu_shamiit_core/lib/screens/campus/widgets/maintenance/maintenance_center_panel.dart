@@ -22,10 +22,12 @@ class MaintenanceCenterPanel extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<MaintenanceCenterPanel> createState() => _MaintenanceCenterPanelState();
+  ConsumerState<MaintenanceCenterPanel> createState() =>
+      _MaintenanceCenterPanelState();
 }
 
-class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel> {
+class _MaintenanceCenterPanelState
+    extends ConsumerState<MaintenanceCenterPanel> {
   final TextEditingController _searchController = TextEditingController();
 
   String _filterBuilding = 'All';
@@ -45,12 +47,16 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Maintenance Request'),
-        content: Text('Are you sure you want to delete "${item.requestCode} - ${item.title}"?'),
+        content: Text(
+            'Are you sure you want to delete "${item.requestCode} - ${item.title}"?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -58,12 +64,16 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
     );
 
     if (confirmed == true) {
-      final success = await ref.read(maintenanceProvider.notifier).deleteRequest(item.id);
+      final success =
+          await ref.read(maintenanceProvider.notifier).deleteRequest(item.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(success ? 'Work order deleted successfully!' : 'Failed to delete request.'),
-            backgroundColor: success ? const Color(0xFF059669) : const Color(0xFFEF4444),
+            content: Text(success
+                ? 'Work order deleted successfully!'
+                : 'Failed to delete request.'),
+            backgroundColor:
+                success ? const Color(0xFF059669) : const Color(0xFFEF4444),
           ),
         );
       }
@@ -87,19 +97,36 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-    final buildingList = ['All', ...campusState.buildings.map((b) => b.code.isNotEmpty ? b.code : b.name)];
+    final buildingList = [
+      'All',
+      ...campusState.buildings.map((b) => b.code.isNotEmpty ? b.code : b.name)
+    ];
     final locationList = [
       'All',
-      ...campusState.rooms.map((r) => r.roomNumber.isNotEmpty ? r.roomNumber : r.name),
-      if (campusState.rooms.isEmpty) ...['G-101', 'G-102', 'F1-202', 'GF-WR1', 'F2-305', 'Seminar Hall', 'Library', 'Lab-1'],
+      ...campusState.rooms
+          .map((r) => r.roomNumber.isNotEmpty ? r.roomNumber : r.name),
+      if (campusState.rooms.isEmpty) ...[
+        'G-101',
+        'G-102',
+        'F1-202',
+        'GF-WR1',
+        'F2-305',
+        'Seminar Hall',
+        'Library',
+        'Lab-1'
+      ],
     ];
 
-    final currentBuildingVal = buildingList.contains(_filterBuilding) ? _filterBuilding : 'All';
-    final currentLocationVal = locationList.contains(_filterLocation) ? _filterLocation : 'All';
+    final currentBuildingVal =
+        buildingList.contains(_filterBuilding) ? _filterBuilding : 'All';
+    final currentLocationVal =
+        locationList.contains(_filterLocation) ? _filterLocation : 'All';
 
     return SingleChildScrollView(
       child: Column(
@@ -117,7 +144,8 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
               children: [
                 // Top Header Row
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -130,10 +158,14 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0284C7).withValues(alpha: 0.2) : const Color(0xFFE0F2FE),
+                              color: isDark
+                                  ? const Color(0xFF0284C7)
+                                      .withValues(alpha: 0.2)
+                                  : const Color(0xFFE0F2FE),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF0284C7)),
+                            child: const Icon(Icons.access_time_rounded,
+                                size: 16, color: Color(0xFF0284C7)),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -151,21 +183,31 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                         children: [
                           ElevatedButton.icon(
                             onPressed: widget.onOpenNewRequest,
-                            icon: const Icon(Icons.add, size: 15, color: Colors.white),
-                            label: const Text('New Request', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                            icon: const Icon(Icons.add,
+                                size: 15, color: Colors.white),
+                            label: const Text('New Request',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6)),
                             ),
                           ),
                           const SizedBox(width: 6),
                           IconButton(
                             onPressed: () => notifier.loadRequests(),
-                            icon: Icon(Icons.more_vert, size: 18, color: textMuted),
+                            icon: Icon(Icons.more_vert,
+                                size: 18, color: textMuted),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            constraints: const BoxConstraints(
+                                minWidth: 32, minHeight: 32),
                           ),
                         ],
                       ),
@@ -183,7 +225,9 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                       Container(
                         height: 36,
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(color: borderColor),
                         ),
@@ -192,9 +236,12 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                           onChanged: (val) => notifier.setSearchQuery(val),
                           style: TextStyle(fontSize: 12, color: textPrimary),
                           decoration: InputDecoration(
-                            hintText: 'Search by request ID, title, location...',
-                            hintStyle: TextStyle(fontSize: 12, color: textMuted),
-                            prefixIcon: Icon(Icons.search, size: 16, color: textMuted),
+                            hintText:
+                                'Search by request ID, title, location...',
+                            hintStyle:
+                                TextStyle(fontSize: 12, color: textMuted),
+                            prefixIcon:
+                                Icon(Icons.search, size: 16, color: textMuted),
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
                                     icon: const Icon(Icons.close, size: 14),
@@ -222,7 +269,8 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                               items: buildingList,
                               onChanged: (v) {
                                 setState(() => _filterBuilding = v);
-                                notifier.setBuildingFilter(v == 'All' ? 'all' : v.toLowerCase());
+                                notifier.setBuildingFilter(
+                                    v == 'All' ? 'all' : v.toLowerCase());
                               },
                               isDark: isDark,
                             ),
@@ -241,7 +289,17 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                             _buildFilterPill(
                               label: 'Type',
                               value: _filterType,
-                              items: ['All', 'HVAC', 'AV Equipment', 'Electrical', 'Plumbing', 'Furniture', 'Civil', 'Sanitation', 'IT / Network'],
+                              items: [
+                                'All',
+                                'HVAC',
+                                'AV Equipment',
+                                'Electrical',
+                                'Plumbing',
+                                'Furniture',
+                                'Civil',
+                                'Sanitation',
+                                'IT / Network'
+                              ],
                               onChanged: (v) {
                                 setState(() => _filterType = v);
                                 notifier.setTypeFilter(v);
@@ -252,7 +310,14 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                             _buildFilterPill(
                               label: 'Status',
                               value: _filterStatus,
-                              items: ['All', 'In Progress', 'Assigned', 'Pending', 'Scheduled', 'Resolved'],
+                              items: [
+                                'All',
+                                'In Progress',
+                                'Assigned',
+                                'Pending',
+                                'Scheduled',
+                                'Resolved'
+                              ],
                               onChanged: (v) {
                                 setState(() => _filterStatus = v);
                                 notifier.setStatusFilter(v);
@@ -263,7 +328,13 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                             _buildFilterPill(
                               label: 'Priority',
                               value: _filterPriority,
-                              items: ['All', 'Critical', 'High', 'Medium', 'Low'],
+                              items: [
+                                'All',
+                                'Critical',
+                                'High',
+                                'Medium',
+                                'Low'
+                              ],
                               onChanged: (v) {
                                 setState(() => _filterPriority = v);
                                 notifier.setPriorityFilter(v);
@@ -295,56 +366,104 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                             horizontalMargin: 12,
                             columnSpacing: 14,
                             headingRowColor: WidgetStateProperty.all(
-                              isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                             ),
                             columns: [
                               _tableHeader('#'),
-                              _tableHeader('Request ID', sortKey: 'request_code', notifier: notifier, state: state),
-                              _tableHeader('Title / Issue', sortKey: 'title', notifier: notifier, state: state),
-                              _tableHeader('Location', sortKey: 'location_display', notifier: notifier, state: state),
-                              _tableHeader('Type', sortKey: 'request_type', notifier: notifier, state: state),
-                              _tableHeader('Priority', sortKey: 'priority', notifier: notifier, state: state),
-                              _tableHeader('Reported By', sortKey: 'reported_by_name', notifier: notifier, state: state),
-                              _tableHeader('Status', sortKey: 'status', notifier: notifier, state: state),
+                              _tableHeader('Request ID',
+                                  sortKey: 'request_code',
+                                  notifier: notifier,
+                                  state: state),
+                              _tableHeader('Title / Issue',
+                                  sortKey: 'title',
+                                  notifier: notifier,
+                                  state: state),
+                              _tableHeader('Location',
+                                  sortKey: 'location_display',
+                                  notifier: notifier,
+                                  state: state),
+                              _tableHeader('Type',
+                                  sortKey: 'request_type',
+                                  notifier: notifier,
+                                  state: state),
+                              _tableHeader('Priority',
+                                  sortKey: 'priority',
+                                  notifier: notifier,
+                                  state: state),
+                              _tableHeader('Reported By',
+                                  sortKey: 'reported_by_name',
+                                  notifier: notifier,
+                                  state: state),
+                              _tableHeader('Status',
+                                  sortKey: 'status',
+                                  notifier: notifier,
+                                  state: state),
                               _tableHeader('Actions'),
                             ],
-                            rows: List.generate(state.requests.records.length, (idx) {
+                            rows: List.generate(state.requests.records.length,
+                                (idx) {
                               final item = state.requests.records[idx];
-                              final rowNum = (state.currentPage - 1) * state.pageSize + idx + 1;
-                              final isSelected = state.inspectedRequest?.id == item.id;
+                              final rowNum =
+                                  (state.currentPage - 1) * state.pageSize +
+                                      idx +
+                                      1;
+                              final isSelected =
+                                  state.inspectedRequest?.id == item.id;
 
                               return DataRow(
                                 selected: isSelected,
-                                color: WidgetStateProperty.resolveWith((states) {
+                                color:
+                                    WidgetStateProperty.resolveWith((states) {
                                   if (isSelected) {
-                                    return isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF);
+                                    return isDark
+                                        ? const Color(0xFF1E3A8A)
+                                            .withValues(alpha: 0.3)
+                                        : const Color(0xFFEFF6FF);
                                   }
                                   return idx % 2 == 0
-                                      ? (isDark ? const Color(0xFF1E293B) : Colors.white)
-                                      : (isDark ? const Color(0xFF0F172A).withValues(alpha: 0.4) : const Color(0xFFFAFAFA));
+                                      ? (isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white)
+                                      : (isDark
+                                          ? const Color(0xFF0F172A)
+                                              .withValues(alpha: 0.4)
+                                          : const Color(0xFFFAFAFA));
                                 }),
                                 onSelectChanged: (_) {
                                   notifier.inspectRequest(item);
-                                  if (widget.onInspectRequest != null) widget.onInspectRequest!(item);
+                                  if (widget.onInspectRequest != null)
+                                    widget.onInspectRequest!(item);
                                 },
                                 cells: [
-                                  DataCell(Text('$rowNum', style: TextStyle(fontSize: 11.5, color: textMuted))),
+                                  DataCell(Text('$rowNum',
+                                      style: TextStyle(
+                                          fontSize: 11.5, color: textMuted))),
                                   DataCell(
                                     Text(
                                       item.requestCode,
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                                        color: isDark
+                                            ? const Color(0xFF60A5FA)
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                       ),
                                     ),
                                   ),
                                   DataCell(
                                     ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 180),
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 180),
                                       child: Text(
                                         item.title,
-                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary),
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: textPrimary),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -352,15 +471,22 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                                   DataCell(
                                     Text(
                                       item.locationDisplay,
-                                      style: TextStyle(fontSize: 11.5, color: textMuted, fontWeight: FontWeight.w500),
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: textMuted,
+                                          fontWeight: FontWeight.w500),
                                     ),
                                   ),
-                                  DataCell(_buildTypeCell(item.requestType, isDark)),
+                                  DataCell(
+                                      _buildTypeCell(item.requestType, isDark)),
                                   DataCell(_buildPriorityBadge(item.priority)),
                                   DataCell(
                                     Text(
                                       item.reportedByName,
-                                      style: TextStyle(fontSize: 12, color: textPrimary, fontWeight: FontWeight.w500),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: textPrimary,
+                                          fontWeight: FontWeight.w500),
                                     ),
                                   ),
                                   DataCell(_buildStatusBadge(item.status)),
@@ -369,39 +495,53 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.remove_red_eye_outlined, size: 15),
-                                          color: Theme.of(context).colorScheme.primary,
+                                          icon: const Icon(
+                                              Icons.remove_red_eye_outlined,
+                                              size: 15),
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                          constraints: const BoxConstraints(
+                                              minWidth: 26, minHeight: 26),
                                           tooltip: 'View Request',
                                           onPressed: () {
                                             notifier.inspectRequest(item);
-                                            if (widget.onInspectRequest != null) widget.onInspectRequest!(item);
+                                            if (widget.onInspectRequest != null)
+                                              widget.onInspectRequest!(item);
                                           },
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.edit_outlined, size: 15),
+                                          icon: const Icon(Icons.edit_outlined,
+                                              size: 15),
                                           color: const Color(0xFFF59E0B),
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                          constraints: const BoxConstraints(
+                                              minWidth: 26, minHeight: 26),
                                           tooltip: 'Edit Request',
                                           onPressed: () {
-                                            if (widget.onEditRequest != null) widget.onEditRequest!(item);
+                                            if (widget.onEditRequest != null)
+                                              widget.onEditRequest!(item);
                                           },
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.delete_outline, size: 15),
+                                          icon: const Icon(Icons.delete_outline,
+                                              size: 15),
                                           color: const Color(0xFFEF4444),
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                          constraints: const BoxConstraints(
+                                              minWidth: 26, minHeight: 26),
                                           tooltip: 'Delete Request',
                                           onPressed: () => _deleteRequest(item),
                                         ),
                                         IconButton(
-                                          icon: Icon(Icons.more_vert, size: 15, color: textMuted),
+                                          icon: Icon(Icons.more_vert,
+                                              size: 15, color: textMuted),
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                                          onPressed: () => notifier.inspectRequest(item),
+                                          constraints: const BoxConstraints(
+                                              minWidth: 26, minHeight: 26),
+                                          onPressed: () =>
+                                              notifier.inspectRequest(item),
                                         ),
                                       ],
                                     ),
@@ -415,13 +555,15 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
 
                 // Pagination Footer
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                   child: CampusPaginationBar(
                     currentPage: state.currentPage,
                     pageSize: state.pageSize,
                     totalItems: state.requests.totalCount,
                     onPageChanged: (newPage) => notifier.setPage(newPage),
-                    onPageSizeChanged: (newSize) => notifier.setPageSize(newSize),
+                    onPageSizeChanged: (newSize) =>
+                        notifier.setPageSize(newSize),
                     itemLabel: 'requests',
                   ),
                 ),
@@ -457,7 +599,8 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                 _buildAnalyticsCard(
                   title: 'Requests by Type',
                   icon: Icons.pie_chart_outline_rounded,
-                  child: _buildCategoryDonut(state.analytics.categories, isDark),
+                  child:
+                      _buildCategoryDonut(state.analytics.categories, isDark),
                   isDark: isDark,
                   cardBg: cardBg,
                   borderColor: borderColor,
@@ -505,7 +648,10 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
     );
   }
 
-  DataColumn _tableHeader(String title, {String? sortKey, MaintenanceNotifier? notifier, MaintenanceState? state}) {
+  DataColumn _tableHeader(String title,
+      {String? sortKey,
+      MaintenanceNotifier? notifier,
+      MaintenanceState? state}) {
     final isSorted = sortKey != null && state?.sortBy == sortKey;
     final isAsc = state?.sortOrder == 'asc';
 
@@ -518,17 +664,23 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+              color: isSorted
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF64748B),
             ),
           ),
           if (sortKey != null) ...[
             const SizedBox(width: 3),
             Icon(
               isSorted
-                  ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (isAsc
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+              color: isSorted
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF94A3B8),
             ),
           ],
         ],
@@ -607,8 +759,11 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(priority, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: text)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Text(priority,
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w700, color: text)),
     );
   }
 
@@ -641,8 +796,11 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: text)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Text(status,
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w700, color: text)),
     );
   }
 
@@ -658,13 +816,19 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: value,
           isDense: true,
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text('$label: $e', style: const TextStyle(fontSize: 11.5)))).toList(),
+          items: items
+              .map((e) => DropdownMenuItem(
+                  value: e,
+                  child: Text('$label: $e',
+                      style: const TextStyle(fontSize: 11.5))))
+              .toList(),
           onChanged: (v) {
             if (v != null) onChanged(v);
           },
@@ -703,12 +867,16 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
+                Icon(icon,
+                    size: 16, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 6),
               ],
               Text(
                 title,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary),
               ),
               const Spacer(),
               if (headerTrailing != null) headerTrailing,
@@ -725,9 +893,16 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+        Text(text,
+            style: const TextStyle(
+                fontSize: 10.5,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -737,13 +912,20 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
     final list = trends.isNotEmpty
         ? trends
         : [
-            const MaintenanceTrendsItem(month: 'Sep', requests: 40, resolved: 32),
-            const MaintenanceTrendsItem(month: 'Oct', requests: 58, resolved: 46),
-            const MaintenanceTrendsItem(month: 'Nov', requests: 64, resolved: 52),
-            const MaintenanceTrendsItem(month: 'Dec', requests: 70, resolved: 62),
-            const MaintenanceTrendsItem(month: 'Jan', requests: 78, resolved: 68),
-            const MaintenanceTrendsItem(month: 'Feb', requests: 82, resolved: 70),
-            const MaintenanceTrendsItem(month: 'Mar', requests: 92, resolved: 78),
+            const MaintenanceTrendsItem(
+                month: 'Sep', requests: 40, resolved: 32),
+            const MaintenanceTrendsItem(
+                month: 'Oct', requests: 58, resolved: 46),
+            const MaintenanceTrendsItem(
+                month: 'Nov', requests: 64, resolved: 52),
+            const MaintenanceTrendsItem(
+                month: 'Dec', requests: 70, resolved: 62),
+            const MaintenanceTrendsItem(
+                month: 'Jan', requests: 78, resolved: 68),
+            const MaintenanceTrendsItem(
+                month: 'Feb', requests: 82, resolved: 70),
+            const MaintenanceTrendsItem(
+                month: 'Mar', requests: 92, resolved: 78),
           ];
 
     return SizedBox(
@@ -755,12 +937,18 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
           const Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('100', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-              Text('80', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-              Text('60', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-              Text('40', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-              Text('20', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-              Text('0', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
+              Text('100',
+                  style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
+              Text('80',
+                  style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
+              Text('60',
+                  style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
+              Text('40',
+                  style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
+              Text('20',
+                  style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
+              Text('0',
+                  style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
             ],
           ),
           const SizedBox(width: 8),
@@ -785,7 +973,8 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                           height: reqHeight,
                           decoration: const BoxDecoration(
                             color: Color(0xFF38BDF8),
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(2)),
+                            borderRadius:
+                                BorderRadius.vertical(top: Radius.circular(2)),
                           ),
                         ),
                         const SizedBox(width: 2),
@@ -794,7 +983,8 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                           height: resHeight,
                           decoration: const BoxDecoration(
                             color: Color(0xFF818CF8),
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(2)),
+                            borderRadius:
+                                BorderRadius.vertical(top: Radius.circular(2)),
                           ),
                         ),
                       ],
@@ -802,7 +992,11 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                     const SizedBox(height: 6),
                     Text(
                       item.month,
-                      style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ],
                 );
@@ -815,16 +1009,38 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
   }
 
   // 2. Donut Chart: Requests by Type
-  Widget _buildCategoryDonut(List<MaintenanceCategoryShare> categories, bool isDark) {
+  Widget _buildCategoryDonut(
+      List<MaintenanceCategoryShare> categories, bool isDark) {
     final list = categories.isNotEmpty
         ? categories
         : const [
-            MaintenanceCategoryShare(type: 'HVAC (AC)', count: 84, pct: 26.9, color: Color(0xFF0284C7)),
-            MaintenanceCategoryShare(type: 'Electrical', count: 58, pct: 18.6, color: Color(0xFF10B981)),
-            MaintenanceCategoryShare(type: 'Plumbing', count: 38, pct: 12.2, color: Color(0xFFF59E0B)),
-            MaintenanceCategoryShare(type: 'Civil / Building', count: 30, pct: 9.6, color: Color(0xFF8B5CF6)),
-            MaintenanceCategoryShare(type: 'AV Equipment', count: 26, pct: 8.3, color: Color(0xFFEC4899)),
-            MaintenanceCategoryShare(type: 'Others', count: 76, pct: 24.4, color: Color(0xFF06B6D4)),
+            MaintenanceCategoryShare(
+                type: 'HVAC (AC)',
+                count: 84,
+                pct: 26.9,
+                color: Color(0xFF0284C7)),
+            MaintenanceCategoryShare(
+                type: 'Electrical',
+                count: 58,
+                pct: 18.6,
+                color: Color(0xFF10B981)),
+            MaintenanceCategoryShare(
+                type: 'Plumbing',
+                count: 38,
+                pct: 12.2,
+                color: Color(0xFFF59E0B)),
+            MaintenanceCategoryShare(
+                type: 'Civil / Building',
+                count: 30,
+                pct: 9.6,
+                color: Color(0xFF8B5CF6)),
+            MaintenanceCategoryShare(
+                type: 'AV Equipment',
+                count: 26,
+                pct: 8.3,
+                color: Color(0xFFEC4899)),
+            MaintenanceCategoryShare(
+                type: 'Others', count: 76, pct: 24.4, color: Color(0xFF06B6D4)),
           ];
 
     return SizedBox(
@@ -853,7 +1069,9 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                     ),
-                    const Text('Requests', style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                    const Text('Requests',
+                        style:
+                            TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
                   ],
                 ),
               ],
@@ -870,18 +1088,31 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      Container(width: 7, height: 7, decoration: BoxDecoration(color: c.color, shape: BoxShape.circle)),
+                      Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                              color: c.color, shape: BoxShape.circle)),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           c.type,
-                          style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              color: isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF475569)),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       Text(
                         '${c.pct.toStringAsFixed(1)}%',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                       ),
                     ],
                   ),
@@ -899,26 +1130,52 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _slaMeterItem('Resolution within SLA', '${sla.resolutionWithinSlaPct}%', sla.resolutionWithinSlaPct / 100.0, const Color(0xFF16A34A), isDark),
+        _slaMeterItem(
+            'Resolution within SLA',
+            '${sla.resolutionWithinSlaPct}%',
+            sla.resolutionWithinSlaPct / 100.0,
+            const Color(0xFF16A34A),
+            isDark),
         const SizedBox(height: 8),
-        _slaMeterItem('Average Resolution Time', '${sla.avgResolutionDays} Days', math.min(sla.avgResolutionDays / 5.0, 1.0), Theme.of(context).colorScheme.primary, isDark),
+        _slaMeterItem(
+            'Average Resolution Time',
+            '${sla.avgResolutionDays} Days',
+            math.min(sla.avgResolutionDays / 5.0, 1.0),
+            Theme.of(context).colorScheme.primary,
+            isDark),
         const SizedBox(height: 8),
-        _slaMeterItem('Overdue Rate', '${sla.overdueRatePct}%', sla.overdueRatePct / 20.0, const Color(0xFFF59E0B), isDark),
+        _slaMeterItem('Overdue Rate', '${sla.overdueRatePct}%',
+            sla.overdueRatePct / 20.0, const Color(0xFFF59E0B), isDark),
         const SizedBox(height: 8),
-        _slaMeterItem('First Response Time', '${sla.firstResponseHours} Hours', math.min(sla.firstResponseHours / 12.0, 1.0), const Color(0xFF0284C7), isDark),
+        _slaMeterItem(
+            'First Response Time',
+            '${sla.firstResponseHours} Hours',
+            math.min(sla.firstResponseHours / 12.0, 1.0),
+            const Color(0xFF0284C7),
+            isDark),
       ],
     );
   }
 
-  Widget _slaMeterItem(String label, String value, double progress, Color color, bool isDark) {
+  Widget _slaMeterItem(
+      String label, String value, double progress, Color color, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569))),
-            Text(value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 10.5,
+                    color: isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF475569))),
+            Text(value,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A))),
           ],
         ),
         const SizedBox(height: 4),
@@ -927,7 +1184,8 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
           child: LinearProgressIndicator(
             value: progress.clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            backgroundColor:
+                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),

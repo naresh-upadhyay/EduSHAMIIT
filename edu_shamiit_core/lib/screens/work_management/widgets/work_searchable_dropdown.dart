@@ -99,16 +99,19 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
 
     final sortedItems = WorkSearchableDropdown.sortOptions(widget.items);
     final maxAllowedWidth = (screenSize.width - 24).clamp(180.0, 360.0);
-    final rawWidth = widget.dropdownWidth ?? (widget.width != null ? widget.width!.clamp(240.0, 360.0) : 260.0);
+    final rawWidth = widget.dropdownWidth ??
+        (widget.width != null ? widget.width!.clamp(240.0, 360.0) : 260.0);
     final menuWidth = rawWidth.clamp(180.0, maxAllowedWidth);
 
-    final estimatedNeededHeight =
-        (96.0 + sortedItems.length * 38.0).clamp(120.0, widget.maxDropdownHeight);
+    final estimatedNeededHeight = (96.0 + sortedItems.length * 38.0)
+        .clamp(120.0, widget.maxDropdownHeight);
 
     // Calculate vertical position
-    final spaceBelow = screenSize.height - (targetOffset.dy + targetSize.height);
+    final spaceBelow =
+        screenSize.height - (targetOffset.dy + targetSize.height);
     final spaceAbove = targetOffset.dy;
-    final openUpwards = spaceBelow < estimatedNeededHeight + 16 && spaceAbove > spaceBelow;
+    final openUpwards =
+        spaceBelow < estimatedNeededHeight + 16 && spaceAbove > spaceBelow;
 
     // Calculate horizontal position
     double left = targetOffset.dx;
@@ -175,10 +178,13 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
     final displayValue = widget.value?.isNotEmpty == true
         ? widget.value!
         : (widget.hint ?? 'All');
-    final isNonDefault = displayValue.toLowerCase() != 'all' && !displayValue.toLowerCase().startsWith('all ');
+    final isNonDefault = displayValue.toLowerCase() != 'all' &&
+        !displayValue.toLowerCase().startsWith('all ');
 
     final borderColor = isNonDefault
-        ? (isDark ? Color(0xFF3B82F6) : Theme.of(context).colorScheme.primary)
+        ? (isDark
+            ? const Color(0xFF3B82F6)
+            : Theme.of(context).colorScheme.primary)
         : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0));
 
     final bgColor = isNonDefault
@@ -186,17 +192,21 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
         : (isDark ? const Color(0xFF0F172A) : Colors.white);
 
     final textColor = isDark ? Colors.white : const Color(0xFF1E293B);
-    final labelColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final labelColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return CompositedTransformTarget(
       link: _layerLink,
       child: Tooltip(
-        message: widget.label != null ? '${widget.label}: $displayValue' : displayValue,
+        message: widget.label != null
+            ? '${widget.label}: $displayValue'
+            : displayValue,
         waitDuration: const Duration(milliseconds: 700),
         child: InkWell(
           onTap: widget.onChanged != null ? _showDropdownMenu : null,
           borderRadius: BorderRadius.circular(8),
-          hoverColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          hoverColor:
+              isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
           child: Container(
             width: widget.width,
             constraints: const BoxConstraints(minHeight: 34),
@@ -210,7 +220,8 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
               border: Border.all(color: borderColor),
             ),
             child: Row(
-              mainAxisSize: widget.width != null ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisSize:
+                  widget.width != null ? MainAxisSize.max : MainAxisSize.min,
               children: [
                 if (widget.icon != null) ...[
                   Icon(
@@ -237,8 +248,13 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: widget.compact ? 12 : 13,
-                      fontWeight: isNonDefault ? FontWeight.w600 : FontWeight.normal,
-                      color: isNonDefault ? (isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8)) : textColor,
+                      fontWeight:
+                          isNonDefault ? FontWeight.w600 : FontWeight.normal,
+                      color: isNonDefault
+                          ? (isDark
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF1D4ED8))
+                          : textColor,
                     ),
                   ),
                 ),
@@ -277,10 +293,12 @@ class _SearchableDropdownMenuContent extends StatefulWidget {
   });
 
   @override
-  State<_SearchableDropdownMenuContent> createState() => _SearchableDropdownMenuContentState();
+  State<_SearchableDropdownMenuContent> createState() =>
+      _SearchableDropdownMenuContentState();
 }
 
-class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuContent> {
+class _SearchableDropdownMenuContentState
+    extends State<_SearchableDropdownMenuContent> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   String _searchQuery = '';
@@ -304,7 +322,9 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
 
   List<String> get _filteredItems {
     if (_searchQuery.isEmpty) return widget.items;
-    return widget.items.where((item) => item.toLowerCase().contains(_searchQuery)).toList();
+    return widget.items
+        .where((item) => item.toLowerCase().contains(_searchQuery))
+        .toList();
   }
 
   @override
@@ -313,9 +333,12 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
     final filtered = _filteredItems;
 
     final bgCardColor = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
-    final textColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+    final textColor =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final secondaryTextColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Material(
       color: Colors.transparent,
@@ -343,7 +366,9 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF1F5F9),
                   ),
                 ),
               ),
@@ -353,10 +378,14 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                     child: Container(
                       height: 34,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
                         ),
                       ),
                       child: TextField(
@@ -371,21 +400,27 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                           }
                         },
                         decoration: InputDecoration(
-                          prefixIcon: Icon(Icons.search_rounded, size: 16, color: secondaryTextColor),
-                          prefixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                          prefixIcon: Icon(Icons.search_rounded,
+                              size: 16, color: secondaryTextColor),
+                          prefixIconConstraints:
+                              const BoxConstraints(minWidth: 28, minHeight: 28),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
-                                  icon: const Icon(Icons.close_rounded, size: 14),
+                                  icon:
+                                      const Icon(Icons.close_rounded, size: 14),
                                   splashRadius: 12,
                                   color: secondaryTextColor,
                                   onPressed: () => _searchController.clear(),
                                 )
                               : null,
-                          suffixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                          suffixIconConstraints:
+                              const BoxConstraints(minWidth: 28, minHeight: 28),
                           hintText: 'Search ${widget.label.toLowerCase()}...',
-                          hintStyle: TextStyle(fontSize: 12, color: secondaryTextColor),
+                          hintStyle: TextStyle(
+                              fontSize: 12, color: secondaryTextColor),
                           isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 8),
                           border: InputBorder.none,
                         ),
                       ),
@@ -403,7 +438,10 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                 children: [
                   Text(
                     '${filtered.length} of ${widget.items.length} ${widget.label.toLowerCase()}s',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: secondaryTextColor),
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: secondaryTextColor),
                   ),
                   if (widget.currentValue != null &&
                       widget.currentValue!.toLowerCase() != 'all' &&
@@ -411,7 +449,9 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                     InkWell(
                       onTap: () {
                         final allOption = widget.items.firstWhere(
-                          (item) => item.toLowerCase() == 'all' || item.toLowerCase().startsWith('all '),
+                          (item) =>
+                              item.toLowerCase() == 'all' ||
+                              item.toLowerCase().startsWith('all '),
                           orElse: () => 'All',
                         );
                         widget.onSelected(allOption);
@@ -421,7 +461,9 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                          color: isDark
+                              ? const Color(0xFF60A5FA)
+                              : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -433,40 +475,51 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
             Flexible(
               child: filtered.isEmpty
                   ? Container(
-                      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 24, horizontal: 16),
                       alignment: Alignment.center,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.search_off_rounded, size: 24, color: secondaryTextColor),
+                          Icon(Icons.search_off_rounded,
+                              size: 24, color: secondaryTextColor),
                           const SizedBox(height: 6),
                           Text(
                             'No matches found',
-                            style: TextStyle(fontSize: 12, color: secondaryTextColor),
+                            style: TextStyle(
+                                fontSize: 12, color: secondaryTextColor),
                           ),
                         ],
                       ),
                     )
                   : ListView.builder(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final item = filtered[index];
-                        final isSelected = item.toLowerCase() == (widget.currentValue ?? '').toLowerCase();
+                        final isSelected = item.toLowerCase() ==
+                            (widget.currentValue ?? '').toLowerCase();
                         final icon = widget.itemIcons?[item];
                         final color = widget.itemColors?[item];
 
                         return InkWell(
                           onTap: () => widget.onSelected(item),
                           borderRadius: BorderRadius.circular(6),
-                          hoverColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                          hoverColor: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF1F5F9),
                           child: Container(
                             margin: const EdgeInsets.symmetric(vertical: 1),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 6),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF))
+                                  ? (isDark
+                                      ? const Color(0xFF1E3A8A)
+                                          .withValues(alpha: 0.4)
+                                      : const Color(0xFFEFF6FF))
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -483,7 +536,11 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                                   ),
                                   const SizedBox(width: 8),
                                 ] else if (icon != null) ...[
-                                  Icon(icon, size: 14, color: isSelected ? const Color(0xFF3B82F6) : secondaryTextColor),
+                                  Icon(icon,
+                                      size: 14,
+                                      color: isSelected
+                                          ? const Color(0xFF3B82F6)
+                                          : secondaryTextColor),
                                   const SizedBox(width: 8),
                                 ],
                                 Expanded(
@@ -491,9 +548,13 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                                     item,
                                     _searchQuery,
                                     textColor: isSelected
-                                        ? (isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
+                                        ? (isDark
+                                            ? const Color(0xFF93C5FD)
+                                            : const Color(0xFF1D4ED8))
                                         : textColor,
-                                    highlightColor: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                                    highlightColor: isDark
+                                        ? const Color(0xFF60A5FA)
+                                        : Theme.of(context).colorScheme.primary,
                                     isSelected: isSelected,
                                   ),
                                 ),
@@ -502,7 +563,9 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                                   Icon(
                                     Icons.check_rounded,
                                     size: 15,
-                                    color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                                    color: isDark
+                                        ? const Color(0xFF60A5FA)
+                                        : Theme.of(context).colorScheme.primary,
                                   ),
                                 ],
                               ],
@@ -560,7 +623,8 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: before, style: TextStyle(color: textColor, fontSize: 12)),
+          TextSpan(
+              text: before, style: TextStyle(color: textColor, fontSize: 12)),
           TextSpan(
             text: match,
             style: TextStyle(
@@ -570,7 +634,8 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
               backgroundColor: highlightColor.withValues(alpha: 0.12),
             ),
           ),
-          TextSpan(text: after, style: TextStyle(color: textColor, fontSize: 12)),
+          TextSpan(
+              text: after, style: TextStyle(color: textColor, fontSize: 12)),
         ],
       ),
       maxLines: 1,

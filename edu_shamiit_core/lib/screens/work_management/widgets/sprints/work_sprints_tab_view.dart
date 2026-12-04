@@ -48,12 +48,18 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
         _selectedTeam = team;
       }
     });
-    final targetSid = sprintId ?? ref.read(allSprintsProvider).selectedSprintId ?? ref.read(workSprintDashboardProvider).sprint?.id;
+    final targetSid = sprintId ??
+        ref.read(allSprintsProvider).selectedSprintId ??
+        ref.read(workSprintDashboardProvider).sprint?.id;
     if (targetSid != null) {
       ref.read(allSprintsProvider.notifier).selectSprint(targetSid);
-      ref.read(workSprintCapacityProvider.notifier).init(sprintId: targetSid, team: team ?? _selectedTeam);
+      ref
+          .read(workSprintCapacityProvider.notifier)
+          .init(sprintId: targetSid, team: team ?? _selectedTeam);
     } else {
-      ref.read(workSprintCapacityProvider.notifier).selectTeam(team ?? _selectedTeam);
+      ref
+          .read(workSprintCapacityProvider.notifier)
+          .selectTeam(team ?? _selectedTeam);
     }
   }
 
@@ -83,25 +89,33 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
     }
     if (match == null) {
       for (final s in allSprints) {
-        if (newSprint.contains(s.name) || newSprint.contains('Sprint ${s.sprintNumber}')) {
+        if (newSprint.contains(s.name) ||
+            newSprint.contains('Sprint ${s.sprintNumber}')) {
           match = s;
           break;
         }
       }
     }
 
-    final targetSid = match?.id ?? (allSprints.isNotEmpty ? allSprints.first.id : 's8');
+    final targetSid =
+        match?.id ?? (allSprints.isNotEmpty ? allSprints.first.id : 's8');
     ref.read(allSprintsProvider.notifier).selectSprint(targetSid);
 
     ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(
-      sprintId: targetSid,
-      boardId: _selectedBoard,
-      team: _selectedTeam,
-      forceRefresh: true,
-    );
-    final effTeam = (_selectedTeam.isNotEmpty && _selectedTeam != 'All Teams') ? _selectedTeam : null;
-    ref.read(workSprintRetroProvider.notifier).init(targetSid, teamName: effTeam);
-    ref.read(workSprintCapacityProvider.notifier).init(sprintId: targetSid, team: effTeam ?? 'Digital Campus Team');
+          sprintId: targetSid,
+          boardId: _selectedBoard,
+          team: _selectedTeam,
+          forceRefresh: true,
+        );
+    final effTeam = (_selectedTeam.isNotEmpty && _selectedTeam != 'All Teams')
+        ? _selectedTeam
+        : null;
+    ref
+        .read(workSprintRetroProvider.notifier)
+        .init(targetSid, teamName: effTeam);
+    ref
+        .read(workSprintCapacityProvider.notifier)
+        .init(sprintId: targetSid, team: effTeam ?? 'Digital Campus Team');
     ref.read(workSprintTeamProvider.notifier).init(targetSid);
   }
 
@@ -112,11 +126,11 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
     ref.read(workSprintCapacityProvider.notifier).selectTeam(teamName);
     final sid = ref.read(workSprintDashboardProvider).sprint?.id ?? 's8';
     ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(
-      sprintId: sid,
-      boardId: _selectedBoard,
-      team: teamName,
-      forceRefresh: true,
-    );
+          sprintId: sid,
+          boardId: _selectedBoard,
+          team: teamName,
+          forceRefresh: true,
+        );
     ref.read(workSprintRetroProvider.notifier).init(sid, teamName: teamName);
   }
 
@@ -147,27 +161,39 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
               onTap: () {
                 setState(() => _activeSubTabIndex = idx);
                 WorkApiService.instance.invalidateCache();
-                final currentSprintId = ref.read(workSprintDashboardProvider).sprint?.id ??
-                    ref.read(allSprintsProvider).activeSprint?.id ??
-                    (ref.read(allSprintsProvider).sprints.isNotEmpty ? ref.read(allSprintsProvider).sprints.first.id : 's8');
+                final currentSprintId =
+                    ref.read(workSprintDashboardProvider).sprint?.id ??
+                        ref.read(allSprintsProvider).activeSprint?.id ??
+                        (ref.read(allSprintsProvider).sprints.isNotEmpty
+                            ? ref.read(allSprintsProvider).sprints.first.id
+                            : 's8');
                 switch (idx) {
                   case 0:
-                    ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
+                    ref
+                        .read(allSprintsProvider.notifier)
+                        .loadSprints(forceRefresh: true);
                     break;
                   case 1:
-                    ref.read(workSprintCapacityProvider.notifier).init(sprintId: currentSprintId);
+                    ref
+                        .read(workSprintCapacityProvider.notifier)
+                        .init(sprintId: currentSprintId);
                     break;
                   case 2:
-                    ref.read(workSprintRetroProvider.notifier).init(currentSprintId);
+                    ref
+                        .read(workSprintRetroProvider.notifier)
+                        .init(currentSprintId);
                     break;
                 }
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      color: isActive
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
@@ -177,7 +203,11 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                    color: isActive ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+                    color: isActive
+                        ? Theme.of(context).colorScheme.primary
+                        : (isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ),
               ),
@@ -195,7 +225,9 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
   ) {
     final sprintId = sprintState.sprint?.id ??
         ref.read(allSprintsProvider).activeSprint?.id ??
-        (ref.read(allSprintsProvider).sprints.isNotEmpty ? ref.read(allSprintsProvider).sprints.first.id : 's8');
+        (ref.read(allSprintsProvider).sprints.isNotEmpty
+            ? ref.read(allSprintsProvider).sprints.first.id
+            : 's8');
 
     switch (_activeSubTabIndex) {
       case 1:
@@ -209,7 +241,8 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
               (s) => s.id == newSid || s.name == newSid,
               orElse: () => const WorkSprintModel(id: '', name: ''),
             );
-            _onSprintChanged(match.name.isNotEmpty ? match.displayLabel : newSid);
+            _onSprintChanged(
+                match.name.isNotEmpty ? match.displayLabel : newSid);
           },
         );
       case 2:
@@ -233,7 +266,8 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
                 (s) => s.id == sprintId,
                 orElse: () => const WorkSprintModel(id: '', name: ''),
               );
-              _onSprintChanged(match.name.isNotEmpty ? match.displayLabel : sprintId);
+              _onSprintChanged(
+                  match.name.isNotEmpty ? match.displayLabel : sprintId);
             }
           },
           onOpenInBoard: widget.onOpenInBoard,

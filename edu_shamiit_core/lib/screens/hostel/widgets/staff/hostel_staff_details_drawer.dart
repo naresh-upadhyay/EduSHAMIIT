@@ -38,7 +38,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
             children: [
               CircularProgressIndicator(strokeWidth: 2.5),
               SizedBox(height: 12),
-              Text('Loading staff 360 profile...', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              Text('Loading staff 360 profile...',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
             ],
           ),
         ),
@@ -79,7 +80,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 IconButton(
                   icon: const Icon(Icons.close, size: 18),
                   tooltip: 'Close Drawer',
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   onPressed: () => notifier.closeStaffDrawer(),
                   visualDensity: VisualDensity.compact,
                 ),
@@ -104,7 +107,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   const SizedBox(height: 16),
 
                   // Inner Tab View Content
-                  _buildInnerTabContent(context, state.staffDrawerTab, detail, notifier, isDark),
+                  _buildInnerTabContent(
+                      context, state.staffDrawerTab, detail, notifier, isDark),
                 ],
               ),
             ),
@@ -137,14 +141,18 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
         // Avatar
         CircleAvatar(
           radius: 36,
-          backgroundImage: detail.avatarUrl != null && detail.avatarUrl!.isNotEmpty
-              ? NetworkImage(detail.avatarUrl!)
-              : null,
+          backgroundImage:
+              detail.avatarUrl != null && detail.avatarUrl!.isNotEmpty
+                  ? NetworkImage(detail.avatarUrl!)
+                  : null,
           backgroundColor: const Color(0xFFEFF6FF),
           child: detail.avatarUrl == null || detail.avatarUrl!.isEmpty
               ? Text(
                   detail.fullName.isNotEmpty ? detail.fullName[0] : 'S',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                  style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF2563EB)),
                 )
               : null,
         ),
@@ -170,8 +178,12 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: detail.status.toLowerCase().contains('active')
-                    ? (isDark ? const Color(0xFF14532D).withValues(alpha: 0.3) : const Color(0xFFDCFCE7))
-                    : (isDark ? const Color(0xFF78350F).withValues(alpha: 0.3) : const Color(0xFFFEF3C7)),
+                    ? (isDark
+                        ? const Color(0xFF14532D).withValues(alpha: 0.3)
+                        : const Color(0xFFDCFCE7))
+                    : (isDark
+                        ? const Color(0xFF78350F).withValues(alpha: 0.3)
+                        : const Color(0xFFFEF3C7)),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: detail.status.toLowerCase().contains('active')
@@ -218,7 +230,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildInnerTabBar(int activeTab, HostelNotifier notifier, bool isDark) {
+  Widget _buildInnerTabBar(
+      int activeTab, HostelNotifier notifier, bool isDark) {
     return Container(
       decoration: BoxDecoration(
         border: Border(
@@ -238,11 +251,14 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
             return InkWell(
               onTap: () => notifier.setStaffDrawerTab(index),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: isSelected
+                          ? const Color(0xFF2563EB)
+                          : Colors.transparent,
                       width: 2,
                     ),
                   ),
@@ -254,7 +270,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected
                         ? const Color(0xFF2563EB)
-                        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        : (isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ),
               ),
@@ -299,14 +317,21 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
       children: [
         // Key-Value attributes matching screenshot
         _buildInfoRow(Icons.badge_outlined, 'Role', detail.role, isDark),
-        _buildInfoRow(Icons.apartment_rounded, 'Hostel', detail.hostelName, isDark),
+        _buildInfoRow(
+            Icons.apartment_rounded, 'Hostel', detail.hostelName, isDark),
         _buildInfoRow(Icons.phone_outlined, 'Contact', detail.contact, isDark),
         _buildInfoRow(Icons.email_outlined, 'Email', detail.email, isDark),
-        _buildInfoRow(Icons.location_on_outlined, 'Address', detail.address, isDark),
-        _buildInfoRow(Icons.shield_outlined, 'Emergency Contact', detail.emergencyContact, isDark),
-        _buildInfoRow(Icons.access_time_rounded, 'Shift Timings', detail.shiftTimings, isDark),
-        _buildInfoRow(Icons.supervisor_account_outlined, 'Reporting To', detail.reportingTo, isDark),
-        _buildInfoRow(Icons.check_circle_outline_rounded, 'Status', detail.status, isDark, isStatus: true),
+        _buildInfoRow(
+            Icons.location_on_outlined, 'Address', detail.address, isDark),
+        _buildInfoRow(Icons.shield_outlined, 'Emergency Contact',
+            detail.emergencyContact, isDark),
+        _buildInfoRow(Icons.access_time_rounded, 'Shift Timings',
+            detail.shiftTimings, isDark),
+        _buildInfoRow(Icons.supervisor_account_outlined, 'Reporting To',
+            detail.reportingTo, isDark),
+        _buildInfoRow(
+            Icons.check_circle_outline_rounded, 'Status', detail.status, isDark,
+            isStatus: true),
 
         const SizedBox(height: 20),
 
@@ -332,7 +357,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   employeeId: detail.employeeId,
                   role: detail.role,
                   hostelName: detail.hostelName,
-                  assignedArea: detail.assignedAreas.isNotEmpty ? detail.assignedAreas.first.areaName : 'Overall',
+                  assignedArea: detail.assignedAreas.isNotEmpty
+                      ? detail.assignedAreas.first.areaName
+                      : 'Overall',
                   contact: detail.contact,
                   status: detail.status,
                   shiftTimings: detail.shiftTimings,
@@ -346,8 +373,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                  SizedBox(width: 4),
+                  Icon(Icons.edit_outlined,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 4),
                   Text(
                     'Edit',
                     style: TextStyle(
@@ -369,7 +397,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String label, String value, bool isDark, {bool isStatus = false}) {
+  Widget _buildInfoRow(IconData icon, String label, String value, bool isDark,
+      {bool isStatus = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5.5),
       child: Row(
@@ -388,7 +417,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ),
@@ -412,19 +442,26 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
   Widget _buildAreaCard(HostelStaffArea area, bool isDark) {
     IconData icon = Icons.supervised_user_circle_rounded;
     Color iconColor = const Color(0xFF2563EB);
-    Color iconBg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF);
+    Color iconBg = isDark
+        ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+        : const Color(0xFFEFF6FF);
 
-    if (area.areaName.toLowerCase().contains('discipline') || area.areaName.toLowerCase().contains('safety')) {
+    if (area.areaName.toLowerCase().contains('discipline') ||
+        area.areaName.toLowerCase().contains('safety')) {
       icon = Icons.security_rounded;
       iconColor = const Color(0xFF2563EB);
     } else if (area.areaName.toLowerCase().contains('welfare')) {
       icon = Icons.volunteer_activism_rounded;
       iconColor = const Color(0xFF7C3AED);
-      iconBg = isDark ? const Color(0xFF4C1D95).withValues(alpha: 0.3) : const Color(0xFFF5F3FF);
+      iconBg = isDark
+          ? const Color(0xFF4C1D95).withValues(alpha: 0.3)
+          : const Color(0xFFF5F3FF);
     } else if (area.areaName.toLowerCase().contains('mess')) {
       icon = Icons.restaurant_rounded;
       iconColor = const Color(0xFFEA580C);
-      iconBg = isDark ? const Color(0xFF7C2D12).withValues(alpha: 0.3) : const Color(0xFFFFF7ED);
+      iconBg = isDark
+          ? const Color(0xFF7C2D12).withValues(alpha: 0.3)
+          : const Color(0xFFFFF7ED);
     }
 
     return Container(
@@ -461,7 +498,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+              color: isDark
+                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                  : const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: const Color(0xFFBFDBFE), width: 0.8),
             ),
@@ -525,7 +564,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   );
                   showDialog(
                     context: context,
-                    builder: (context) => TransferHostelStaffDialog(staff: staffItem),
+                    builder: (context) =>
+                        TransferHostelStaffDialog(staff: staffItem),
                   );
                 },
                 icon: const Icon(Icons.swap_horiz, size: 16),
@@ -554,11 +594,14 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   );
                   showDialog(
                     context: context,
-                    builder: (context) => EndHostelStaffDialog(staff: staffItem),
+                    builder: (context) =>
+                        EndHostelStaffDialog(staff: staffItem),
                   );
                 },
-                icon: const Icon(Icons.person_off_outlined, size: 16, color: Color(0xFFDC2626)),
-                label: const Text('End Hostel Assignment', style: TextStyle(color: Color(0xFFDC2626))),
+                icon: const Icon(Icons.person_off_outlined,
+                    size: 16, color: Color(0xFFDC2626)),
+                label: const Text('End Hostel Assignment',
+                    style: TextStyle(color: Color(0xFFDC2626))),
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: Color(0xFFFCA5A5)),
                   minimumSize: const Size(0, 36),
@@ -590,8 +633,10 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
       final monthEnd = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
       for (final l in detail.leaves) {
         if (l.status == 'REJECTED' || l.status == 'CANCELLED') continue;
-        final s = DateTime.tryParse(l.rawStartDate.isNotEmpty ? l.rawStartDate : l.startDate);
-        final e = DateTime.tryParse(l.rawEndDate.isNotEmpty ? l.rawEndDate : l.endDate);
+        final s = DateTime.tryParse(
+            l.rawStartDate.isNotEmpty ? l.rawStartDate : l.startDate);
+        final e = DateTime.tryParse(
+            l.rawEndDate.isNotEmpty ? l.rawEndDate : l.endDate);
         if (s != null && e != null) {
           if (!(e.isBefore(monthStart) || s.isAfter(monthEnd))) {
             effectiveMonthlyLeaves += l.daysCount;
@@ -608,18 +653,27 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: isOnLeave
-                ? (isDark ? const Color(0xFF78350F).withValues(alpha: 0.3) : const Color(0xFFFEF3C7))
-                : (isDark ? const Color(0xFF14532D).withValues(alpha: 0.3) : const Color(0xFFDCFCE7)),
+                ? (isDark
+                    ? const Color(0xFF78350F).withValues(alpha: 0.3)
+                    : const Color(0xFFFEF3C7))
+                : (isDark
+                    ? const Color(0xFF14532D).withValues(alpha: 0.3)
+                    : const Color(0xFFDCFCE7)),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isOnLeave ? const Color(0xFFFDE68A) : const Color(0xFF86EFAC),
+              color:
+                  isOnLeave ? const Color(0xFFFDE68A) : const Color(0xFF86EFAC),
             ),
           ),
           child: Row(
             children: [
               Icon(
-                isOnLeave ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded,
-                color: isOnLeave ? const Color(0xFFD97706) : const Color(0xFF16A34A),
+                isOnLeave
+                    ? Icons.warning_amber_rounded
+                    : Icons.check_circle_outline_rounded,
+                color: isOnLeave
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFF16A34A),
                 size: 20,
               ),
               const SizedBox(width: 10),
@@ -631,7 +685,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: isOnLeave ? const Color(0xFF92400E) : const Color(0xFF14532D),
+                    color: isOnLeave
+                        ? const Color(0xFF92400E)
+                        : const Color(0xFF14532D),
                   ),
                 ),
               ),
@@ -645,15 +701,22 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
           children: [
             Expanded(
               child: ElevatedButton.icon(
-                onPressed: () => _showRecordStaffLeaveDialog(context, notifier, detail, isDark),
-                icon: const Icon(Icons.add_circle_outline, size: 15, color: Colors.white),
-                label: const Text('Record Leave', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                onPressed: () => _showRecordStaffLeaveDialog(
+                    context, notifier, detail, isDark),
+                icon: const Icon(Icons.add_circle_outline,
+                    size: 15, color: Colors.white),
+                label: const Text('Record Leave',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(0, 36),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
               ),
             ),
@@ -664,14 +727,20 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   onPressed: () async {
                     await notifier.returnStaffToDuty(detail.assignmentId);
                   },
-                  icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Colors.white),
-                  label: const Text('Resume Duty', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                  icon: const Icon(Icons.play_arrow_rounded,
+                      size: 16, color: Colors.white),
+                  label: const Text('Resume Duty',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     minimumSize: const Size(0, 36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ),
@@ -687,7 +756,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildDetailItem('Duty Shift Attendance', '98.2% Regular', isDark),
+              _buildDetailItem(
+                  'Duty Shift Attendance', '98.2% Regular', isDark),
               _buildDetailItem(
                 'Monthly Leaves Taken',
                 '${effectiveMonthlyLeaves.toStringAsFixed(0)} Days',
@@ -695,10 +765,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               ),
               _buildDetailItem(
                 'Shift Timing & Hours',
-                detail.shiftTimings.isNotEmpty ? detail.shiftTimings : 'Day Shift (08:00 AM - 10:00 PM)',
+                detail.shiftTimings.isNotEmpty
+                    ? detail.shiftTimings
+                    : 'Day Shift (08:00 AM - 10:00 PM)',
                 isDark,
               ),
-              _buildDetailItem('Backup Substitute', detail.activeSubstituteWarden, isDark),
+              _buildDetailItem(
+                  'Backup Substitute', detail.activeSubstituteWarden, isDark),
             ],
           ),
         ),
@@ -727,21 +800,35 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.event_available_outlined, size: 32, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                Icon(Icons.event_available_outlined,
+                    size: 32,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
                 const SizedBox(height: 6),
                 Text(
                   'No Recorded Absence Records',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Click "+ Record Leave" above to log duty relief or leave.',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -770,9 +857,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -786,7 +877,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -794,15 +886,21 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: statusColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: statusColor.withValues(alpha: 0.4), width: 0.8),
+                          border: Border.all(
+                              color: statusColor.withValues(alpha: 0.4),
+                              width: 0.8),
                         ),
                         child: Text(
                           l.status,
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: statusColor),
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor),
                         ),
                       ),
                     ],
@@ -810,14 +908,18 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.date_range_outlined, size: 13, color: Theme.of(context).colorScheme.primary),
+                      Icon(Icons.date_range_outlined,
+                          size: 13,
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 5),
                       Text(
                         '${l.startDate} - ${l.endDate} (${l.daysCount.toStringAsFixed(0)} Days)',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF475569),
                         ),
                       ),
                     ],
@@ -826,18 +928,30 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Text(
                       l.reason,
-                      style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ],
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.shield_outlined, size: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                      Icon(Icons.shield_outlined,
+                          size: 12,
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           'Coverage: ${l.substituteStaffName}',
-                          style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -845,7 +959,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       if (l.emergencyContact.isNotEmpty)
                         Text(
                           ' · ${l.emergencyContact}',
-                          style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.primary),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                     ],
                   ),
@@ -883,20 +999,26 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               ),
             ),
             ElevatedButton.icon(
-              onPressed: () => _showUploadStaffDocumentDialog(context, notifier, detail, isDark),
-              icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
-              label: const Text('Upload', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+              onPressed: () => _showUploadStaffDocumentDialog(
+                  context, notifier, detail, isDark),
+              icon: const Icon(Icons.upload_file_rounded,
+                  size: 14, color: Colors.white),
+              label: const Text('Upload',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 28),
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
               ),
             ),
           ],
         ),
         const SizedBox(height: 10),
-
         if (docs.isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
@@ -904,21 +1026,35 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.folder_open_rounded, size: 36, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                Icon(Icons.folder_open_rounded,
+                    size: 36,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
                 const SizedBox(height: 8),
                 Text(
                   'No Documents Uploaded',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Click "Upload" above to attach verified staff compliance documents.',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -926,7 +1062,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
         else
           ...docs.map((d) {
             final isPdf = d.fileExtension == 'PDF';
-            final isImage = d.fileExtension == 'PNG' || d.fileExtension == 'JPG' || d.fileExtension == 'JPEG';
+            final isImage = d.fileExtension == 'PNG' ||
+                d.fileExtension == 'JPG' ||
+                d.fileExtension == 'JPEG';
             final docIcon = isPdf
                 ? Icons.picture_as_pdf_rounded
                 : isImage
@@ -963,9 +1101,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
@@ -987,7 +1129,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1000,17 +1143,22 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           children: [
                             Text(
                               '${d.fileExtension} · ${d.fileSizeFormatted}',
-                              style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                              style: const TextStyle(
+                                  fontSize: 10, color: Color(0xFF64748B)),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
                                 color: statusColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(3),
                               ),
                               child: Text(
                                 d.verificationStatus,
-                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: statusColor),
+                                style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusColor),
                               ),
                             ),
                           ],
@@ -1028,10 +1176,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         message: 'Verify / Update Status',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(4),
-                          onTap: () => _showVerifyStaffDocumentDialog(context, notifier, detail, d, isDark),
+                          onTap: () => _showVerifyStaffDocumentDialog(
+                              context, notifier, detail, d, isDark),
                           child: Padding(
-                            padding: EdgeInsets.all(5),
-                            child: Icon(Icons.verified_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                            padding: const EdgeInsets.all(5),
+                            child: Icon(Icons.verified_outlined,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                         ),
                       ),
@@ -1042,21 +1193,30 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(4),
                           onTap: () async {
                             final ext = d.fileExtension.toLowerCase();
-                            final baseName = d.documentName.replaceAll(RegExp(r'\s+'), '_');
-                            final filename = baseName.toLowerCase().endsWith('.$ext') ? baseName : '$baseName.$ext';
+                            final baseName =
+                                d.documentName.replaceAll(RegExp(r'\s+'), '_');
+                            final filename =
+                                baseName.toLowerCase().endsWith('.$ext')
+                                    ? baseName
+                                    : '$baseName.$ext';
 
                             // 1. Download real original bytes from backend staff document download endpoint
-                            final realBytes = await notifier.downloadStaffDocument(d.id);
+                            final realBytes =
+                                await notifier.downloadStaffDocument(d.id);
                             if (realBytes != null && realBytes.isNotEmpty) {
-                              await getDownloadHelper().downloadBytes(realBytes, filename);
-                            } else if (d.fileUrl.isNotEmpty && d.fileUrl.startsWith('http')) {
+                              await getDownloadHelper()
+                                  .downloadBytes(realBytes, filename);
+                            } else if (d.fileUrl.isNotEmpty &&
+                                d.fileUrl.startsWith('http')) {
                               // 2. Direct public URL fallback
-                              await getDownloadHelper().downloadFile(d.fileUrl, filename);
+                              await getDownloadHelper()
+                                  .downloadFile(d.fileUrl, filename);
                             } else {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Failed to download staff document: file content is not available'),
+                                    content: Text(
+                                        'Failed to download staff document: file content is not available'),
                                     backgroundColor: Color(0xFFDC2626),
                                     behavior: SnackBarBehavior.floating,
                                   ),
@@ -1068,7 +1228,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Downloaded verified copy of ${d.documentName}'),
+                                  content: Text(
+                                      'Downloaded verified copy of ${d.documentName}'),
                                   behavior: SnackBarBehavior.floating,
                                   backgroundColor: const Color(0xFF16A34A),
                                 ),
@@ -1077,7 +1238,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           },
                           child: const Padding(
                             padding: EdgeInsets.all(5),
-                            child: Icon(Icons.download_rounded, size: 16, color: Color(0xFF64748B)),
+                            child: Icon(Icons.download_rounded,
+                                size: 16, color: Color(0xFF64748B)),
                           ),
                         ),
                       ),
@@ -1091,13 +1253,20 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                               context: context,
                               builder: (ctx) => AlertDialog(
                                 title: const Text('Delete Document?'),
-                                content: Text('Are you sure you want to delete "${d.documentName}"?'),
+                                content: Text(
+                                    'Are you sure you want to delete "${d.documentName}"?'),
                                 actions: [
-                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                  TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(ctx, false),
+                                      child: const Text('Cancel')),
                                   ElevatedButton(
-                                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                                    style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFFDC2626)),
                                     onPressed: () => Navigator.pop(ctx, true),
-                                    child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                    child: const Text('Delete',
+                                        style: TextStyle(color: Colors.white)),
                                   ),
                                 ],
                               ),
@@ -1111,7 +1280,8 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           },
                           child: const Padding(
                             padding: EdgeInsets.all(5),
-                            child: Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)),
+                            child: Icon(Icons.delete_outline_rounded,
+                                size: 16, color: Color(0xFFDC2626)),
                           ),
                         ),
                       ),
@@ -1128,14 +1298,18 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
   // ==========================================================================
   // INNER TAB 4: HISTORY & AUDIT LOGS (Fixed Screen Breaking & Zero Overflows)
   // ==========================================================================
-  Widget _buildHistoryTab(BuildContext context, HostelStaffDetail360 detail, bool isDark) {
+  Widget _buildHistoryTab(
+      BuildContext context, HostelStaffDetail360 detail, bool isDark) {
     if (detail.activities.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
             'No recorded audit events for this staff member',
-            style: TextStyle(fontSize: 12.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: TextStyle(
+                fontSize: 12.5,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
         ),
       );
@@ -1155,7 +1329,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1181,7 +1357,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                     act.createdAt,
                     style: TextStyle(
                       fontSize: 10.5,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                     ),
                   ),
                 ],
@@ -1191,7 +1369,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 act.description,
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                  color: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF475569),
                 ),
               ),
             ],
@@ -1220,12 +1400,27 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
     bool isSubmitting = false;
 
     final docTypeOptions = [
-      {'key': 'IDENTITY_VERIFICATION', 'label': 'Identity Verification (Aadhaar / Passport)'},
-      {'key': 'POLICE_VERIFICATION', 'label': 'Police Verification Certificate'},
-      {'key': 'APPOINTMENT_ORDER', 'label': 'Hostel Administrator Duty Appointment Order'},
-      {'key': 'SAFETY_UNDERTAKING', 'label': 'Child Protection & Campus Safety Undertaking'},
+      {
+        'key': 'IDENTITY_VERIFICATION',
+        'label': 'Identity Verification (Aadhaar / Passport)'
+      },
+      {
+        'key': 'POLICE_VERIFICATION',
+        'label': 'Police Verification Certificate'
+      },
+      {
+        'key': 'APPOINTMENT_ORDER',
+        'label': 'Hostel Administrator Duty Appointment Order'
+      },
+      {
+        'key': 'SAFETY_UNDERTAKING',
+        'label': 'Child Protection & Campus Safety Undertaking'
+      },
       {'key': 'MEDICAL_FITNESS', 'label': 'Medical Fitness Certificate'},
-      {'key': 'QUALIFICATION_CERTIFICATE', 'label': 'Qualification / Training Certificate'},
+      {
+        'key': 'QUALIFICATION_CERTIFICATE',
+        'label': 'Qualification / Training Certificate'
+      },
       {'key': 'OTHER', 'label': 'Other Compliance Document'},
     ];
 
@@ -1235,10 +1430,12 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: Row(
               children: [
-                Icon(Icons.upload_file_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                Icon(Icons.upload_file_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 22),
                 const SizedBox(width: 8),
                 Text(
                   'Upload Staff Document',
@@ -1273,8 +1470,22 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           final result = await FilePicker.platform.pickFiles(
                             type: FileType.custom,
                             allowedExtensions: [
-                              'pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg',
-                              'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx', 'txt'
+                              'pdf',
+                              'jpg',
+                              'jpeg',
+                              'png',
+                              'webp',
+                              'gif',
+                              'bmp',
+                              'svg',
+                              'doc',
+                              'docx',
+                              'xls',
+                              'xlsx',
+                              'csv',
+                              'ppt',
+                              'pptx',
+                              'txt'
                             ],
                             withData: true,
                           );
@@ -1282,8 +1493,10 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                             setDialogState(() {
                               pickedFile = result.files.first;
                               fileError = null;
-                              if (nameCtrl.text.trim().isEmpty || nameCtrl.text == 'Staff Document') {
-                                nameCtrl.text = pickedFile!.name.split('.').first;
+                              if (nameCtrl.text.trim().isEmpty ||
+                                  nameCtrl.text == 'Staff Document') {
+                                nameCtrl.text =
+                                    pickedFile!.name.split('.').first;
                               }
                             });
                           }
@@ -1292,24 +1505,38 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 14, horizontal: 12),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: pickedFile != null
                                 ? const Color(0xFF16A34A)
-                                : (fileError != null ? const Color(0xFFDC2626) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
+                                : (fileError != null
+                                    ? const Color(0xFFDC2626)
+                                    : (isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFCBD5E1))),
                             width: pickedFile != null ? 1.5 : 1.0,
                           ),
                           color: pickedFile != null
-                              ? (isDark ? const Color(0xFF064E3B).withValues(alpha: 0.2) : const Color(0xFFF0FDF4))
-                              : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                              ? (isDark
+                                  ? const Color(0xFF064E3B)
+                                      .withValues(alpha: 0.2)
+                                  : const Color(0xFFF0FDF4))
+                              : (isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC)),
                         ),
                         child: Row(
                           children: [
                             Icon(
-                              pickedFile != null ? Icons.check_circle_rounded : Icons.attach_file_rounded,
-                              color: pickedFile != null ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
+                              pickedFile != null
+                                  ? Icons.check_circle_rounded
+                                  : Icons.attach_file_rounded,
+                              color: pickedFile != null
+                                  ? const Color(0xFF16A34A)
+                                  : Theme.of(context).colorScheme.primary,
                               size: 26,
                             ),
                             const SizedBox(width: 10),
@@ -1318,11 +1545,17 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    pickedFile != null ? pickedFile!.name : 'Click to select document file (PDF, Image, Word, Excel, etc.)',
+                                    pickedFile != null
+                                        ? pickedFile!.name
+                                        : 'Click to select document file (PDF, Image, Word, Excel, etc.)',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      fontWeight: pickedFile != null ? FontWeight.w600 : FontWeight.normal,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      fontWeight: pickedFile != null
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1336,7 +1569,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                                         : 'Supported formats: PDF, Images (JPG, PNG, WEBP), Office Docs (DOCX, XLSX), Max 20MB',
                                     style: TextStyle(
                                       fontSize: 10.5,
-                                      color: pickedFile != null ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                                      color: pickedFile != null
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFF64748B),
                                     ),
                                   ),
                                 ],
@@ -1344,8 +1579,12 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                             ),
                             if (pickedFile != null)
                               TextButton(
-                                onPressed: () => setDialogState(() => pickedFile = null),
-                                child: const Text('Remove', style: TextStyle(fontSize: 11, color: Color(0xFFDC2626))),
+                                onPressed: () =>
+                                    setDialogState(() => pickedFile = null),
+                                child: const Text('Remove',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFFDC2626))),
                               ),
                           ],
                         ),
@@ -1353,27 +1592,45 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                     ),
                     if (fileError != null) ...[
                       const SizedBox(height: 4),
-                      Text(fileError!, style: const TextStyle(fontSize: 11, color: Color(0xFFDC2626))),
+                      Text(fileError!,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFFDC2626))),
                     ],
                     const SizedBox(height: 12),
 
                     // Document Name
-                    Text('Document Title *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('Document Title *',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: nameCtrl,
                       decoration: InputDecoration(
-                        hintText: 'e.g. Identity Verification (Aadhaar / Passport)',
+                        hintText:
+                            'e.g. Identity Verification (Aadhaar / Passport)',
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     const SizedBox(height: 12),
 
                     // Document Type
-                    Text('Document Category *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('Document Category *',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: docType,
@@ -1381,20 +1638,26 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       items: docTypeOptions.map((opt) {
                         return DropdownMenuItem<String>(
                           value: opt['key'],
-                          child: Text(opt['label']!, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
+                          child: Text(opt['label']!,
+                              style: const TextStyle(fontSize: 12),
+                              overflow: TextOverflow.ellipsis),
                         );
                       }).toList(),
                       onChanged: (val) {
                         if (val != null) {
                           setDialogState(() {
                             docType = val;
-                            final selected = docTypeOptions.firstWhere((o) => o['key'] == val);
+                            final selected = docTypeOptions
+                                .firstWhere((o) => o['key'] == val);
                             nameCtrl.text = selected['label']!;
                           });
                         }
@@ -1403,21 +1666,38 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                     const SizedBox(height: 12),
 
                     // Verification Status
-                    Text('Initial Verification Status *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('Initial Verification Status *',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: status,
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'VERIFIED', child: Text('VERIFIED (Approved Compliance)')),
-                        DropdownMenuItem(value: 'SIGNED', child: Text('SIGNED (Official Order)')),
-                        DropdownMenuItem(value: 'ACKNOWLEDGED', child: Text('ACKNOWLEDGED (Undertaking)')),
-                        DropdownMenuItem(value: 'PENDING', child: Text('PENDING (Needs Review)')),
+                        DropdownMenuItem(
+                            value: 'VERIFIED',
+                            child: Text('VERIFIED (Approved Compliance)')),
+                        DropdownMenuItem(
+                            value: 'SIGNED',
+                            child: Text('SIGNED (Official Order)')),
+                        DropdownMenuItem(
+                            value: 'ACKNOWLEDGED',
+                            child: Text('ACKNOWLEDGED (Undertaking)')),
+                        DropdownMenuItem(
+                            value: 'PENDING',
+                            child: Text('PENDING (Needs Review)')),
                       ],
                       onChanged: (val) {
                         if (val != null) setDialogState(() => status = val);
@@ -1426,17 +1706,27 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                     const SizedBox(height: 12),
 
                     // Notes
-                    Text('Verification Notes / Remarks', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('Verification Notes / Remarks',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: notesCtrl,
                       maxLines: 2,
                       decoration: InputDecoration(
-                        hintText: 'e.g. Verified against HRMS official staff file',
+                        hintText:
+                            'e.g. Verified against HRMS official staff file',
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ],
@@ -1449,38 +1739,76 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: isSubmitting
                     ? null
                     : () async {
                         final title = nameCtrl.text.trim();
                         if (pickedFile == null) {
-                          setDialogState(() => fileError = 'Please select a document file to upload');
+                          setDialogState(() => fileError =
+                              'Please select a document file to upload');
                           return;
                         }
                         if (title.isEmpty) return;
 
                         setDialogState(() => isSubmitting = true);
-                        final ext = pickedFile!.name.split('.').last.toLowerCase();
+                        final ext =
+                            pickedFile!.name.split('.').last.toLowerCase();
                         final String mime;
                         switch (ext) {
-                          case 'pdf': mime = 'application/pdf'; break;
+                          case 'pdf':
+                            mime = 'application/pdf';
+                            break;
                           case 'jpg':
-                          case 'jpeg': mime = 'image/jpeg'; break;
-                          case 'png': mime = 'image/png'; break;
-                          case 'webp': mime = 'image/webp'; break;
-                          case 'gif': mime = 'image/gif'; break;
-                          case 'bmp': mime = 'image/bmp'; break;
-                          case 'svg': mime = 'image/svg+xml'; break;
-                          case 'doc': mime = 'application/msword'; break;
-                          case 'docx': mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'; break;
-                          case 'xls': mime = 'application/vnd.ms-excel'; break;
-                          case 'xlsx': mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; break;
-                          case 'csv': mime = 'text/csv'; break;
-                          case 'ppt': mime = 'application/vnd.ms-powerpoint'; break;
-                          case 'pptx': mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'; break;
-                          case 'txt': mime = 'text/plain'; break;
-                          default: mime = 'application/octet-stream'; break;
+                          case 'jpeg':
+                            mime = 'image/jpeg';
+                            break;
+                          case 'png':
+                            mime = 'image/png';
+                            break;
+                          case 'webp':
+                            mime = 'image/webp';
+                            break;
+                          case 'gif':
+                            mime = 'image/gif';
+                            break;
+                          case 'bmp':
+                            mime = 'image/bmp';
+                            break;
+                          case 'svg':
+                            mime = 'image/svg+xml';
+                            break;
+                          case 'doc':
+                            mime = 'application/msword';
+                            break;
+                          case 'docx':
+                            mime =
+                                'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                            break;
+                          case 'xls':
+                            mime = 'application/vnd.ms-excel';
+                            break;
+                          case 'xlsx':
+                            mime =
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                            break;
+                          case 'csv':
+                            mime = 'text/csv';
+                            break;
+                          case 'ppt':
+                            mime = 'application/vnd.ms-powerpoint';
+                            break;
+                          case 'pptx':
+                            mime =
+                                'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+                            break;
+                          case 'txt':
+                            mime = 'text/plain';
+                            break;
+                          default:
+                            mime = 'application/octet-stream';
+                            break;
                         }
 
                         await notifier.uploadStaffDocument(
@@ -1499,8 +1827,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         }
                       },
                 child: isSubmitting
-                    ? const SizedBox(width: 16, height: 16, child: HostelSmoothSpinner(size: 16, strokeWidth: 2, color: Colors.white))
-                    : const Text('Upload & Save', style: TextStyle(color: Colors.white)),
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: HostelSmoothSpinner(
+                            size: 16, strokeWidth: 2, color: Colors.white))
+                    : const Text('Upload & Save',
+                        style: TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -1526,10 +1859,12 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: Row(
               children: [
-                const Icon(Icons.verified_user_outlined, color: Color(0xFF16A34A), size: 22),
+                const Icon(Icons.verified_user_outlined,
+                    color: Color(0xFF16A34A), size: 22),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1551,32 +1886,58 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 children: [
                   Text(
                     doc.documentName,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(height: 12),
-                  Text('Update Verification Status *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                  Text('Update Verification Status *',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A))),
                   const SizedBox(height: 6),
                   AppSearchableDropdownFormField<String>.fromMenuItems(
                     initialValue: status,
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'VERIFIED', child: Text('VERIFIED (Approved)')),
-                      DropdownMenuItem(value: 'SIGNED', child: Text('SIGNED (Countersigned Order)')),
-                      DropdownMenuItem(value: 'ACKNOWLEDGED', child: Text('ACKNOWLEDGED (Formal Pledge)')),
-                      DropdownMenuItem(value: 'PENDING', child: Text('PENDING (Awaiting Verification)')),
-                      DropdownMenuItem(value: 'REJECTED', child: Text('REJECTED (Non-compliant)')),
+                      DropdownMenuItem(
+                          value: 'VERIFIED',
+                          child: Text('VERIFIED (Approved)')),
+                      DropdownMenuItem(
+                          value: 'SIGNED',
+                          child: Text('SIGNED (Countersigned Order)')),
+                      DropdownMenuItem(
+                          value: 'ACKNOWLEDGED',
+                          child: Text('ACKNOWLEDGED (Formal Pledge)')),
+                      DropdownMenuItem(
+                          value: 'PENDING',
+                          child: Text('PENDING (Awaiting Verification)')),
+                      DropdownMenuItem(
+                          value: 'REJECTED',
+                          child: Text('REJECTED (Non-compliant)')),
                     ],
                     onChanged: (val) {
                       if (val != null) setDialogState(() => status = val);
                     },
                   ),
                   const SizedBox(height: 12),
-                  Text('Verification Remarks / Notes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                  Text('Verification Remarks / Notes',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A))),
                   const SizedBox(height: 6),
                   TextField(
                     controller: notesCtrl,
@@ -1585,17 +1946,23 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       hintText: 'Enter compliance or verification notes...',
                       isDense: true,
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel')),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A)),
                 onPressed: isSubmitting
                     ? null
                     : () async {
@@ -1609,8 +1976,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                 child: isSubmitting
-                    ? const SizedBox(width: 16, height: 16, child: HostelSmoothSpinner(size: 16, strokeWidth: 2, color: Colors.white))
-                    : const Text('Save Verification', style: TextStyle(color: Colors.white)),
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: HostelSmoothSpinner(
+                            size: 16, strokeWidth: 2, color: Colors.white))
+                    : const Text('Save Verification',
+                        style: TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -1628,9 +2000,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
     String leaveType = 'Casual Leave';
     DateTime startDate = DateTime.now();
     DateTime endDate = DateTime.now().add(const Duration(days: 2));
-    final reasonCtrl = TextEditingController(text: 'Authorized hostel duty leave with scheduled substitute coverage');
-    final substituteCtrl = TextEditingController(text: 'Rajesh Sharma (Backup Warden)');
-    final contactCtrl = TextEditingController(text: detail.contact.isNotEmpty ? detail.contact : '+91 98765 43210');
+    final reasonCtrl = TextEditingController(
+        text:
+            'Authorized hostel duty leave with scheduled substitute coverage');
+    final substituteCtrl =
+        TextEditingController(text: 'Rajesh Sharma (Backup Warden)');
+    final contactCtrl = TextEditingController(
+        text: detail.contact.isNotEmpty ? detail.contact : '+91 98765 43210');
     bool isSubmitting = false;
 
     showDialog(
@@ -1641,10 +2017,12 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
 
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: Row(
               children: [
-                Icon(Icons.event_note_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                Icon(Icons.event_note_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 22),
                 const SizedBox(width: 8),
                 Text(
                   'Record Staff Leave & Relief',
@@ -1663,26 +2041,45 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Staff: ${detail.fullName} (${detail.role} · ${detail.hostelName})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    Text(
+                        'Staff: ${detail.fullName} (${detail.role} · ${detail.hostelName})',
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
 
                     // Leave Type
-                    Text('Leave Type *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('Leave Type *',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: leaveType,
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'Casual Leave', child: Text('Casual Leave')),
-                        DropdownMenuItem(value: 'Sick Leave', child: Text('Sick Leave')),
-                        DropdownMenuItem(value: 'Emergency Duty Relief', child: Text('Emergency Duty Relief')),
-                        DropdownMenuItem(value: 'Planned Off', child: Text('Planned Weekly Off')),
-                        DropdownMenuItem(value: 'Annual Leave', child: Text('Annual Leave')),
+                        DropdownMenuItem(
+                            value: 'Casual Leave', child: Text('Casual Leave')),
+                        DropdownMenuItem(
+                            value: 'Sick Leave', child: Text('Sick Leave')),
+                        DropdownMenuItem(
+                            value: 'Emergency Duty Relief',
+                            child: Text('Emergency Duty Relief')),
+                        DropdownMenuItem(
+                            value: 'Planned Off',
+                            child: Text('Planned Weekly Off')),
+                        DropdownMenuItem(
+                            value: 'Annual Leave', child: Text('Annual Leave')),
                       ],
                       onChanged: (val) {
                         if (val != null) setDialogState(() => leaveType = val);
@@ -1697,7 +2094,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Start Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                              Text('Start Date *',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A))),
                               const SizedBox(height: 6),
                               InkWell(
                                 onTap: () async {
@@ -1717,17 +2120,27 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                                   }
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                    color: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFFF8FAFC),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                    border: Border.all(
+                                        color: isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFE2E8F0)),
                                   ),
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text('${startDate.day}/${startDate.month}/${startDate.year}', style: const TextStyle(fontSize: 12)),
-                                      const Icon(Icons.calendar_today, size: 14, color: Color(0xFF64748B)),
+                                      Text(
+                                          '${startDate.day}/${startDate.month}/${startDate.year}',
+                                          style: const TextStyle(fontSize: 12)),
+                                      const Icon(Icons.calendar_today,
+                                          size: 14, color: Color(0xFF64748B)),
                                     ],
                                   ),
                                 ),
@@ -1740,7 +2153,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('End Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                              Text('End Date *',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A))),
                               const SizedBox(height: 6),
                               InkWell(
                                 onTap: () async {
@@ -1755,17 +2174,27 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                                   }
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                    color: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFFF8FAFC),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                    border: Border.all(
+                                        color: isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFE2E8F0)),
                                   ),
                                   child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text('${endDate.day}/${endDate.month}/${endDate.year}', style: const TextStyle(fontSize: 12)),
-                                      const Icon(Icons.calendar_today, size: 14, color: Color(0xFF64748B)),
+                                      Text(
+                                          '${endDate.day}/${endDate.month}/${endDate.year}',
+                                          style: const TextStyle(fontSize: 12)),
+                                      const Icon(Icons.calendar_today,
+                                          size: 14, color: Color(0xFF64748B)),
                                     ],
                                   ),
                                 ),
@@ -1776,19 +2205,31 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text('Total Duration: $days Days', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
-                    
+                    Text('Total Duration: $days Days',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.primary)),
+
                     // Check for overlap against existing staff leaves
                     Builder(
                       builder: (_) {
-                        final overlappingLeave = detail.leaves.cast<HostelStaffLeave?>().firstWhere(
+                        final overlappingLeave =
+                            detail.leaves.cast<HostelStaffLeave?>().firstWhere(
                           (l) {
                             if (l == null) return false;
-                            if (l.status == 'REJECTED' || l.status == 'CANCELLED') return false;
-                            final s = DateTime.tryParse(l.rawStartDate.isNotEmpty ? l.rawStartDate : l.startDate);
-                            final e = DateTime.tryParse(l.rawEndDate.isNotEmpty ? l.rawEndDate : l.endDate);
+                            if (l.status == 'REJECTED' ||
+                                l.status == 'CANCELLED') return false;
+                            final s = DateTime.tryParse(
+                                l.rawStartDate.isNotEmpty
+                                    ? l.rawStartDate
+                                    : l.startDate);
+                            final e = DateTime.tryParse(l.rawEndDate.isNotEmpty
+                                ? l.rawEndDate
+                                : l.endDate);
                             if (s == null || e == null) return false;
-                            return !(endDate.isBefore(s) || startDate.isAfter(e));
+                            return !(endDate.isBefore(s) ||
+                                startDate.isAfter(e));
                           },
                           orElse: () => null,
                         );
@@ -1797,20 +2238,25 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           return Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFEF2F2),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFFFCA5A5)),
+                                border:
+                                    Border.all(color: const Color(0xFFFCA5A5)),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFDC2626)),
+                                  const Icon(Icons.warning_amber_rounded,
+                                      size: 16, color: Color(0xFFDC2626)),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       'Selected dates overlap with existing leave: ${overlappingLeave.leaveType} (${overlappingLeave.startDate} - ${overlappingLeave.endDate}). Overlapping leaves are not allowed.',
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF991B1B)),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF991B1B)),
                                     ),
                                   ),
                                 ],
@@ -1824,7 +2270,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                     const SizedBox(height: 12),
 
                     // Substitute Staff
-                    Text('Backup Warden / Substitute Staff *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('Backup Warden / Substitute Staff *',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: substituteCtrl,
@@ -1832,14 +2284,23 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         hintText: 'e.g. Rajesh Sharma (Backup Warden)',
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     const SizedBox(height: 12),
 
                     // Reason
-                    Text('Reason / Justification *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('Reason / Justification *',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: reasonCtrl,
@@ -1848,8 +2309,11 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         hintText: 'Enter reason for duty absence...',
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ],
@@ -1857,9 +2321,12 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel')),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: isSubmitting
                     ? null
                     : () async {
@@ -1867,9 +2334,14 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         if (reason.isEmpty) return;
 
                         final hasOverlap = detail.leaves.any((l) {
-                          if (l.status == 'REJECTED' || l.status == 'CANCELLED') return false;
-                          final s = DateTime.tryParse(l.rawStartDate.isNotEmpty ? l.rawStartDate : l.startDate);
-                          final e = DateTime.tryParse(l.rawEndDate.isNotEmpty ? l.rawEndDate : l.endDate);
+                          if (l.status == 'REJECTED' || l.status == 'CANCELLED')
+                            return false;
+                          final s = DateTime.tryParse(l.rawStartDate.isNotEmpty
+                              ? l.rawStartDate
+                              : l.startDate);
+                          final e = DateTime.tryParse(l.rawEndDate.isNotEmpty
+                              ? l.rawEndDate
+                              : l.endDate);
                           if (s == null || e == null) return false;
                           return !(endDate.isBefore(s) || startDate.isAfter(e));
                         });
@@ -1879,8 +2351,10 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         }
 
                         setDialogState(() => isSubmitting = true);
-                        final sDate = '${startDate.year}-${startDate.month.toString().padLeft(2, '0')}-${startDate.day.toString().padLeft(2, '0')}';
-                        final eDate = '${endDate.year}-${endDate.month.toString().padLeft(2, '0')}-${endDate.day.toString().padLeft(2, '0')}';
+                        final sDate =
+                            '${startDate.year}-${startDate.month.toString().padLeft(2, '0')}-${startDate.day.toString().padLeft(2, '0')}';
+                        final eDate =
+                            '${endDate.year}-${endDate.month.toString().padLeft(2, '0')}-${endDate.day.toString().padLeft(2, '0')}';
 
                         await notifier.recordStaffLeave(
                           staffId: detail.assignmentId,
@@ -1894,8 +2368,13 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                 child: isSubmitting
-                    ? const SizedBox(width: 16, height: 16, child: HostelSmoothSpinner(size: 16, strokeWidth: 2, color: Colors.white))
-                    : const Text('Record Leave', style: TextStyle(color: Colors.white)),
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: HostelSmoothSpinner(
+                            size: 16, strokeWidth: 2, color: Colors.white))
+                    : const Text('Record Leave',
+                        style: TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -1904,18 +2383,24 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildSectionCard({required String title, required Widget child, required bool isDark}) {
+  Widget _buildSectionCard(
+      {required String title, required Widget child, required bool isDark}) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+          Text(title,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A))),
           const SizedBox(height: 8),
           child,
         ],
@@ -1929,8 +2414,17 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF1E293B))),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF1E293B))),
         ],
       ),
     );

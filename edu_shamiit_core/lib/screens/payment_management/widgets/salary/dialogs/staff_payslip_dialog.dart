@@ -14,15 +14,18 @@ class StaffPayslipDialog extends StatelessWidget {
     final staffName = payslip['staff_name']?.toString() ?? 'Faculty Member';
     final empId = payslip['employee_id']?.toString() ?? 'EMP-001';
     final designation = payslip['designation']?.toString() ?? 'Senior Faculty';
-    final department = payslip['department']?.toString() ?? 'Academic & Teaching';
-    final payslipNum = payslip['payslip_number']?.toString() ?? 'PS-2026-10-0001';
+    final department =
+        payslip['department']?.toString() ?? 'Academic & Teaching';
+    final payslipNum =
+        payslip['payslip_number']?.toString() ?? 'PS-2026-10-0001';
     final monthStr = payslip['month_str']?.toString() ?? '2026-10';
 
     final bpay = (payslip['basic_pay'] as num?)?.toDouble() ?? 45000.0;
     final hra = (payslip['hra'] as num?)?.toDouble() ?? 18000.0;
     final da = (payslip['da'] as num?)?.toDouble() ?? 7000.0;
     final ta = (payslip['ta'] as num?)?.toDouble() ?? 4000.0;
-    final special = (payslip['special_allowance'] as num?)?.toDouble() ?? 3000.0;
+    final special =
+        (payslip['special_allowance'] as num?)?.toDouble() ?? 3000.0;
     final medical = (payslip['medical_allowance'] as num?)?.toDouble() ?? 0.0;
     final bonus = (payslip['bonus'] as num?)?.toDouble() ?? 0.0;
     final gross = bpay + hra + da + ta + special + medical + bonus;
@@ -30,22 +33,30 @@ class StaffPayslipDialog extends StatelessWidget {
     final pf = (payslip['pf_deduction'] as num?)?.toDouble() ?? 5400.0;
     final tds = (payslip['tds'] as num?)?.toDouble() ?? 3850.0;
     final ptax = (payslip['professional_tax'] as num?)?.toDouble() ?? 200.0;
-    final insurance = (payslip['insurance_deduction'] as num?)?.toDouble() ?? 0.0;
+    final insurance =
+        (payslip['insurance_deduction'] as num?)?.toDouble() ?? 0.0;
     final advDed = (payslip['advance_deduction'] as num?)?.toDouble() ??
-        (payslip['active_advance_deduction'] as num?)?.toDouble() ?? 0.0;
+        (payslip['active_advance_deduction'] as num?)?.toDouble() ??
+        0.0;
     final otherDed = (payslip['other_deductions'] as num?)?.toDouble() ?? 0.0;
     final totalDed = pf + tds + ptax + insurance + advDed + otherDed;
     final net = gross - totalDed;
 
-    final pMode = payslip['payment_mode']?.toString() ?? 'Direct Bank Transfer (NEFT/RTGS)';
-    final txnRef = payslip['transaction_reference']?.toString() ?? 'UTR-AUTO-DISBURSED';
-    final pDate = payslip['payment_date']?.toString().split('T')[0] ?? DateFormat('dd-MM-yyyy').format(DateTime.now());
+    final pMode = payslip['payment_mode']?.toString() ??
+        'Direct Bank Transfer (NEFT/RTGS)';
+    final txnRef =
+        payslip['transaction_reference']?.toString() ?? 'UTR-AUTO-DISBURSED';
+    final pDate = payslip['payment_date']?.toString().split('T')[0] ??
+        DateFormat('dd-MM-yyyy').format(DateTime.now());
     final bankName = payslip['bank_name']?.toString() ?? 'State Bank of India';
     final accNum = payslip['account_number']?.toString() ?? '•••• •••• 0400';
     final ifsc = payslip['ifsc_code']?.toString() ?? 'SBIN0001234';
     final pan = payslip['pan_number']?.toString() ?? 'ABCDE1234F';
-    final instName = payslip['institution_name']?.toString() ?? 'EduSHAMIIT International Institute';
-    final status = payslip['payment_status']?.toString() ?? payslip['status']?.toString() ?? 'Paid';
+    final instName = payslip['institution_name']?.toString() ??
+        'EduSHAMIIT International Institute';
+    final status = payslip['payment_status']?.toString() ??
+        payslip['status']?.toString() ??
+        'Paid';
 
     final netInWords = _numberToIndianWords(net);
 
@@ -66,10 +77,15 @@ class StaffPayslipDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(16)),
                 border: Border(
-                  bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  bottom: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
               ),
               child: Row(
@@ -79,20 +95,27 @@ class StaffPayslipDialog extends StatelessWidget {
                     height: 44,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Theme.of(context).colorScheme.primary, Color(0xFF1D4ED8)],
+                        colors: [
+                          Theme.of(context).colorScheme.primary,
+                          const Color(0xFF1D4ED8)
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(10),
                       boxShadow: [
                         BoxShadow(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.25),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.school_rounded, color: Colors.white, size: 24),
+                    child: const Icon(Icons.school_rounded,
+                        color: Colors.white, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -105,7 +128,8 @@ class StaffPayslipDialog extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.2,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -117,14 +141,20 @@ class StaffPayslipDialog extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1.5),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -144,7 +174,11 @@ class StaffPayslipDialog extends StatelessWidget {
                   _buildStatusChip(status),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, size: 20, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    icon: Icon(Icons.close_rounded,
+                        size: 20,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                     tooltip: 'Close',
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -163,10 +197,14 @@ class StaffPayslipDialog extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
                         ),
                       ),
                       child: Column(
@@ -236,24 +274,31 @@ class StaffPayslipDialog extends StatelessWidget {
                         Expanded(
                           child: Container(
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF0FDF4),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF0FDF4),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: const Color(0xFF16A34A).withValues(alpha: isDark ? 0.3 : 0.25),
+                                color: const Color(0xFF16A34A)
+                                    .withValues(alpha: isDark ? 0.3 : 0.25),
                               ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF16A34A).withValues(alpha: 0.12),
-                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+                                    color: const Color(0xFF16A34A)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(9)),
                                   ),
                                   child: const Row(
                                     children: [
-                                      Icon(Icons.add_circle_outline_rounded, size: 14, color: Color(0xFF16A34A)),
+                                      Icon(Icons.add_circle_outline_rounded,
+                                          size: 14, color: Color(0xFF16A34A)),
                                       SizedBox(width: 6),
                                       Text(
                                         'EARNINGS BREAKDOWN',
@@ -271,15 +316,30 @@ class StaffPayslipDialog extends StatelessWidget {
                                   padding: const EdgeInsets.all(12),
                                   child: Column(
                                     children: [
-                                      _buildAmountRow('Basic Pay', bpay, isDark),
-                                      _buildAmountRow('House Rent Allowance (HRA)', hra, isDark),
-                                      _buildAmountRow('Dearness Allowance (DA)', da, isDark),
-                                      _buildAmountRow('Travel Allowance (TA)', ta, isDark),
-                                      _buildAmountRow('Special Allowance', special, isDark),
-                                      if (medical > 0) _buildAmountRow('Medical Allowance', medical, isDark),
-                                      if (bonus > 0) _buildAmountRow('Performance / Bonus', bonus, isDark),
+                                      _buildAmountRow(
+                                          'Basic Pay', bpay, isDark),
+                                      _buildAmountRow(
+                                          'House Rent Allowance (HRA)',
+                                          hra,
+                                          isDark),
+                                      _buildAmountRow('Dearness Allowance (DA)',
+                                          da, isDark),
+                                      _buildAmountRow(
+                                          'Travel Allowance (TA)', ta, isDark),
+                                      _buildAmountRow(
+                                          'Special Allowance', special, isDark),
+                                      if (medical > 0)
+                                        _buildAmountRow('Medical Allowance',
+                                            medical, isDark),
+                                      if (bonus > 0)
+                                        _buildAmountRow('Performance / Bonus',
+                                            bonus, isDark),
                                       const Divider(height: 14),
-                                      _buildAmountRow('Gross Earnings', gross, isDark, isBold: true, highlightColor: const Color(0xFF16A34A)),
+                                      _buildAmountRow(
+                                          'Gross Earnings', gross, isDark,
+                                          isBold: true,
+                                          highlightColor:
+                                              const Color(0xFF16A34A)),
                                     ],
                                   ),
                                 ),
@@ -293,24 +353,31 @@ class StaffPayslipDialog extends StatelessWidget {
                         Expanded(
                           child: Container(
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFFEF2F2),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFFEF2F2),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: const Color(0xFFDC2626).withValues(alpha: isDark ? 0.3 : 0.25),
+                                color: const Color(0xFFDC2626)
+                                    .withValues(alpha: isDark ? 0.3 : 0.25),
                               ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFDC2626).withValues(alpha: 0.12),
-                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+                                    color: const Color(0xFFDC2626)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(9)),
                                   ),
                                   child: const Row(
                                     children: [
-                                      Icon(Icons.remove_circle_outline_rounded, size: 14, color: Color(0xFFDC2626)),
+                                      Icon(Icons.remove_circle_outline_rounded,
+                                          size: 14, color: Color(0xFFDC2626)),
                                       SizedBox(width: 6),
                                       Text(
                                         'DEDUCTIONS BREAKDOWN',
@@ -328,16 +395,30 @@ class StaffPayslipDialog extends StatelessWidget {
                                   padding: const EdgeInsets.all(12),
                                   child: Column(
                                     children: [
-                                      _buildAmountRow('Provident Fund (PF)', pf, isDark),
-                                      _buildAmountRow('TDS / Income Tax', tds, isDark),
-                                      _buildAmountRow('Professional Tax (PT)', ptax, isDark),
-                                      if (insurance > 0) _buildAmountRow('Insurance / ESI', insurance, isDark),
+                                      _buildAmountRow(
+                                          'Provident Fund (PF)', pf, isDark),
+                                      _buildAmountRow(
+                                          'TDS / Income Tax', tds, isDark),
+                                      _buildAmountRow('Professional Tax (PT)',
+                                          ptax, isDark),
+                                      if (insurance > 0)
+                                        _buildAmountRow('Insurance / ESI',
+                                            insurance, isDark),
                                       if (advDed > 0)
-                                        _buildAmountRow('Salary Advance EMI Recovery', advDed, isDark, isWarning: true),
+                                        _buildAmountRow(
+                                            'Salary Advance EMI Recovery',
+                                            advDed,
+                                            isDark,
+                                            isWarning: true),
                                       if (otherDed > 0 && otherDed != advDed)
-                                        _buildAmountRow('Other Deductions', otherDed, isDark),
+                                        _buildAmountRow('Other Deductions',
+                                            otherDed, isDark),
                                       const Divider(height: 14),
-                                      _buildAmountRow('Total Deductions', totalDed, isDark, isBold: true, highlightColor: const Color(0xFFDC2626)),
+                                      _buildAmountRow(
+                                          'Total Deductions', totalDed, isDark,
+                                          isBold: true,
+                                          highlightColor:
+                                              const Color(0xFFDC2626)),
                                     ],
                                   ),
                                 ),
@@ -351,12 +432,20 @@ class StaffPayslipDialog extends StatelessWidget {
 
                     // Net Pay Take-Home Hero Card
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 14),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: isDark
-                              ? [const Color(0xFF064E3B).withValues(alpha: 0.4), const Color(0xFF0F172A)]
-                              : [const Color(0xFFECFDF5), const Color(0xFFF0FDF4)],
+                              ? [
+                                  const Color(0xFF064E3B)
+                                      .withValues(alpha: 0.4),
+                                  const Color(0xFF0F172A)
+                                ]
+                              : [
+                                  const Color(0xFFECFDF5),
+                                  const Color(0xFFF0FDF4)
+                                ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -371,10 +460,12 @@ class StaffPayslipDialog extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF16A34A).withValues(alpha: 0.15),
+                              color: const Color(0xFF16A34A)
+                                  .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 24),
+                            child: const Icon(Icons.verified_rounded,
+                                color: Color(0xFF16A34A), size: 24),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -397,7 +488,9 @@ class StaffPayslipDialog extends StatelessWidget {
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                     fontStyle: FontStyle.italic,
-                                    color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                                    color: isDark
+                                        ? const Color(0xFFE2E8F0)
+                                        : const Color(0xFF334155),
                                   ),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
@@ -422,7 +515,9 @@ class StaffPayslipDialog extends StatelessWidget {
                                 'Date: $pDate',
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -439,37 +534,56 @@ class StaffPayslipDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                borderRadius:
+                    const BorderRadius.vertical(bottom: Radius.circular(16)),
                 border: Border(
-                  top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  top: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.lock_outline_rounded, size: 14, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                  Icon(Icons.lock_outline_rounded,
+                      size: 14,
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8)),
                   const SizedBox(width: 6),
                   Text(
                     'Digitally generated & tamper-sealed',
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                     ),
                   ),
                   const Spacer(),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      side: BorderSide(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF475569)
+                              : const Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.download_rounded, size: 16),
-                    label: const Text('Download HTML', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    label: const Text('Download HTML',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     onPressed: () {
                       downloadStaffPayslipHtml(payslip: payslip);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Payslip HTML downloaded successfully!'),
+                          content:
+                              Text('Payslip HTML downloaded successfully!'),
                           backgroundColor: Color(0xFF16A34A),
                           behavior: SnackBarBehavior.floating,
                         ),
@@ -481,19 +595,24 @@ class StaffPayslipDialog extends StatelessWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                       elevation: 2,
                     ),
                     icon: const Icon(Icons.print_rounded, size: 16),
-                    label: const Text('Print Payslip', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    label: const Text('Print Payslip',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700)),
                     onPressed: () {
                       printStaffPayslipHtml(payslip: payslip);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Row(
                             children: [
-                              Icon(Icons.print_rounded, color: Colors.white, size: 18),
+                              Icon(Icons.print_rounded,
+                                  color: Colors.white, size: 18),
                               SizedBox(width: 8),
                               Text('Payslip print preview launched!'),
                             ],
@@ -507,11 +626,16 @@ class StaffPayslipDialog extends StatelessWidget {
                   const SizedBox(width: 8),
                   TextButton(
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      foregroundColor: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Close', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    child: const Text('Close',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -564,7 +688,8 @@ class StaffPayslipDialog extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             status,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+            style:
+                TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
           ),
         ],
       ),
@@ -582,7 +707,9 @@ class StaffPayslipDialog extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+        Icon(icon,
+            size: 16,
+            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
@@ -594,7 +721,9 @@ class StaffPayslipDialog extends StatelessWidget {
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.3,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
                 ),
               ),
               const SizedBox(height: 2),
@@ -613,7 +742,9 @@ class StaffPayslipDialog extends StatelessWidget {
                 subValue,
                 style: TextStyle(
                   fontSize: 11,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -647,7 +778,9 @@ class StaffPayslipDialog extends StatelessWidget {
                     ? const Color(0xFFDC2626)
                     : isDark
                         ? (isBold ? Colors.white : const Color(0xFFCBD5E1))
-                        : (isBold ? const Color(0xFF0F172A) : const Color(0xFF475569)),
+                        : (isBold
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFF475569)),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -675,9 +808,40 @@ class StaffPayslipDialog extends StatelessWidget {
   String _numberToIndianWords(double amount) {
     if (amount <= 0) return 'Zero Rupees Only';
 
-    final units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
-      'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-    final tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    final units = [
+      '',
+      'One',
+      'Two',
+      'Three',
+      'Four',
+      'Five',
+      'Six',
+      'Seven',
+      'Eight',
+      'Nine',
+      'Ten',
+      'Eleven',
+      'Twelve',
+      'Thirteen',
+      'Fourteen',
+      'Fifteen',
+      'Sixteen',
+      'Seventeen',
+      'Eighteen',
+      'Nineteen'
+    ];
+    final tens = [
+      '',
+      '',
+      'Twenty',
+      'Thirty',
+      'Forty',
+      'Fifty',
+      'Sixty',
+      'Seventy',
+      'Eighty',
+      'Ninety'
+    ];
 
     String convertChunk(int n) {
       if (n == 0) return '';

@@ -30,8 +30,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
 
   static const _tabs = [
     {'id': 'all', 'label': 'All Documents', 'icon': Icons.folder_copy_outlined},
-    {'id': 'my_documents', 'label': 'My Documents', 'icon': Icons.person_outline_rounded},
-    {'id': 'shared_with_me', 'label': 'Shared with Me', 'icon': Icons.people_alt_outlined},
+    {
+      'id': 'my_documents',
+      'label': 'My Documents',
+      'icon': Icons.person_outline_rounded
+    },
+    {
+      'id': 'shared_with_me',
+      'label': 'Shared with Me',
+      'icon': Icons.people_alt_outlined
+    },
     {'id': 'recent', 'label': 'Recent', 'icon': Icons.history_rounded},
     {'id': 'starred', 'label': 'Starred', 'icon': Icons.star_outline_rounded},
     {'id': 'trash', 'label': 'Trash', 'icon': Icons.delete_outline_rounded},
@@ -44,7 +52,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       _searchDebounceTimer?.cancel();
       _searchDebounceTimer = Timer(const Duration(milliseconds: 300), () {
         if (mounted) {
-          ref.read(documentsProvider.notifier).setSearchQuery(_searchController.text.trim());
+          ref
+              .read(documentsProvider.notifier)
+              .setSearchQuery(_searchController.text.trim());
         }
       });
     });
@@ -82,7 +92,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     );
   }
 
-  void _showShareDialog(BuildContext context, DocumentModel doc, DocumentsState state) {
+  void _showShareDialog(
+      BuildContext context, DocumentModel doc, DocumentsState state) {
     ref.read(documentsProvider.notifier).loadDocumentDetails(doc.id);
     showDialog(
       context: context,
@@ -90,7 +101,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
         document: doc,
         currentShares: state.shares,
         onLoadShares: () async {
-          await ref.read(documentsProvider.notifier).loadDocumentDetails(doc.id);
+          await ref
+              .read(documentsProvider.notifier)
+              .loadDocumentDetails(doc.id);
           return ref.read(documentsProvider).shares;
         },
         onSearchUsers: ref.read(documentsProvider.notifier).searchUsers,
@@ -106,7 +119,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       builder: (ctx) => ShareDocumentDialog(
         folder: folder,
         currentShares: const [],
-        onLoadShares: () => ref.read(documentsProvider.notifier).listFolderShares(folder.id),
+        onLoadShares: () =>
+            ref.read(documentsProvider.notifier).listFolderShares(folder.id),
         onSearchUsers: ref.read(documentsProvider.notifier).searchUsers,
         onShare: ({
           required String docId,
@@ -130,13 +144,15 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   expiryDate: expiryDate,
                   message: message,
                 ),
-        onRevoke: (shareId, folderId) =>
-            ref.read(documentsProvider.notifier).revokeFolderShare(shareId, folderId),
+        onRevoke: (shareId, folderId) => ref
+            .read(documentsProvider.notifier)
+            .revokeFolderShare(shareId, folderId),
       ),
     );
   }
 
-  void _showVersionHistoryDialog(BuildContext context, DocumentModel doc, DocumentsState state) {
+  void _showVersionHistoryDialog(
+      BuildContext context, DocumentModel doc, DocumentsState state) {
     showDialog(
       context: context,
       builder: (ctx) => VersionHistoryDialog(
@@ -163,11 +179,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       builder: (ctx) => DocumentRequestsManagerDialog(
         requests: state.requests,
         availableDocuments: state.documents,
-        onRefresh: ({status}) => ref.read(documentsProvider.notifier).loadRequests(status: status),
-        onUpdateStatus: (reqId, {required status, responseNotes}) =>
-            ref.read(documentsProvider.notifier).updateRequestStatus(reqId, status: status, responseNotes: responseNotes),
-        onFulfill: (reqId, {required documentId, responseNotes}) =>
-            ref.read(documentsProvider.notifier).fulfillRequest(reqId, documentId: documentId, responseNotes: responseNotes),
+        onRefresh: ({status}) =>
+            ref.read(documentsProvider.notifier).loadRequests(status: status),
+        onUpdateStatus: (reqId, {required status, responseNotes}) => ref
+            .read(documentsProvider.notifier)
+            .updateRequestStatus(reqId,
+                status: status, responseNotes: responseNotes),
+        onFulfill: (reqId, {required documentId, responseNotes}) => ref
+            .read(documentsProvider.notifier)
+            .fulfillRequest(reqId,
+                documentId: documentId, responseNotes: responseNotes),
         isDark: Theme.of(context).brightness == Brightness.dark,
       ),
     );
@@ -182,9 +203,12 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           'Are you sure you want to permanently delete all items in the Trash? This action cannot be undone.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () {
               Navigator.of(ctx).pop();
               ref.read(documentsProvider.notifier).emptyTrash();
@@ -200,7 +224,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     final downloadUrl = doc.fileUrl != null && doc.fileUrl!.startsWith('http')
         ? doc.fileUrl!
         : '/api/documents/${doc.id}/download';
-    getDownloadHelper().downloadFile(downloadUrl, doc.fileName ?? '${doc.title}.pdf');
+    getDownloadHelper()
+        .downloadFile(downloadUrl, doc.fileName ?? '${doc.title}.pdf');
   }
 
   bool _isCollaborativeDoc(DocumentModel doc) {
@@ -226,12 +251,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     } catch (_) {}
 
     try {
-      final data = await ref.read(documentsProvider.notifier).getLiveEditorUrl(doc.id);
-      String? editorPath = data?['live_url'] as String? ?? data?['editor_url'] as String?;
+      final data =
+          await ref.read(documentsProvider.notifier).getLiveEditorUrl(doc.id);
+      String? editorPath =
+          data?['live_url'] as String? ?? data?['editor_url'] as String?;
       if (editorPath == null || editorPath.isEmpty) {
         editorPath = '/api/documents/${doc.id}/editor';
       }
-      String fullUrl = editorPath.startsWith('http') ? editorPath : '${AppConfig.baseUrl}$editorPath';
+      String fullUrl = editorPath.startsWith('http')
+          ? editorPath
+          : '${AppConfig.baseUrl}$editorPath';
       if (token != null && token.isNotEmpty && !fullUrl.contains('token=')) {
         final sep = fullUrl.contains('?') ? '&' : '?';
         fullUrl = '$fullUrl${sep}token=$token';
@@ -270,25 +299,32 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
-        getDownloadHelper().downloadFile(rawUrl, doc.fileName ?? '${doc.title}.pdf');
+        getDownloadHelper()
+            .downloadFile(rawUrl, doc.fileName ?? '${doc.title}.pdf');
       }
     } catch (_) {
-      getDownloadHelper().downloadFile(rawUrl, doc.fileName ?? '${doc.title}.pdf');
+      getDownloadHelper()
+          .downloadFile(rawUrl, doc.fileName ?? '${doc.title}.pdf');
     }
   }
 
-  Future<void> _openLiveEditor(DocumentModel doc, [String service = 'collaborative']) async {
+  Future<void> _openLiveEditor(DocumentModel doc,
+      [String service = 'collaborative']) async {
     await _openCollaborativeEditor(doc);
   }
 
   void _openFullscreenPreview(BuildContext context, DocumentModel doc) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderCol =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-    final isImage = doc.fileType == 'JPG' || doc.fileType == 'PNG' || doc.fileType == 'JPEG';
+    final isImage = doc.fileType == 'JPG' ||
+        doc.fileType == 'PNG' ||
+        doc.fileType == 'JPEG';
     final isOffice = _isCollaborativeDoc(doc);
 
     showDialog(
@@ -312,7 +348,11 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                     children: [
                       Text(
                         doc.title,
-                        style: TextStyle(fontFamily: AppFonts.heading, fontSize: 15, fontWeight: FontWeight.w800, color: textPrimary),
+                        style: TextStyle(
+                            fontFamily: AppFonts.heading,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -328,8 +368,12 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             actions: [
               if (isOffice) ...[
                 TextButton.icon(
-                  icon: Icon(Icons.edit_note_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                  label: Text('Open Collaborative Editor', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
+                  icon: Icon(Icons.edit_note_rounded,
+                      size: 16, color: Theme.of(context).colorScheme.primary),
+                  label: Text('Open Collaborative Editor',
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w700)),
                   onPressed: () => _openCollaborativeEditor(doc),
                 ),
                 const SizedBox(width: 4),
@@ -354,24 +398,29 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             ],
           ),
           body: Center(
-            child: isImage && doc.fileUrl != null && doc.fileUrl!.startsWith('http')
+            child: isImage &&
+                    doc.fileUrl != null &&
+                    doc.fileUrl!.startsWith('http')
                 ? InteractiveViewer(
                     minScale: 0.5,
                     maxScale: 5.0,
                     child: Image.network(
                       doc.fileUrl!,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => _buildFullscreenDocFallback(doc, textPrimary, textMuted, isDark, borderCol),
+                      errorBuilder: (_, __, ___) => _buildFullscreenDocFallback(
+                          doc, textPrimary, textMuted, isDark, borderCol),
                     ),
                   )
-                : _buildFullscreenDocFallback(doc, textPrimary, textMuted, isDark, borderCol),
+                : _buildFullscreenDocFallback(
+                    doc, textPrimary, textMuted, isDark, borderCol),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFullscreenDocFallback(DocumentModel doc, Color textPrimary, Color textMuted, bool isDark, Color borderCol) {
+  Widget _buildFullscreenDocFallback(DocumentModel doc, Color textPrimary,
+      Color textMuted, bool isDark, Color borderCol) {
     return Container(
       constraints: const BoxConstraints(maxWidth: 650),
       margin: const EdgeInsets.all(24),
@@ -398,12 +447,17 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               color: doc.fileTypeBadgeColor.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(doc.fileTypeIcon, size: 54, color: doc.fileTypeBadgeColor),
+            child:
+                Icon(doc.fileTypeIcon, size: 54, color: doc.fileTypeBadgeColor),
           ),
           const SizedBox(height: 16),
           Text(
             doc.title,
-            style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18, fontWeight: FontWeight.w800, color: textPrimary),
+            style: TextStyle(
+                fontFamily: AppFonts.heading,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: textPrimary),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
@@ -429,12 +483,16 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             children: [
               if (_isCollaborativeDoc(doc))
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white),
                   onPressed: () => _openCollaborativeEditor(doc),
                   icon: Icon(
                     (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                         ? Icons.slideshow_rounded
-                        : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                        : (doc.fileType == 'XLSX' ||
+                                doc.fileType == 'XLS' ||
+                                doc.fileType == 'CSV')
                             ? Icons.table_chart_rounded
                             : Icons.edit_note_rounded,
                     size: 16,
@@ -442,23 +500,32 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   label: Text(
                     (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                         ? 'Open Collaborative Slides'
-                        : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                        : (doc.fileType == 'XLSX' ||
+                                doc.fileType == 'XLS' ||
+                                doc.fileType == 'CSV')
                             ? 'Open Collaborative Sheet'
                             : 'Open Collaborative Document',
                   ),
                 ),
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white),
                 onPressed: () => _openInTab(doc),
                 icon: const Icon(Icons.open_in_new_rounded, size: 16),
                 label: const Text('Open in New Browser Tab'),
               ),
               if (doc.allowDownload)
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(side: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                  style: OutlinedButton.styleFrom(
+                      side: BorderSide(
+                          color: Theme.of(context).colorScheme.primary)),
                   onPressed: () => _downloadDocument(doc),
-                  icon: Icon(Icons.download_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                  label: Text('Download File', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                  icon: Icon(Icons.download_rounded,
+                      size: 16, color: Theme.of(context).colorScheme.primary),
+                  label: Text('Download File',
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary)),
                 ),
             ],
           ),
@@ -472,19 +539,26 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(isPermanent ? 'Permanently Delete Document?' : 'Move Document to Trash?'),
+        title: Text(isPermanent
+            ? 'Permanently Delete Document?'
+            : 'Move Document to Trash?'),
         content: Text(
           isPermanent
               ? 'Are you sure you want to permanently delete "${doc.title}"? This action cannot be undone.'
               : 'Move "${doc.title}" to Trash? You can restore it later if needed.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () {
               Navigator.of(ctx).pop();
-              ref.read(documentsProvider.notifier).deleteDocument(doc.id, permanent: isPermanent);
+              ref
+                  .read(documentsProvider.notifier)
+                  .deleteDocument(doc.id, permanent: isPermanent);
             },
             child: Text(isPermanent ? 'Delete Forever' : 'Move to Trash'),
           ),
@@ -501,18 +575,22 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
 
     final bg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderCol =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     // Listen for snackbar notifications
     ref.listen<DocumentsState>(documentsProvider, (prev, next) {
-      if (next.successMessage != null && next.successMessage != prev?.successMessage) {
+      if (next.successMessage != null &&
+          next.successMessage != prev?.successMessage) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(next.successMessage!),
           backgroundColor: const Color(0xFF16A34A),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ));
         ref.read(documentsProvider.notifier).clearMessages();
       }
@@ -521,7 +599,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           content: Text(next.error!),
           backgroundColor: const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ));
         ref.read(documentsProvider.notifier).clearMessages();
       }
@@ -549,8 +628,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                     IconButton(
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
-                      icon: Icon(Icons.arrow_back_rounded, color: textPrimary, size: 22),
-                      onPressed: () => safeGoBack(context, dashboardFallback(context)),
+                      icon: Icon(Icons.arrow_back_rounded,
+                          color: textPrimary, size: 22),
+                      onPressed: () =>
+                          safeGoBack(context, dashboardFallback(context)),
                       tooltip: 'Go Back',
                     ),
                     const SizedBox(width: 14),
@@ -562,20 +643,27 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       height: 44,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Theme.of(context).colorScheme.primary, Color(0xFF3B82F6)],
+                          colors: [
+                            Theme.of(context).colorScheme.primary,
+                            const Color(0xFF3B82F6)
+                          ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.25),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.cloud_upload_outlined, color: Colors.white, size: 24),
+                      child: const Icon(Icons.cloud_upload_outlined,
+                          color: Colors.white, size: 24),
                     ),
                     const SizedBox(width: 14),
                   ],
@@ -615,22 +703,27 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   IconButton(
                     icon: Icon(Icons.sync_rounded, color: textMuted, size: 20),
                     tooltip: 'Sync All Cross-Module Documents',
-                    onPressed: () => ref.read(documentsProvider.notifier).syncCrossModule(),
+                    onPressed: () =>
+                        ref.read(documentsProvider.notifier).syncCrossModule(),
                   ),
                   IconButton(
-                    icon: Icon(Icons.assignment_outlined, color: textMuted, size: 20),
+                    icon: Icon(Icons.assignment_outlined,
+                        color: textMuted, size: 20),
                     tooltip: 'Request Document',
                     onPressed: () => _showRequestDialog(context),
                   ),
                   IconButton(
-                    icon: Icon(Icons.inventory_2_outlined, color: textMuted, size: 20),
+                    icon: Icon(Icons.inventory_2_outlined,
+                        color: textMuted, size: 20),
                     tooltip: 'Review Document Requests',
                     onPressed: () => _showRequestsManagerDialog(context, state),
                   ),
                   IconButton(
-                    icon: Icon(Icons.refresh_rounded, color: textMuted, size: 20),
+                    icon:
+                        Icon(Icons.refresh_rounded, color: textMuted, size: 20),
                     tooltip: 'Refresh Repository',
-                    onPressed: () => ref.read(documentsProvider.notifier).init(),
+                    onPressed: () =>
+                        ref.read(documentsProvider.notifier).init(),
                   ),
                   const SizedBox(width: 8),
 
@@ -638,13 +731,18 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFDC2626),
-                        side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        side: const BorderSide(
+                            color: Color(0xFFDC2626), width: 1.2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 11),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () => _confirmEmptyTrash(context),
                       icon: const Icon(Icons.delete_sweep_rounded, size: 18),
-                      label: const Text('Empty Trash', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                      label: const Text('Empty Trash',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 12)),
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -655,8 +753,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 1,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () => _showUploadDialog(context, state),
                     icon: const Icon(Icons.cloud_upload_rounded, size: 18),
@@ -694,13 +794,17 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                     final tabId = tab['id'] as String;
                     final isTabActive = state.activeTab == tabId;
                     return InkWell(
-                      onTap: () => ref.read(documentsProvider.notifier).selectTab(tabId),
+                      onTap: () =>
+                          ref.read(documentsProvider.notifier).selectTab(tabId),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
                         decoration: BoxDecoration(
                           border: Border(
                             bottom: BorderSide(
-                              color: isTabActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                              color: isTabActive
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Colors.transparent,
                               width: 2.5,
                             ),
                           ),
@@ -711,7 +815,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                             Icon(
                               tab['icon'] as IconData,
                               size: 16,
-                              color: isTabActive ? Theme.of(context).colorScheme.primary : textMuted,
+                              color: isTabActive
+                                  ? Theme.of(context).colorScheme.primary
+                                  : textMuted,
                             ),
                             const SizedBox(width: 8),
                             Text(
@@ -719,8 +825,12 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                               style: TextStyle(
                                 fontFamily: AppFonts.heading,
                                 fontSize: 13,
-                                fontWeight: isTabActive ? FontWeight.w700 : FontWeight.w500,
-                                color: isTabActive ? Theme.of(context).colorScheme.primary : textMuted,
+                                fontWeight: isTabActive
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isTabActive
+                                    ? Theme.of(context).colorScheme.primary
+                                    : textMuted,
                               ),
                             ),
                           ],
@@ -744,16 +854,25 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // ── LEFT PANEL: Folder Tree ──
-                        if (!constraints.maxWidth.isNegative && constraints.maxWidth >= 700) ...[
+                        if (!constraints.maxWidth.isNegative &&
+                            constraints.maxWidth >= 700) ...[
                           FolderTreePanel(
                             folders: state.folders,
                             activeFolderId: state.activeFolderId,
-                            totalDocuments: state.stats.totalDocuments > 0 ? state.stats.totalDocuments : state.totalRecords,
+                            totalDocuments: state.stats.totalDocuments > 0
+                                ? state.stats.totalDocuments
+                                : state.totalRecords,
                             stats: state.stats,
-                            onFolderSelected: (fId) => ref.read(documentsProvider.notifier).selectFolder(fId),
-                            onNewFolder: () => _showNewFolderDialog(context, state),
-                            onDeleteFolder: (folder) => ref.read(documentsProvider.notifier).deleteFolder(folder.id),
-                            onShareFolder: (folder) => _showShareFolderDialog(context, folder),
+                            onFolderSelected: (fId) => ref
+                                .read(documentsProvider.notifier)
+                                .selectFolder(fId),
+                            onNewFolder: () =>
+                                _showNewFolderDialog(context, state),
+                            onDeleteFolder: (folder) => ref
+                                .read(documentsProvider.notifier)
+                                .deleteFolder(folder.id),
+                            onShareFolder: (folder) =>
+                                _showShareFolderDialog(context, folder),
                             isDark: isDark,
                           ),
                           const SizedBox(width: 14),
@@ -772,16 +891,26 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                     children: [
                                       OutlinedButton.icon(
                                         style: OutlinedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 8),
                                           side: BorderSide(color: borderCol),
                                           backgroundColor: cardBg,
                                         ),
-                                        icon: Icon(Icons.folder_open_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                                        icon: Icon(Icons.folder_open_rounded,
+                                            size: 16,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
                                         label: Text(
                                           state.activeFolderId != null
                                               ? '📁 ${state.allFoldersFlat.where((f) => f.id == state.activeFolderId).map((f) => f.name).firstOrNull ?? "Selected Folder"}'
                                               : '📁 All Folders',
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                         ),
                                         onPressed: () {
                                           showModalBottomSheet(
@@ -789,31 +918,49 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                             isScrollControlled: true,
                                             backgroundColor: Colors.transparent,
                                             builder: (ctx) => Container(
-                                              height: MediaQuery.of(context).size.height * 0.75,
+                                              height: MediaQuery.of(context)
+                                                      .size
+                                                      .height *
+                                                  0.75,
                                               decoration: BoxDecoration(
                                                 color: cardBg,
-                                                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                                                borderRadius: const BorderRadius
+                                                    .vertical(
+                                                    top: Radius.circular(20)),
                                               ),
                                               child: FolderTreePanel(
                                                 folders: state.folders,
-                                                activeFolderId: state.activeFolderId,
-                                                totalDocuments: state.stats.totalDocuments > 0 ? state.stats.totalDocuments : state.totalRecords,
+                                                activeFolderId:
+                                                    state.activeFolderId,
+                                                totalDocuments: state.stats
+                                                            .totalDocuments >
+                                                        0
+                                                    ? state.stats.totalDocuments
+                                                    : state.totalRecords,
                                                 stats: state.stats,
                                                 onFolderSelected: (fId) {
                                                   Navigator.of(ctx).pop();
-                                                  ref.read(documentsProvider.notifier).selectFolder(fId);
+                                                  ref
+                                                      .read(documentsProvider
+                                                          .notifier)
+                                                      .selectFolder(fId);
                                                 },
                                                 onNewFolder: () {
                                                   Navigator.of(ctx).pop();
-                                                  _showNewFolderDialog(context, state);
+                                                  _showNewFolderDialog(
+                                                      context, state);
                                                 },
                                                 onDeleteFolder: (f) {
                                                   Navigator.of(ctx).pop();
-                                                  ref.read(documentsProvider.notifier).deleteFolder(f.id);
+                                                  ref
+                                                      .read(documentsProvider
+                                                          .notifier)
+                                                      .deleteFolder(f.id);
                                                 },
                                                 onShareFolder: (f) {
                                                   Navigator.of(ctx).pop();
-                                                  _showShareFolderDialog(context, f);
+                                                  _showShareFolderDialog(
+                                                      context, f);
                                                 },
                                                 isDark: isDark,
                                               ),
@@ -835,30 +982,51 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                   showDialog(
                                     context: context,
                                     builder: (ctx) => StatefulBuilder(
-                                      builder: (ctx, setDialogState) => AlertDialog(
-                                        title: const Text('Move Selected Documents'),
-                                        content: AppSearchableDropdownFormField<String?>.fromMenuItems(
-                                          decoration: const InputDecoration(labelText: 'Target Folder', border: OutlineInputBorder()),
+                                      builder: (ctx, setDialogState) =>
+                                          AlertDialog(
+                                        title: const Text(
+                                            'Move Selected Documents'),
+                                        content: AppSearchableDropdownFormField<
+                                            String?>.fromMenuItems(
+                                          decoration: const InputDecoration(
+                                              labelText: 'Target Folder',
+                                              border: OutlineInputBorder()),
                                           items: [
-                                            const DropdownMenuItem(value: null, child: Text('📁 My Drive (Root)')),
+                                            const DropdownMenuItem(
+                                                value: null,
+                                                child:
+                                                    Text('📁 My Drive (Root)')),
                                             ...state.allFoldersFlat
                                                 .where((f) => f.canUpload)
                                                 .map((f) => DropdownMenuItem(
                                                       value: f.id,
-                                                      child: Text('📁 ${f.name}${f.isSharedWithMe ? " (Shared)" : ""}'),
+                                                      child: Text(
+                                                          '📁 ${f.name}${f.isSharedWithMe ? " (Shared)" : ""}'),
                                                     )),
                                           ],
                                           onChanged: (dest) {
-                                            setDialogState(() => targetFolderId = dest);
+                                            setDialogState(
+                                                () => targetFolderId = dest);
                                           },
                                         ),
                                         actions: [
-                                          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(),
+                                              child: const Text('Cancel')),
                                           ElevatedButton(
-                                            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                                            style: ElevatedButton.styleFrom(
+                                                backgroundColor:
+                                                    Theme.of(context)
+                                                        .colorScheme
+                                                        .primary,
+                                                foregroundColor: Colors.white),
                                             onPressed: () {
                                               Navigator.of(ctx).pop();
-                                              ref.read(documentsProvider.notifier).bulkMove(targetFolderId);
+                                              ref
+                                                  .read(documentsProvider
+                                                      .notifier)
+                                                  .bulkMove(targetFolderId);
                                             },
                                             child: const Text('Confirm Move'),
                                           ),
@@ -867,33 +1035,58 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                     ),
                                   );
                                 },
-                                onBulkStar: () => ref.read(documentsProvider.notifier).bulkStar(star: true),
-                                onBulkDownload: () => ref.read(documentsProvider.notifier).downloadBulkZip(),
-                                onBulkTrash: () => ref.read(documentsProvider.notifier).bulkDelete(),
-                                onBulkRestore: () => ref.read(documentsProvider.notifier).bulkRestore(),
-                                onClear: () => ref.read(documentsProvider.notifier).clearSelection(),
+                                onBulkStar: () => ref
+                                    .read(documentsProvider.notifier)
+                                    .bulkStar(star: true),
+                                onBulkDownload: () => ref
+                                    .read(documentsProvider.notifier)
+                                    .downloadBulkZip(),
+                                onBulkTrash: () => ref
+                                    .read(documentsProvider.notifier)
+                                    .bulkDelete(),
+                                onBulkRestore: () => ref
+                                    .read(documentsProvider.notifier)
+                                    .bulkRestore(),
+                                onClear: () => ref
+                                    .read(documentsProvider.notifier)
+                                    .clearSelection(),
                               ),
 
                               // Center Toolbar (Search, Type Filter, Dept Filter, View Mode)
-                              _buildCenterToolbar(context, state, cardBg, borderCol, textPrimary, textMuted),
+                              _buildCenterToolbar(context, state, cardBg,
+                                  borderCol, textPrimary, textMuted),
 
                               const SizedBox(height: 12),
 
                               // Document Content (Grid or Table)
                               Expanded(
                                 child: state.isLoading
-                                    ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
+                                    ? Center(
+                                        child: CircularProgressIndicator(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary))
                                     : state.documents.isEmpty
-                                        ? _buildEmptyState(context, state, textPrimary, textMuted)
+                                        ? _buildEmptyState(context, state,
+                                            textPrimary, textMuted)
                                         : state.isGridView
-                                            ? _buildGridView(context, state, isDark, isWide)
-                                            : _buildTableView(context, state, cardBg, borderCol, textPrimary, textMuted, isWide),
+                                            ? _buildGridView(
+                                                context, state, isDark, isWide)
+                                            : _buildTableView(
+                                                context,
+                                                state,
+                                                cardBg,
+                                                borderCol,
+                                                textPrimary,
+                                                textMuted,
+                                                isWide),
                               ),
 
                               const SizedBox(height: 12),
 
                               // Bottom Pagination Controls
-                              _buildPaginationBar(context, state, cardBg, borderCol, textPrimary, textMuted),
+                              _buildPaginationBar(context, state, cardBg,
+                                  borderCol, textPrimary, textMuted),
                             ],
                           ),
                         ),
@@ -903,17 +1096,49 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                           const SizedBox(width: 14),
                           DocumentPreviewPanel(
                             document: state.selectedDocument,
-                            onDownload: () => state.selectedDocument != null ? _downloadDocument(state.selectedDocument!) : null,
-                            onShare: () => state.selectedDocument != null ? _showShareDialog(context, state.selectedDocument!, state) : null,
-                            onFullscreen: () => state.selectedDocument != null ? _openFullscreenPreview(context, state.selectedDocument!) : null,
-                            onExternalOpen: () => state.selectedDocument != null ? _openInTab(state.selectedDocument!) : null,
-                            onOpenGoogleDocs: () => state.selectedDocument != null ? _openLiveEditor(state.selectedDocument!, 'google') : null,
-                            onOpenOfficeOnline: () => state.selectedDocument != null ? _openLiveEditor(state.selectedDocument!, 'office') : null,
-                            onRestore: () => state.selectedDocument != null ? ref.read(documentsProvider.notifier).restoreDocument(state.selectedDocument!.id) : null,
-                            onPermanentDelete: () => state.selectedDocument != null ? _confirmDelete(context, state.selectedDocument!) : null,
-                            onApprovalAction: (status, comments) => state.selectedDocument != null
-                                ? ref.read(documentsProvider.notifier).reviewApproval(state.selectedDocument!.id, status: status, comments: comments)
+                            onDownload: () => state.selectedDocument != null
+                                ? _downloadDocument(state.selectedDocument!)
                                 : null,
+                            onShare: () => state.selectedDocument != null
+                                ? _showShareDialog(
+                                    context, state.selectedDocument!, state)
+                                : null,
+                            onFullscreen: () => state.selectedDocument != null
+                                ? _openFullscreenPreview(
+                                    context, state.selectedDocument!)
+                                : null,
+                            onExternalOpen: () => state.selectedDocument != null
+                                ? _openInTab(state.selectedDocument!)
+                                : null,
+                            onOpenGoogleDocs: () =>
+                                state.selectedDocument != null
+                                    ? _openLiveEditor(
+                                        state.selectedDocument!, 'google')
+                                    : null,
+                            onOpenOfficeOnline: () =>
+                                state.selectedDocument != null
+                                    ? _openLiveEditor(
+                                        state.selectedDocument!, 'office')
+                                    : null,
+                            onRestore: () => state.selectedDocument != null
+                                ? ref
+                                    .read(documentsProvider.notifier)
+                                    .restoreDocument(state.selectedDocument!.id)
+                                : null,
+                            onPermanentDelete: () =>
+                                state.selectedDocument != null
+                                    ? _confirmDelete(
+                                        context, state.selectedDocument!)
+                                    : null,
+                            onApprovalAction: (status, comments) =>
+                                state.selectedDocument != null
+                                    ? ref
+                                        .read(documentsProvider.notifier)
+                                        .reviewApproval(
+                                            state.selectedDocument!.id,
+                                            status: status,
+                                            comments: comments)
+                                    : null,
                             isDark: isDark,
                           ),
                         ],
@@ -948,8 +1173,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             controller: _searchController,
             decoration: InputDecoration(
               hintText: 'Search in Documents...',
-              hintStyle: TextStyle(fontFamily: AppFonts.body, fontSize: 12.5, color: textMuted),
-              prefixIcon: Icon(Icons.search_rounded, size: 18, color: textMuted),
+              hintStyle: TextStyle(
+                  fontFamily: AppFonts.body, fontSize: 12.5, color: textMuted),
+              prefixIcon:
+                  Icon(Icons.search_rounded, size: 18, color: textMuted),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear_rounded, size: 16),
@@ -962,11 +1189,17 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                     )
                   : null,
               contentPadding: EdgeInsets.zero,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
             ),
-            style: TextStyle(fontFamily: AppFonts.body, fontSize: 12.5, color: textPrimary),
-            onSubmitted: (q) => ref.read(documentsProvider.notifier).setSearchQuery(q),
+            style: TextStyle(
+                fontFamily: AppFonts.body, fontSize: 12.5, color: textPrimary),
+            onSubmitted: (q) =>
+                ref.read(documentsProvider.notifier).setSearchQuery(q),
           ),
         );
 
@@ -982,21 +1215,31 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                icon: Icon(Icons.grid_view_rounded, size: 18, color: state.isGridView ? Theme.of(context).colorScheme.primary : textMuted),
+                icon: Icon(Icons.grid_view_rounded,
+                    size: 18,
+                    color: state.isGridView
+                        ? Theme.of(context).colorScheme.primary
+                        : textMuted),
                 tooltip: 'Grid View',
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 constraints: const BoxConstraints(),
                 onPressed: () {
-                  if (!state.isGridView) ref.read(documentsProvider.notifier).toggleViewMode();
+                  if (!state.isGridView)
+                    ref.read(documentsProvider.notifier).toggleViewMode();
                 },
               ),
               IconButton(
-                icon: Icon(Icons.view_list_rounded, size: 20, color: !state.isGridView ? Theme.of(context).colorScheme.primary : textMuted),
+                icon: Icon(Icons.view_list_rounded,
+                    size: 20,
+                    color: !state.isGridView
+                        ? Theme.of(context).colorScheme.primary
+                        : textMuted),
                 tooltip: 'Table View',
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 constraints: const BoxConstraints(),
                 onPressed: () {
-                  if (state.isGridView) ref.read(documentsProvider.notifier).toggleViewMode();
+                  if (state.isGridView)
+                    ref.read(documentsProvider.notifier).toggleViewMode();
                 },
               ),
             ],
@@ -1012,21 +1255,43 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             isDense: true,
             dropdownColor: cardBg,
             decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
             ),
-            style: TextStyle(fontFamily: AppFonts.body, fontSize: 12, color: textPrimary),
+            style: TextStyle(
+                fontFamily: AppFonts.body, fontSize: 12, color: textPrimary),
             items: const [
-              DropdownMenuItem(value: 'All', child: Text('All Types', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'PDF', child: Text('PDF', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'DOCX', child: Text('DOCX', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'XLSX', child: Text('XLSX', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'JPG', child: Text('JPG / PNG', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'PPTX', child: Text('PPTX', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'TXT', child: Text('TXT', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'All',
+                  child: Text('All Types', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'PDF',
+                  child: Text('PDF', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'DOCX',
+                  child: Text('DOCX', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'XLSX',
+                  child: Text('XLSX', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'JPG',
+                  child: Text('JPG / PNG', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'PPTX',
+                  child: Text('PPTX', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'TXT',
+                  child: Text('TXT', overflow: TextOverflow.ellipsis)),
             ],
-            onChanged: (val) => ref.read(documentsProvider.notifier).setFileTypeFilter(val ?? 'All'),
+            onChanged: (val) => ref
+                .read(documentsProvider.notifier)
+                .setFileTypeFilter(val ?? 'All'),
           ),
         );
 
@@ -1039,22 +1304,49 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             isDense: true,
             dropdownColor: cardBg,
             decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
             ),
-            style: TextStyle(fontFamily: AppFonts.body, fontSize: 12, color: textPrimary),
+            style: TextStyle(
+                fontFamily: AppFonts.body, fontSize: 12, color: textPrimary),
             items: const [
-              DropdownMenuItem(value: 'All', child: Text('All Departments', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'Academics', child: Text('Academics', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'Administration', child: Text('Administration', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'Finance', child: Text('Finance', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'Examination', child: Text('Examination', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'HR Management', child: Text('HR Management', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'Hostel', child: Text('Hostel', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'Transport', child: Text('Transport', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'All',
+                  child:
+                      Text('All Departments', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'Academics',
+                  child: Text('Academics', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'Administration',
+                  child:
+                      Text('Administration', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'Finance',
+                  child: Text('Finance', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'Examination',
+                  child: Text('Examination', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'HR Management',
+                  child:
+                      Text('HR Management', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'Hostel',
+                  child: Text('Hostel', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                  value: 'Transport',
+                  child: Text('Transport', overflow: TextOverflow.ellipsis)),
             ],
-            onChanged: (val) => ref.read(documentsProvider.notifier).setDepartmentFilter(val ?? 'All'),
+            onChanged: (val) => ref
+                .read(documentsProvider.notifier)
+                .setDepartmentFilter(val ?? 'All'),
           ),
         );
 
@@ -1063,23 +1355,39 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           width: 135,
           child: AppSearchableDropdownFormField<String?>.fromMenuItems(
             isExpanded: true,
-            initialValue: (state.selectedOwnerId == 'All' || state.selectedOwnerId.isEmpty) ? null : state.selectedOwnerId,
+            initialValue: (state.selectedOwnerId == 'All' ||
+                    state.selectedOwnerId.isEmpty)
+                ? null
+                : state.selectedOwnerId,
             isDense: true,
             dropdownColor: cardBg,
             decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderCol)),
             ),
-            style: TextStyle(fontFamily: AppFonts.body, fontSize: 12, color: textPrimary),
+            style: TextStyle(
+                fontFamily: AppFonts.body, fontSize: 12, color: textPrimary),
             items: [
-              const DropdownMenuItem(value: null, child: Text('All Authors', overflow: TextOverflow.ellipsis)),
+              const DropdownMenuItem(
+                  value: null,
+                  child: Text('All Authors', overflow: TextOverflow.ellipsis)),
               ...state.schoolUsers.map((u) => DropdownMenuItem<String?>(
                     value: u['id']?.toString(),
-                    child: Text(u['full_name']?.toString() ?? u['name']?.toString() ?? 'User', overflow: TextOverflow.ellipsis),
+                    child: Text(
+                        u['full_name']?.toString() ??
+                            u['name']?.toString() ??
+                            'User',
+                        overflow: TextOverflow.ellipsis),
                   )),
             ],
-            onChanged: (val) => ref.read(documentsProvider.notifier).setOwnerFilter(val),
+            onChanged: (val) =>
+                ref.read(documentsProvider.notifier).setOwnerFilter(val),
           ),
         );
 
@@ -1141,7 +1449,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     );
   }
 
-  void _openPreviewSheet(BuildContext context, DocumentModel doc, DocumentsState state) {
+  void _openPreviewSheet(
+      BuildContext context, DocumentModel doc, DocumentsState state) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1149,7 +1458,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       builder: (ctx) => Container(
         height: MediaQuery.of(context).size.height * 0.85,
         decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF1E293B)
+              : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         padding: const EdgeInsets.all(16),
@@ -1177,7 +1488,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           },
           onApprovalAction: (status, comments) {
             Navigator.of(ctx).pop();
-            ref.read(documentsProvider.notifier).reviewApproval(doc.id, status: status, comments: comments);
+            ref
+                .read(documentsProvider.notifier)
+                .reviewApproval(doc.id, status: status, comments: comments);
           },
           isDark: Theme.of(context).brightness == Brightness.dark,
         ),
@@ -1186,7 +1499,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   }
 
   // ─── Grid View Builder ───
-  Widget _buildGridView(BuildContext context, DocumentsState state, bool isDark, bool isWide) {
+  Widget _buildGridView(
+      BuildContext context, DocumentsState state, bool isDark, bool isWide) {
     return LayoutBuilder(
       builder: (context, constraints) {
         int crossAxisCount = 4;
@@ -1231,11 +1545,15 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               onOpenInTab: () => _openInTab(doc),
               onDownload: () => _downloadDocument(doc),
               onShare: () => _showShareDialog(context, doc, state),
-              onToggleStar: () => ref.read(documentsProvider.notifier).toggleFavorite(doc.id),
+              onToggleStar: () =>
+                  ref.read(documentsProvider.notifier).toggleFavorite(doc.id),
               onVersions: () => _showVersionHistoryDialog(context, doc, state),
-              onRestore: () => ref.read(documentsProvider.notifier).restoreDocument(doc.id),
+              onRestore: () =>
+                  ref.read(documentsProvider.notifier).restoreDocument(doc.id),
               onDelete: () => _confirmDelete(context, doc),
-              onSelectCheckbox: (_) => ref.read(documentsProvider.notifier).toggleDocumentSelection(doc.id),
+              onSelectCheckbox: (_) => ref
+                  .read(documentsProvider.notifier)
+                  .toggleDocumentSelection(doc.id),
               isDark: isDark,
             );
           },
@@ -1268,7 +1586,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           scrollDirection: Axis.horizontal,
           child: SingleChildScrollView(
             child: DataTable(
-              headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+              headingRowColor: WidgetStateProperty.all(
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
               headingTextStyle: TextStyle(
                 fontFamily: AppFonts.heading,
                 fontWeight: FontWeight.w700,
@@ -1280,45 +1599,81 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 fontSize: 12,
                 color: textPrimary,
               ),
-              sortColumnIndex: (state.sortBy == 'name' ? 1 : (state.sortBy == 'owner' ? 4 : (state.sortBy == 'size' ? 5 : null))),
+              sortColumnIndex: (state.sortBy == 'name'
+                  ? 1
+                  : (state.sortBy == 'owner'
+                      ? 4
+                      : (state.sortBy == 'size' ? 5 : null))),
               sortAscending: state.sortOrder == 'asc',
               dataRowColor: WidgetStateProperty.resolveWith<Color?>((states) {
                 if (states.contains(WidgetState.selected)) {
-                  return isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF);
+                  return isDark
+                      ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                      : const Color(0xFFEFF6FF);
                 }
                 return isDark ? const Color(0xFF0F172A) : Colors.white;
               }),
-              border: TableBorder(horizontalInside: BorderSide(color: borderCol, width: 0.5)),
+              border: TableBorder(
+                  horizontalInside: BorderSide(color: borderCol, width: 0.5)),
               columns: [
                 DataColumn(
                   label: SizedBox(
                     width: 20,
                     height: 20,
                     child: Checkbox(
-                      value: state.documents.isNotEmpty && state.selectedDocumentIds.length == state.documents.length,
-                      onChanged: (_) => ref.read(documentsProvider.notifier).toggleSelectAll(),
+                      value: state.documents.isNotEmpty &&
+                          state.selectedDocumentIds.length ==
+                              state.documents.length,
+                      onChanged: (_) => ref
+                          .read(documentsProvider.notifier)
+                          .toggleSelectAll(),
                       activeColor: Theme.of(context).colorScheme.primary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4)),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 ),
                 DataColumn(
-                  label: Text('Document Name', style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary)),
-                  onSort: (_, asc) => ref.read(documentsProvider.notifier).setSort('name', order: asc ? 'asc' : 'desc'),
-                ),
-                DataColumn(label: Text('File Type', style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary))),
-                DataColumn(label: Text('Category', style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary))),
-                DataColumn(
-                  label: Text('Owner', style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary)),
-                  onSort: (_, asc) => ref.read(documentsProvider.notifier).setSort('owner', order: asc ? 'asc' : 'desc'),
+                  label: Text('Document Name',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: textPrimary)),
+                  onSort: (_, asc) => ref
+                      .read(documentsProvider.notifier)
+                      .setSort('name', order: asc ? 'asc' : 'desc'),
                 ),
                 DataColumn(
-                  label: Text('File Size', style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary)),
-                  onSort: (_, asc) => ref.read(documentsProvider.notifier).setSort('file_size', order: asc ? 'asc' : 'desc'),
+                    label: Text('File Type',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: textPrimary))),
+                DataColumn(
+                    label: Text('Category',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: textPrimary))),
+                DataColumn(
+                  label: Text('Owner',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: textPrimary)),
+                  onSort: (_, asc) => ref
+                      .read(documentsProvider.notifier)
+                      .setSort('owner', order: asc ? 'asc' : 'desc'),
                 ),
-                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary))),
-                DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary))),
+                DataColumn(
+                  label: Text('File Size',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: textPrimary)),
+                  onSort: (_, asc) => ref
+                      .read(documentsProvider.notifier)
+                      .setSort('file_size', order: asc ? 'asc' : 'desc'),
+                ),
+                DataColumn(
+                    label: Text('Status',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: textPrimary))),
+                DataColumn(
+                    label: Text('Actions',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: textPrimary))),
               ],
               rows: state.documents.map((doc) {
                 final isSelected = state.selectedDocument?.id == doc.id;
@@ -1335,10 +1690,14 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                         height: 20,
                         child: Checkbox(
                           value: state.selectedDocumentIds.contains(doc.id),
-                          onChanged: (_) => ref.read(documentsProvider.notifier).toggleDocumentSelection(doc.id),
+                          onChanged: (_) => ref
+                              .read(documentsProvider.notifier)
+                              .toggleDocumentSelection(doc.id),
                           activeColor: Theme.of(context).colorScheme.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4)),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                         ),
                       ),
                     ),
@@ -1346,39 +1705,53 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(doc.fileTypeIcon, color: doc.fileTypeBadgeColor, size: 18),
+                          Icon(doc.fileTypeIcon,
+                              color: doc.fileTypeBadgeColor, size: 18),
                           const SizedBox(width: 8),
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 220),
                             child: Text(
                               doc.title,
-                              style: TextStyle(fontFamily: AppFonts.heading, fontWeight: FontWeight.w700, color: textPrimary),
+                              style: TextStyle(
+                                  fontFamily: AppFonts.heading,
+                                  fontWeight: FontWeight.w700,
+                                  color: textPrimary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (doc.isStarred) ...[
                             const SizedBox(width: 4),
-                            const Icon(Icons.star_rounded, size: 15, color: Color(0xFFF59E0B)),
+                            const Icon(Icons.star_rounded,
+                                size: 15, color: Color(0xFFF59E0B)),
                           ],
                         ],
                       ),
                     ),
-                    DataCell(Text(doc.fileType, style: TextStyle(color: textPrimary, fontSize: 12))),
-                    DataCell(Text(doc.category.shortLabel, style: TextStyle(color: textPrimary, fontSize: 12))),
-                    DataCell(Text(doc.ownerName, style: TextStyle(color: textPrimary, fontSize: 12))),
-                    DataCell(Text(doc.fileSizeLabel, style: TextStyle(color: textPrimary, fontSize: 12))),
+                    DataCell(Text(doc.fileType,
+                        style: TextStyle(color: textPrimary, fontSize: 12))),
+                    DataCell(Text(doc.category.shortLabel,
+                        style: TextStyle(color: textPrimary, fontSize: 12))),
+                    DataCell(Text(doc.ownerName,
+                        style: TextStyle(color: textPrimary, fontSize: 12))),
+                    DataCell(Text(doc.fileSizeLabel,
+                        style: TextStyle(color: textPrimary, fontSize: 12))),
                     DataCell(
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7),
+                          color: isDark
+                              ? const Color(0xFF064E3B)
+                              : const Color(0xFFDCFCE7),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           doc.approvalStatus,
                           style: TextStyle(
-                            color: isDark ? const Color(0xFF34D399) : const Color(0xFF16A34A),
+                            color: isDark
+                                ? const Color(0xFF34D399)
+                                : const Color(0xFF16A34A),
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1391,46 +1764,59 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                         children: [
                           if (doc.allowDownload)
                             IconButton(
-                              icon: const Icon(Icons.download_rounded, size: 16),
+                              icon:
+                                  const Icon(Icons.download_rounded, size: 16),
                               tooltip: 'Download',
                               onPressed: () => _downloadDocument(doc),
                             ),
                           IconButton(
                             icon: Icon(
                               _isCollaborativeDoc(doc)
-                                  ? ((doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                  ? ((doc.fileType == 'PPTX' ||
+                                          doc.fileType == 'PPT')
                                       ? Icons.slideshow_rounded
-                                      : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                                      : (doc.fileType == 'XLSX' ||
+                                              doc.fileType == 'XLS' ||
+                                              doc.fileType == 'CSV')
                                           ? Icons.table_chart_rounded
                                           : Icons.edit_note_rounded)
                                   : Icons.open_in_new_rounded,
                               size: 16,
                               color: _isCollaborativeDoc(doc)
-                                  ? ((doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                  ? ((doc.fileType == 'PPTX' ||
+                                          doc.fileType == 'PPT')
                                       ? const Color(0xFFF59E0B)
                                       : Theme.of(context).colorScheme.primary)
                                   : textMuted,
                             ),
                             tooltip: _isCollaborativeDoc(doc)
-                                ? ((doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                ? ((doc.fileType == 'PPTX' ||
+                                        doc.fileType == 'PPT')
                                     ? 'Open Collaborative Slides in Tab'
-                                    : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                                    : (doc.fileType == 'XLSX' ||
+                                            doc.fileType == 'XLS' ||
+                                            doc.fileType == 'CSV')
                                         ? 'Open Collaborative Sheet in Tab'
                                         : 'Open Collaborative Document in Tab')
                                 : 'Open in Tab',
                             onPressed: () => _openInTab(doc),
                           ),
                           PopupMenuButton<String>(
-                            icon: Icon(Icons.more_vert_rounded, size: 18, color: textMuted),
+                            icon: Icon(Icons.more_vert_rounded,
+                                size: 18, color: textMuted),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             tooltip: 'All Actions',
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
                             onSelected: (val) {
                               switch (val) {
                                 case 'preview':
-                                  ref.read(documentsProvider.notifier).selectDocument(doc);
-                                  if (!isWide) _openPreviewSheet(context, doc, state);
+                                  ref
+                                      .read(documentsProvider.notifier)
+                                      .selectDocument(doc);
+                                  if (!isWide)
+                                    _openPreviewSheet(context, doc, state);
                                   break;
                                 case 'open_tab':
                                   _openInTab(doc);
@@ -1439,11 +1825,14 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                   _openCollaborativeEditor(doc);
                                   break;
                                 case 'copy_link':
-                                  final liveUrl = '${AppConfig.baseUrl}/api/documents/${doc.id}/editor';
-                                  Clipboard.setData(ClipboardData(text: liveUrl));
+                                  final liveUrl =
+                                      '${AppConfig.baseUrl}/api/documents/${doc.id}/editor';
+                                  Clipboard.setData(
+                                      ClipboardData(text: liveUrl));
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Live Collaborative Editor link copied to clipboard!'),
+                                      content: Text(
+                                          'Live Collaborative Editor link copied to clipboard!'),
                                       duration: Duration(seconds: 2),
                                       backgroundColor: Color(0xFF1E293B),
                                     ),
@@ -1456,13 +1845,18 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                   _showShareDialog(context, doc, state);
                                   break;
                                 case 'star':
-                                  ref.read(documentsProvider.notifier).toggleFavorite(doc.id);
+                                  ref
+                                      .read(documentsProvider.notifier)
+                                      .toggleFavorite(doc.id);
                                   break;
                                 case 'versions':
-                                  _showVersionHistoryDialog(context, doc, state);
+                                  _showVersionHistoryDialog(
+                                      context, doc, state);
                                   break;
                                 case 'restore':
-                                  ref.read(documentsProvider.notifier).restoreDocument(doc.id);
+                                  ref
+                                      .read(documentsProvider.notifier)
+                                      .restoreDocument(doc.id);
                                   break;
                                 case 'delete':
                                   _confirmDelete(context, doc);
@@ -1472,40 +1866,56 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                             itemBuilder: (ctx) => [
                               const PopupMenuItem(
                                 value: 'preview',
-                                child: Row(children: [Icon(Icons.visibility_outlined, size: 16), SizedBox(width: 8), Text('Preview')]),
+                                child: Row(children: [
+                                  Icon(Icons.visibility_outlined, size: 16),
+                                  SizedBox(width: 8),
+                                  Text('Preview')
+                                ]),
                               ),
                               PopupMenuItem(
                                 value: 'open_tab',
                                 child: Row(children: [
                                   Icon(
                                     _isCollaborativeDoc(doc)
-                                        ? ((doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                        ? ((doc.fileType == 'PPTX' ||
+                                                doc.fileType == 'PPT')
                                             ? Icons.slideshow_rounded
-                                            : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                                            : (doc.fileType == 'XLSX' ||
+                                                    doc.fileType == 'XLS' ||
+                                                    doc.fileType == 'CSV')
                                                 ? Icons.table_chart_rounded
                                                 : Icons.edit_note_rounded)
                                         : Icons.open_in_new_rounded,
                                     size: 16,
                                     color: _isCollaborativeDoc(doc)
-                                        ? ((doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                        ? ((doc.fileType == 'PPTX' ||
+                                                doc.fileType == 'PPT')
                                             ? const Color(0xFFF59E0B)
-                                            : Theme.of(context).colorScheme.primary)
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .primary)
                                         : null,
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
                                     _isCollaborativeDoc(doc)
-                                        ? ((doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                        ? ((doc.fileType == 'PPTX' ||
+                                                doc.fileType == 'PPT')
                                             ? 'Open Collaborative Slides'
-                                            : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                                            : (doc.fileType == 'XLSX' ||
+                                                    doc.fileType == 'XLS' ||
+                                                    doc.fileType == 'CSV')
                                                 ? 'Open Collaborative Sheet'
                                                 : 'Open Collaborative Doc')
                                         : 'Open in New Tab',
                                     style: _isCollaborativeDoc(doc)
                                         ? TextStyle(
-                                            color: (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                            color: (doc.fileType == 'PPTX' ||
+                                                    doc.fileType == 'PPT')
                                                 ? const Color(0xFFF59E0B)
-                                                : Theme.of(context).colorScheme.primary,
+                                                : Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
                                             fontWeight: FontWeight.w600,
                                           )
                                         : null,
@@ -1524,33 +1934,53 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                               if (doc.allowDownload)
                                 const PopupMenuItem(
                                   value: 'download',
-                                  child: Row(children: [Icon(Icons.download_rounded, size: 16), SizedBox(width: 8), Text('Download')]),
+                                  child: Row(children: [
+                                    Icon(Icons.download_rounded, size: 16),
+                                    SizedBox(width: 8),
+                                    Text('Download')
+                                  ]),
                                 ),
                               if (doc.canShare)
                                 const PopupMenuItem(
                                   value: 'share',
-                                  child: Row(children: [Icon(Icons.share_outlined, size: 16), SizedBox(width: 8), Text('Share')]),
+                                  child: Row(children: [
+                                    Icon(Icons.share_outlined, size: 16),
+                                    SizedBox(width: 8),
+                                    Text('Share')
+                                  ]),
                                 ),
                               PopupMenuItem(
                                 value: 'star',
                                 child: Row(children: [
-                                  Icon(doc.isStarred ? Icons.star_border_rounded : Icons.star_rounded, size: 16),
+                                  Icon(
+                                      doc.isStarred
+                                          ? Icons.star_border_rounded
+                                          : Icons.star_rounded,
+                                      size: 16),
                                   const SizedBox(width: 8),
                                   Text(doc.isStarred ? 'Unstar' : 'Star'),
                                 ]),
                               ),
                               const PopupMenuItem(
                                 value: 'versions',
-                                child: Row(children: [Icon(Icons.history_rounded, size: 16), SizedBox(width: 8), Text('Version History')]),
+                                child: Row(children: [
+                                  Icon(Icons.history_rounded, size: 16),
+                                  SizedBox(width: 8),
+                                  Text('Version History')
+                                ]),
                               ),
                               if (doc.isDeleted) ...[
                                 const PopupMenuDivider(),
                                 const PopupMenuItem(
                                   value: 'restore',
                                   child: Row(children: [
-                                    Icon(Icons.restore_from_trash_rounded, size: 16, color: Color(0xFF16A34A)),
+                                    Icon(Icons.restore_from_trash_rounded,
+                                        size: 16, color: Color(0xFF16A34A)),
                                     SizedBox(width: 8),
-                                    Text('Restore Document', style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+                                    Text('Restore Document',
+                                        style: TextStyle(
+                                            color: Color(0xFF16A34A),
+                                            fontWeight: FontWeight.w600)),
                                   ]),
                                 ),
                               ],
@@ -1559,9 +1989,19 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                 PopupMenuItem(
                                   value: 'delete',
                                   child: Row(children: [
-                                    Icon(doc.isDeleted ? Icons.delete_forever_rounded : Icons.delete_outline_rounded, size: 16, color: Colors.red),
+                                    Icon(
+                                        doc.isDeleted
+                                            ? Icons.delete_forever_rounded
+                                            : Icons.delete_outline_rounded,
+                                        size: 16,
+                                        color: Colors.red),
                                     const SizedBox(width: 8),
-                                    Text(doc.isDeleted ? 'Delete Permanently' : 'Move to Trash', style: const TextStyle(color: Colors.red)),
+                                    Text(
+                                        doc.isDeleted
+                                            ? 'Delete Permanently'
+                                            : 'Move to Trash',
+                                        style:
+                                            const TextStyle(color: Colors.red)),
                                   ]),
                                 ),
                               ],
@@ -1593,25 +2033,36 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: const BoxDecoration(color: Color(0xFFEFF6FF), shape: BoxShape.circle),
-            child: Icon(Icons.folder_open_rounded, size: 48, color: Theme.of(context).colorScheme.primary),
+            decoration: const BoxDecoration(
+                color: Color(0xFFEFF6FF), shape: BoxShape.circle),
+            child: Icon(Icons.folder_open_rounded,
+                size: 48, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(height: 16),
           Text(
-            state.activeTab == 'trash' ? 'Trash is Empty' : 'No Documents Found',
-            style: TextStyle(fontFamily: AppFonts.heading, fontSize: 16, fontWeight: FontWeight.w800, color: textPrimary),
+            state.activeTab == 'trash'
+                ? 'Trash is Empty'
+                : 'No Documents Found',
+            style: TextStyle(
+                fontFamily: AppFonts.heading,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: textPrimary),
           ),
           const SizedBox(height: 6),
           Text(
             state.activeTab == 'trash'
                 ? 'Deleted documents will appear here before permanent cleanup.'
                 : 'Upload or generate documents to start managing institutional files.',
-            style: TextStyle(fontFamily: AppFonts.body, fontSize: 12, color: textMuted),
+            style: TextStyle(
+                fontFamily: AppFonts.body, fontSize: 12, color: textMuted),
           ),
           const SizedBox(height: 16),
           if (state.activeTab != 'trash')
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white),
               onPressed: () => _showUploadDialog(context, state),
               icon: const Icon(Icons.cloud_upload_rounded, size: 16),
               label: const Text('Upload Document'),
@@ -1638,9 +2089,14 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     Color textPrimary,
     Color textMuted,
   ) {
-    final startIdx = state.totalRecords > 0 ? ((state.currentPage - 1) * state.pageSize) + 1 : 0;
-    final endIdx = (state.currentPage * state.pageSize) > state.totalRecords ? state.totalRecords : (state.currentPage * state.pageSize);
-    final visiblePages = _computePageNumbers(state.currentPage, state.totalPages);
+    final startIdx = state.totalRecords > 0
+        ? ((state.currentPage - 1) * state.pageSize) + 1
+        : 0;
+    final endIdx = (state.currentPage * state.pageSize) > state.totalRecords
+        ? state.totalRecords
+        : (state.currentPage * state.pageSize);
+    final visiblePages =
+        _computePageNumbers(state.currentPage, state.totalPages);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -1655,7 +2111,11 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           // Range label
           Text(
             'Showing $startIdx - $endIdx of ${state.totalRecords} documents',
-            style: TextStyle(fontFamily: AppFonts.body, fontSize: 12, color: textMuted, fontWeight: FontWeight.w500),
+            style: TextStyle(
+                fontFamily: AppFonts.body,
+                fontSize: 12,
+                color: textMuted,
+                fontWeight: FontWeight.w500),
           ),
 
           // Page Buttons
@@ -1663,25 +2123,34 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                icon: const Icon(Icons.keyboard_double_arrow_left_rounded, size: 18),
+                icon: const Icon(Icons.keyboard_double_arrow_left_rounded,
+                    size: 18),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 onPressed: state.currentPage > 1
-                    ? () => ref.read(documentsProvider.notifier).loadDocuments(page: state.currentPage - 1)
+                    ? () => ref
+                        .read(documentsProvider.notifier)
+                        .loadDocuments(page: state.currentPage - 1)
                     : null,
               ),
               if (visiblePages.isNotEmpty && visiblePages.first > 1) ...[
                 InkWell(
-                  onTap: () => ref.read(documentsProvider.notifier).loadDocuments(page: 1),
+                  onTap: () => ref
+                      .read(documentsProvider.notifier)
+                      .loadDocuments(page: 1),
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: state.currentPage == 1 ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      color: state.currentPage == 1
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
-                      border: state.currentPage == 1 ? null : Border.all(color: borderCol),
+                      border: state.currentPage == 1
+                          ? null
+                          : Border.all(color: borderCol),
                     ),
                     child: Center(
                       child: Text(
@@ -1690,26 +2159,34 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                           fontFamily: AppFonts.heading,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: state.currentPage == 1 ? Colors.white : textPrimary,
+                          color: state.currentPage == 1
+                              ? Colors.white
+                              : textPrimary,
                         ),
                       ),
                     ),
                   ),
                 ),
                 if (visiblePages.first > 2)
-                  const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Text('...')),
+                  const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 3),
+                      child: Text('...')),
               ],
               ...visiblePages.map((p) {
                 final isCurrent = state.currentPage == p;
                 return InkWell(
-                  onTap: () => ref.read(documentsProvider.notifier).loadDocuments(page: p),
+                  onTap: () => ref
+                      .read(documentsProvider.notifier)
+                      .loadDocuments(page: p),
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      color: isCurrent
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
                       border: isCurrent ? null : Border.all(color: borderCol),
                     ),
@@ -1727,20 +2204,29 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   ),
                 );
               }),
-              if (visiblePages.isNotEmpty && visiblePages.last < state.totalPages) ...[
+              if (visiblePages.isNotEmpty &&
+                  visiblePages.last < state.totalPages) ...[
                 if (visiblePages.last < state.totalPages - 1)
-                  const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Text('...')),
+                  const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 3),
+                      child: Text('...')),
                 InkWell(
-                  onTap: () => ref.read(documentsProvider.notifier).loadDocuments(page: state.totalPages),
+                  onTap: () => ref
+                      .read(documentsProvider.notifier)
+                      .loadDocuments(page: state.totalPages),
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: state.currentPage == state.totalPages ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      color: state.currentPage == state.totalPages
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(6),
-                      border: state.currentPage == state.totalPages ? null : Border.all(color: borderCol),
+                      border: state.currentPage == state.totalPages
+                          ? null
+                          : Border.all(color: borderCol),
                     ),
                     child: Center(
                       child: Text(
@@ -1749,7 +2235,9 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                           fontFamily: AppFonts.heading,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: state.currentPage == state.totalPages ? Colors.white : textPrimary,
+                          color: state.currentPage == state.totalPages
+                              ? Colors.white
+                              : textPrimary,
                         ),
                       ),
                     ),
@@ -1757,11 +2245,14 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 ),
               ],
               IconButton(
-                icon: const Icon(Icons.keyboard_double_arrow_right_rounded, size: 18),
+                icon: const Icon(Icons.keyboard_double_arrow_right_rounded,
+                    size: 18),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 onPressed: state.currentPage < state.totalPages
-                    ? () => ref.read(documentsProvider.notifier).loadDocuments(page: state.currentPage + 1)
+                    ? () => ref
+                        .read(documentsProvider.notifier)
+                        .loadDocuments(page: state.currentPage + 1)
                     : null,
               ),
             ],
@@ -1771,7 +2262,11 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Items per page: ', style: TextStyle(fontFamily: AppFonts.body, fontSize: 11.5, color: textMuted)),
+              Text('Items per page: ',
+                  style: TextStyle(
+                      fontFamily: AppFonts.body,
+                      fontSize: 11.5,
+                      color: textMuted)),
               AppSearchableDropdown<int>.fromMenuItems(
                 value: state.pageSize,
                 isDense: true,

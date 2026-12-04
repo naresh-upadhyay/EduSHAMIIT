@@ -14,7 +14,8 @@ class OnboardingDocumentsDialog extends StatefulWidget {
   });
 
   @override
-  State<OnboardingDocumentsDialog> createState() => _OnboardingDocumentsDialogState();
+  State<OnboardingDocumentsDialog> createState() =>
+      _OnboardingDocumentsDialogState();
 }
 
 class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
@@ -68,11 +69,13 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
     }
 
     try {
-      final res = await _api.get('/onboarding/documents/all', query: query, useCache: false);
+      final res = await _api.get('/onboarding/documents/all',
+          query: query, useCache: false);
       if (res['success'] == true) {
         setState(() {
           _docs = res['data'] as List<dynamic>? ?? [];
-          _pagination = res['pagination'] as Map<String, dynamic>? ?? _pagination;
+          _pagination =
+              res['pagination'] as Map<String, dynamic>? ?? _pagination;
           _isLoading = false;
         });
       } else {
@@ -118,11 +121,15 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981)),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Approve & Verify', style: TextStyle(color: Colors.white)),
+            child: const Text('Approve & Verify',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -132,7 +139,8 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
 
     try {
       final res = await _api.post('/onboarding/documents/$docId/verify', {
-        'remarks': remarksCtrl.text.trim().isNotEmpty ? remarksCtrl.text.trim() : null,
+        'remarks':
+            remarksCtrl.text.trim().isNotEmpty ? remarksCtrl.text.trim() : null,
       });
       if (res['success'] == true) {
         _fetchDocuments(page: _pagination['page'] ?? 1);
@@ -141,7 +149,9 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to verify document: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text('Failed to verify document: $e'),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -161,14 +171,18 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             onPressed: () {
               if (reasonCtrl.text.trim().length < 3) return;
               Navigator.pop(ctx, true);
             },
-            child: const Text('Confirm Reject', style: TextStyle(color: Colors.white)),
+            child: const Text('Confirm Reject',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -187,7 +201,9 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to reject document: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text('Failed to reject document: $e'),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -221,10 +237,15 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.file_copy_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
+                        child: Icon(Icons.file_copy_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -239,19 +260,30 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
                                     fontFamily: 'Outfit',
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     '$totalRecords Documents',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
                                   ),
                                 ),
                               ],
@@ -259,7 +291,11 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                             const SizedBox(height: 2),
                             Text(
                               'Review candidate uploads, verify credentials, and manage statutory compliance requirements.',
-                              style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ],
                         ),
@@ -285,15 +321,28 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                     height: 38,
                     child: TextField(
                       controller: _searchController,
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       decoration: InputDecoration(
-                        hintText: 'Search document name, candidate, or employee code...',
-                        hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                        hintText:
+                            'Search document name, candidate, or employee code...',
+                        hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            size: 18, color: Color(0xFF94A3B8)),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0, horizontal: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onChanged: (val) {
                         _searchQuery = val;
@@ -309,17 +358,34 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                   height: 38,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0B0E1B)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: AppSearchableDropdown<String>.fromMenuItems(
                       value: _selectedStatus,
-                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                      items: ['All', 'Pending', 'Uploaded', 'Verified', 'Rejected']
-                          .map((st) => DropdownMenuItem(value: st, child: Text(st == 'All' ? 'All Status' : st)))
+                      dropdownColor:
+                          isDark ? const Color(0xFF13182C) : Colors.white,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      items: [
+                        'All',
+                        'Pending',
+                        'Uploaded',
+                        'Verified',
+                        'Rejected'
+                      ]
+                          .map((st) => DropdownMenuItem(
+                              value: st,
+                              child: Text(st == 'All' ? 'All Status' : st)))
                           .toList(),
                       onChanged: (val) {
                         if (val != null) {
@@ -352,28 +418,39 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                _errorMessage != null ? Icons.error_outline_rounded : Icons.description_outlined,
+                                _errorMessage != null
+                                    ? Icons.error_outline_rounded
+                                    : Icons.description_outlined,
                                 size: 44,
-                                color: _errorMessage != null ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
+                                color: _errorMessage != null
+                                    ? const Color(0xFFEF4444)
+                                    : const Color(0xFF94A3B8),
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                _errorMessage ?? 'No documents found matching the criteria.',
+                                _errorMessage ??
+                                    'No documents found matching the criteria.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: _errorMessage != null ? const Color(0xFFEF4444) : const Color(0xFF64748B),
+                                  color: _errorMessage != null
+                                      ? const Color(0xFFEF4444)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                               if (_errorMessage != null) ...[
                                 const SizedBox(height: 14),
                                 ElevatedButton.icon(
-                                  onPressed: () => _fetchDocuments(page: currentPage),
-                                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                                  onPressed: () =>
+                                      _fetchDocuments(page: currentPage),
+                                  icon: const Icon(Icons.refresh_rounded,
+                                      size: 16),
                                   label: const Text('Retry'),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Theme.of(context).colorScheme.primary,
+                                    backgroundColor:
+                                        Theme.of(context).colorScheme.primary,
                                     foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 8),
                                   ),
                                 ),
                               ],
@@ -386,147 +463,241 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minWidth: 750),
                               child: DataTable(
-                              columnSpacing: 16,
-                              horizontalMargin: 8,
-                              headingRowHeight: 40,
-                              dataRowMinHeight: 48,
-                              dataRowMaxHeight: 54,
-                              columns: const [
-                                DataColumn(label: Text('Document Name', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                                DataColumn(label: Text('Candidate', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                                DataColumn(label: Text('Department', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                                DataColumn(label: Text('Requirement', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                                DataColumn(label: Text('Verified By', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                                DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                              ],
-                              rows: _docs.map((d) {
-                                final status = d['status'] ?? 'Pending';
-                                final isVerified = status == 'Verified';
-                                final isRejected = status == 'Rejected';
-                                final isMandatory = d['is_mandatory'] == true;
-
-                                Color statusBg;
-                                Color statusFg;
-                                if (isVerified) {
-                                  statusBg = const Color(0xFF10B981).withValues(alpha: 0.1);
-                                  statusFg = const Color(0xFF10B981);
-                                } else if (isRejected) {
-                                  statusBg = const Color(0xFFEF4444).withValues(alpha: 0.1);
-                                  statusFg = const Color(0xFFEF4444);
-                                } else if (status == 'Uploaded') {
-                                  statusBg = const Color(0xFF3B82F6).withValues(alpha: 0.1);
-                                  statusFg = const Color(0xFF3B82F6);
-                                } else {
-                                  statusBg = const Color(0xFFF59E0B).withValues(alpha: 0.1);
-                                  statusFg = const Color(0xFFF59E0B);
-                                }
-
-                                return DataRow(
-                                  cells: [
-                                    DataCell(
-                                      InkWell(
-                                        onTap: () => _openViewer(d),
-                                        borderRadius: BorderRadius.circular(4),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                d['file_url'] != null ? Icons.description_rounded : Icons.insert_drive_file_outlined,
-                                                size: 16,
-                                                color: Theme.of(context).colorScheme.primary,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Flexible(
-                                                child: Text(
-                                                  d['document_name'] ?? 'Document',
-                                                  style: TextStyle(
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 13,
-                                                    color: Theme.of(context).colorScheme.primary,
-                                                    decoration: TextDecoration.underline,
-                                                    decorationColor: Color(0xFF818CF8),
-                                                  ),
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    DataCell(
-                                      Text(
-                                        '${d['candidate_name'] ?? 'Candidate'} (${d['onboarding_code'] ?? 'EMP'})',
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ),
-                                    DataCell(Text(d['department'] ?? 'Academics', style: const TextStyle(fontSize: 12))),
-                                    DataCell(
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: isMandatory
-                                              ? const Color(0xFFEF4444).withValues(alpha: 0.1)
-                                              : const Color(0xFF64748B).withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          isMandatory ? 'Mandatory' : 'Optional',
+                                columnSpacing: 16,
+                                horizontalMargin: 8,
+                                headingRowHeight: 40,
+                                dataRowMinHeight: 48,
+                                dataRowMaxHeight: 54,
+                                columns: const [
+                                  DataColumn(
+                                      label: Text('Document Name',
                                           style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: isMandatory ? const Color(0xFFEF4444) : const Color(0xFF64748B),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12))),
+                                  DataColumn(
+                                      label: Text('Candidate',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12))),
+                                  DataColumn(
+                                      label: Text('Department',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12))),
+                                  DataColumn(
+                                      label: Text('Requirement',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12))),
+                                  DataColumn(
+                                      label: Text('Status',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12))),
+                                  DataColumn(
+                                      label: Text('Verified By',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12))),
+                                  DataColumn(
+                                      label: Text('Actions',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12))),
+                                ],
+                                rows: _docs.map((d) {
+                                  final status = d['status'] ?? 'Pending';
+                                  final isVerified = status == 'Verified';
+                                  final isRejected = status == 'Rejected';
+                                  final isMandatory = d['is_mandatory'] == true;
+
+                                  Color statusBg;
+                                  Color statusFg;
+                                  if (isVerified) {
+                                    statusBg = const Color(0xFF10B981)
+                                        .withValues(alpha: 0.1);
+                                    statusFg = const Color(0xFF10B981);
+                                  } else if (isRejected) {
+                                    statusBg = const Color(0xFFEF4444)
+                                        .withValues(alpha: 0.1);
+                                    statusFg = const Color(0xFFEF4444);
+                                  } else if (status == 'Uploaded') {
+                                    statusBg = const Color(0xFF3B82F6)
+                                        .withValues(alpha: 0.1);
+                                    statusFg = const Color(0xFF3B82F6);
+                                  } else {
+                                    statusBg = const Color(0xFFF59E0B)
+                                        .withValues(alpha: 0.1);
+                                    statusFg = const Color(0xFFF59E0B);
+                                  }
+
+                                  return DataRow(
+                                    cells: [
+                                      DataCell(
+                                        InkWell(
+                                          onTap: () => _openViewer(d),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 4, horizontal: 2),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  d['file_url'] != null
+                                                      ? Icons
+                                                          .description_rounded
+                                                      : Icons
+                                                          .insert_drive_file_outlined,
+                                                  size: 16,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Flexible(
+                                                  child: Text(
+                                                    d['document_name'] ??
+                                                        'Document',
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontSize: 13,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary,
+                                                      decoration: TextDecoration
+                                                          .underline,
+                                                      decorationColor:
+                                                          const Color(
+                                                              0xFF818CF8),
+                                                    ),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    DataCell(
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(6)),
-                                        child: Text(status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusFg)),
+                                      DataCell(
+                                        Text(
+                                          '${d['candidate_name'] ?? 'Candidate'} (${d['onboarding_code'] ?? 'EMP'})',
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
                                       ),
-                                    ),
-                                    DataCell(Text(d['verified_by_name'] ?? '—', style: const TextStyle(fontSize: 12))),
-                                    DataCell(
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          IconButton(
-                                            icon: Icon(Icons.visibility_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                                            tooltip: 'View & Preview Document',
-                                            onPressed: () => _openViewer(d),
+                                      DataCell(Text(
+                                          d['department'] ?? 'Academics',
+                                          style:
+                                              const TextStyle(fontSize: 12))),
+                                      DataCell(
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: isMandatory
+                                                ? const Color(0xFFEF4444)
+                                                    .withValues(alpha: 0.1)
+                                                : const Color(0xFF64748B)
+                                                    .withValues(alpha: 0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
                                           ),
-                                          IconButton(
-                                            icon: const Icon(Icons.upload_file_rounded, size: 18, color: Color(0xFF0EA5E9)),
-                                            tooltip: 'Upload Document (HR on behalf of Candidate)',
-                                            onPressed: () => _openViewer(d),
+                                          child: Text(
+                                            isMandatory
+                                                ? 'Mandatory'
+                                                : 'Optional',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: isMandatory
+                                                  ? const Color(0xFFEF4444)
+                                                  : const Color(0xFF64748B),
+                                            ),
                                           ),
-                                          if (!isVerified)
-                                            IconButton(
-                                              icon: const Icon(Icons.check_circle_outline_rounded, size: 18, color: Color(0xFF10B981)),
-                                              tooltip: 'Quick Approve & Verify',
-                                              onPressed: () => _verifyDoc(d['id'].toString(), d['document_name'] ?? 'Doc'),
-                                            ),
-                                          if (!isRejected)
-                                            IconButton(
-                                              icon: const Icon(Icons.cancel_outlined, size: 18, color: Color(0xFFEF4444)),
-                                              tooltip: 'Reject Document',
-                                              onPressed: () => _rejectDoc(d['id'].toString(), d['document_name'] ?? 'Doc'),
-                                            ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                );
-                              }).toList(),
+                                      DataCell(
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                              color: statusBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(6)),
+                                          child: Text(status,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: statusFg)),
+                                        ),
+                                      ),
+                                      DataCell(Text(
+                                          d['verified_by_name'] ?? '—',
+                                          style:
+                                              const TextStyle(fontSize: 12))),
+                                      DataCell(
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              icon: Icon(
+                                                  Icons.visibility_outlined,
+                                                  size: 18,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary),
+                                              tooltip:
+                                                  'View & Preview Document',
+                                              onPressed: () => _openViewer(d),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(
+                                                  Icons.upload_file_rounded,
+                                                  size: 18,
+                                                  color: Color(0xFF0EA5E9)),
+                                              tooltip:
+                                                  'Upload Document (HR on behalf of Candidate)',
+                                              onPressed: () => _openViewer(d),
+                                            ),
+                                            if (!isVerified)
+                                              IconButton(
+                                                icon: const Icon(
+                                                    Icons
+                                                        .check_circle_outline_rounded,
+                                                    size: 18,
+                                                    color: Color(0xFF10B981)),
+                                                tooltip:
+                                                    'Quick Approve & Verify',
+                                                onPressed: () => _verifyDoc(
+                                                    d['id'].toString(),
+                                                    d['document_name'] ??
+                                                        'Doc'),
+                                              ),
+                                            if (!isRejected)
+                                              IconButton(
+                                                icon: const Icon(
+                                                    Icons.cancel_outlined,
+                                                    size: 18,
+                                                    color: Color(0xFFEF4444)),
+                                                tooltip: 'Reject Document',
+                                                onPressed: () => _rejectDoc(
+                                                    d['id'].toString(),
+                                                    d['document_name'] ??
+                                                        'Doc'),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }).toList(),
+                              ),
                             ),
                           ),
                         ),
-                      ),
             ),
 
             // Pagination
@@ -536,21 +707,32 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
               children: [
                 Text(
                   'Showing ${totalRecords == 0 ? 0 : (currentPage - 1) * _pageSize + 1} to ${(currentPage * _pageSize).clamp(0, totalRecords)} of $totalRecords documents',
-                  style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 Row(
                   children: [
                     IconButton(
                       icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: currentPage > 1 ? () => _fetchDocuments(page: currentPage - 1) : null,
+                      onPressed: currentPage > 1
+                          ? () => _fetchDocuments(page: currentPage - 1)
+                          : null,
                     ),
                     Text(
                       '$currentPage of $totalPages',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: currentPage < totalPages ? () => _fetchDocuments(page: currentPage + 1) : null,
+                      onPressed: currentPage < totalPages
+                          ? () => _fetchDocuments(page: currentPage + 1)
+                          : null,
                     ),
                   ],
                 ),

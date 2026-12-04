@@ -113,11 +113,15 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(Icons.menu_book_rounded,
-                          color: Theme.of(context).colorScheme.primary, size: 20),
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 20),
                     ),
                     const SizedBox(width: 12),
                     Text(
@@ -240,8 +244,9 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-            color:
-                isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+            color: isCurrent
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
           ),
         ),
       ],
@@ -297,8 +302,10 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                     final isSelected = _selectedMember?.id == m.id;
                     return ListTile(
                       selected: isSelected,
-                      selectedTileColor:
-                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      selectedTileColor: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                       leading: CircleAvatar(
@@ -370,8 +377,10 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
 
                     return ListTile(
                       selected: isSelected,
-                      selectedTileColor:
-                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      selectedTileColor: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                       enabled: available,
@@ -433,7 +442,10 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                   selected: _issueEditionType == 'PHYSICAL',
                   label: const Text('Physical Copy'),
                   avatar: const Icon(Icons.book_rounded, size: 14),
-                  selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                  selectedColor: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.2),
                   onSelected: (val) {
                     if (val) {
                       setState(() => _issueEditionType = 'PHYSICAL');
@@ -527,8 +539,10 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                       _copyBarcodeCtrl.text.trim() == copy.barcode;
                   return ChoiceChip(
                     selected: isSelected,
-                    selectedColor:
-                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                    selectedColor: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.2),
                     label: Text('${copy.barcode} (Copy #${copy.copyNumber})',
                         style: const TextStyle(fontSize: 11)),
                     onSelected: (val) {

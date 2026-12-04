@@ -20,17 +20,22 @@ class AlertsNotificationsScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<AlertsNotificationsScreen> createState() => _AlertsNotificationsScreenState();
+  ConsumerState<AlertsNotificationsScreen> createState() =>
+      _AlertsNotificationsScreenState();
 }
 
-class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsScreen> {
+class _AlertsNotificationsScreenState
+    extends ConsumerState<AlertsNotificationsScreen> {
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _scaffoldBg => _isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC);
+  Color get _scaffoldBg =>
+      _isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC);
   Color get _cardBg => _isDark ? const Color(0xFF13182C) : Colors.white;
   Color get _borderColor => _isDark ? Colors.white10 : const Color(0xFFE2E8F0);
   Color get _textPrimary => _isDark ? Colors.white : const Color(0xFF0F172A);
-  Color get _textSecondary => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  Color get _inputBg => _isDark ? const Color(0xFF0A0D1A) : const Color(0xFFF8FAFC);
+  Color get _textSecondary =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _inputBg =>
+      _isDark ? const Color(0xFF0A0D1A) : const Color(0xFFF8FAFC);
 
   static const _accent = Color(0xFF4F46E5);
   static const _green = Color(0xFF10B981);
@@ -38,24 +43,28 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
   static const _orange = Color(0xFFF59E0B);
   static const _red = Color(0xFFEF4444);
 
-  String get _currentUserId => (ref.read(authProvider).userData?['id'] ?? '').toString();
+  String get _currentUserId =>
+      (ref.read(authProvider).userData?['id'] ?? '').toString();
 
   bool get _canCreateAlerts {
     final perm = ref.read(permissionProvider);
     if (!widget.isAcademicPortal) return true;
-    return perm.isSystemRoot || perm.hasPermission('alerts_notifications.screen.main.create');
+    return perm.isSystemRoot ||
+        perm.hasPermission('alerts_notifications.screen.main.create');
   }
 
   bool _canEditAlert(Map<String, dynamic> alert) {
     final perm = ref.read(permissionProvider);
     if (!widget.isAcademicPortal) return true;
-    return perm.isSystemRoot || perm.hasPermission('alerts_notifications.screen.main.update');
+    return perm.isSystemRoot ||
+        perm.hasPermission('alerts_notifications.screen.main.update');
   }
 
   bool _canDeleteAlert(Map<String, dynamic> alert) {
     final perm = ref.read(permissionProvider);
     if (!widget.isAcademicPortal) return true;
-    if (perm.isSystemRoot || perm.hasPermission('alerts_notifications.screen.main.delete')) {
+    if (perm.isSystemRoot ||
+        perm.hasPermission('alerts_notifications.screen.main.delete')) {
       return true;
     }
     return alert['user_id']?.toString() == _currentUserId;
@@ -72,7 +81,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
     if (l.contains("pay") || l.contains("fee")) return "Payments";
     if (l.contains("lms")) return "LMS";
     if (l.contains("announc") || l.contains("notice")) return "Announcement";
-    if (l.contains("acad") || l.contains("homework") || l.contains("assign")) return "Academic";
+    if (l.contains("acad") || l.contains("homework") || l.contains("assign"))
+      return "Academic";
     if (l.contains("sys")) return "System";
     return widget.isAcademicPortal ? "Academic" : "System";
   }
@@ -82,7 +92,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
       return widget.isAcademicPortal ? "Academic" : "System";
     }
     final l = raw.trim().toLowerCase();
-    if (l == "system_alert" || (l.contains("sys") && l.contains("alert"))) return "System Alert";
+    if (l == "system_alert" || (l.contains("sys") && l.contains("alert")))
+      return "System Alert";
     return _normalizeCategory(raw);
   }
 
@@ -124,12 +135,13 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
   String _searchQuery = "";
   String _sortBy = "created_at";
   bool _sortAsc = false;
-  
+
   // Selected Filters
-  String _selectedTab = "All Alerts"; // All Alerts, Unread, Critical, Warning, Info, Resolved
+  String _selectedTab =
+      "All Alerts"; // All Alerts, Unread, Critical, Warning, Info, Resolved
   String _selectedCategory = "All Categories";
   String _selectedStatus = "All Status";
-  
+
   // Stats & Breakdown (mocked values or fetched from API)
   Map<String, dynamic> _stats = {
     "total_alerts": 0,
@@ -142,7 +154,7 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
     "in_progress_alerts": 0,
     "resolved_today_alerts": 0,
   };
-  
+
   Map<String, dynamic> _breakdown = {
     "critical": 0,
     "high": 0,
@@ -185,7 +197,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         "sort_by": _sortBy,
         "sort_order": _sortAsc ? "asc" : "desc",
         if (_searchQuery.isNotEmpty) "search": _searchQuery,
-        if (_selectedCategory != "All Categories") "category": _selectedCategory,
+        if (_selectedCategory != "All Categories")
+          "category": _selectedCategory,
         if (_selectedTab != "All Alerts") "priority": _selectedTab,
         if (_selectedStatus != "All Status") "status": _selectedStatus,
       };
@@ -193,7 +206,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
       if (widget.isAcademicPortal) {
         queryParams["scope"] = "personal";
       }
-      final res = await ApiService().get('/admin/system-alerts', query: queryParams, useCache: false);
+      final res = await ApiService()
+          .get('/admin/system-alerts', query: queryParams, useCache: false);
       if (res['success'] == true && res['data'] != null) {
         final data = res['data'];
         if (!mounted) return;
@@ -269,7 +283,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
       if (res['success'] == true) {
         _fetchAlertsData();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Alert deleted successfully."), backgroundColor: Color(0xFF10B981)),
+          const SnackBar(
+              content: Text("Alert deleted successfully."),
+              backgroundColor: Color(0xFF10B981)),
         );
       }
     } catch (e) {
@@ -277,7 +293,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
     }
   }
 
-  Future<void> _toggleAlertRead(Map<String, dynamic> alert, {bool? forceValue}) async {
+  Future<void> _toggleAlertRead(Map<String, dynamic> alert,
+      {bool? forceValue}) async {
     final originalIsRead = alert['is_read'] ?? false;
     final newIsRead = forceValue ?? !originalIsRead;
     if (originalIsRead == newIsRead) return;
@@ -295,9 +312,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
     try {
       // 2. Background API call
-      final res = await ApiService().put('/admin/system-alerts/${alert['id']}', {
-        "is_read": newIsRead
-      });
+      final res = await ApiService()
+          .put('/admin/system-alerts/${alert['id']}', {"is_read": newIsRead});
       if (res['success'] != true) {
         // Revert on failure
         setState(() {
@@ -328,10 +344,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
   Future<void> _bulkAction(String action) async {
     if (_selectedIds.isEmpty) return;
     try {
-      final res = await ApiService().post('/admin/system-alerts/bulk-update', {
-        "ids": _selectedIds.toList(),
-        "action": action
-      });
+      final res = await ApiService().post('/admin/system-alerts/bulk-update',
+          {"ids": _selectedIds.toList(), "action": action});
       if (res['success'] == true) {
         setState(() {
           _selectedIds.clear();
@@ -454,10 +468,15 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             icon: const Icon(Icons.add, size: 16, color: Colors.white),
-            label: const Text('Create New Alert', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+            label: const Text('Create New Alert',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13)),
           )
         else
           IconButton(
@@ -466,7 +485,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
             style: IconButton.styleFrom(
               backgroundColor: _cardBg,
               side: BorderSide(color: _borderColor),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             icon: Icon(Icons.refresh_rounded, color: _textPrimary, size: 18),
           ),
@@ -488,7 +508,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
           cols = 1;
         }
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((width - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((width - totalSpacing) / cols).floorToDouble();
 
         final cards = [
           _buildMetricCard(
@@ -497,7 +518,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
             subtitle: 'All time alerts',
             color: const Color(0xFF8B5CF6),
             icon: Icons.notifications_none_outlined,
-            isSelected: _selectedTab == 'All Alerts' && _selectedStatus == 'All Status',
+            isSelected:
+                _selectedTab == 'All Alerts' && _selectedStatus == 'All Status',
             onTap: () {
               setState(() {
                 _selectedTab = 'All Alerts';
@@ -560,7 +582,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+          children:
+              cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
         );
       },
     );
@@ -621,16 +644,23 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                   children: [
                     Text(
                       value,
-                      style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: _textPrimary),
+                      style: GoogleFonts.outfit(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       title,
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary),
+                      style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary),
                     ),
                     Text(
                       subtitle,
-                      style: GoogleFonts.inter(fontSize: 10, color: _textSecondary),
+                      style: GoogleFonts.inter(
+                          fontSize: 10, color: _textSecondary),
                     ),
                   ],
                 ),
@@ -653,12 +683,36 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
   Widget _buildFiltersSection() {
     final tabs = [
-      {'label': 'All Alerts', 'icon': Icons.notifications_none_rounded, 'count': _stats['total_alerts']},
-      {'label': 'Unread', 'icon': Icons.mark_email_unread_outlined, 'count': _stats['unread_alerts']},
-      {'label': 'Critical', 'icon': Icons.error_outline_rounded, 'count': _stats['critical_alerts']},
-      {'label': 'Warning', 'icon': Icons.warning_amber_rounded, 'count': _stats['warning_alerts']},
-      {'label': 'Info', 'icon': Icons.info_outline_rounded, 'count': _stats['info_alerts']},
-      {'label': 'Resolved', 'icon': Icons.check_circle_outline_rounded, 'count': _stats['resolved_alerts']},
+      {
+        'label': 'All Alerts',
+        'icon': Icons.notifications_none_rounded,
+        'count': _stats['total_alerts']
+      },
+      {
+        'label': 'Unread',
+        'icon': Icons.mark_email_unread_outlined,
+        'count': _stats['unread_alerts']
+      },
+      {
+        'label': 'Critical',
+        'icon': Icons.error_outline_rounded,
+        'count': _stats['critical_alerts']
+      },
+      {
+        'label': 'Warning',
+        'icon': Icons.warning_amber_rounded,
+        'count': _stats['warning_alerts']
+      },
+      {
+        'label': 'Info',
+        'icon': Icons.info_outline_rounded,
+        'count': _stats['info_alerts']
+      },
+      {
+        'label': 'Resolved',
+        'icon': Icons.check_circle_outline_rounded,
+        'count': _stats['resolved_alerts']
+      },
     ];
 
     final bool hasActiveFilters = _selectedTab != "All Alerts" ||
@@ -695,7 +749,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                   Container(
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                      color: _isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(9),
                       border: Border.all(color: _borderColor),
                     ),
@@ -720,9 +776,12 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                             borderRadius: BorderRadius.circular(7),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 150),
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 11, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                                color: isSelected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(7),
                               ),
                               child: Row(
@@ -731,25 +790,37 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                   Icon(
                                     icon,
                                     size: 13,
-                                    color: isSelected ? Colors.white : _textSecondary,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : _textSecondary,
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
                                     label,
                                     style: GoogleFonts.inter(
                                       fontSize: 11.5,
-                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                      color: isSelected ? Colors.white : (_isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : (_isDark
+                                              ? const Color(0xFFCBD5E1)
+                                              : const Color(0xFF475569)),
                                     ),
                                   ),
                                   if (count != null && count > 0) ...[
                                     const SizedBox(width: 5),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 5, vertical: 1),
                                       decoration: BoxDecoration(
                                         color: isSelected
-                                            ? Colors.white.withValues(alpha: 0.25)
-                                            : (_isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                                            ? Colors.white
+                                                .withValues(alpha: 0.25)
+                                            : (_isDark
+                                                ? const Color(0xFF1E293B)
+                                                : const Color(0xFFE2E8F0)),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
@@ -757,7 +828,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                         style: TextStyle(
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.bold,
-                                          color: isSelected ? Colors.white : _textSecondary,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : _textSecondary,
                                         ),
                                       ),
                                     ),
@@ -814,7 +887,12 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       _buildDropdownFilter(
                         value: _selectedStatus,
                         width: 130,
-                        items: const ["All Status", "New", "In Progress", "Resolved"],
+                        items: const [
+                          "All Status",
+                          "New",
+                          "In Progress",
+                          "Resolved"
+                        ],
                         onChanged: (val) {
                           if (val != null) {
                             setState(() {
@@ -835,8 +913,10 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                           style: TextStyle(fontSize: 12, color: _textPrimary),
                           decoration: InputDecoration(
                             hintText: 'Search alerts...',
-                            hintStyle: TextStyle(fontSize: 12, color: _textSecondary),
-                            prefixIcon: Icon(Icons.search, size: 14, color: _textSecondary),
+                            hintStyle:
+                                TextStyle(fontSize: 12, color: _textSecondary),
+                            prefixIcon: Icon(Icons.search,
+                                size: 14, color: _textSecondary),
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? InkWell(
                                     onTap: () {
@@ -847,16 +927,29 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                       });
                                       _fetchAlertsData();
                                     },
-                                    child: Icon(Icons.close_rounded, size: 14, color: _textSecondary),
+                                    child: Icon(Icons.close_rounded,
+                                        size: 14, color: _textSecondary),
                                   )
                                 : null,
                             isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            fillColor: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 8),
+                            fillColor: _isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
                             filled: true,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.2)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _borderColor)),
+                            enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _borderColor)),
+                            focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    width: 1.2)),
                           ),
                           onChanged: (val) {
                             setState(() {});
@@ -899,16 +992,22 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                             decoration: BoxDecoration(
                               color: Colors.redAccent.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                              border: Border.all(
+                                  color:
+                                      Colors.redAccent.withValues(alpha: 0.3)),
                             ),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.clear_rounded, size: 13, color: Colors.redAccent),
+                                Icon(Icons.clear_rounded,
+                                    size: 13, color: Colors.redAccent),
                                 SizedBox(width: 4),
                                 Text(
                                   'Reset',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.redAccent),
                                 ),
                               ],
                             ),
@@ -973,7 +1072,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(
                   fontSize: 12,
-                  color: _isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                  color: _isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF334155),
                 ),
               ),
             );
@@ -1003,7 +1104,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
           Container(
             height: 200,
             alignment: Alignment.center,
-            child: const Text('No alerts found matching filters.', style: TextStyle(color: Colors.grey)),
+            child: const Text('No alerts found matching filters.',
+                style: TextStyle(color: Colors.grey)),
           )
         else
           ListView.separated(
@@ -1062,7 +1164,10 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         children: [
           Text(
             '${_selectedIds.length} items selected',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 12),
+            style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.primary,
+                fontSize: 12),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1073,12 +1178,14 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
               children: [
                 TextButton.icon(
                   icon: const Icon(Icons.mark_email_read_outlined, size: 14),
-                  label: const Text('Mark Read', style: TextStyle(fontSize: 11)),
+                  label:
+                      const Text('Mark Read', style: TextStyle(fontSize: 11)),
                   onPressed: () => _bulkAction('read'),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.mark_email_unread_outlined, size: 14),
-                  label: const Text('Mark Unread', style: TextStyle(fontSize: 11)),
+                  label:
+                      const Text('Mark Unread', style: TextStyle(fontSize: 11)),
                   onPressed: () => _bulkAction('unread'),
                 ),
                 TextButton.icon(
@@ -1088,8 +1195,10 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                 ),
                 if (canBulkDelete)
                   TextButton.icon(
-                    icon: const Icon(Icons.delete_outline, size: 14, color: Colors.red),
-                    label: const Text('Delete', style: TextStyle(fontSize: 11, color: Colors.red)),
+                    icon: const Icon(Icons.delete_outline,
+                        size: 14, color: Colors.red),
+                    label: const Text('Delete',
+                        style: TextStyle(fontSize: 11, color: Colors.red)),
                     onPressed: () => _bulkAction('delete'),
                   ),
               ],
@@ -1109,12 +1218,14 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
             width: 48,
             child: Center(
               child: Checkbox(
-                value: _alerts.isNotEmpty && _selectedIds.length == _alerts.length,
+                value:
+                    _alerts.isNotEmpty && _selectedIds.length == _alerts.length,
                 activeColor: Theme.of(context).colorScheme.primary,
                 onChanged: (val) {
                   setState(() {
                     if (val == true) {
-                      _selectedIds.addAll(_alerts.map((a) => a['id'].toString()));
+                      _selectedIds
+                          .addAll(_alerts.map((a) => a['id'].toString()));
                     } else {
                       _selectedIds.clear();
                     }
@@ -1127,21 +1238,39 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
           Expanded(
             child: Row(
               children: [
-                Expanded(flex: 3, child: _buildSortableAlertHeader('Alert Title', 'title', alignLeft: true)),
-                Expanded(flex: 2, child: _buildSortableAlertHeader('Category', 'category')),
-                Expanded(flex: 2, child: _buildSortableAlertHeader('Priority', 'priority')),
-                Expanded(flex: 2, child: _buildSortableAlertHeader('Created At', 'created_at')),
-                Expanded(flex: 2, child: _buildSortableAlertHeader('Status', 'status')),
+                Expanded(
+                    flex: 3,
+                    child: _buildSortableAlertHeader('Alert Title', 'title',
+                        alignLeft: true)),
+                Expanded(
+                    flex: 2,
+                    child: _buildSortableAlertHeader('Category', 'category')),
+                Expanded(
+                    flex: 2,
+                    child: _buildSortableAlertHeader('Priority', 'priority')),
+                Expanded(
+                    flex: 2,
+                    child:
+                        _buildSortableAlertHeader('Created At', 'created_at')),
+                Expanded(
+                    flex: 2,
+                    child: _buildSortableAlertHeader('Status', 'status')),
               ],
             ),
           ),
-          const SizedBox(width: 88, child: Center(child: Text('Action', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)))),
+          const SizedBox(
+              width: 88,
+              child: Center(
+                  child: Text('Action',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 12)))),
         ],
       ),
     );
   }
 
-  Widget _buildSortableAlertHeader(String label, String colKey, {bool alignLeft = false}) {
+  Widget _buildSortableAlertHeader(String label, String colKey,
+      {bool alignLeft = false}) {
     final isActive = _sortBy == colKey;
     final row = Row(
       mainAxisSize: MainAxisSize.min,
@@ -1160,7 +1289,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         const SizedBox(width: 4),
         Icon(
           isActive
-              ? (_sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+              ? (_sortAsc
+                  ? Icons.arrow_upward_rounded
+                  : Icons.arrow_downward_rounded)
               : Icons.unfold_more_rounded,
           size: 13,
           color: isActive ? Theme.of(context).colorScheme.primary : Colors.grey,
@@ -1192,8 +1323,10 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
     final displayCategory = _displayCategory(alert['category']?.toString());
     final displayPriority = _displayPriority(alert['priority']?.toString());
     final priority = _normalizePriority(alert['priority']?.toString());
-    final status = _normalizeStatus(alert['status']?.toString(), alert['is_read'] == true);
-    final alertDesc = (alert['description'] ?? alert['message'] ?? '').toString().trim();
+    final status =
+        _normalizeStatus(alert['status']?.toString(), alert['is_read'] == true);
+    final alertDesc =
+        (alert['description'] ?? alert['message'] ?? '').toString().trim();
 
     // ── Category icon & color ──────────────────────────────────────────
     IconData categoryIcon = Icons.info_outline;
@@ -1229,33 +1362,56 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
     Color priorityBg;
     Color priorityText;
     if (priority == 'Critical') {
-      priorityBg = _isDark ? const Color(0xFFEF4444).withValues(alpha: 0.18) : const Color(0xFFFEE2E2);
-      priorityText = _isDark ? const Color(0xFFFCA5A5) : const Color(0xFFEF4444);
+      priorityBg = _isDark
+          ? const Color(0xFFEF4444).withValues(alpha: 0.18)
+          : const Color(0xFFFEE2E2);
+      priorityText =
+          _isDark ? const Color(0xFFFCA5A5) : const Color(0xFFEF4444);
     } else if (priority == 'High') {
-      priorityBg = _isDark ? const Color(0xFFF97316).withValues(alpha: 0.18) : const Color(0xFFFFEDD5);
-      priorityText = _isDark ? const Color(0xFFFDBA74) : const Color(0xFFF97316);
+      priorityBg = _isDark
+          ? const Color(0xFFF97316).withValues(alpha: 0.18)
+          : const Color(0xFFFFEDD5);
+      priorityText =
+          _isDark ? const Color(0xFFFDBA74) : const Color(0xFFF97316);
     } else if (priority == 'Warning') {
-      priorityBg = _isDark ? const Color(0xFFF59E0B).withValues(alpha: 0.18) : const Color(0xFFFEF3C7);
-      priorityText = _isDark ? const Color(0xFFFCD34D) : const Color(0xFFD97706);
+      priorityBg = _isDark
+          ? const Color(0xFFF59E0B).withValues(alpha: 0.18)
+          : const Color(0xFFFEF3C7);
+      priorityText =
+          _isDark ? const Color(0xFFFCD34D) : const Color(0xFFD97706);
     } else {
-      priorityBg = _isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.18) : const Color(0xFFDBEAFE);
-      priorityText = _isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary;
+      priorityBg = _isDark
+          ? const Color(0xFF3B82F6).withValues(alpha: 0.18)
+          : const Color(0xFFDBEAFE);
+      priorityText = _isDark
+          ? const Color(0xFF93C5FD)
+          : Theme.of(context).colorScheme.primary;
     }
 
     // ── Status chip — theme-aware ──────────────────────────────────────
     Color statusBg;
     Color statusText;
     if (status == 'New') {
-      statusBg = _isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.22) : Color(0xFFEEF2FF);
-      statusText = _isDark ? Color(0xFFA5B4FC) : Theme.of(context).colorScheme.primary;
+      statusBg = _isDark
+          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.22)
+          : const Color(0xFFEEF2FF);
+      statusText = _isDark
+          ? const Color(0xFFA5B4FC)
+          : Theme.of(context).colorScheme.primary;
     } else if (status == 'In Progress') {
-      statusBg = _isDark ? const Color(0xFF0284C7).withValues(alpha: 0.22) : const Color(0xFFE0F2FE);
+      statusBg = _isDark
+          ? const Color(0xFF0284C7).withValues(alpha: 0.22)
+          : const Color(0xFFE0F2FE);
       statusText = _isDark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7);
     } else if (status == 'Resolved') {
-      statusBg = _isDark ? const Color(0xFF10B981).withValues(alpha: 0.18) : const Color(0xFFD1FAE5);
+      statusBg = _isDark
+          ? const Color(0xFF10B981).withValues(alpha: 0.18)
+          : const Color(0xFFD1FAE5);
       statusText = _isDark ? const Color(0xFF6EE7B7) : const Color(0xFF059669);
     } else {
-      statusBg = _isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9);
+      statusBg = _isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : const Color(0xFFF1F5F9);
       statusText = _isDark ? Colors.white54 : const Color(0xFF64748B);
     }
 
@@ -1265,9 +1421,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
             ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
             : const Color(0xFFEEF2FF))
         : Colors.transparent;
-    final Color accentBorder = isUnread
-        ? Theme.of(context).colorScheme.primary
-        : Colors.transparent;
+    final Color accentBorder =
+        isUnread ? Theme.of(context).colorScheme.primary : Colors.transparent;
 
     // ── Date formatting ────────────────────────────────────────────────
     final createdAt = alert['created_at'] != null
@@ -1286,7 +1441,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         border: Border(
           left: BorderSide(color: accentBorder, width: 3),
           bottom: BorderSide(
-            color: _isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+            color: _isDark
+                ? Colors.white.withValues(alpha: 0.04)
+                : const Color(0xFFF1F5F9),
           ),
         ),
       ),
@@ -1334,10 +1491,12 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: categoryColor.withValues(alpha: _isDark ? 0.18 : 0.10),
+                              color: categoryColor.withValues(
+                                  alpha: _isDark ? 0.18 : 0.10),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(categoryIcon, size: 16, color: categoryColor),
+                            child: Icon(categoryIcon,
+                                size: 16, color: categoryColor),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1352,10 +1511,14 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                       child: Text(
                                         alert['title'] ?? 'Title',
                                         style: GoogleFonts.inter(
-                                          fontWeight: isUnread ? FontWeight.w700 : FontWeight.w600,
+                                          fontWeight: isUnread
+                                              ? FontWeight.w700
+                                              : FontWeight.w600,
                                           fontSize: 13,
                                           color: isUnread
-                                              ? (_isDark ? const Color(0xFFC7D2FE) : const Color(0xFF3730A3))
+                                              ? (_isDark
+                                                  ? const Color(0xFFC7D2FE)
+                                                  : const Color(0xFF3730A3))
                                               : _textPrimary,
                                         ),
                                         overflow: TextOverflow.ellipsis,
@@ -1364,10 +1527,14 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     if (isUnread) ...[
                                       const SizedBox(width: 6),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: Theme.of(context).colorScheme.primary,
-                                          borderRadius: BorderRadius.circular(4),
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          borderRadius:
+                                              BorderRadius.circular(4),
                                         ),
                                         child: Text(
                                           'NEW',
@@ -1389,8 +1556,14 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     style: GoogleFonts.inter(
                                       fontSize: 11,
                                       color: _isDark
-                                          ? (isUnread ? Colors.white54 : Colors.white38)
-                                          : (isUnread ? Theme.of(context).colorScheme.primary : Colors.grey.shade600),
+                                          ? (isUnread
+                                              ? Colors.white54
+                                              : Colors.white38)
+                                          : (isUnread
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                              : Colors.grey.shade600),
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 1,
@@ -1408,18 +1581,22 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       flex: 2,
                       child: Center(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: categoryColor.withValues(alpha: _isDark ? 0.15 : 0.08),
+                            color: categoryColor.withValues(
+                                alpha: _isDark ? 0.15 : 0.08),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: categoryColor.withValues(alpha: _isDark ? 0.30 : 0.20),
+                              color: categoryColor.withValues(
+                                  alpha: _isDark ? 0.30 : 0.20),
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(categoryIcon, size: 12, color: categoryColor),
+                              Icon(categoryIcon,
+                                  size: 12, color: categoryColor),
                               const SizedBox(width: 5),
                               Text(
                                 displayCategory,
@@ -1440,7 +1617,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       flex: 2,
                       child: Center(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: priorityBg,
                             borderRadius: BorderRadius.circular(6),
@@ -1481,9 +1659,14 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             color: isUnread
-                                ? (_isDark ? Colors.white70 : Theme.of(context).colorScheme.primary)
-                                : (_isDark ? Colors.white54 : Colors.grey.shade700),
-                            fontWeight: isUnread ? FontWeight.w600 : FontWeight.normal,
+                                ? (_isDark
+                                    ? Colors.white70
+                                    : Theme.of(context).colorScheme.primary)
+                                : (_isDark
+                                    ? Colors.white54
+                                    : Colors.grey.shade700),
+                            fontWeight:
+                                isUnread ? FontWeight.w600 : FontWeight.normal,
                           ),
                         ),
                       ),
@@ -1494,7 +1677,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       flex: 2,
                       child: Center(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: statusBg,
                             borderRadius: BorderRadius.circular(14),
@@ -1548,7 +1732,10 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       height: 30,
                       decoration: BoxDecoration(
                         color: isUnread
-                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(6),
                       ),
@@ -1586,7 +1773,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       value: 'view',
                       child: Row(
                         children: [
-                          Icon(Icons.visibility_outlined, size: 14, color: Color(0xFF3B82F6)),
+                          Icon(Icons.visibility_outlined,
+                              size: 14, color: Color(0xFF3B82F6)),
                           SizedBox(width: 8),
                           Text('View Details', style: TextStyle(fontSize: 11)),
                         ],
@@ -1597,7 +1785,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       child: Row(
                         children: [
                           Icon(
-                            isUnread ? Icons.mark_email_read_outlined : Icons.mark_email_unread_outlined,
+                            isUnread
+                                ? Icons.mark_email_read_outlined
+                                : Icons.mark_email_unread_outlined,
                             size: 14,
                             color: Theme.of(context).colorScheme.primary,
                           ),
@@ -1614,9 +1804,11 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                         value: 'edit',
                         child: Row(
                           children: [
-                            Icon(Icons.edit_outlined, size: 14, color: Colors.orange),
+                            Icon(Icons.edit_outlined,
+                                size: 14, color: Colors.orange),
                             SizedBox(width: 8),
-                            Text('Edit / Resolve', style: TextStyle(fontSize: 11)),
+                            Text('Edit / Resolve',
+                                style: TextStyle(fontSize: 11)),
                           ],
                         ),
                       ),
@@ -1625,9 +1817,12 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(Icons.delete_outline_rounded, size: 14, color: Color(0xFFEF4444)),
+                            Icon(Icons.delete_outline_rounded,
+                                size: 14, color: Color(0xFFEF4444)),
                             SizedBox(width: 8),
-                            Text('Delete', style: TextStyle(fontSize: 11, color: Color(0xFFEF4444))),
+                            Text('Delete',
+                                style: TextStyle(
+                                    fontSize: 11, color: Color(0xFFEF4444))),
                           ],
                         ),
                       ),
@@ -1643,8 +1838,11 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
   Widget _buildTableFooter() {
     final int totalPages = (_totalAlerts / _pageSize).ceil();
-    final int startItem = _totalAlerts == 0 ? 0 : ((_currentPage - 1) * _pageSize) + 1;
-    final int endItem = _currentPage * _pageSize > _totalAlerts ? _totalAlerts : _currentPage * _pageSize;
+    final int startItem =
+        _totalAlerts == 0 ? 0 : ((_currentPage - 1) * _pageSize) + 1;
+    final int endItem = _currentPage * _pageSize > _totalAlerts
+        ? _totalAlerts
+        : _currentPage * _pageSize;
 
     final List<int> visiblePages = [];
     final effectiveTotalPages = totalPages == 0 ? 1 : totalPages;
@@ -1676,7 +1874,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<int>.fromMenuItems(
                   value: _pageSize,
-                  style: TextStyle(fontSize: 10, color: _isDark ? Colors.white : Colors.black87),
+                  style: TextStyle(
+                      fontSize: 10,
+                      color: _isDark ? Colors.white : Colors.black87),
                   dropdownColor: _cardBg,
                   onChanged: (val) {
                     if (val != null) {
@@ -1723,9 +1923,12 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                   },
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                     decoration: BoxDecoration(
-                      color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      color: isCurrent
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -1733,16 +1936,20 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: isCurrent ? Colors.white : (_isDark ? Colors.white60 : Colors.black87),
+                        color: isCurrent
+                            ? Colors.white
+                            : (_isDark ? Colors.white60 : Colors.black87),
                       ),
                     ),
                   ),
                 );
               }),
-              if (effectiveTotalPages > 5 && !visiblePages.contains(effectiveTotalPages)) ...[
+              if (effectiveTotalPages > 5 &&
+                  !visiblePages.contains(effectiveTotalPages)) ...[
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 2),
-                  child: Text('...', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                  child: Text('...',
+                      style: TextStyle(color: Colors.grey, fontSize: 11)),
                 ),
                 InkWell(
                   onTap: () {
@@ -1751,9 +1958,12 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                   },
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                     decoration: BoxDecoration(
-                      color: _currentPage == effectiveTotalPages ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      color: _currentPage == effectiveTotalPages
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -1761,7 +1971,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: _currentPage == effectiveTotalPages ? Colors.white : (_isDark ? Colors.white60 : Colors.black87),
+                        color: _currentPage == effectiveTotalPages
+                            ? Colors.white
+                            : (_isDark ? Colors.white60 : Colors.black87),
                       ),
                     ),
                   ),
@@ -1817,7 +2029,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         children: [
           Text(
             'Alert Summary',
-            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
+            style: GoogleFonts.outfit(
+                fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
           ),
           const SizedBox(height: 16),
           Row(
@@ -1836,9 +2049,13 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       children: [
                         Text(
                           '${_stats['total_alerts'] ?? 0}',
-                          style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: _textPrimary),
+                          style: GoogleFonts.outfit(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: _textPrimary),
                         ),
-                        const Text('Total', style: TextStyle(fontSize: 9, color: Colors.grey)),
+                        const Text('Total',
+                            style: TextStyle(fontSize: 9, color: Colors.grey)),
                       ],
                     ),
                   ),
@@ -1848,13 +2065,17 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
               Expanded(
                 child: Column(
                   children: [
-                    _buildDonutLegendRow('Critical', _breakdown['critical'] ?? 0, const Color(0xFFEF4444)),
+                    _buildDonutLegendRow('Critical',
+                        _breakdown['critical'] ?? 0, const Color(0xFFEF4444)),
                     const SizedBox(height: 4),
-                    _buildDonutLegendRow('High', _breakdown['high'] ?? 0, const Color(0xFFF59E0B)),
+                    _buildDonutLegendRow('High', _breakdown['high'] ?? 0,
+                        const Color(0xFFF59E0B)),
                     const SizedBox(height: 4),
-                    _buildDonutLegendRow('Warning', _breakdown['warning'] ?? 0, const Color(0xFFD97706)),
+                    _buildDonutLegendRow('Warning', _breakdown['warning'] ?? 0,
+                        const Color(0xFFD97706)),
                     const SizedBox(height: 4),
-                    _buildDonutLegendRow('Info', _breakdown['info'] ?? 0, const Color(0xFF3B82F6)),
+                    _buildDonutLegendRow('Info', _breakdown['info'] ?? 0,
+                        const Color(0xFF3B82F6)),
                   ],
                 ),
               ),
@@ -1867,14 +2088,24 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
   Widget _buildDonutLegendRow(String name, int val, Color color) {
     final int total = ((_stats['total_alerts'] ?? 0) as num).toInt();
-    final String pct = total > 0 ? ((val / total) * 100).toStringAsFixed(0) : '0';
+    final String pct =
+        total > 0 ? ((val / total) * 100).toStringAsFixed(0) : '0';
 
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
-        Expanded(child: Text(name, style: const TextStyle(fontSize: 10, color: Colors.grey))),
-        Text('$val ($pct%)', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Expanded(
+            child: Text(name,
+                style: const TextStyle(fontSize: 10, color: Colors.grey))),
+        Text('$val ($pct%)',
+            style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
       ],
     );
   }
@@ -1892,7 +2123,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         children: [
           Text(
             'Quick Filters',
-            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
+            style: GoogleFonts.outfit(
+                fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
           ),
           const SizedBox(height: 12),
           _buildQuickFilterRow('New Alerts', _stats['unread_alerts'] ?? 0, () {
@@ -1902,21 +2134,24 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
             });
             _fetchAlertsData();
           }),
-          _buildQuickFilterRow('In Progress', _stats['in_progress_alerts'] ?? 0, () {
+          _buildQuickFilterRow('In Progress', _stats['in_progress_alerts'] ?? 0,
+              () {
             setState(() {
               _selectedStatus = "In Progress";
               _currentPage = 1;
             });
             _fetchAlertsData();
           }),
-          _buildQuickFilterRow('Resolved Today', _stats['resolved_today_alerts'] ?? 0, () {
+          _buildQuickFilterRow(
+              'Resolved Today', _stats['resolved_today_alerts'] ?? 0, () {
             setState(() {
               _selectedTab = "Resolved";
               _currentPage = 1;
             });
             _fetchAlertsData();
           }),
-          _buildQuickFilterRow('Critical Alerts', _stats['critical_alerts'] ?? 0, () {
+          _buildQuickFilterRow(
+              'Critical Alerts', _stats['critical_alerts'] ?? 0, () {
             setState(() {
               _selectedTab = "Critical";
               _currentPage = 1;
@@ -1940,12 +2175,18 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 '$count',
-                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -1967,12 +2208,14 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         children: [
           Text(
             'Notification Settings',
-            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
+            style: GoogleFonts.outfit(
+                fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
           ),
           const SizedBox(height: 12),
           _buildSettingsSwitchRow('Email Notifications', 'email_notifications'),
           _buildSettingsSwitchRow('SMS Notifications', 'sms_alerts'),
-          _buildSettingsSwitchRow('Browser Notifications', 'push_notifications'),
+          _buildSettingsSwitchRow(
+              'Browser Notifications', 'push_notifications'),
           _buildSettingsSwitchRow('System Alert Sounds', 'system_alert_sounds'),
         ],
       ),
@@ -2010,11 +2253,15 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         children: [
           Row(
             children: [
-              Icon(Icons.help_outline, color: Theme.of(context).colorScheme.primary, size: 20),
+              Icon(Icons.help_outline,
+                  color: Theme.of(context).colorScheme.primary, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Need Help?',
-                style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                style: GoogleFonts.outfit(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF0F172A)),
               ),
             ],
           ),
@@ -2027,11 +2274,16 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               minimumSize: const Size.fromHeight(36),
             ),
             onPressed: () => context.go(widget.supportRoute),
-            child: const Text('Contact Support', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+            child: const Text('Contact Support',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -2058,7 +2310,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
           builder: (context, setDialogState) {
             return Dialog(
               backgroundColor: _cardBg,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 580),
@@ -2069,7 +2322,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                     // ── Header ──
                     Container(
                       padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
-                      color: _isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF8FAFC),
+                      color: _isDark
+                          ? Colors.white.withValues(alpha: 0.03)
+                          : const Color(0xFFF8FAFC),
                       child: Row(
                         children: [
                           Container(
@@ -2079,7 +2334,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                               color: _accent.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.add_alert_rounded, color: _accent, size: 22),
+                            child: const Icon(Icons.add_alert_rounded,
+                                color: _accent, size: 22),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -2088,18 +2344,23 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                               children: [
                                 Text(
                                   'Create New Alert',
-                                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary),
+                                  style: GoogleFonts.inter(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: _textPrimary),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Broadcast a new system alert across the platform',
-                                  style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12, color: _textSecondary),
                                 ),
                               ],
                             ),
                           ),
                           IconButton(
-                            icon: Icon(Icons.close_rounded, size: 20, color: _textSecondary),
+                            icon: Icon(Icons.close_rounded,
+                                size: 20, color: _textSecondary),
                             onPressed: () => Navigator.pop(ctx),
                             tooltip: 'Close',
                           ),
@@ -2119,39 +2380,76 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                           children: [
                             TextFormField(
                               controller: titleController,
-                              style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
+                              style: GoogleFonts.inter(
+                                  fontSize: 13, color: _textPrimary),
                               decoration: InputDecoration(
                                 labelText: 'Alert Title *',
-                                hintText: 'e.g. Scheduled Maintenance or Examination Update',
-                                hintStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary.withValues(alpha: 0.6)),
-                                labelStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                                prefixIcon: const Icon(Icons.campaign_outlined, color: _accent, size: 20),
+                                hintText:
+                                    'e.g. Scheduled Maintenance or Examination Update',
+                                hintStyle: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color:
+                                        _textSecondary.withValues(alpha: 0.6)),
+                                labelStyle: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary),
+                                prefixIcon: const Icon(Icons.campaign_outlined,
+                                    color: _accent, size: 20),
                                 filled: true,
                                 fillColor: _inputBg,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _accent, width: 1.5)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: _accent, width: 1.5)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
                               ),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'Please enter a title' : null,
+                              validator: (val) =>
+                                  val == null || val.trim().isEmpty
+                                      ? 'Please enter a title'
+                                      : null,
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: descController,
                               maxLines: 3,
-                              style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
+                              style: GoogleFonts.inter(
+                                  fontSize: 13, color: _textPrimary),
                               decoration: InputDecoration(
                                 labelText: 'Description / Message',
-                                hintText: 'Enter detailed notification message for administrators and staff...',
-                                hintStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary.withValues(alpha: 0.6)),
-                                labelStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                                prefixIcon: const Icon(Icons.notes_rounded, color: _accent, size: 20),
+                                hintText:
+                                    'Enter detailed notification message for administrators and staff...',
+                                hintStyle: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    color:
+                                        _textSecondary.withValues(alpha: 0.6)),
+                                labelStyle: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary),
+                                prefixIcon: const Icon(Icons.notes_rounded,
+                                    color: _accent, size: 20),
                                 filled: true,
                                 fillColor: _inputBg,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _accent, width: 1.5)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: _accent, width: 1.5)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -2162,9 +2460,16 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     label: 'Category',
                                     value: category,
                                     icon: Icons.category_outlined,
-                                    items: ["System", "Institutions", "Users", "Examinations", "Payments"],
+                                    items: [
+                                      "System",
+                                      "Institutions",
+                                      "Users",
+                                      "Examinations",
+                                      "Payments"
+                                    ],
                                     onChanged: (val) {
-                                      if (val != null) setDialogState(() => category = val);
+                                      if (val != null)
+                                        setDialogState(() => category = val);
                                     },
                                   ),
                                 ),
@@ -2174,9 +2479,15 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     label: 'Priority Level',
                                     value: priority,
                                     icon: Icons.flag_outlined,
-                                    items: ["Critical", "High", "Warning", "Info"],
+                                    items: [
+                                      "Critical",
+                                      "High",
+                                      "Warning",
+                                      "Info"
+                                    ],
                                     onChanged: (val) {
-                                      if (val != null) setDialogState(() => priority = val);
+                                      if (val != null)
+                                        setDialogState(() => priority = val);
                                     },
                                   ),
                                 ),
@@ -2189,7 +2500,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                               icon: Icons.timelapse_rounded,
                               items: ["New", "In Progress", "Resolved"],
                               onChanged: (val) {
-                                if (val != null) setDialogState(() => status = val);
+                                if (val != null)
+                                  setDialogState(() => status = val);
                               },
                             ),
                           ],
@@ -2200,8 +2512,11 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
                     // ── Footer ──
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                      color: _isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 14),
+                      color: _isDark
+                          ? Colors.white.withValues(alpha: 0.02)
+                          : const Color(0xFFF8FAFC),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -2209,27 +2524,37 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _textSecondary,
                               side: BorderSide(color: _borderColor),
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 18, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                             onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                            child: const Text('Cancel',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w600, fontSize: 13)),
                           ),
                           const SizedBox(width: 12),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _accent,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                               elevation: 0,
                             ),
-                            icon: const Icon(Icons.check_circle_outline, size: 16),
-                            label: const Text('Create Alert', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            icon: const Icon(Icons.check_circle_outline,
+                                size: 16),
+                            label: const Text('Create Alert',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13)),
                             onPressed: () async {
                               if (!formKey.currentState!.validate()) return;
                               try {
-                                final res = await ApiService().post('/admin/system-alerts', {
+                                final res = await ApiService()
+                                    .post('/admin/system-alerts', {
                                   "title": titleController.text.trim(),
                                   "description": descController.text.trim(),
                                   "category": category,
@@ -2242,7 +2567,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                   _fetchAlertsData();
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Alert created successfully!'),
+                                      content:
+                                          Text('Alert created successfully!'),
                                       backgroundColor: Color(0xFF10B981),
                                     ),
                                   );
@@ -2272,17 +2598,20 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
     }
     bool isRead = alert['is_read'] == true;
 
-    final alertDesc = (alert['description'] ?? alert['message'] ?? '').toString().trim();
+    final alertDesc =
+        (alert['description'] ?? alert['message'] ?? '').toString().trim();
     final displayCategory = _displayCategory(alert['category']?.toString());
     final displayPriority = _displayPriority(alert['priority']?.toString());
     final priority = _normalizePriority(alert['priority']?.toString());
-    final status = _normalizeStatus(alert['status']?.toString(), alert['is_read'] == true);
+    final status =
+        _normalizeStatus(alert['status']?.toString(), alert['is_read'] == true);
 
     final createdAt = alert['created_at'] != null
         ? DateTime.parse(alert['created_at'])
         : DateTime.now();
     final localTime = createdAt.toLocal();
-    final formattedTime = DateFormat('MMMM dd, yyyy • hh:mm a').format(localTime);
+    final formattedTime =
+        DateFormat('MMMM dd, yyyy • hh:mm a').format(localTime);
 
     // Category styling
     IconData categoryIcon = Icons.info_outline;
@@ -2331,7 +2660,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
           builder: (dialogCtx, setDialogState) {
             return Dialog(
               backgroundColor: _cardBg,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 540),
@@ -2343,7 +2673,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       // ── Header ──
                       Container(
                         padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
-                        color: _isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF8FAFC),
+                        color: _isDark
+                            ? Colors.white.withValues(alpha: 0.03)
+                            : const Color(0xFFF8FAFC),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -2354,7 +2686,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                 color: categoryColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Icon(categoryIcon, color: categoryColor, size: 22),
+                              child: Icon(categoryIcon,
+                                  color: categoryColor, size: 22),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -2363,18 +2696,23 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                 children: [
                                   Text(
                                     alert['title'] ?? 'Alert Details',
-                                    style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary),
+                                    style: GoogleFonts.inter(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: _textPrimary),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     formattedTime,
-                                    style: GoogleFonts.inter(fontSize: 11, color: _textSecondary),
+                                    style: GoogleFonts.inter(
+                                        fontSize: 11, color: _textSecondary),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
-                              icon: Icon(Icons.close_rounded, size: 20, color: _textSecondary),
+                              icon: Icon(Icons.close_rounded,
+                                  size: 20, color: _textSecondary),
                               onPressed: () => Navigator.pop(ctx),
                               tooltip: 'Close',
                             ),
@@ -2403,22 +2741,33 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(Icons.format_quote_rounded, size: 16, color: _accent),
+                                      const Icon(Icons.format_quote_rounded,
+                                          size: 16, color: _accent),
                                       const SizedBox(width: 6),
                                       Text(
                                         'ALERT MESSAGE',
-                                        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textSecondary, letterSpacing: 0.6),
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: _textSecondary,
+                                            letterSpacing: 0.6),
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    alertDesc.isNotEmpty ? alertDesc : 'No description provided.',
+                                    alertDesc.isNotEmpty
+                                        ? alertDesc
+                                        : 'No description provided.',
                                     style: GoogleFonts.inter(
                                       fontSize: 13,
                                       height: 1.5,
-                                      color: alertDesc.isNotEmpty ? _textPrimary : _textSecondary,
-                                      fontStyle: alertDesc.isNotEmpty ? FontStyle.normal : FontStyle.italic,
+                                      color: alertDesc.isNotEmpty
+                                          ? _textPrimary
+                                          : _textSecondary,
+                                      fontStyle: alertDesc.isNotEmpty
+                                          ? FontStyle.normal
+                                          : FontStyle.italic,
                                     ),
                                   ),
                                 ],
@@ -2440,68 +2789,111 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     icon: Icons.category_outlined,
                                     label: 'Category',
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: categoryColor.withValues(alpha: 0.12),
+                                        color: categoryColor.withValues(
+                                            alpha: 0.12),
                                         borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: categoryColor.withValues(alpha: 0.25)),
+                                        border: Border.all(
+                                            color: categoryColor.withValues(
+                                                alpha: 0.25)),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(categoryIcon, size: 12, color: categoryColor),
+                                          Icon(categoryIcon,
+                                              size: 12, color: categoryColor),
                                           const SizedBox(width: 5),
-                                          Text(displayCategory, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: categoryColor)),
+                                          Text(displayCategory,
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: categoryColor)),
                                         ],
                                       ),
                                     ),
                                   ),
-                                  Divider(height: 18, color: _borderColor.withValues(alpha: 0.5)),
+                                  Divider(
+                                      height: 18,
+                                      color:
+                                          _borderColor.withValues(alpha: 0.5)),
                                   _buildDetailRowItem(
                                     icon: Icons.flag_outlined,
                                     label: 'Priority Level',
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: priorityColor.withValues(alpha: 0.12),
+                                        color: priorityColor.withValues(
+                                            alpha: 0.12),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Container(width: 6, height: 6, decoration: BoxDecoration(color: priorityColor, shape: BoxShape.circle)),
+                                          Container(
+                                              width: 6,
+                                              height: 6,
+                                              decoration: BoxDecoration(
+                                                  color: priorityColor,
+                                                  shape: BoxShape.circle)),
                                           const SizedBox(width: 6),
-                                          Text(displayPriority, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: priorityColor)),
+                                          Text(displayPriority,
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: priorityColor)),
                                         ],
                                       ),
                                     ),
                                   ),
-                                  Divider(height: 18, color: _borderColor.withValues(alpha: 0.5)),
+                                  Divider(
+                                      height: 18,
+                                      color:
+                                          _borderColor.withValues(alpha: 0.5)),
                                   _buildDetailRowItem(
                                     icon: Icons.timelapse_rounded,
                                     label: 'Current Status',
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: statusColor.withValues(alpha: 0.12),
+                                        color:
+                                            statusColor.withValues(alpha: 0.12),
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+                                          Container(
+                                              width: 6,
+                                              height: 6,
+                                              decoration: BoxDecoration(
+                                                  color: statusColor,
+                                                  shape: BoxShape.circle)),
                                           const SizedBox(width: 6),
-                                          Text(status, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor)),
+                                          Text(status,
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: statusColor)),
                                         ],
                                       ),
                                     ),
                                   ),
-                                  Divider(height: 18, color: _borderColor.withValues(alpha: 0.5)),
+                                  Divider(
+                                      height: 18,
+                                      color:
+                                          _borderColor.withValues(alpha: 0.5)),
                                   _buildDetailRowItem(
-                                    icon: isRead ? Icons.mark_email_read_outlined : Icons.mark_email_unread_outlined,
+                                    icon: isRead
+                                        ? Icons.mark_email_read_outlined
+                                        : Icons.mark_email_unread_outlined,
                                     label: 'Delivery Status',
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
                                         color: isRead
                                             ? _green.withValues(alpha: 0.12)
@@ -2517,13 +2909,19 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            isRead ? Icons.check_circle_outline_rounded : Icons.mark_email_unread_outlined,
+                                            isRead
+                                                ? Icons
+                                                    .check_circle_outline_rounded
+                                                : Icons
+                                                    .mark_email_unread_outlined,
                                             size: 13,
                                             color: isRead ? _green : _accent,
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
-                                            isRead ? 'Read' : 'Unread (Action Required)',
+                                            isRead
+                                                ? 'Read'
+                                                : 'Unread (Action Required)',
                                             style: GoogleFonts.inter(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
@@ -2544,8 +2942,11 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
                       // ── Footer ──
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                        color: _isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        color: _isDark
+                            ? Colors.white.withValues(alpha: 0.02)
+                            : const Color(0xFFF8FAFC),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -2555,16 +2956,22 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                 setDialogState(() {
                                   isRead = targetState;
                                 });
-                                _toggleAlertRead(alert, forceValue: targetState);
+                                _toggleAlertRead(alert,
+                                    forceValue: targetState);
                               },
                               icon: Icon(
-                                isRead ? Icons.mark_email_unread_outlined : Icons.mark_email_read_outlined,
+                                isRead
+                                    ? Icons.mark_email_unread_outlined
+                                    : Icons.mark_email_read_outlined,
                                 size: 16,
                                 color: isRead ? _accent : _green,
                               ),
                               label: Text(
                                 isRead ? 'Mark as Unread' : 'Mark as Read',
-                                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: isRead ? _accent : _green),
+                                style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isRead ? _accent : _green),
                               ),
                             ),
                             Row(
@@ -2573,12 +2980,21 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                   OutlinedButton.icon(
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: Colors.orange,
-                                      side: BorderSide(color: Colors.orange.withValues(alpha: 0.4)),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      side: BorderSide(
+                                          color: Colors.orange
+                                              .withValues(alpha: 0.4)),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 10),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
                                     ),
-                                    icon: const Icon(Icons.edit_outlined, size: 14),
-                                    label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                    icon: const Icon(Icons.edit_outlined,
+                                        size: 14),
+                                    label: const Text('Edit',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12)),
                                     onPressed: () {
                                       Navigator.pop(ctx);
                                       _showEditAlertDialog(alert);
@@ -2591,12 +3007,17 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     backgroundColor: _cardBg,
                                     foregroundColor: _textPrimary,
                                     side: BorderSide(color: _borderColor),
-                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 18, vertical: 10),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                     elevation: 0,
                                   ),
                                   onPressed: () => Navigator.pop(ctx),
-                                  child: const Text('Close', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                  child: const Text('Close',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 12)),
                                 ),
                               ],
                             ),
@@ -2625,7 +3046,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
         const SizedBox(width: 10),
         Text(
           label,
-          style: GoogleFonts.inter(fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(
+              fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500),
         ),
         const Spacer(),
         child,
@@ -2635,10 +3057,12 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
   void _showEditAlertDialog(Map<String, dynamic> alert) {
     final titleController = TextEditingController(text: alert['title'] ?? '');
-    final descController = TextEditingController(text: (alert['description'] ?? alert['message'] ?? '').toString());
+    final descController = TextEditingController(
+        text: (alert['description'] ?? alert['message'] ?? '').toString());
     String category = _normalizeCategory(alert['category']?.toString());
     String priority = _normalizePriority(alert['priority']?.toString());
-    String status = _normalizeStatus(alert['status']?.toString(), alert['is_read'] == true);
+    String status =
+        _normalizeStatus(alert['status']?.toString(), alert['is_read'] == true);
     final formKey = GlobalKey<FormState>();
 
     showDialog(
@@ -2649,7 +3073,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
           builder: (context, setDialogState) {
             return Dialog(
               backgroundColor: _cardBg,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 580),
@@ -2660,7 +3085,9 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                     // ── Header ──
                     Container(
                       padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
-                      color: _isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF8FAFC),
+                      color: _isDark
+                          ? Colors.white.withValues(alpha: 0.03)
+                          : const Color(0xFFF8FAFC),
                       child: Row(
                         children: [
                           Container(
@@ -2670,7 +3097,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                               color: Colors.orange.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.edit_note_rounded, color: Colors.orange, size: 22),
+                            child: const Icon(Icons.edit_note_rounded,
+                                color: Colors.orange, size: 22),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -2679,18 +3107,23 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                               children: [
                                 Text(
                                   'Edit / Resolve Alert',
-                                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary),
+                                  style: GoogleFonts.inter(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: _textPrimary),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Update alert details, priority level, or mark as resolved',
-                                  style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12, color: _textSecondary),
                                 ),
                               ],
                             ),
                           ),
                           IconButton(
-                            icon: Icon(Icons.close_rounded, size: 20, color: _textSecondary),
+                            icon: Icon(Icons.close_rounded,
+                                size: 20, color: _textSecondary),
                             onPressed: () => Navigator.pop(ctx),
                             tooltip: 'Close',
                           ),
@@ -2710,35 +3143,64 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                           children: [
                             TextFormField(
                               controller: titleController,
-                              style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
+                              style: GoogleFonts.inter(
+                                  fontSize: 13, color: _textPrimary),
                               decoration: InputDecoration(
                                 labelText: 'Alert Title *',
-                                labelStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                                prefixIcon: const Icon(Icons.campaign_outlined, color: _accent, size: 20),
+                                labelStyle: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary),
+                                prefixIcon: const Icon(Icons.campaign_outlined,
+                                    color: _accent, size: 20),
                                 filled: true,
                                 fillColor: _inputBg,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _accent, width: 1.5)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: _accent, width: 1.5)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
                               ),
-                              validator: (val) => val == null || val.trim().isEmpty ? 'Please enter a title' : null,
+                              validator: (val) =>
+                                  val == null || val.trim().isEmpty
+                                      ? 'Please enter a title'
+                                      : null,
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: descController,
                               maxLines: 3,
-                              style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
+                              style: GoogleFonts.inter(
+                                  fontSize: 13, color: _textPrimary),
                               decoration: InputDecoration(
                                 labelText: 'Description / Message',
-                                labelStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                                prefixIcon: const Icon(Icons.notes_rounded, color: _accent, size: 20),
+                                labelStyle: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary),
+                                prefixIcon: const Icon(Icons.notes_rounded,
+                                    color: _accent, size: 20),
                                 filled: true,
                                 fillColor: _inputBg,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: _borderColor)),
-                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: _accent, width: 1.5)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: _accent, width: 1.5)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -2749,9 +3211,16 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     label: 'Category',
                                     value: category,
                                     icon: Icons.category_outlined,
-                                    items: ["System", "Institutions", "Users", "Examinations", "Payments"],
+                                    items: [
+                                      "System",
+                                      "Institutions",
+                                      "Users",
+                                      "Examinations",
+                                      "Payments"
+                                    ],
                                     onChanged: (val) {
-                                      if (val != null) setDialogState(() => category = val);
+                                      if (val != null)
+                                        setDialogState(() => category = val);
                                     },
                                   ),
                                 ),
@@ -2761,9 +3230,15 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                     label: 'Priority Level',
                                     value: priority,
                                     icon: Icons.flag_outlined,
-                                    items: ["Critical", "High", "Warning", "Info"],
+                                    items: [
+                                      "Critical",
+                                      "High",
+                                      "Warning",
+                                      "Info"
+                                    ],
                                     onChanged: (val) {
-                                      if (val != null) setDialogState(() => priority = val);
+                                      if (val != null)
+                                        setDialogState(() => priority = val);
                                     },
                                   ),
                                 ),
@@ -2776,7 +3251,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                               icon: Icons.timelapse_rounded,
                               items: ["New", "In Progress", "Resolved"],
                               onChanged: (val) {
-                                if (val != null) setDialogState(() => status = val);
+                                if (val != null)
+                                  setDialogState(() => status = val);
                               },
                             ),
                           ],
@@ -2787,8 +3263,11 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
 
                     // ── Footer ──
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                      color: _isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 14),
+                      color: _isDark
+                          ? Colors.white.withValues(alpha: 0.02)
+                          : const Color(0xFFF8FAFC),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -2796,30 +3275,41 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _textSecondary,
                               side: BorderSide(color: _borderColor),
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 18, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                             onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                            child: const Text('Cancel',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w600, fontSize: 13)),
                           ),
                           const SizedBox(width: 12),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _accent,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                               elevation: 0,
                             ),
                             icon: const Icon(Icons.save_rounded, size: 16),
-                            label: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            label: const Text('Save Changes',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13)),
                             onPressed: () async {
                               if (!formKey.currentState!.validate()) return;
                               try {
                                 final bool newIsRead = (status == "Resolved")
                                     ? true
-                                    : (status == "New" ? false : (alert['is_read'] ?? false));
-                                final res = await ApiService().put('/admin/system-alerts/${alert['id']}', {
+                                    : (status == "New"
+                                        ? false
+                                        : (alert['is_read'] ?? false));
+                                final res = await ApiService().put(
+                                    '/admin/system-alerts/${alert['id']}', {
                                   "title": titleController.text.trim(),
                                   "description": descController.text.trim(),
                                   "category": category,
@@ -2833,7 +3323,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                                   _fetchAlertsData();
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('Alert updated successfully!'),
+                                      content:
+                                          Text('Alert updated successfully!'),
                                       backgroundColor: Color(0xFF10B981),
                                     ),
                                   );
@@ -2908,7 +3399,8 @@ class _AlertsNotificationsScreenState extends ConsumerState<AlertsNotificationsS
                       color: _textPrimary,
                     ),
                     dropdownColor: _cardBg,
-                    icon: Icon(Icons.arrow_drop_down_rounded, color: _textSecondary),
+                    icon: Icon(Icons.arrow_drop_down_rounded,
+                        color: _textSecondary),
                     onChanged: onChanged,
                     items: safeItems.map((item) {
                       return DropdownMenuItem<String>(
@@ -2948,7 +3440,9 @@ class AlertsDonutPainter extends CustomPainter {
     final bgPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9
-      ..color = isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0);
+      ..color = isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : const Color(0xFFE2E8F0);
     canvas.drawCircle(center, radius, bgPaint);
 
     final double total = critical + high + warning + info;

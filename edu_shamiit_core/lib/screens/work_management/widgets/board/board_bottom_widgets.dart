@@ -70,7 +70,7 @@ class BoardBottomWidgets extends StatelessWidget {
 
   Widget _buildRecentActivityCard(BuildContext context, bool isDark) {
     final rawLogs = overviewData['recent_activity'] as List<dynamic>? ?? [];
-    
+
     // Default fallback matching screenshot if API list is empty
     final displayLogs = rawLogs.isNotEmpty
         ? rawLogs
@@ -79,19 +79,23 @@ class BoardBottomWidgets extends StatelessWidget {
               'actor_name': 'Dr. Neha Sharma',
               'action': 'moved WM-1041 to Resolved',
               'time_ago': '5 min ago',
-              'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'
+              'avatar':
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'
             },
             {
               'actor_name': 'Amit Kumar',
-              'action': 'commented on WM-1049: "Wi-Fi installation is 80% complete."',
+              'action':
+                  'commented on WM-1049: "Wi-Fi installation is 80% complete."',
               'time_ago': '12 min ago',
-              'avatar': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100'
+              'avatar':
+                  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100'
             },
             {
               'actor_name': 'Prof. R. Iyer',
               'action': 'updated schedule and due date of WM-1038',
               'time_ago': '25 min ago',
-              'avatar': 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100'
+              'avatar':
+                  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100'
             },
             {
               'actor_name': 'System',
@@ -150,7 +154,9 @@ class BoardBottomWidgets extends StatelessWidget {
             itemBuilder: (context, index) {
               final log = displayLogs[index] as Map<String, dynamic>;
               final actor = log['actor_name']?.toString() ?? 'User';
-              final action = log['action']?.toString() ?? log['activity_type']?.toString() ?? '';
+              final action = log['action']?.toString() ??
+                  log['activity_type']?.toString() ??
+                  '';
               final timeAgo = log['time_ago']?.toString() ?? 'Just now';
               final avatar = log['avatar']?.toString() ?? '';
               final isSystem = actor.toLowerCase() == 'system';
@@ -160,13 +166,20 @@ class BoardBottomWidgets extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 14,
-                    backgroundColor: isSystem ? const Color(0xFFE0E7FF) : const Color(0xFFE2E8F0),
-                    backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                    backgroundColor: isSystem
+                        ? const Color(0xFFE0E7FF)
+                        : const Color(0xFFE2E8F0),
+                    backgroundImage:
+                        avatar.isNotEmpty ? NetworkImage(avatar) : null,
                     child: avatar.isEmpty
                         ? Icon(
-                            isSystem ? Icons.computer_outlined : Icons.person_outline,
+                            isSystem
+                                ? Icons.computer_outlined
+                                : Icons.person_outline,
                             size: 14,
-                            color: isSystem ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                            color: isSystem
+                                ? Theme.of(context).colorScheme.primary
+                                : const Color(0xFF64748B),
                           )
                         : null,
                   ),
@@ -179,13 +192,16 @@ class BoardBottomWidgets extends StatelessWidget {
                           text: TextSpan(
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                              color: isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF334155),
                               height: 1.35,
                             ),
                             children: [
                               TextSpan(
                                 text: '$actor ',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600),
                               ),
                               TextSpan(text: action),
                             ],
@@ -196,7 +212,9 @@ class BoardBottomWidgets extends StatelessWidget {
                           timeAgo,
                           style: TextStyle(
                             fontSize: 11,
-                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8),
                           ),
                         ),
                       ],
@@ -213,16 +231,41 @@ class BoardBottomWidgets extends StatelessWidget {
 
   Widget _buildWorkByTypeCard(BuildContext context, bool isDark) {
     final rawTypes = overviewData['work_by_type'] as List<dynamic>? ?? [];
-    
+
     // Fallback matching screenshot
     final typesList = rawTypes.isNotEmpty
         ? rawTypes.map((e) => e as Map<String, dynamic>).toList()
         : [
-            {'type': 'Task', 'count': 38, 'percentage': 58, 'color': const Color(0xFF3B82F6)},
-            {'type': 'Story', 'count': 14, 'percentage': 21, 'color': const Color(0xFF38BDF8)},
-            {'type': 'Bug', 'count': 8, 'percentage': 12, 'color': const Color(0xFFEF4444)},
-            {'type': 'Epic', 'count': 3, 'percentage': 5, 'color': const Color(0xFF8B5CF6)},
-            {'type': 'Other', 'count': 3, 'percentage': 5, 'color': const Color(0xFF94A3B8)},
+            {
+              'type': 'Task',
+              'count': 38,
+              'percentage': 58,
+              'color': const Color(0xFF3B82F6)
+            },
+            {
+              'type': 'Story',
+              'count': 14,
+              'percentage': 21,
+              'color': const Color(0xFF38BDF8)
+            },
+            {
+              'type': 'Bug',
+              'count': 8,
+              'percentage': 12,
+              'color': const Color(0xFFEF4444)
+            },
+            {
+              'type': 'Epic',
+              'count': 3,
+              'percentage': 5,
+              'color': const Color(0xFF8B5CF6)
+            },
+            {
+              'type': 'Other',
+              'count': 3,
+              'percentage': 5,
+              'color': const Color(0xFF94A3B8)
+            },
           ];
 
     int totalCount = 0;
@@ -275,10 +318,14 @@ class BoardBottomWidgets extends StatelessWidget {
                         centerSpaceRadius: 38,
                         startDegreeOffset: -90,
                         sections: typesList.map((item) {
-                          final count = (item['count'] as num?)?.toDouble() ?? 1.0;
-                          final typeName = item['type']?.toString().toLowerCase() ?? 'other';
-                          final fallbackCol = colorMap[typeName] ?? const Color(0xFF94A3B8);
-                          final col = _parseHexOrColor(item['color'], fallbackCol);
+                          final count =
+                              (item['count'] as num?)?.toDouble() ?? 1.0;
+                          final typeName =
+                              item['type']?.toString().toLowerCase() ?? 'other';
+                          final fallbackCol =
+                              colorMap[typeName] ?? const Color(0xFF94A3B8);
+                          final col =
+                              _parseHexOrColor(item['color'], fallbackCol);
                           return PieChartSectionData(
                             color: col,
                             value: count,
@@ -296,7 +343,8 @@ class BoardBottomWidgets extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         Text(
@@ -304,7 +352,9 @@ class BoardBottomWidgets extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w500,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -320,8 +370,10 @@ class BoardBottomWidgets extends StatelessWidget {
                   children: typesList.map((item) {
                     final typeName = item['type']?.toString() ?? 'Other';
                     final count = (item['count'] as num?)?.toInt() ?? 0;
-                    final pct = (item['percentage'] as num?)?.toInt() ?? ((count * 100) ~/ (totalCount > 0 ? totalCount : 1));
-                    final fallbackCol = colorMap[typeName.toLowerCase()] ?? const Color(0xFF94A3B8);
+                    final pct = (item['percentage'] as num?)?.toInt() ??
+                        ((count * 100) ~/ (totalCount > 0 ? totalCount : 1));
+                    final fallbackCol = colorMap[typeName.toLowerCase()] ??
+                        const Color(0xFF94A3B8);
                     final col = _parseHexOrColor(item['color'], fallbackCol);
 
                     return Padding(
@@ -331,7 +383,8 @@ class BoardBottomWidgets extends StatelessWidget {
                           Container(
                             width: 8,
                             height: 8,
-                            decoration: BoxDecoration(color: col, shape: BoxShape.circle),
+                            decoration: BoxDecoration(
+                                color: col, shape: BoxShape.circle),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -339,7 +392,9 @@ class BoardBottomWidgets extends StatelessWidget {
                               typeName,
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                                color: isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF475569),
                               ),
                             ),
                           ),
@@ -348,7 +403,9 @@ class BoardBottomWidgets extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                         ],
@@ -366,7 +423,7 @@ class BoardBottomWidgets extends StatelessWidget {
 
   Widget _buildWorkByCategoryCard(BuildContext context, bool isDark) {
     final rawCats = overviewData['work_by_category'] as List<dynamic>? ?? [];
-    
+
     final catList = rawCats.isNotEmpty
         ? rawCats.map((e) => e as Map<String, dynamic>).toList()
         : [
@@ -426,7 +483,9 @@ class BoardBottomWidgets extends StatelessWidget {
                       name,
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                        color: isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF475569),
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -438,7 +497,9 @@ class BoardBottomWidgets extends StatelessWidget {
                         Container(
                           height: 8,
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),

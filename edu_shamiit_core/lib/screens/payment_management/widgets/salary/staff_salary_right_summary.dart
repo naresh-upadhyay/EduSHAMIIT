@@ -25,7 +25,8 @@ class StaffSalaryRightSummary extends ConsumerWidget {
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
                 width: 1.2,
               ),
             ),
@@ -46,9 +47,11 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFF16A34A).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -66,7 +69,9 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                           tooltip: 'Hide Summary Panel',
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
-                          onPressed: () => ref.read(staffSalaryProvider.notifier).toggleRightSummary(),
+                          onPressed: () => ref
+                              .read(staffSalaryProvider.notifier)
+                              .toggleRightSummary(),
                         ),
                       ],
                     ),
@@ -85,8 +90,11 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                         child: CircularProgressIndicator(
                           value: (disbursalPct / 100).clamp(0.0, 1.0),
                           strokeWidth: 9,
-                          backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                          valueColor: const AlwaysStoppedAnimation(Color(0xFF16A34A)),
+                          backgroundColor: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                          valueColor:
+                              const AlwaysStoppedAnimation(Color(0xFF16A34A)),
                         ),
                       ),
                       Column(
@@ -97,14 +105,18 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                           Text(
                             'Disbursed',
                             style: TextStyle(
                               fontSize: 10,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],
@@ -114,13 +126,23 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                 ),
                 const SizedBox(height: 18),
 
-                _buildSummaryRow('Monthly Budget', kpis.totalBudgetFormatted, Theme.of(context).colorScheme.primary, isDark),
+                _buildSummaryRow('Monthly Budget', kpis.totalBudgetFormatted,
+                    Theme.of(context).colorScheme.primary, isDark),
                 const Divider(height: 14),
-                _buildSummaryRow('Total Disbursed', kpis.totalDisbursedFormatted, const Color(0xFF16A34A), isDark),
+                _buildSummaryRow(
+                    'Total Disbursed',
+                    kpis.totalDisbursedFormatted,
+                    const Color(0xFF16A34A),
+                    isDark),
                 const Divider(height: 14),
-                _buildSummaryRow('Pending Disbursal', kpis.pendingDisbursalFormatted, const Color(0xFFD97706), isDark),
+                _buildSummaryRow(
+                    'Pending Disbursal',
+                    kpis.pendingDisbursalFormatted,
+                    const Color(0xFFD97706),
+                    isDark),
                 const Divider(height: 14),
-                _buildSummaryRow('On-Hold / Review', kpis.onHoldAmountFormatted, const Color(0xFFDC2626), isDark),
+                _buildSummaryRow('On-Hold / Review', kpis.onHoldAmountFormatted,
+                    const Color(0xFFDC2626), isDark),
               ],
             ),
           ),
@@ -133,7 +155,8 @@ class StaffSalaryRightSummary extends ConsumerWidget {
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
                 width: 1.2,
               ),
             ),
@@ -156,12 +179,17 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                       backgroundColor: const Color(0xFF16A34A),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.check_circle_rounded, size: 16),
-                    label: const Text('Process Payout', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    label: const Text('Process Payout',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     onPressed: () {
-                      showDialog(context: context, builder: (ctx) => const ProcessStaffPayoutDialog());
+                      showDialog(
+                          context: context,
+                          builder: (ctx) => const ProcessStaffPayoutDialog());
                     },
                   ),
                 ),
@@ -171,12 +199,17 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.done_all_rounded, size: 16),
-                    label: const Text('Bulk Disbursal', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    label: const Text('Bulk Disbursal',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     onPressed: () {
-                      showDialog(context: context, builder: (ctx) => const BulkStaffPayrollDialog());
+                      showDialog(
+                          context: context,
+                          builder: (ctx) => const BulkStaffPayrollDialog());
                     },
                   ),
                 ),
@@ -186,16 +219,23 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.account_balance_rounded, size: 16),
-                    label: const Text('Export Bank File', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    label: const Text('Export Bank File',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     onPressed: () {
-                      ref.read(staffSalaryProvider.notifier).exportBankDisbursalFile();
+                      ref
+                          .read(staffSalaryProvider.notifier)
+                          .exportBankDisbursalFile();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Downloading Corporate Bank Disbursal File (CSV)...'),
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          content: const Text(
+                              'Downloading Corporate Bank Disbursal File (CSV)...'),
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                         ),
                       );
                     },
@@ -209,10 +249,14 @@ class StaffSalaryRightSummary extends ConsumerWidget {
     );
   }
 
-  Widget _buildSummaryRow(String label, String value, Color color, bool isDark) {
+  Widget _buildSummaryRow(
+      String label, String value, Color color, bool isDark) {
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

@@ -193,9 +193,10 @@ class NoticeHeaderBar extends ConsumerWidget {
                       child: Row(
                         children: [
                           Icon(Icons.edit_note_rounded,
-                              size: 18, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 10),
-                          Text('Create Notice / Circular',
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 10),
+                          const Text('Create Notice / Circular',
                               style: TextStyle(
                                   fontWeight: FontWeight.w600, fontSize: 13)),
                         ],
@@ -253,7 +254,8 @@ class NoticeHeaderBar extends ConsumerWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: Theme.of(context).colorScheme.primary,
+                      disabledBackgroundColor:
+                          Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 12),
                       shape: RoundedRectangleBorder(

@@ -17,7 +17,8 @@ class MaintenanceLeftPanel extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<MaintenanceLeftPanel> createState() => _MaintenanceLeftPanelState();
+  ConsumerState<MaintenanceLeftPanel> createState() =>
+      _MaintenanceLeftPanelState();
 }
 
 class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
@@ -33,9 +34,11 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return SingleChildScrollView(
       child: Column(
@@ -47,13 +50,17 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
             icon: const Icon(Icons.add, size: 18, color: Colors.white),
             label: const Text(
               'Raise Maintenance Request',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               elevation: 0,
               padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
           ),
           const SizedBox(height: 14),
@@ -159,16 +166,21 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(count > 0 ? '$count due preventive work order(s) generated!' : 'All preventive maintenance plans are up to date!'),
+                            content: Text(count > 0
+                                ? '$count due preventive work order(s) generated!'
+                                : 'All preventive maintenance plans are up to date!'),
                             backgroundColor: const Color(0xFF059669),
                           ),
                         );
                       }
                     },
                     icon: const Icon(Icons.autorenew_rounded, size: 15),
-                    label: const Text('Generate Due Work Orders', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                    label: const Text('Generate Due Work Orders',
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 8),
                       visualDensity: VisualDensity.compact,
                     ),
                   ),
@@ -191,86 +203,130 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.filter_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.filter_alt_outlined,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       'Quick Filters',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
 
                 // Building filter
-                Text('Building', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: textMuted)),
+                Text('Building',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: textMuted)),
                 const SizedBox(height: 4),
                 _buildDropdown(
                   value: _selectedBuilding,
                   items: const [
-                    DropdownMenuItem(value: 'all', child: Text('All Buildings')),
-                    DropdownMenuItem(value: 'b1', child: Text('B1 - Academic Block')),
-                    DropdownMenuItem(value: 'b2', child: Text('B2 - Senior Block')),
-                    DropdownMenuItem(value: 'b3', child: Text('B3 - Library Block')),
-                    DropdownMenuItem(value: 'b4', child: Text('B4 - Auditorium')),
+                    DropdownMenuItem(
+                        value: 'all', child: Text('All Buildings')),
+                    DropdownMenuItem(
+                        value: 'b1', child: Text('B1 - Academic Block')),
+                    DropdownMenuItem(
+                        value: 'b2', child: Text('B2 - Senior Block')),
+                    DropdownMenuItem(
+                        value: 'b3', child: Text('B3 - Library Block')),
+                    DropdownMenuItem(
+                        value: 'b4', child: Text('B4 - Auditorium')),
                   ],
-                  onChanged: (val) => setState(() => _selectedBuilding = val ?? 'all'),
+                  onChanged: (val) =>
+                      setState(() => _selectedBuilding = val ?? 'all'),
                   isDark: isDark,
                 ),
                 const SizedBox(height: 10),
 
                 // Request Type filter
-                Text('Request Type', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: textMuted)),
+                Text('Request Type',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: textMuted)),
                 const SizedBox(height: 4),
                 _buildDropdown(
                   value: _selectedType,
                   items: const [
-                    DropdownMenuItem(value: 'All Types', child: Text('All Types')),
+                    DropdownMenuItem(
+                        value: 'All Types', child: Text('All Types')),
                     DropdownMenuItem(value: 'HVAC', child: Text('HVAC (AC)')),
-                    DropdownMenuItem(value: 'Electrical', child: Text('Electrical')),
-                    DropdownMenuItem(value: 'Plumbing', child: Text('Plumbing')),
-                    DropdownMenuItem(value: 'Civil', child: Text('Civil / Building')),
-                    DropdownMenuItem(value: 'Furniture', child: Text('Furniture')),
-                    DropdownMenuItem(value: 'AV Equipment', child: Text('AV Equipment')),
-                    DropdownMenuItem(value: 'Sanitation', child: Text('Sanitation')),
-                    DropdownMenuItem(value: 'IT / Network', child: Text('IT / Network')),
+                    DropdownMenuItem(
+                        value: 'Electrical', child: Text('Electrical')),
+                    DropdownMenuItem(
+                        value: 'Plumbing', child: Text('Plumbing')),
+                    DropdownMenuItem(
+                        value: 'Civil', child: Text('Civil / Building')),
+                    DropdownMenuItem(
+                        value: 'Furniture', child: Text('Furniture')),
+                    DropdownMenuItem(
+                        value: 'AV Equipment', child: Text('AV Equipment')),
+                    DropdownMenuItem(
+                        value: 'Sanitation', child: Text('Sanitation')),
+                    DropdownMenuItem(
+                        value: 'IT / Network', child: Text('IT / Network')),
                   ],
-                  onChanged: (val) => setState(() => _selectedType = val ?? 'All Types'),
+                  onChanged: (val) =>
+                      setState(() => _selectedType = val ?? 'All Types'),
                   isDark: isDark,
                 ),
                 const SizedBox(height: 10),
 
                 // Priority filter
-                Text('Priority', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: textMuted)),
+                Text('Priority',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: textMuted)),
                 const SizedBox(height: 4),
                 _buildDropdown(
                   value: _selectedPriority,
                   items: const [
-                    DropdownMenuItem(value: 'All Priorities', child: Text('All Priorities')),
-                    DropdownMenuItem(value: 'Critical', child: Text('Critical')),
+                    DropdownMenuItem(
+                        value: 'All Priorities', child: Text('All Priorities')),
+                    DropdownMenuItem(
+                        value: 'Critical', child: Text('Critical')),
                     DropdownMenuItem(value: 'High', child: Text('High')),
                     DropdownMenuItem(value: 'Medium', child: Text('Medium')),
                     DropdownMenuItem(value: 'Low', child: Text('Low')),
                   ],
-                  onChanged: (val) => setState(() => _selectedPriority = val ?? 'All Priorities'),
+                  onChanged: (val) => setState(
+                      () => _selectedPriority = val ?? 'All Priorities'),
                   isDark: isDark,
                 ),
                 const SizedBox(height: 10),
 
                 // Status filter
-                Text('Status', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: textMuted)),
+                Text('Status',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: textMuted)),
                 const SizedBox(height: 4),
                 _buildDropdown(
                   value: _selectedStatus,
                   items: const [
-                    DropdownMenuItem(value: 'All Status', child: Text('All Status')),
+                    DropdownMenuItem(
+                        value: 'All Status', child: Text('All Status')),
                     DropdownMenuItem(value: 'Pending', child: Text('Pending')),
-                    DropdownMenuItem(value: 'Assigned', child: Text('Assigned')),
-                    DropdownMenuItem(value: 'In Progress', child: Text('In Progress')),
-                    DropdownMenuItem(value: 'Scheduled', child: Text('Scheduled')),
-                    DropdownMenuItem(value: 'Resolved', child: Text('Resolved')),
+                    DropdownMenuItem(
+                        value: 'Assigned', child: Text('Assigned')),
+                    DropdownMenuItem(
+                        value: 'In Progress', child: Text('In Progress')),
+                    DropdownMenuItem(
+                        value: 'Scheduled', child: Text('Scheduled')),
+                    DropdownMenuItem(
+                        value: 'Resolved', child: Text('Resolved')),
                     DropdownMenuItem(value: 'Closed', child: Text('Closed')),
                   ],
-                  onChanged: (val) => setState(() => _selectedStatus = val ?? 'All Status'),
+                  onChanged: (val) =>
+                      setState(() => _selectedStatus = val ?? 'All Status'),
                   isDark: isDark,
                 ),
                 const SizedBox(height: 10),
@@ -279,13 +335,20 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Date Range', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: textMuted)),
+                    Text('Date Range',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: textMuted)),
                     if (state.dateRangeStart != null)
                       InkWell(
                         onTap: () => notifier.clearDateRange(),
                         child: Text(
                           'Clear',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                   ],
@@ -297,10 +360,14 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                       context: context,
                       firstDate: DateTime(2025),
                       lastDate: DateTime(2027),
-                      initialDateRange: (state.dateRangeStart != null && state.dateRangeEnd != null)
-                          ? DateTimeRange(start: state.dateRangeStart!, end: state.dateRangeEnd!)
+                      initialDateRange: (state.dateRangeStart != null &&
+                              state.dateRangeEnd != null)
+                          ? DateTimeRange(
+                              start: state.dateRangeStart!,
+                              end: state.dateRangeEnd!)
                           : DateTimeRange(
-                              start: DateTime.now().subtract(const Duration(days: 7)),
+                              start: DateTime.now()
+                                  .subtract(const Duration(days: 7)),
                               end: DateTime.now(),
                             ),
                     );
@@ -310,9 +377,12 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                   },
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: borderColor),
                     ),
@@ -322,17 +392,22 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            (state.dateRangeStart != null && state.dateRangeEnd != null)
+                            (state.dateRangeStart != null &&
+                                    state.dateRangeEnd != null)
                                 ? '${DateFormat('dd MMM yyyy').format(state.dateRangeStart!)} - ${DateFormat('dd MMM yyyy').format(state.dateRangeEnd!)}'
                                 : 'All Dates (No filter)',
-                            style: TextStyle(fontSize: 11.5, color: textPrimary, fontWeight: FontWeight.w500),
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: textPrimary,
+                                fontWeight: FontWeight.w500),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (state.dateRangeStart != null)
                           GestureDetector(
                             onTap: () => notifier.clearDateRange(),
-                            child: Icon(Icons.close, size: 14, color: textMuted),
+                            child:
+                                Icon(Icons.close, size: 14, color: textMuted),
                           ),
                       ],
                     ),
@@ -344,17 +419,29 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                 ElevatedButton.icon(
                   onPressed: () {
                     notifier.setBuildingFilter(_selectedBuilding);
-                    notifier.setTypeFilter(_selectedType == 'All Types' ? 'All' : _selectedType);
-                    notifier.setPriorityFilter(_selectedPriority == 'All Priorities' ? 'All' : _selectedPriority);
-                    notifier.setStatusFilter(_selectedStatus == 'All Status' ? 'All' : _selectedStatus);
+                    notifier.setTypeFilter(
+                        _selectedType == 'All Types' ? 'All' : _selectedType);
+                    notifier.setPriorityFilter(
+                        _selectedPriority == 'All Priorities'
+                            ? 'All'
+                            : _selectedPriority);
+                    notifier.setStatusFilter(_selectedStatus == 'All Status'
+                        ? 'All'
+                        : _selectedStatus);
                   },
-                  icon: const Icon(Icons.filter_alt, size: 15, color: Colors.white),
-                  label: const Text('Apply Filter', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                  icon: const Icon(Icons.filter_alt,
+                      size: 15, color: Colors.white),
+                  label: const Text('Apply Filter',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ],
@@ -374,9 +461,14 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
     required VoidCallback onTap,
     required bool isDark,
   }) {
-    final activeBg = isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF);
-    final activeColor = isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary;
-    final inactiveColor = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final activeBg = isDark
+        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+        : const Color(0xFFEFF6FF);
+    final activeColor = isDark
+        ? const Color(0xFF60A5FA)
+        : Theme.of(context).colorScheme.primary;
+    final inactiveColor =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return InkWell(
       onTap: onTap,
@@ -386,14 +478,17 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
           color: isSelected ? activeBg : Colors.transparent,
           border: Border(
             left: BorderSide(
-              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               width: 3,
             ),
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: isSelected ? activeColor : inactiveColor),
+            Icon(icon,
+                size: 16, color: isSelected ? activeColor : inactiveColor),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -410,7 +505,10 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (badgeColor ?? (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))),
+                  color: (badgeColor ??
+                      (isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFF1F5F9))),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -418,7 +516,9 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: badgeColor != null ? Colors.white : (isDark ? Colors.white : const Color(0xFF475569)),
+                    color: badgeColor != null
+                        ? Colors.white
+                        : (isDark ? Colors.white : const Color(0xFF475569)),
                   ),
                 ),
               ),
@@ -439,7 +539,8 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<T>.fromMenuItems(
@@ -447,7 +548,10 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
           items: items,
           onChanged: onChanged,
           isExpanded: true,
-          icon: Icon(Icons.keyboard_arrow_down, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          icon: Icon(Icons.keyboard_arrow_down,
+              size: 16,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           style: TextStyle(
             fontSize: 12,
             color: isDark ? Colors.white : const Color(0xFF0F172A),

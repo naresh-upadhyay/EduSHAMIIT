@@ -110,7 +110,7 @@ class StudentRoutesTab extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '$busLabel • ',
+                            busLabel,
                             style: GoogleFonts.inter(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -526,12 +526,16 @@ class _MetricTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: GoogleFonts.inter(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
-              color: TransportTheme.textPrimary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: GoogleFonts.inter(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+                color: TransportTheme.textPrimary,
+              ),
             ),
           ),
         ],

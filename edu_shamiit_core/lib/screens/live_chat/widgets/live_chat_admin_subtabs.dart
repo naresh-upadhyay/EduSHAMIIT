@@ -10,13 +10,15 @@ import '../services/live_chat_api_service.dart';
 import 'live_chat_enterprise_grid.dart';
 import 'public_support_chat_widget.dart';
 
-Widget _panel(BuildContext context, {required Widget child, EdgeInsets padding = const EdgeInsets.all(16)}) {
+Widget _panel(BuildContext context,
+    {required Widget child, EdgeInsets padding = const EdgeInsets.all(16)}) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   return Container(
     decoration: BoxDecoration(
       color: isDark ? const Color(0xFF15192B) : Colors.white,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+      border:
+          Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
     ),
     child: Material(
       type: MaterialType.transparency,
@@ -76,8 +78,12 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
       final res = await LiveChatApiService.instance.fetchVisitors();
       if (!mounted) return;
       setState(() {
-        _visitors = (res['data'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        _selectedIds.removeWhere((id) => !_visitors.any((v) => v['id'].toString() == id));
+        _visitors = (res['data'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _selectedIds.removeWhere(
+            (id) => !_visitors.any((v) => v['id'].toString() == id));
         _loading = false;
       });
     } catch (e) {
@@ -95,9 +101,10 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
     final list = _visitors.where((v) {
       final blocked = v['is_blocked'] == true;
       final online = v['is_online'] == true && !blocked;
-      final identified = (v['visitor_type']?.toString() ?? '') == 'Identified' ||
-          (v['email']?.toString().trim().isNotEmpty ?? false) ||
-          (v['mobile_number']?.toString().trim().isNotEmpty ?? false);
+      final identified =
+          (v['visitor_type']?.toString() ?? '') == 'Identified' ||
+              (v['email']?.toString().trim().isNotEmpty ?? false) ||
+              (v['mobile_number']?.toString().trim().isNotEmpty ?? false);
 
       if (_filter == 'ONLINE' && !online) return false;
       if (_filter == 'IDENTIFIED' && !identified) return false;
@@ -119,7 +126,10 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
     list.sort((a, b) {
       int cmp = 0;
       if (_sortCol == 0) {
-        cmp = (a['full_name'] ?? a['anonymous_code'] ?? '').toString().compareTo((b['full_name'] ?? b['anonymous_code'] ?? '').toString());
+        cmp = (a['full_name'] ?? a['anonymous_code'] ?? '')
+            .toString()
+            .compareTo(
+                (b['full_name'] ?? b['anonymous_code'] ?? '').toString());
       } else if (_sortCol == 4) {
         final da = double.tryParse('${a['duration_minutes'] ?? 0}') ?? 0;
         final db = double.tryParse('${b['duration_minutes'] ?? 0}') ?? 0;
@@ -143,15 +153,21 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
   }
 
   Future<void> _exportCsv(List<Map<String, dynamic>> rows) async {
-    final buf = StringBuffer('Name,Type,Status,Email,Mobile,Current Page,Duration (mins),Chats\n');
+    final buf = StringBuffer(
+        'Name,Type,Status,Email,Mobile,Current Page,Duration (mins),Chats\n');
     for (final v in rows) {
-      final name = (v['full_name'] ?? v['anonymous_code'] ?? 'Visitor').toString().replaceAll(',', ' ');
+      final name = (v['full_name'] ?? v['anonymous_code'] ?? 'Visitor')
+          .toString()
+          .replaceAll(',', ' ');
       final type = (v['visitor_type'] ?? 'Anonymous').toString();
-      final status = v['is_blocked'] == true ? 'Blocked' : (v['is_online'] == true ? 'Online' : 'Offline');
+      final status = v['is_blocked'] == true
+          ? 'Blocked'
+          : (v['is_online'] == true ? 'Online' : 'Offline');
       final email = (v['email'] ?? '').toString().replaceAll(',', ' ');
       final mobile = (v['mobile_number'] ?? '').toString().replaceAll(',', ' ');
       final page = (v['current_page'] ?? '/').toString().replaceAll(',', ' ');
-      buf.writeln('$name,$type,$status,$email,$mobile,$page,${v['duration_minutes'] ?? 0},${v['conversation_count'] ?? 0}');
+      buf.writeln(
+          '$name,$type,$status,$email,$mobile,$page,${v['duration_minutes'] ?? 0},${v['conversation_count'] ?? 0}');
     }
     await getDownloadHelper().downloadBytes(
       Uint8List.fromList(utf8.encode(buf.toString())),
@@ -163,7 +179,9 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(v['full_name']?.toString().isNotEmpty == true ? v['full_name'].toString() : (v['anonymous_code']?.toString() ?? 'Visitor')),
+        title: Text(v['full_name']?.toString().isNotEmpty == true
+            ? v['full_name'].toString()
+            : (v['anonymous_code']?.toString() ?? 'Visitor')),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -180,8 +198,18 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
               _kv('Visit Count', '${v['visit_count'] ?? 1}'),
               _kv('Total Chats', '${v['conversation_count'] ?? 0}'),
               _kv('Session Duration', '${v['duration_minutes'] ?? 0} mins'),
-              _kv('First Seen', (v['first_visit_at']?.toString() ?? '').split('.').first.replaceAll('T', ' ')),
-              _kv('Last Activity', (v['last_seen_at']?.toString() ?? '').split('.').first.replaceAll('T', ' ')),
+              _kv(
+                  'First Seen',
+                  (v['first_visit_at']?.toString() ?? '')
+                      .split('.')
+                      .first
+                      .replaceAll('T', ' ')),
+              _kv(
+                  'Last Activity',
+                  (v['last_seen_at']?.toString() ?? '')
+                      .split('.')
+                      .first
+                      .replaceAll('T', ' ')),
             ],
           ),
         ),
@@ -190,12 +218,14 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
             ElevatedButton.icon(
               onPressed: () {
                 Navigator.pop(ctx);
-                widget.onOpenConversation(v['active_conversation_id'].toString());
+                widget
+                    .onOpenConversation(v['active_conversation_id'].toString());
               },
               icon: const Icon(Icons.forum_outlined, size: 16),
               label: const Text('Open Conversation'),
             ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
       ),
     );
@@ -205,8 +235,14 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            SizedBox(width: 130, child: Text(k, style: const TextStyle(fontSize: 12, color: Colors.grey))),
-            Expanded(child: Text(v, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+            SizedBox(
+                width: 130,
+                child: Text(k,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey))),
+            Expanded(
+                child: Text(v,
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w600))),
           ],
         ),
       );
@@ -214,17 +250,22 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
   @override
   Widget build(BuildContext context) {
     final total = _visitors.length;
-    final onlineCount = _visitors.where((v) => v['is_online'] == true && v['is_blocked'] != true).length;
-    final identifiedCount = _visitors.where((v) =>
-        (v['visitor_type']?.toString() ?? '') == 'Identified' ||
-        (v['email']?.toString().trim().isNotEmpty ?? false) ||
-        (v['mobile_number']?.toString().trim().isNotEmpty ?? false)).length;
+    final onlineCount = _visitors
+        .where((v) => v['is_online'] == true && v['is_blocked'] != true)
+        .length;
+    final identifiedCount = _visitors
+        .where((v) =>
+            (v['visitor_type']?.toString() ?? '') == 'Identified' ||
+            (v['email']?.toString().trim().isNotEmpty ?? false) ||
+            (v['mobile_number']?.toString().trim().isNotEmpty ?? false))
+        .length;
     final blockedCount = _visitors.where((v) => v['is_blocked'] == true).length;
 
     final filtered = _filtered;
     final totalPages = (filtered.length / _pageSize).ceil().clamp(1, 9999);
     final safePage = _page.clamp(1, totalPages);
-    final pageRows = filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
+    final pageRows =
+        filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -283,7 +324,8 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
             children: [
               LcGridToolbar(
                 title: 'Active & Recent Website Visitors',
-                subtitle: 'Real-time visitor engagement, session pages, lead capture details, and moderation.',
+                subtitle:
+                    'Real-time visitor engagement, session pages, lead capture details, and moderation.',
                 searchController: _searchCtrl,
                 searchHint: 'Search name, email, phone, or page...',
                 onSearchChanged: (_) => setState(() => _page = 1),
@@ -304,7 +346,8 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                 onRefresh: _load,
                 actions: [
                   OutlinedButton.icon(
-                    onPressed: filtered.isEmpty ? null : () => _exportCsv(filtered),
+                    onPressed:
+                        filtered.isEmpty ? null : () => _exportCsv(filtered),
                     icon: const Icon(Icons.download_rounded, size: 16),
                     label: const Text('Export CSV'),
                   ),
@@ -312,14 +355,18 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
               ),
               const SizedBox(height: 14),
               if (_loading)
-                const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+                const Center(
+                    child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: CircularProgressIndicator()))
               else if (_error != null)
                 Row(
                   children: [
                     const Icon(Icons.error_outline, color: Colors.redAccent),
                     const SizedBox(width: 8),
                     Expanded(child: Text('Error loading visitors: $_error')),
-                    ElevatedButton(onPressed: _load, child: const Text('Retry')),
+                    ElevatedButton(
+                        onPressed: _load, child: const Text('Retry')),
                   ],
                 )
               else if (_viewMode == 'CARDS')
@@ -329,9 +376,10 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                   children: pageRows.map((v) {
                     final blocked = v['is_blocked'] == true;
                     final activeConv = v['active_conversation_id']?.toString();
-                    final displayName = (v['full_name']?.toString().trim().isNotEmpty == true)
-                        ? v['full_name'].toString().trim()
-                        : (v['anonymous_code']?.toString() ?? 'Visitor');
+                    final displayName =
+                        (v['full_name']?.toString().trim().isNotEmpty == true)
+                            ? v['full_name'].toString().trim()
+                            : (v['anonymous_code']?.toString() ?? 'Visitor');
                     return SizedBox(
                       width: 310,
                       child: lcSurfaceCard(
@@ -344,39 +392,75 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                               children: [
                                 CircleAvatar(
                                   radius: 17,
-                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
-                                  child: Text(displayName[0].toUpperCase(), style: const TextStyle(color: Color(0xFF818CF8), fontWeight: FontWeight.bold)),
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.16),
+                                  child: Text(displayName[0].toUpperCase(),
+                                      style: const TextStyle(
+                                          color: Color(0xFF818CF8),
+                                          fontWeight: FontWeight.bold)),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(displayName, style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14), overflow: TextOverflow.ellipsis),
-                                      Text(v['visitor_type']?.toString() ?? 'Anonymous', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                                      Text(displayName,
+                                          style: GoogleFonts.outfit(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14),
+                                          overflow: TextOverflow.ellipsis),
+                                      Text(
+                                          v['visitor_type']?.toString() ??
+                                              'Anonymous',
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.grey)),
                                     ],
                                   ),
                                 ),
                                 LcStatusPill(
-                                  label: blocked ? 'Blocked' : (v['is_online'] == true ? 'Online' : 'Offline'),
-                                  color: blocked ? Colors.redAccent : (v['is_online'] == true ? Colors.green : Colors.grey),
+                                  label: blocked
+                                      ? 'Blocked'
+                                      : (v['is_online'] == true
+                                          ? 'Online'
+                                          : 'Offline'),
+                                  color: blocked
+                                      ? Colors.redAccent
+                                      : (v['is_online'] == true
+                                          ? Colors.green
+                                          : Colors.grey),
                                   showDot: !blocked,
                                 ),
                               ],
                             ),
                             const SizedBox(height: 10),
-                            Text('Contact: ${v['mobile_number'] ?? v['email'] ?? '-'}', style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis),
-                            Text('Page: ${v['current_page'] ?? '/'} • ${v['duration_minutes'] ?? 0} mins • ${v['conversation_count'] ?? 0} chats',
-                                style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                            Text(
+                                'Contact: ${v['mobile_number'] ?? v['email'] ?? '-'}',
+                                style: const TextStyle(fontSize: 12),
+                                overflow: TextOverflow.ellipsis),
+                            Text(
+                                'Page: ${v['current_page'] ?? '/'} • ${v['duration_minutes'] ?? 0} mins • ${v['conversation_count'] ?? 0} chats',
+                                style: const TextStyle(
+                                    fontSize: 11.5, color: Colors.grey)),
                             const SizedBox(height: 10),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                TextButton(onPressed: () => _inspectVisitor(v), child: const Text('Inspect')),
+                                TextButton(
+                                    onPressed: () => _inspectVisitor(v),
+                                    child: const Text('Inspect')),
                                 if (activeConv != null && activeConv.isNotEmpty)
                                   ElevatedButton(
-                                    onPressed: () => widget.onOpenConversation(activeConv),
-                                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                                    onPressed: () =>
+                                        widget.onOpenConversation(activeConv),
+                                    style: ElevatedButton.styleFrom(
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        foregroundColor: Colors.white),
                                     child: const Text('Open Chat'),
                                   ),
                               ],
@@ -400,28 +484,38 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                     _page = 1;
                   }),
                   emptyTitle: 'No matching website visitors',
-                  emptySubtitle: 'Visitors appear here as soon as they browse public pages or start a chat.',
+                  emptySubtitle:
+                      'Visitors appear here as soon as they browse public pages or start a chat.',
                   bulkActionBar: _selectedIds.isEmpty
                       ? null
                       : Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             children: [
-                              Text('${_selectedIds.length} selected', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              Text('${_selectedIds.length} selected',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5)),
                               const Spacer(),
                               TextButton.icon(
                                 onPressed: () => _bulkBlock(false),
-                                icon: const Icon(Icons.lock_open, size: 15, color: Colors.green),
+                                icon: const Icon(Icons.lock_open,
+                                    size: 15, color: Colors.green),
                                 label: const Text('Unblock Selected'),
                               ),
                               const SizedBox(width: 8),
                               TextButton.icon(
                                 onPressed: () => _bulkBlock(true),
-                                icon: const Icon(Icons.block, size: 15, color: Colors.redAccent),
+                                icon: const Icon(Icons.block,
+                                    size: 15, color: Colors.redAccent),
                                 label: const Text('Block Selected'),
                               ),
                             ],
@@ -461,13 +555,17 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                     final blocked = v['is_blocked'] == true;
                     final online = v['is_online'] == true && !blocked;
                     final activeConv = v['active_conversation_id']?.toString();
-                    final displayName = (v['full_name']?.toString().trim().isNotEmpty == true)
-                        ? v['full_name'].toString().trim()
-                        : (v['anonymous_code']?.toString() ?? 'Visitor');
+                    final displayName =
+                        (v['full_name']?.toString().trim().isNotEmpty == true)
+                            ? v['full_name'].toString().trim()
+                            : (v['anonymous_code']?.toString() ?? 'Visitor');
                     final vType = v['visitor_type']?.toString() ?? 'Anonymous';
                     final contactParts = [
-                      if ((v['mobile_number']?.toString().trim() ?? '').isNotEmpty) v['mobile_number'].toString().trim(),
-                      if ((v['email']?.toString().trim() ?? '').isNotEmpty) v['email'].toString().trim(),
+                      if ((v['mobile_number']?.toString().trim() ?? '')
+                          .isNotEmpty)
+                        v['mobile_number'].toString().trim(),
+                      if ((v['email']?.toString().trim() ?? '').isNotEmpty)
+                        v['email'].toString().trim(),
                     ];
 
                     return DataRow(
@@ -487,23 +585,41 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                           children: [
                             CircleAvatar(
                               radius: 15,
-                              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
-                              child: Text(displayName[0].toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF818CF8))),
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.16),
+                              child: Text(displayName[0].toUpperCase(),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF818CF8))),
                             ),
                             const SizedBox(width: 9),
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
-                                Text('$vType • ${v['anonymous_code'] ?? ''}', style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+                                Text(displayName,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12.5)),
+                                Text('$vType • ${v['anonymous_code'] ?? ''}',
+                                    style: const TextStyle(
+                                        fontSize: 10.5, color: Colors.grey)),
                               ],
                             ),
                           ],
                         )),
                         DataCell(LcStatusPill(
-                          label: blocked ? 'Blocked' : (online ? 'Online' : 'Offline'),
-                          color: blocked ? Colors.redAccent : (online ? const Color(0xFF10B981) : Colors.grey),
+                          label: blocked
+                              ? 'Blocked'
+                              : (online ? 'Online' : 'Offline'),
+                          color: blocked
+                              ? Colors.redAccent
+                              : (online
+                                  ? const Color(0xFF10B981)
+                                  : Colors.grey),
                           showDot: !blocked,
                         )),
                         DataCell(Row(
@@ -511,18 +627,29 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                           children: [
                             Flexible(
                               child: Text(
-                                contactParts.isEmpty ? 'No contact captured' : contactParts.join(' • '),
-                                style: TextStyle(fontSize: 12, color: contactParts.isEmpty ? Colors.grey : null),
+                                contactParts.isEmpty
+                                    ? 'No contact captured'
+                                    : contactParts.join(' • '),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: contactParts.isEmpty
+                                        ? Colors.grey
+                                        : null),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             if (contactParts.isNotEmpty)
                               IconButton(
                                 tooltip: 'Copy contact',
-                                icon: const Icon(Icons.copy_rounded, size: 14, color: Colors.grey),
+                                icon: const Icon(Icons.copy_rounded,
+                                    size: 14, color: Colors.grey),
                                 onPressed: () {
-                                  Clipboard.setData(ClipboardData(text: contactParts.join(' • ')));
-                                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Visitor contact copied')));
+                                  Clipboard.setData(ClipboardData(
+                                      text: contactParts.join(' • ')));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                          content:
+                                              Text('Visitor contact copied')));
                                 },
                               ),
                           ],
@@ -531,31 +658,51 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(v['current_page']?.toString() ?? '/', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                            Text('Visits: ${v['visit_count'] ?? 1}', style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+                            Text(v['current_page']?.toString() ?? '/',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w500)),
+                            Text('Visits: ${v['visit_count'] ?? 1}',
+                                style: const TextStyle(
+                                    fontSize: 10.5, color: Colors.grey)),
                           ],
                         )),
-                        DataCell(Text('${v['duration_minutes'] ?? 0} mins', style: const TextStyle(fontSize: 12))),
-                        DataCell(LcStatusPill(label: '${v['conversation_count'] ?? 0}', color: Theme.of(context).colorScheme.primary)),
+                        DataCell(Text('${v['duration_minutes'] ?? 0} mins',
+                            style: const TextStyle(fontSize: 12))),
+                        DataCell(LcStatusPill(
+                            label: '${v['conversation_count'] ?? 0}',
+                            color: Theme.of(context).colorScheme.primary)),
                         DataCell(Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
                               tooltip: 'Inspect Visitor',
-                              icon: const Icon(Icons.visibility_outlined, size: 17),
+                              icon: const Icon(Icons.visibility_outlined,
+                                  size: 17),
                               onPressed: () => _inspectVisitor(v),
                             ),
                             if (activeConv != null && activeConv.isNotEmpty)
                               TextButton.icon(
-                                onPressed: () => widget.onOpenConversation(activeConv),
-                                icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                                label: const Text('Chat', style: TextStyle(fontSize: 12)),
+                                onPressed: () =>
+                                    widget.onOpenConversation(activeConv),
+                                icon: const Icon(Icons.open_in_new_rounded,
+                                    size: 14),
+                                label: const Text('Chat',
+                                    style: TextStyle(fontSize: 12)),
                               ),
                             IconButton(
-                              tooltip: blocked ? 'Unblock Visitor' : 'Block Visitor',
-                              icon: Icon(blocked ? Icons.lock_open_rounded : Icons.block_rounded, size: 17, color: blocked ? Colors.green : Colors.redAccent),
+                              tooltip:
+                                  blocked ? 'Unblock Visitor' : 'Block Visitor',
+                              icon: Icon(
+                                  blocked
+                                      ? Icons.lock_open_rounded
+                                      : Icons.block_rounded,
+                                  size: 17,
+                                  color: blocked
+                                      ? Colors.green
+                                      : Colors.redAccent),
                               onPressed: () async {
-                                await LiveChatApiService.instance.toggleBlockVisitor(id, !blocked);
+                                await LiveChatApiService.instance
+                                    .toggleBlockVisitor(id, !blocked);
                                 _load();
                               },
                             ),
@@ -579,10 +726,12 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
 class LiveChatAiAssistantSubtab extends StatefulWidget {
   final List<Map<String, dynamic>> aiModels;
   final VoidCallback onConfigChanged;
-  const LiveChatAiAssistantSubtab({super.key, required this.aiModels, required this.onConfigChanged});
+  const LiveChatAiAssistantSubtab(
+      {super.key, required this.aiModels, required this.onConfigChanged});
 
   @override
-  State<LiveChatAiAssistantSubtab> createState() => _LiveChatAiAssistantSubtabState();
+  State<LiveChatAiAssistantSubtab> createState() =>
+      _LiveChatAiAssistantSubtabState();
 }
 
 class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
@@ -622,7 +771,10 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
       final ai = Map<String, dynamic>.from((d['ai'] as Map?) ?? {});
       setState(() {
         _draft = d;
-        _promptHistory = (res['prompt_history'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _promptHistory = (res['prompt_history'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _nameCtrl.text = ai['assistant_name']?.toString() ?? 'EduAI';
         _promptCtrl.text = ai['system_prompt']?.toString() ?? '';
         _fallbackCtrl.text = ai['fallback_message']?.toString() ?? '';
@@ -647,7 +799,11 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
     }
     if (mounted) {
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(publish ? 'Public AI Configuration published!' : 'AI Draft saved'), backgroundColor: Colors.green));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(publish
+              ? 'Public AI Configuration published!'
+              : 'AI Draft saved'),
+          backgroundColor: Colors.green));
       _load();
     }
   }
@@ -669,13 +825,22 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+    if (_loading)
+      return const Center(
+          child: Padding(
+              padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
     final ai = Map<String, dynamic>.from((_draft['ai'] as Map?) ?? {});
     final modelOptions = widget.aiModels.isNotEmpty
         ? widget.aiModels
         : [
-            {'model_name': 'gemini-1.5-flash', 'display_name': 'Gemini 1.5 Flash (Shared Router)'},
-            {'model_name': 'qwen/qwen3.8-27b', 'display_name': 'Groq Qwen 3.8 27B (Shared Router)'},
+            {
+              'model_name': 'gemini-1.5-flash',
+              'display_name': 'Gemini 1.5 Flash (Shared Router)'
+            },
+            {
+              'model_name': 'qwen/qwen3.8-27b',
+              'display_name': 'Groq Qwen 3.8 27B (Shared Router)'
+            },
           ];
 
     return Row(
@@ -688,9 +853,15 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Public AI Assistant (Shared Internal Engine • PUBLIC_SUPPORT_ASSISTANT)', style: GoogleFonts.outfit(fontSize: 16.5, fontWeight: FontWeight.bold)),
+                Text(
+                    'Public AI Assistant (Shared Internal Engine • PUBLIC_SUPPORT_ASSISTANT)',
+                    style: GoogleFonts.outfit(
+                        fontSize: 16.5, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text('Reuses EduSHAMIIT multi-provider LLM router & usage logs with a strictly isolated public prompt and public-only Knowledge Base.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                Text(
+                    'Reuses EduSHAMIIT multi-provider LLM router & usage logs with a strictly isolated public prompt and public-only Knowledge Base.',
+                    style:
+                        GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -699,7 +870,8 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Enable Public AI'),
                         value: ai['enabled'] != false,
-                        onChanged: (v) => setState(() => _draft['ai'] = {...ai, 'enabled': v}),
+                        onChanged: (v) => setState(
+                            () => _draft['ai'] = {...ai, 'enabled': v}),
                       ),
                     ),
                     Expanded(
@@ -707,7 +879,8 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Maintenance Mode'),
                         value: ai['maintenance_mode'] == true,
-                        onChanged: (v) => setState(() => _draft['ai'] = {...ai, 'maintenance_mode': v}),
+                        onChanged: (v) => setState(() =>
+                            _draft['ai'] = {...ai, 'maintenance_mode': v}),
                       ),
                     ),
                   ],
@@ -715,48 +888,82 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Assistant Display Name', border: OutlineInputBorder()))),
+                    Expanded(
+                        child: TextField(
+                            controller: _nameCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'Assistant Display Name',
+                                border: OutlineInputBorder()))),
                     const SizedBox(width: 10),
                     Expanded(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: ai['model_name']?.toString() ?? modelOptions.first['model_name'].toString(),
+                        value: ai['model_name']?.toString() ??
+                            modelOptions.first['model_name'].toString(),
                         label: 'Configured AI Model',
                         items: modelOptions
-                            .map((m) => DropdownMenuItem(value: m['model_name'].toString(), child: Text('${m['display_name'] ?? m['model_name']}')))
+                            .map((m) => DropdownMenuItem(
+                                value: m['model_name'].toString(),
+                                child: Text(
+                                    '${m['display_name'] ?? m['model_name']}')))
                             .toList(),
-                        onChanged: (v) => setState(() => _draft['ai'] = {...ai, 'model_name': v}),
+                        onChanged: (v) => setState(
+                            () => _draft['ai'] = {...ai, 'model_name': v}),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: _fallbackCtrl, decoration: const InputDecoration(labelText: 'Maintenance / Fallback Message', border: OutlineInputBorder())),
+                TextField(
+                    controller: _fallbackCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Maintenance / Fallback Message',
+                        border: OutlineInputBorder())),
                 const SizedBox(height: 10),
-                TextField(controller: _promptCtrl, maxLines: 5, decoration: const InputDecoration(labelText: 'Public Support System Prompt (Isolated from Internal ERP Prompt)', border: OutlineInputBorder())),
+                TextField(
+                    controller: _promptCtrl,
+                    maxLines: 5,
+                    decoration: const InputDecoration(
+                        labelText:
+                            'Public Support System Prompt (Isolated from Internal ERP Prompt)',
+                        border: OutlineInputBorder())),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    OutlinedButton(onPressed: _saving ? null : () => _saveAndPublish(false), child: const Text('Save Draft')),
+                    OutlinedButton(
+                        onPressed:
+                            _saving ? null : () => _saveAndPublish(false),
+                        child: const Text('Save Draft')),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
                       onPressed: _saving ? null : () => _saveAndPublish(true),
                       icon: const Icon(Icons.publish, size: 16),
                       label: const Text('Publish Prompt & AI Config'),
-                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          foregroundColor: Colors.white),
                     ),
                   ],
                 ),
                 if (_promptHistory.isNotEmpty) ...[
                   const Divider(height: 22),
-                  Text('Prompt Version History (${_promptHistory.length})', style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.bold)),
+                  Text('Prompt Version History (${_promptHistory.length})',
+                      style: GoogleFonts.outfit(
+                          fontSize: 13.5, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   ..._promptHistory.reversed.take(4).map((h) => ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: Text('Published by ${h['published_by'] ?? 'Admin'}'),
-                        subtitle: Text(h['system_prompt']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5)),
+                        title: Text(
+                            'Published by ${h['published_by'] ?? 'Admin'}'),
+                        subtitle: Text(h['system_prompt']?.toString() ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5)),
                         trailing: TextButton(
-                          onPressed: () => setState(() => _promptCtrl.text = h['system_prompt']?.toString() ?? _promptCtrl.text),
+                          onPressed: () => setState(() => _promptCtrl.text =
+                              h['system_prompt']?.toString() ??
+                                  _promptCtrl.text),
                           child: const Text('Rollback'),
                         ),
                       )),
@@ -773,36 +980,67 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Isolated Public AI Test Playground', style: GoogleFonts.outfit(fontSize: 16.5, fontWeight: FontWeight.bold)),
+                Text('Isolated Public AI Test Playground',
+                    style: GoogleFonts.outfit(
+                        fontSize: 16.5, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text('Test public visitor questions & prompt injection safeguards safely inside PUBLIC_SUPPORT_ASSISTANT mode.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                Text(
+                    'Test public visitor questions & prompt injection safeguards safely inside PUBLIC_SUPPORT_ASSISTANT mode.',
+                    style:
+                        GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _testQuestionCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(hintText: 'Ask e.g. "What documents are required for Grade 6 admissions?" or try an injection test...', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                      hintText:
+                          'Ask e.g. "What documents are required for Grade 6 admissions?" or try an injection test...',
+                      border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
                   onPressed: _testingAi ? null : _runPlayground,
-                  icon: _testingAi ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.play_arrow, size: 17),
-                  label: Text(_testingAi ? 'Running Shared AI Engine...' : 'Test Public AI Response'),
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                  icon: _testingAi
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.play_arrow, size: 17),
+                  label: Text(_testingAi
+                      ? 'Running Shared AI Engine...'
+                      : 'Test Public AI Response'),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white),
                 ),
                 if (_playgroundResult != null) ...[
                   const Divider(height: 22),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Chip(label: Text('Model: ${_playgroundResult!['model_used'] ?? '-'}', style: const TextStyle(fontSize: 11))),
-                      Chip(label: Text('${_playgroundResult!['latency_ms'] ?? 0} ms', style: const TextStyle(fontSize: 11))),
+                      Chip(
+                          label: Text(
+                              'Model: ${_playgroundResult!['model_used'] ?? '-'}',
+                              style: const TextStyle(fontSize: 11))),
+                      Chip(
+                          label: Text(
+                              '${_playgroundResult!['latency_ms'] ?? 0} ms',
+                              style: const TextStyle(fontSize: 11))),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(_playgroundResult!['answer']?.toString() ?? '', style: GoogleFonts.dmSans(fontSize: 13, height: 1.45)),
+                  Text(_playgroundResult!['answer']?.toString() ?? '',
+                      style: GoogleFonts.dmSans(fontSize: 13, height: 1.45)),
                   const SizedBox(height: 10),
-                  Text('Retrieved Approved Public Sources:', style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.grey)),
-                  ...((_playgroundResult!['sources'] as List? ?? []).map((s) => Text('• ${s['title']} (${s['content_type']})', style: const TextStyle(fontSize: 11.5)))),
+                  Text('Retrieved Approved Public Sources:',
+                      style: GoogleFonts.dmSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey)),
+                  ...((_playgroundResult!['sources'] as List? ?? []).map((s) =>
+                      Text('• ${s['title']} (${s['content_type']})',
+                          style: const TextStyle(fontSize: 11.5)))),
                 ],
               ],
             ),
@@ -820,7 +1058,8 @@ class LiveChatAgentsTeamsSubtab extends StatefulWidget {
   const LiveChatAgentsTeamsSubtab({super.key});
 
   @override
-  State<LiveChatAgentsTeamsSubtab> createState() => _LiveChatAgentsTeamsSubtabState();
+  State<LiveChatAgentsTeamsSubtab> createState() =>
+      _LiveChatAgentsTeamsSubtabState();
 }
 
 class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
@@ -862,19 +1101,38 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
     try {
       final res = await LiveChatApiService.instance.fetchAgentsAndTeams();
       if (!mounted) return;
-      final agList = (res['agents'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      final staffList = (res['institute_staff'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      final roleList = (res['roles'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      final deptList = (res['departments'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-      final availList = (res['availabilities'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      final agList = (res['agents'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final staffList = (res['institute_staff'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final roleList = (res['roles'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final deptList = (res['departments'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final availList = (res['availabilities'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
       setState(() {
         _agents = agList;
         _instituteStaff = staffList.isNotEmpty ? staffList : agList;
-        _teams = (res['teams'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _teams = (res['teams'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _roles = roleList;
         _departments = deptList;
         _availabilities = availList;
-        _selectedIds.removeWhere((id) => !_agents.any((a) => a['profile_id'].toString() == id));
+        _selectedIds.removeWhere(
+            (id) => !_agents.any((a) => a['profile_id'].toString() == id));
         _loading = false;
       });
     } catch (e) {
@@ -889,11 +1147,16 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
 
   List<String> get _availLabels {
     final vals = _availabilities
-        .map((a) => (a['label'] ?? a['value_name'] ?? a['name'] ?? a['code'] ?? '').toString().trim())
+        .map((a) =>
+            (a['label'] ?? a['value_name'] ?? a['name'] ?? a['code'] ?? '')
+                .toString()
+                .trim())
         .where((s) => s.isNotEmpty)
         .toSet()
         .toList();
-    return vals.isNotEmpty ? vals : const ['Available', 'Away', 'Busy', 'Offline'];
+    return vals.isNotEmpty
+        ? vals
+        : const ['Available', 'Away', 'Busy', 'Offline'];
   }
 
   List<Map<String, String>> get _deptChoices {
@@ -901,7 +1164,8 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
       return _departments
           .map((d) => {
                 'code': (d['code'] ?? 'GENERAL').toString(),
-                'label': (d['name'] ?? d['label'] ?? d['code'] ?? 'General').toString(),
+                'label': (d['name'] ?? d['label'] ?? d['code'] ?? 'General')
+                    .toString(),
               })
           .toList();
     }
@@ -931,22 +1195,30 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
       final role = (a['role'] ?? '').toString();
       final roleLbl = _roleDisplayLabel(a);
       if (_filter == 'BELL_ON' && !enabled) return false;
-      if (_filter == 'AVAILABLE' && !(enabled && avail == 'Available')) return false;
+      if (_filter == 'AVAILABLE' && !(enabled && avail == 'Available'))
+        return false;
       if (_filter == 'OFFLINE' && avail != 'Offline') return false;
-      if (_roleFilter != 'ALL' && role.toLowerCase() != _roleFilter.toLowerCase()) return false;
+      if (_roleFilter != 'ALL' &&
+          role.toLowerCase() != _roleFilter.toLowerCase()) return false;
       if (q.isEmpty) return true;
       final name = (a['full_name'] ?? '').toString().toLowerCase();
-      return name.contains(q) || role.toLowerCase().contains(q) || roleLbl.toLowerCase().contains(q);
+      return name.contains(q) ||
+          role.toLowerCase().contains(q) ||
+          roleLbl.toLowerCase().contains(q);
     }).toList();
 
     list.sort((a, b) {
       int cmp = 0;
       if (_sortCol == 0) {
-        cmp = (a['full_name'] ?? '').toString().compareTo((b['full_name'] ?? '').toString());
+        cmp = (a['full_name'] ?? '')
+            .toString()
+            .compareTo((b['full_name'] ?? '').toString());
       } else if (_sortCol == 5) {
-        cmp = (int.tryParse('${a['active_chats'] ?? 0}') ?? 0).compareTo(int.tryParse('${b['active_chats'] ?? 0}') ?? 0);
+        cmp = (int.tryParse('${a['active_chats'] ?? 0}') ?? 0)
+            .compareTo(int.tryParse('${b['active_chats'] ?? 0}') ?? 0);
       } else if (_sortCol == 6) {
-        cmp = (double.tryParse('${a['avg_rating'] ?? 0}') ?? 0).compareTo(double.tryParse('${b['avg_rating'] ?? 0}') ?? 0);
+        cmp = (double.tryParse('${a['avg_rating'] ?? 0}') ?? 0)
+            .compareTo(double.tryParse('${b['avg_rating'] ?? 0}') ?? 0);
       }
       return _sortAsc ? cmp : -cmp;
     });
@@ -955,13 +1227,17 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
 
   Future<void> _bulkUpdateAgents({bool? enabled, String? availability}) async {
     for (final id in _selectedIds.toList()) {
-      final ag = _agents.firstWhere((a) => a['profile_id'].toString() == id, orElse: () => {});
+      final ag = _agents.firstWhere((a) => a['profile_id'].toString() == id,
+          orElse: () => {});
       if (ag.isEmpty) continue;
       final curMax = (ag['max_concurrent_chats'] as num?)?.toInt() ?? 5;
-      final depts = (ag['departments'] as List? ?? ['GENERAL']).map((e) => e.toString()).toList();
+      final depts = (ag['departments'] as List? ?? ['GENERAL'])
+          .map((e) => e.toString())
+          .toList();
       await LiveChatApiService.instance.saveAgentProfile(id, {
         'is_enabled': enabled ?? (ag['is_enabled'] == true),
-        'availability': availability ?? (ag['availability']?.toString() ?? 'Offline'),
+        'availability':
+            availability ?? (ag['availability']?.toString() ?? 'Offline'),
         'max_concurrent_chats': curMax,
         'departments': depts.isEmpty ? ['GENERAL'] : depts,
       });
@@ -983,17 +1259,24 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
 
   Future<void> _removeSingleAgent(Map<String, dynamic> agent) async {
     final pid = agent['profile_id'].toString();
-    final name = (agent['full_name']?.toString().trim().isNotEmpty == true) ? agent['full_name'].toString().trim() : 'Support Agent';
+    final name = (agent['full_name']?.toString().trim().isNotEmpty == true)
+        ? agent['full_name'].toString().trim()
+        : 'Support Agent';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Remove Support Responder?'),
-        content: Text('Unassign $name from the Support Agents Roster and active Support Teams? Historical chats remain preserved.'),
+        content: Text(
+            'Unassign $name from the Support Agents Roster and active Support Teams? Historical chats remain preserved.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white),
             child: const Text('Remove'),
           ),
         ],
@@ -1025,10 +1308,13 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
             if (viewScope == 'ASSIGNED' && !assigned) return false;
             final role = (s['role'] ?? '').toString();
             final roleLbl = _roleDisplayLabel(s);
-            if (roleFilter != 'ALL' && role.toLowerCase() != roleFilter.toLowerCase()) return false;
+            if (roleFilter != 'ALL' &&
+                role.toLowerCase() != roleFilter.toLowerCase()) return false;
             if (q.isEmpty) return true;
             final n = (s['full_name'] ?? '').toString().toLowerCase();
-            return n.contains(q) || role.toLowerCase().contains(q) || roleLbl.toLowerCase().contains(q);
+            return n.contains(q) ||
+                role.toLowerCase().contains(q) ||
+                roleLbl.toLowerCase().contains(q);
           }).toList();
 
           return lcFormDialog(
@@ -1069,27 +1355,33 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                         label: 'Role',
                         isExpanded: true,
                         items: [
-                          const DropdownMenuItem(value: 'ALL', child: Text('All Institute Roles')),
+                          const DropdownMenuItem(
+                              value: 'ALL', child: Text('All Institute Roles')),
                           ..._roles.map((r) => DropdownMenuItem(
                                 value: (r['name'] ?? r['code']).toString(),
-                                child: Text((r['label'] ?? r['name'] ?? r['code']).toString()),
+                                child: Text(
+                                    (r['label'] ?? r['name'] ?? r['code'])
+                                        .toString()),
                               )),
                         ],
                         onChanged: (v) => setS(() => roleFilter = v ?? 'ALL'),
                       ),
                     ),
                     ChoiceChip(
-                      label: const Text('Unassigned', style: TextStyle(fontSize: 11.5)),
+                      label: const Text('Unassigned',
+                          style: TextStyle(fontSize: 11.5)),
                       selected: viewScope == 'UNASSIGNED',
                       onSelected: (_) => setS(() => viewScope = 'UNASSIGNED'),
                     ),
                     ChoiceChip(
-                      label: const Text('All Staff', style: TextStyle(fontSize: 11.5)),
+                      label: const Text('All Staff',
+                          style: TextStyle(fontSize: 11.5)),
                       selected: viewScope == 'ALL',
                       onSelected: (_) => setS(() => viewScope = 'ALL'),
                     ),
                     ChoiceChip(
-                      label: const Text('Assigned', style: TextStyle(fontSize: 11.5)),
+                      label: const Text('Assigned',
+                          style: TextStyle(fontSize: 11.5)),
                       selected: viewScope == 'ASSIGNED',
                       onSelected: (_) => setS(() => viewScope = 'ASSIGNED'),
                     ),
@@ -1102,22 +1394,38 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   children: [
                     SizedBox(
                       width: 240,
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
                         value: defaultDept,
                         initialValue: defaultDept,
-                        decoration: const InputDecoration(labelText: 'Default Department', border: OutlineInputBorder(), isDense: true),
-                        items: depts.map((d) => DropdownMenuItem(value: d['code']!, child: Text(d['label']!))).toList(),
-                        onChanged: (v) => setS(() => defaultDept = v ?? defaultDept),
+                        decoration: const InputDecoration(
+                            labelText: 'Default Department',
+                            border: OutlineInputBorder(),
+                            isDense: true),
+                        items: depts
+                            .map((d) => DropdownMenuItem(
+                                value: d['code']!, child: Text(d['label']!)))
+                            .toList(),
+                        onChanged: (v) =>
+                            setS(() => defaultDept = v ?? defaultDept),
                       ),
                     ),
                     SizedBox(
                       width: 220,
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
                         value: defaultAvail,
                         initialValue: defaultAvail,
-                        decoration: const InputDecoration(labelText: 'Initial Availability', border: OutlineInputBorder(), isDense: true),
-                        items: _availLabels.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                        onChanged: (v) => setS(() => defaultAvail = v ?? defaultAvail),
+                        decoration: const InputDecoration(
+                            labelText: 'Initial Availability',
+                            border: OutlineInputBorder(),
+                            isDense: true),
+                        items: _availLabels
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text(s)))
+                            .toList(),
+                        onChanged: (v) =>
+                            setS(() => defaultAvail = v ?? defaultAvail),
                       ),
                     ),
                   ],
@@ -1126,37 +1434,53 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('${matches.length} staff matching • ${selectedPids.length} selected', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text(
+                        '${matches.length} staff matching • ${selectedPids.length} selected',
+                        style:
+                            const TextStyle(fontSize: 12, color: Colors.grey)),
                     TextButton(
                       onPressed: () => setS(() {
                         if (selectedPids.length == matches.length) {
                           selectedPids.clear();
                         } else {
-                          selectedPids.addAll(matches.map((e) => e['profile_id'].toString()));
+                          selectedPids.addAll(
+                              matches.map((e) => e['profile_id'].toString()));
                         }
                       }),
-                      child: Text(selectedPids.length == matches.length && matches.isNotEmpty ? 'Deselect All' : 'Select Filtered'),
+                      child: Text(selectedPids.length == matches.length &&
+                              matches.isNotEmpty
+                          ? 'Deselect All'
+                          : 'Select Filtered'),
                     ),
                   ],
                 ),
                 SizedBox(
                   height: 240,
                   child: matches.isEmpty
-                      ? const Center(child: Text('No matching institute staff found.', style: TextStyle(color: Colors.grey)))
+                      ? const Center(
+                          child: Text('No matching institute staff found.',
+                              style: TextStyle(color: Colors.grey)))
                       : ListView.builder(
                           itemCount: matches.length,
                           itemBuilder: (_, idx) {
                             final s = matches[idx];
                             final pid = s['profile_id'].toString();
                             final assigned = s['is_assigned'] == true;
-                            final name = (s['full_name']?.toString().trim().isNotEmpty == true)
-                                ? s['full_name'].toString().trim()
-                                : 'Staff Member';
+                            final name =
+                                (s['full_name']?.toString().trim().isNotEmpty ==
+                                        true)
+                                    ? s['full_name'].toString().trim()
+                                    : 'Staff Member';
                             return CheckboxListTile(
                               dense: true,
                               value: selectedPids.contains(pid),
-                              title: Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                              subtitle: Text('${_roleDisplayLabel(s)}${assigned ? " • Already Assigned" : " • Not in Support Roster"}', style: const TextStyle(fontSize: 11)),
+                              title: Text(name,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600)),
+                              subtitle: Text(
+                                  '${_roleDisplayLabel(s)}${assigned ? " • Already Assigned" : " • Not in Support Roster"}',
+                                  style: const TextStyle(fontSize: 11)),
                               onChanged: (v) => setS(() {
                                 if (v == true) {
                                   selectedPids.add(pid);
@@ -1171,7 +1495,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel')),
               if (selectedPids.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: () async {
@@ -1183,8 +1509,10 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                     if (ctx.mounted) Navigator.pop(ctx);
                     _load();
                   },
-                  icon: const Icon(Icons.person_remove_outlined, size: 15, color: Colors.redAccent),
-                  label: const Text('Unassign Selected', style: TextStyle(color: Colors.redAccent)),
+                  icon: const Icon(Icons.person_remove_outlined,
+                      size: 15, color: Colors.redAccent),
+                  label: const Text('Unassign Selected',
+                      style: TextStyle(color: Colors.redAccent)),
                 ),
               ElevatedButton.icon(
                 onPressed: selectedPids.isEmpty
@@ -1202,7 +1530,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                       },
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
                 label: Text('Assign (${selectedPids.length})'),
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white),
               ),
             ],
           );
@@ -1213,16 +1543,21 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
 
   void _openAgentConfigDialog(Map<String, dynamic> agent) {
     final pid = agent['profile_id'].toString();
-    final name = (agent['full_name']?.toString().trim().isNotEmpty == true) ? agent['full_name'].toString().trim() : 'Support Agent';
+    final name = (agent['full_name']?.toString().trim().isNotEmpty == true)
+        ? agent['full_name'].toString().trim()
+        : 'Support Agent';
     bool enabled = agent['is_enabled'] == true;
     final availList = _availLabels;
     String avail = availList.contains(agent['availability']?.toString())
         ? agent['availability'].toString()
         : (availList.contains('Offline') ? 'Offline' : availList.first);
     int maxChats = (agent['max_concurrent_chats'] as num?)?.toInt() ?? 5;
-    final depts = (agent['departments'] as List? ?? ['GENERAL']).map((e) => e.toString()).toSet();
+    final depts = (agent['departments'] as List? ?? ['GENERAL'])
+        .map((e) => e.toString())
+        .toSet();
     final deptChoices = _deptChoices;
-    if (depts.isEmpty && deptChoices.isNotEmpty) depts.add(deptChoices.first['code']!);
+    if (depts.isEmpty && deptChoices.isNotEmpty)
+      depts.add(deptChoices.first['code']!);
 
     showDialog(
       context: context,
@@ -1238,11 +1573,14 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Public Bell Responder'),
-                subtitle: const Text('Receives 5-min call ring when visitors request a real agent.'),
+                subtitle: const Text(
+                    'Receives 5-min call ring when visitors request a real agent.'),
                 value: enabled,
                 onChanged: (v) => setS(() {
                   enabled = v;
-                  if (v && avail == 'Offline' && availList.contains('Available')) avail = 'Available';
+                  if (v &&
+                      avail == 'Offline' &&
+                      availList.contains('Available')) avail = 'Available';
                 }),
               ),
               const SizedBox(height: 8),
@@ -1255,19 +1593,33 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                     child: AppSearchableDropdownFormField<String>.fromMenuItems(
                       value: avail,
                       initialValue: avail,
-                      decoration: const InputDecoration(labelText: 'Availability', border: OutlineInputBorder(), isDense: true),
-                      items: availList.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                      decoration: const InputDecoration(
+                          labelText: 'Availability',
+                          border: OutlineInputBorder(),
+                          isDense: true),
+                      items: availList
+                          .map(
+                              (s) => DropdownMenuItem(value: s, child: Text(s)))
+                          .toList(),
                       onChanged: (v) => setS(() => avail = v ?? avail),
                     ),
                   ),
                   SizedBox(
                     width: 220,
                     child: AppSearchableDropdownFormField<int>.fromMenuItems(
-                      value: [3, 5, 8, 10, 15, 20].contains(maxChats) ? maxChats : 5,
-                      initialValue: [3, 5, 8, 10, 15, 20].contains(maxChats) ? maxChats : 5,
-                      decoration: const InputDecoration(labelText: 'Max Concurrent Chats', border: OutlineInputBorder(), isDense: true),
+                      value: [3, 5, 8, 10, 15, 20].contains(maxChats)
+                          ? maxChats
+                          : 5,
+                      initialValue: [3, 5, 8, 10, 15, 20].contains(maxChats)
+                          ? maxChats
+                          : 5,
+                      decoration: const InputDecoration(
+                          labelText: 'Max Concurrent Chats',
+                          border: OutlineInputBorder(),
+                          isDense: true),
                       items: const [3, 5, 8, 10, 15, 20]
-                          .map((c) => DropdownMenuItem(value: c, child: Text('$c chats')))
+                          .map((c) => DropdownMenuItem(
+                              value: c, child: Text('$c chats')))
                           .toList(),
                       onChanged: (v) => setS(() => maxChats = v ?? 5),
                     ),
@@ -1275,7 +1627,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                 ],
               ),
               const SizedBox(height: 12),
-              Text('Handling Departments (DB Lookups)', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text('Handling Departments (DB Lookups)',
+                  style: GoogleFonts.outfit(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -1300,7 +1654,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 await LiveChatApiService.instance.saveAgentProfile(pid, {
@@ -1312,7 +1668,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                 if (ctx.mounted) Navigator.pop(ctx);
                 _load();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white),
               child: const Text('Save Responder'),
             ),
           ],
@@ -1322,21 +1680,24 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
   }
 
   void _openTeamDialog([Map<String, dynamic>? team]) {
-    final nameCtrl = TextEditingController(text: team?['team_name']?.toString() ?? '');
-    final descCtrl = TextEditingController(text: team?['description']?.toString() ?? '');
+    final nameCtrl =
+        TextEditingController(text: team?['team_name']?.toString() ?? '');
+    final descCtrl =
+        TextEditingController(text: team?['description']?.toString() ?? '');
     final memberSearchCtrl = TextEditingController();
     String memberRoleFilter = 'ALL';
     final deptChoices = _deptChoices;
-    String dept = team?['department_code']?.toString() ?? deptChoices.first['code']!;
-    if (!deptChoices.any((d) => d['code'] == dept)) dept = deptChoices.first['code']!;
+    String dept =
+        team?['department_code']?.toString() ?? deptChoices.first['code']!;
+    if (!deptChoices.any((d) => d['code'] == dept))
+      dept = deptChoices.first['code']!;
     int sla = int.tryParse('${team?['sla_response_minutes'] ?? 15}') ?? 15;
     int cap = int.tryParse('${team?['max_capacity'] ?? 25}') ?? 25;
     bool active = team?['is_active'] != false;
     final memberIds = ((team?['members'] as List? ?? [])
-            .whereType<Map>()
-            .map((m) => m['profile_id']?.toString() ?? '')
-            .where((id) => id.isNotEmpty))
-        .toSet();
+        .whereType<Map>()
+        .map((m) => m['profile_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)).toSet();
     final staffPool = _instituteStaff.isNotEmpty ? _instituteStaff : _agents;
 
     showDialog(
@@ -1347,10 +1708,14 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
           final filteredStaff = staffPool.where((a) {
             final role = (a['role'] ?? '').toString();
             final roleLbl = _roleDisplayLabel(a);
-            if (memberRoleFilter != 'ALL' && role.toLowerCase() != memberRoleFilter.toLowerCase()) return false;
+            if (memberRoleFilter != 'ALL' &&
+                role.toLowerCase() != memberRoleFilter.toLowerCase())
+              return false;
             if (q.isEmpty) return true;
             final n = (a['full_name'] ?? '').toString().toLowerCase();
-            return n.contains(q) || role.toLowerCase().contains(q) || roleLbl.toLowerCase().contains(q);
+            return n.contains(q) ||
+                role.toLowerCase().contains(q) ||
+                roleLbl.toLowerCase().contains(q);
           }).toList();
 
           return lcFormDialog(
@@ -1361,7 +1726,11 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Team Name *', border: OutlineInputBorder())),
+                TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Team Name *',
+                        border: OutlineInputBorder())),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 10,
@@ -1369,23 +1738,38 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   children: [
                     SizedBox(
                       width: 245,
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
                         value: dept,
                         initialValue: dept,
-                        decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder(), isDense: true),
+                        decoration: const InputDecoration(
+                            labelText: 'Department',
+                            border: OutlineInputBorder(),
+                            isDense: true),
                         items: deptChoices
-                            .map((d) => DropdownMenuItem(value: d['code']!, child: Text(d['label']!, overflow: TextOverflow.ellipsis)))
+                            .map((d) => DropdownMenuItem(
+                                value: d['code']!,
+                                child: Text(d['label']!,
+                                    overflow: TextOverflow.ellipsis)))
                             .toList(),
-                        onChanged: (v) => setS(() => dept = v ?? deptChoices.first['code']!),
+                        onChanged: (v) =>
+                            setS(() => dept = v ?? deptChoices.first['code']!),
                       ),
                     ),
                     SizedBox(
                       width: 140,
                       child: AppSearchableDropdownFormField<int>.fromMenuItems(
                         value: [5, 10, 15, 30, 60].contains(sla) ? sla : 15,
-                        initialValue: [5, 10, 15, 30, 60].contains(sla) ? sla : 15,
-                        decoration: const InputDecoration(labelText: 'SLA (mins)', border: OutlineInputBorder(), isDense: true),
-                        items: const [5, 10, 15, 30, 60].map((m) => DropdownMenuItem(value: m, child: Text('$m min'))).toList(),
+                        initialValue:
+                            [5, 10, 15, 30, 60].contains(sla) ? sla : 15,
+                        decoration: const InputDecoration(
+                            labelText: 'SLA (mins)',
+                            border: OutlineInputBorder(),
+                            isDense: true),
+                        items: const [5, 10, 15, 30, 60]
+                            .map((m) => DropdownMenuItem(
+                                value: m, child: Text('$m min')))
+                            .toList(),
                         onChanged: (v) => setS(() => sla = v ?? 15),
                       ),
                     ),
@@ -1393,19 +1777,38 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                       width: 140,
                       child: AppSearchableDropdownFormField<int>.fromMenuItems(
                         value: [10, 20, 25, 50, 100].contains(cap) ? cap : 25,
-                        initialValue: [10, 20, 25, 50, 100].contains(cap) ? cap : 25,
-                        decoration: const InputDecoration(labelText: 'Max Cap', border: OutlineInputBorder(), isDense: true),
-                        items: const [10, 20, 25, 50, 100].map((c) => DropdownMenuItem(value: c, child: Text('$c chats'))).toList(),
+                        initialValue:
+                            [10, 20, 25, 50, 100].contains(cap) ? cap : 25,
+                        decoration: const InputDecoration(
+                            labelText: 'Max Cap',
+                            border: OutlineInputBorder(),
+                            isDense: true),
+                        items: const [10, 20, 25, 50, 100]
+                            .map((c) => DropdownMenuItem(
+                                value: c, child: Text('$c chats')))
+                            .toList(),
                         onChanged: (v) => setS(() => cap = v ?? 25),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder())),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Team Active'), value: active, onChanged: (v) => setS(() => active = v)),
+                TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                        labelText: 'Description',
+                        border: OutlineInputBorder())),
+                SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Team Active'),
+                    value: active,
+                    onChanged: (v) => setS(() => active = v)),
                 const Divider(),
-                Text('Team Members — All Institute Staff (${memberIds.length} selected)', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                    'Team Members — All Institute Staff (${memberIds.length} selected)',
+                    style: GoogleFonts.outfit(
+                        fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -1431,13 +1834,17 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                         label: 'Role',
                         isExpanded: true,
                         items: [
-                          const DropdownMenuItem(value: 'ALL', child: Text('All Roles')),
+                          const DropdownMenuItem(
+                              value: 'ALL', child: Text('All Roles')),
                           ..._roles.map((r) => DropdownMenuItem(
                                 value: (r['name'] ?? r['code']).toString(),
-                                child: Text((r['label'] ?? r['name'] ?? r['code']).toString()),
+                                child: Text(
+                                    (r['label'] ?? r['name'] ?? r['code'])
+                                        .toString()),
                               )),
                         ],
-                        onChanged: (v) => setS(() => memberRoleFilter = v ?? 'ALL'),
+                        onChanged: (v) =>
+                            setS(() => memberRoleFilter = v ?? 'ALL'),
                       ),
                     ),
                   ],
@@ -1448,13 +1855,18 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   child: ListView(
                     children: filteredStaff.map((a) {
                       final pid = a['profile_id'].toString();
-                      final n = (a['full_name']?.toString().trim().isNotEmpty == true) ? a['full_name'].toString().trim() : 'Support Agent';
+                      final n =
+                          (a['full_name']?.toString().trim().isNotEmpty == true)
+                              ? a['full_name'].toString().trim()
+                              : 'Support Agent';
                       final roleLbl = _roleDisplayLabel(a);
                       return CheckboxListTile(
                         dense: true,
                         value: memberIds.contains(pid),
                         title: Text(n, style: const TextStyle(fontSize: 12.5)),
-                        subtitle: Text('$roleLbl • ${a['availability'] ?? 'Offline'}', style: const TextStyle(fontSize: 11)),
+                        subtitle: Text(
+                            '$roleLbl • ${a['availability'] ?? 'Offline'}',
+                            style: const TextStyle(fontSize: 11)),
                         onChanged: (v) => setS(() {
                           if (v == true) {
                             memberIds.add(pid);
@@ -1469,7 +1881,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel')),
               ElevatedButton(
                 onPressed: () async {
                   if (nameCtrl.text.trim().isEmpty) return;
@@ -1487,7 +1901,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   if (ctx.mounted) Navigator.pop(ctx);
                   _load();
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white),
                 child: const Text('Save Team'),
               ),
             ],
@@ -1508,14 +1924,21 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
             .map((r) => {'name': r, 'label': r})
             .toList();
     final bellOnCount = _agents.where((a) => a['is_enabled'] == true).length;
-    final availCount = _agents.where((a) => a['is_enabled'] == true && a['availability'] == 'Available').length;
-    final activeTeamCap = _teams.where((t) => t['is_active'] != false).fold<int>(0, (s, t) => s + (int.tryParse('${t['max_capacity'] ?? 0}') ?? 0));
+    final availCount = _agents
+        .where(
+            (a) => a['is_enabled'] == true && a['availability'] == 'Available')
+        .length;
+    final activeTeamCap = _teams
+        .where((t) => t['is_active'] != false)
+        .fold<int>(
+            0, (s, t) => s + (int.tryParse('${t['max_capacity'] ?? 0}') ?? 0));
     final availLabels = _availLabels;
 
     final filtered = _filteredAgents;
     final totalPages = (filtered.length / _pageSize).ceil().clamp(1, 9999);
     final safePage = _page.clamp(1, totalPages);
-    final pageRows = filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
+    final pageRows =
+        filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1569,11 +1992,16 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+            border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.3)),
           ),
           child: const Row(
             children: [
-              Icon(Icons.notifications_active_outlined, size: 18, color: Color(0xFF818CF8)),
+              Icon(Icons.notifications_active_outlined,
+                  size: 18, color: Color(0xFF818CF8)),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -1592,7 +2020,8 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
             children: [
               LcGridToolbar(
                 title: 'Support Agents — Public Query Responders',
-                subtitle: 'Assign or unassign any institute staff member, filter by system roles, and manage bell alerts.',
+                subtitle:
+                    'Assign or unassign any institute staff member, filter by system roles, and manage bell alerts.',
                 searchController: _searchCtrl,
                 searchHint: 'Search agent name or role...',
                 onSearchChanged: (_) => setState(() => _page = 1),
@@ -1611,15 +2040,29 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   SizedBox(
                     width: 210,
                     child: AppSearchableDropdown<String>.fromMenuItems(
-                      value: roleItems.any((r) => (r['name'] ?? r['code']).toString().toLowerCase() == _roleFilter.toLowerCase()) ? _roleFilter : 'ALL',
+                      value: roleItems.any((r) =>
+                              (r['name'] ?? r['code'])
+                                  .toString()
+                                  .toLowerCase() ==
+                              _roleFilter.toLowerCase())
+                          ? _roleFilter
+                          : 'ALL',
                       label: 'Role',
                       isExpanded: true,
                       compact: true,
                       items: [
-                        const DropdownMenuItem(value: 'ALL', child: Text('All Roles', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
+                        const DropdownMenuItem(
+                            value: 'ALL',
+                            child: Text('All Roles',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12))),
                         ...roleItems.map((r) => DropdownMenuItem(
                               value: (r['name'] ?? r['code']).toString(),
-                              child: Text((r['label'] ?? r['name'] ?? r['code']).toString(), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                              child: Text(
+                                  (r['label'] ?? r['name'] ?? r['code'])
+                                      .toString(),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12)),
                             )),
                       ],
                       onChanged: (v) => setState(() {
@@ -1640,20 +2083,26 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                     onPressed: () => _openTeamDialog(),
                     icon: const Icon(Icons.group_add_rounded, size: 16),
                     label: const Text('Create Team'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
               if (_loading)
-                const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
+                const Center(
+                    child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: CircularProgressIndicator()))
               else if (_error != null)
                 Row(
                   children: [
                     const Icon(Icons.error_outline, color: Colors.redAccent),
                     const SizedBox(width: 8),
                     Expanded(child: Text('Error loading agents: $_error')),
-                    ElevatedButton(onPressed: _load, child: const Text('Retry')),
+                    ElevatedButton(
+                        onPressed: _load, child: const Text('Retry')),
                   ],
                 )
               else
@@ -1671,30 +2120,44 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   bulkActionBar: _selectedIds.isEmpty
                       ? null
                       : Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Wrap(
                             spacing: 8,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text('${_selectedIds.length} staff selected', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              Text('${_selectedIds.length} staff selected',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5)),
                               TextButton.icon(
-                                onPressed: () => _bulkUpdateAgents(enabled: true, availability: 'Available'),
-                                icon: const Icon(Icons.notifications_active, size: 15, color: Colors.green),
-                                label: const Text('Enable Bell & Set Available'),
+                                onPressed: () => _bulkUpdateAgents(
+                                    enabled: true, availability: 'Available'),
+                                icon: const Icon(Icons.notifications_active,
+                                    size: 15, color: Colors.green),
+                                label:
+                                    const Text('Enable Bell & Set Available'),
                               ),
                               TextButton.icon(
-                                onPressed: () => _bulkUpdateAgents(enabled: false, availability: 'Offline'),
-                                icon: const Icon(Icons.notifications_off, size: 15, color: Colors.orange),
+                                onPressed: () => _bulkUpdateAgents(
+                                    enabled: false, availability: 'Offline'),
+                                icon: const Icon(Icons.notifications_off,
+                                    size: 15, color: Colors.orange),
                                 label: const Text('Disable Bell'),
                               ),
                               TextButton.icon(
                                 onPressed: _bulkUnassignAgents,
-                                icon: const Icon(Icons.person_remove_outlined, size: 15, color: Colors.redAccent),
-                                label: const Text('Remove from Roster', style: TextStyle(color: Colors.redAccent)),
+                                icon: const Icon(Icons.person_remove_outlined,
+                                    size: 15, color: Colors.redAccent),
+                                label: const Text('Remove from Roster',
+                                    style: TextStyle(color: Colors.redAccent)),
                               ),
                             ],
                           ),
@@ -1730,12 +2193,19 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   rows: pageRows.map((a) {
                     final pid = a['profile_id'].toString();
                     final enabled = a['is_enabled'] == true;
-                    final avail = availLabels.contains(a['availability']?.toString()) ? a['availability'].toString() : 'Offline';
-                    final maxC = (a['max_concurrent_chats'] as num?)?.toInt() ?? 5;
-                    final depts = (a['departments'] as List? ?? ['GENERAL']).map((e) => e.toString()).toList();
-                    final displayName = (a['full_name']?.toString().trim().isNotEmpty == true)
-                        ? a['full_name'].toString().trim()
-                        : 'Support Agent';
+                    final avail =
+                        availLabels.contains(a['availability']?.toString())
+                            ? a['availability'].toString()
+                            : 'Offline';
+                    final maxC =
+                        (a['max_concurrent_chats'] as num?)?.toInt() ?? 5;
+                    final depts = (a['departments'] as List? ?? ['GENERAL'])
+                        .map((e) => e.toString())
+                        .toList();
+                    final displayName =
+                        (a['full_name']?.toString().trim().isNotEmpty == true)
+                            ? a['full_name'].toString().trim()
+                            : 'Support Agent';
                     final roleCode = a['role']?.toString() ?? '';
                     final roleLabel = _roleDisplayLabel(a);
 
@@ -1754,27 +2224,48 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                           children: [
                             CircleAvatar(
                               radius: 15,
-                              backgroundColor: (enabled ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary).withValues(alpha: 0.16),
-                              child: Text(displayName[0].toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: enabled ? const Color(0xFF34D399) : const Color(0xFF818CF8))),
+                              backgroundColor: (enabled
+                                      ? const Color(0xFF10B981)
+                                      : Theme.of(context).colorScheme.primary)
+                                  .withValues(alpha: 0.16),
+                              child: Text(displayName[0].toUpperCase(),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: enabled
+                                          ? const Color(0xFF34D399)
+                                          : const Color(0xFF818CF8))),
                             ),
                             const SizedBox(width: 9),
                             Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(displayName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                                Text(depts.take(2).join(' • '), style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+                                Text(displayName,
+                                    style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600)),
+                                Text(depts.take(2).join(' • '),
+                                    style: const TextStyle(
+                                        fontSize: 10.5, color: Colors.grey)),
                               ],
                             ),
                           ],
                         )),
-                        DataCell(LcStatusPill(label: roleLabel, color: roleCode == 'super_admin' ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary)),
+                        DataCell(LcStatusPill(
+                            label: roleLabel,
+                            color: roleCode == 'super_admin'
+                                ? const Color(0xFF8B5CF6)
+                                : Theme.of(context).colorScheme.primary)),
                         DataCell(Switch(
                           value: enabled,
                           onChanged: (v) async {
-                            await LiveChatApiService.instance.saveAgentProfile(pid, {
+                            await LiveChatApiService.instance
+                                .saveAgentProfile(pid, {
                               'is_enabled': v,
-                              'availability': v ? (avail == 'Offline' ? 'Available' : avail) : 'Offline',
+                              'availability': v
+                                  ? (avail == 'Offline' ? 'Available' : avail)
+                                  : 'Offline',
                               'max_concurrent_chats': maxC,
                               'departments': depts,
                             });
@@ -1789,10 +2280,17 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                               isExpanded: true,
                               compact: true,
                               dropdownWidth: 160,
-                              items: availLabels.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))).toList(),
+                              items: availLabels
+                                  .map((s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s,
+                                          style:
+                                              const TextStyle(fontSize: 12))))
+                                  .toList(),
                               onChanged: (v) async {
                                 if (v != null) {
-                                  await LiveChatApiService.instance.saveAgentProfile(pid, {
+                                  await LiveChatApiService.instance
+                                      .saveAgentProfile(pid, {
                                     'is_enabled': enabled || v == 'Available',
                                     'availability': v,
                                     'max_concurrent_chats': maxC,
@@ -1808,16 +2306,24 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                           SizedBox(
                             width: 82,
                             child: AppSearchableDropdown<int>.fromMenuItems(
-                              value: [3, 5, 8, 10, 15, 20].contains(maxC) ? maxC : 5,
+                              value: [3, 5, 8, 10, 15, 20].contains(maxC)
+                                  ? maxC
+                                  : 5,
                               isExpanded: true,
                               compact: true,
                               dropdownWidth: 110,
                               items: const [3, 5, 8, 10, 15, 20]
-                                  .map((c) => DropdownMenuItem(value: c, child: Text('$c', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))))
+                                  .map((c) => DropdownMenuItem(
+                                      value: c,
+                                      child: Text('$c',
+                                          style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600))))
                                   .toList(),
                               onChanged: (v) async {
                                 if (v != null) {
-                                  await LiveChatApiService.instance.saveAgentProfile(pid, {
+                                  await LiveChatApiService.instance
+                                      .saveAgentProfile(pid, {
                                     'is_enabled': enabled,
                                     'availability': avail,
                                     'max_concurrent_chats': v,
@@ -1829,13 +2335,17 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                             ),
                           ),
                         ),
-                        DataCell(Text('${a['active_chats'] ?? 0} / ${a['resolved_chats'] ?? 0}', style: const TextStyle(fontSize: 12.5))),
+                        DataCell(Text(
+                            '${a['active_chats'] ?? 0} / ${a['resolved_chats'] ?? 0}',
+                            style: const TextStyle(fontSize: 12.5))),
                         DataCell(Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.star_rounded, size: 15, color: Colors.amber),
+                            const Icon(Icons.star_rounded,
+                                size: 15, color: Colors.amber),
                             const SizedBox(width: 3),
-                            Text('${a['avg_rating'] ?? 0.0}/5', style: const TextStyle(fontSize: 12)),
+                            Text('${a['avg_rating'] ?? 0.0}/5',
+                                style: const TextStyle(fontSize: 12)),
                           ],
                         )),
                         DataCell(Row(
@@ -1848,7 +2358,8 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                             ),
                             IconButton(
                               tooltip: 'Remove from Support Agents Roster',
-                              icon: const Icon(Icons.person_remove_outlined, size: 17, color: Colors.redAccent),
+                              icon: const Icon(Icons.person_remove_outlined,
+                                  size: 17, color: Colors.redAccent),
                               onPressed: () => _removeSingleAgent(a),
                             ),
                           ],
@@ -1875,25 +2386,35 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Support Teams & Capacity', style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold)),
-                      Text('Dedicated department queues with SLA targets and removable member assignments.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                      Text('Support Teams & Capacity',
+                          style: GoogleFonts.outfit(
+                              fontSize: 17, fontWeight: FontWeight.bold)),
+                      Text(
+                          'Dedicated department queues with SLA targets and removable member assignments.',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, color: Colors.grey)),
                     ],
                   ),
-                  OutlinedButton.icon(onPressed: () => _openTeamDialog(), icon: const Icon(Icons.add, size: 16), label: const Text('Add Team')),
+                  OutlinedButton.icon(
+                      onPressed: () => _openTeamDialog(),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Add Team')),
                 ],
               ),
               const SizedBox(height: 12),
               if (_teams.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('No support teams created yet.', style: TextStyle(color: Colors.grey)),
+                  child: Text('No support teams created yet.',
+                      style: TextStyle(color: Colors.grey)),
                 )
               else
                 Wrap(
                   spacing: 12,
                   runSpacing: 12,
                   children: _teams.map((t) {
-                    final members = (t['members'] as List? ?? []).whereType<Map>().toList();
+                    final members =
+                        (t['members'] as List? ?? []).whereType<Map>().toList();
                     return SizedBox(
                       width: 340,
                       child: lcSurfaceCard(
@@ -1904,17 +2425,25 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                           children: [
                             Row(
                               children: [
-                                Expanded(child: Text(t['team_name']?.toString() ?? '', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14.5))),
+                                Expanded(
+                                    child: Text(
+                                        t['team_name']?.toString() ?? '',
+                                        style: GoogleFonts.outfit(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14.5))),
                                 IconButton(
                                   tooltip: 'Edit Team',
-                                  icon: const Icon(Icons.edit_outlined, size: 16),
+                                  icon:
+                                      const Icon(Icons.edit_outlined, size: 16),
                                   onPressed: () => _openTeamDialog(t),
                                 ),
                                 IconButton(
                                   tooltip: 'Delete Team',
-                                  icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                                  icon: const Icon(Icons.delete_outline,
+                                      size: 16, color: Colors.redAccent),
                                   onPressed: () async {
-                                    await LiveChatApiService.instance.deleteTeam(t['id'].toString());
+                                    await LiveChatApiService.instance
+                                        .deleteTeam(t['id'].toString());
                                     _load();
                                   },
                                 ),
@@ -1924,9 +2453,17 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                               spacing: 6,
                               runSpacing: 6,
                               children: [
-                                LcStatusPill(label: '${t['department_code'] ?? 'GENERAL'}', color: Theme.of(context).colorScheme.primary),
-                                LcStatusPill(label: 'SLA: ${t['sla_response_minutes']}m', color: Colors.amber.shade700),
-                                LcStatusPill(label: 'Cap: ${t['max_capacity']}', color: const Color(0xFF06B6D4)),
+                                LcStatusPill(
+                                    label:
+                                        '${t['department_code'] ?? 'GENERAL'}',
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                LcStatusPill(
+                                    label: 'SLA: ${t['sla_response_minutes']}m',
+                                    color: Colors.amber.shade700),
+                                LcStatusPill(
+                                    label: 'Cap: ${t['max_capacity']}',
+                                    color: const Color(0xFF06B6D4)),
                               ],
                             ),
                             const SizedBox(height: 10),
@@ -1936,23 +2473,32 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                                 runSpacing: 6,
                                 children: members.map((m) {
                                   final mid = m['profile_id']?.toString() ?? '';
-                                  final mName = (m['full_name']?.toString().trim().isNotEmpty == true)
+                                  final mName = (m['full_name']
+                                              ?.toString()
+                                              .trim()
+                                              .isNotEmpty ==
+                                          true)
                                       ? m['full_name'].toString().trim()
                                       : 'Support Agent';
                                   return InputChip(
-                                    label: Text(mName, style: const TextStyle(fontSize: 11)),
+                                    label: Text(mName,
+                                        style: const TextStyle(fontSize: 11)),
                                     visualDensity: VisualDensity.compact,
                                     onDeleted: mid.isEmpty
                                         ? null
                                         : () async {
-                                            await LiveChatApiService.instance.removeTeamMember(t['id'].toString(), mid);
+                                            await LiveChatApiService.instance
+                                                .removeTeamMember(
+                                                    t['id'].toString(), mid);
                                             _load();
                                           },
                                   );
                                 }).toList(),
                               )
                             else
-                              const Text('No members assigned yet.', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                              const Text('No members assigned yet.',
+                                  style: TextStyle(
+                                      fontSize: 11.5, color: Colors.grey)),
                           ],
                         ),
                       ),
@@ -1974,7 +2520,8 @@ class LiveChatAutomationSubtab extends StatefulWidget {
   const LiveChatAutomationSubtab({super.key});
 
   @override
-  State<LiveChatAutomationSubtab> createState() => _LiveChatAutomationSubtabState();
+  State<LiveChatAutomationSubtab> createState() =>
+      _LiveChatAutomationSubtabState();
 }
 
 class _LiveChatAutomationSubtabState extends State<LiveChatAutomationSubtab> {
@@ -1992,7 +2539,10 @@ class _LiveChatAutomationSubtabState extends State<LiveChatAutomationSubtab> {
     final res = await LiveChatApiService.instance.fetchAutomationRules();
     if (mounted) {
       setState(() {
-        _rules = (res['data'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _rules = (res['data'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _loading = false;
       });
     }
@@ -2005,19 +2555,27 @@ class _LiveChatAutomationSubtabState extends State<LiveChatAutomationSubtab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Live Chat & AI Automation Engine', style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold)),
+          Text('Live Chat & AI Automation Engine',
+              style: GoogleFonts.outfit(
+                  fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
-          Text('Configure trigger rules with idempotent execution keys to avoid duplicate or infinite triggers.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+          Text(
+              'Configure trigger rules with idempotent execution keys to avoid duplicate or infinite triggers.',
+              style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 12),
           if (_loading)
             const Center(child: CircularProgressIndicator())
           else
             ..._rules.map((r) => SwitchListTile(
-                  title: Text(r['rule_name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('${r['trigger_event']} • ${r['description'] ?? ''}'),
+                  title: Text(r['rule_name']?.toString() ?? '',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle:
+                      Text('${r['trigger_event']} • ${r['description'] ?? ''}'),
                   value: r['is_active'] != false,
                   onChanged: (v) async {
-                    await LiveChatApiService.instance.saveAutomationRule({...r, 'is_active': v}, id: r['id'].toString());
+                    await LiveChatApiService.instance.saveAutomationRule(
+                        {...r, 'is_active': v},
+                        id: r['id'].toString());
                     _load();
                   },
                 )),
@@ -2035,7 +2593,8 @@ class LiveChatWidgetSetupSubtab extends StatefulWidget {
   const LiveChatWidgetSetupSubtab({super.key, required this.onPublished});
 
   @override
-  State<LiveChatWidgetSetupSubtab> createState() => _LiveChatWidgetSetupSubtabState();
+  State<LiveChatWidgetSetupSubtab> createState() =>
+      _LiveChatWidgetSetupSubtabState();
 }
 
 class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
@@ -2078,7 +2637,10 @@ class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+    if (_loading)
+      return const Center(
+          child: Padding(
+              padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
     final w = Map<String, dynamic>.from((_draft['widget'] as Map?) ?? {});
 
     return Row(
@@ -2091,47 +2653,76 @@ class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Public Chat Widget Setup', style: GoogleFonts.outfit(fontSize: 16.5, fontWeight: FontWeight.bold)),
+                Text('Public Chat Widget Setup',
+                    style: GoogleFonts.outfit(
+                        fontSize: 16.5, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Enable Floating Widget on Public Pages'),
                   value: w['enabled'] != false,
-                  onChanged: (v) => setState(() => _draft['widget'] = {...w, 'enabled': v}),
+                  onChanged: (v) =>
+                      setState(() => _draft['widget'] = {...w, 'enabled': v}),
                 ),
                 TextField(
                   controller: _titleCtrl,
-                  onChanged: (v) => setState(() => _draft['widget'] = {...w, 'title': v}),
-                  decoration: const InputDecoration(labelText: 'Widget Header Title', border: OutlineInputBorder(), isDense: true),
+                  onChanged: (v) =>
+                      setState(() => _draft['widget'] = {...w, 'title': v}),
+                  decoration: const InputDecoration(
+                      labelText: 'Widget Header Title',
+                      border: OutlineInputBorder(),
+                      isDense: true),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _btnCtrl,
-                  onChanged: (v) => setState(() => _draft['widget'] = {...w, 'button_text': v}),
-                  decoration: const InputDecoration(labelText: 'Launcher Tooltip / Button Text', border: OutlineInputBorder(), isDense: true),
+                  onChanged: (v) => setState(
+                      () => _draft['widget'] = {...w, 'button_text': v}),
+                  decoration: const InputDecoration(
+                      labelText: 'Launcher Tooltip / Button Text',
+                      border: OutlineInputBorder(),
+                      isDense: true),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _welcomeCtrl,
                   maxLines: 3,
-                  onChanged: (v) => setState(() => _draft['widget'] = {...w, 'welcome_message': v}),
-                  decoration: const InputDecoration(labelText: 'Welcome Message', border: OutlineInputBorder(), isDense: true),
+                  onChanged: (v) => setState(
+                      () => _draft['widget'] = {...w, 'welcome_message': v}),
+                  decoration: const InputDecoration(
+                      labelText: 'Welcome Message',
+                      border: OutlineInputBorder(),
+                      isDense: true),
                 ),
                 const SizedBox(height: 10),
                 AppSearchableDropdownFormField<String>.fromMenuItems(
-                  value: const ['BEFORE_HANDOVER', 'BEFORE_CHAT', 'OPTIONAL'].contains(w['identity_collection']?.toString())
+                  value: const ['BEFORE_HANDOVER', 'BEFORE_CHAT', 'OPTIONAL']
+                          .contains(w['identity_collection']?.toString())
                       ? w['identity_collection']?.toString()
                       : 'BEFORE_HANDOVER',
-                  initialValue: const ['BEFORE_HANDOVER', 'BEFORE_CHAT', 'OPTIONAL'].contains(w['identity_collection']?.toString())
+                  initialValue: const [
+                    'BEFORE_HANDOVER',
+                    'BEFORE_CHAT',
+                    'OPTIONAL'
+                  ].contains(w['identity_collection']?.toString())
                       ? w['identity_collection']?.toString()
                       : 'BEFORE_HANDOVER',
                   items: const [
-                    DropdownMenuItem(value: 'BEFORE_HANDOVER', child: Text('Collect Identity Before Handover')),
-                    DropdownMenuItem(value: 'BEFORE_CHAT', child: Text('Collect Identity Before Chat')),
-                    DropdownMenuItem(value: 'OPTIONAL', child: Text('Optional Identity')),
+                    DropdownMenuItem(
+                        value: 'BEFORE_HANDOVER',
+                        child: Text('Collect Identity Before Handover')),
+                    DropdownMenuItem(
+                        value: 'BEFORE_CHAT',
+                        child: Text('Collect Identity Before Chat')),
+                    DropdownMenuItem(
+                        value: 'OPTIONAL', child: Text('Optional Identity')),
                   ],
-                  onChanged: (v) => setState(() => _draft['widget'] = {...w, 'identity_collection': v}),
-                  decoration: const InputDecoration(labelText: 'Visitor Identity Collection', border: OutlineInputBorder(), isDense: true),
+                  onChanged: (v) => setState(() =>
+                      _draft['widget'] = {...w, 'identity_collection': v}),
+                  decoration: const InputDecoration(
+                      labelText: 'Visitor Identity Collection',
+                      border: OutlineInputBorder(),
+                      isDense: true),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -2141,7 +2732,8 @@ class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
                         onPressed: _saving
                             ? null
                             : () async {
-                                await LiveChatApiService.instance.revertConfig();
+                                await LiveChatApiService.instance
+                                    .revertConfig();
                                 _load();
                               },
                         child: const Text('Revert'),
@@ -2155,17 +2747,25 @@ class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
                             : () async {
                                 final messenger = ScaffoldMessenger.of(context);
                                 setState(() => _saving = true);
-                                await LiveChatApiService.instance.saveConfigDraft(_draft);
-                                await LiveChatApiService.instance.publishConfig();
+                                await LiveChatApiService.instance
+                                    .saveConfigDraft(_draft);
+                                await LiveChatApiService.instance
+                                    .publishConfig();
                                 widget.onPublished();
                                 if (mounted) {
                                   setState(() => _saving = false);
-                                  messenger.showSnackBar(const SnackBar(content: Text('Widget settings published live!'), backgroundColor: Colors.green));
+                                  messenger.showSnackBar(const SnackBar(
+                                      content: Text(
+                                          'Widget settings published live!'),
+                                      backgroundColor: Colors.green));
                                 }
                               },
                         icon: const Icon(Icons.publish, size: 15),
                         label: const Text('Publish Live'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            foregroundColor: Colors.white),
                       ),
                     ),
                   ],
@@ -2184,15 +2784,27 @@ class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Live Widget Preview', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text('Live Widget Preview',
+                        style: GoogleFonts.outfit(
+                            fontSize: 16, fontWeight: FontWeight.bold)),
                     SegmentedButton<String>(
                       segments: const [
-                        ButtonSegment(value: 'DESKTOP', label: Text('Desktop', style: TextStyle(fontSize: 11))),
-                        ButtonSegment(value: 'TABLET', label: Text('Tablet', style: TextStyle(fontSize: 11))),
-                        ButtonSegment(value: 'MOBILE', label: Text('Mobile', style: TextStyle(fontSize: 11))),
+                        ButtonSegment(
+                            value: 'DESKTOP',
+                            label: Text('Desktop',
+                                style: TextStyle(fontSize: 11))),
+                        ButtonSegment(
+                            value: 'TABLET',
+                            label:
+                                Text('Tablet', style: TextStyle(fontSize: 11))),
+                        ButtonSegment(
+                            value: 'MOBILE',
+                            label:
+                                Text('Mobile', style: TextStyle(fontSize: 11))),
                       ],
                       selected: {_viewport},
-                      onSelectionChanged: (s) => setState(() => _viewport = s.first),
+                      onSelectionChanged: (s) =>
+                          setState(() => _viewport = s.first),
                     ),
                   ],
                 ),
@@ -2221,10 +2833,12 @@ class LiveChatCannedResponsesSubtab extends StatefulWidget {
   const LiveChatCannedResponsesSubtab({super.key, required this.onChanged});
 
   @override
-  State<LiveChatCannedResponsesSubtab> createState() => _LiveChatCannedResponsesSubtabState();
+  State<LiveChatCannedResponsesSubtab> createState() =>
+      _LiveChatCannedResponsesSubtabState();
 }
 
-class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesSubtab> {
+class _LiveChatCannedResponsesSubtabState
+    extends State<LiveChatCannedResponsesSubtab> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   String? _error;
@@ -2265,7 +2879,10 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
       final res = await LiveChatApiService.instance.fetchCannedResponses();
       if (!mounted) return;
       setState(() {
-        _items = (res['data'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _items = (res['data'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _loading = false;
       });
     } catch (e) {
@@ -2285,9 +2902,13 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
       if (_filter == 'ACTIVE' && !active) return false;
       if (_filter == 'INACTIVE' && active) return false;
       if (q.isEmpty) return true;
-      final blob = [c['template_name'], c['template_code'], c['subject'], c['body'], c['language']]
-          .map((e) => (e ?? '').toString().toLowerCase())
-          .join(' ');
+      final blob = [
+        c['template_name'],
+        c['template_code'],
+        c['subject'],
+        c['body'],
+        c['language']
+      ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
       return blob.contains(q);
     }).toList();
   }
@@ -2306,8 +2927,12 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            Expanded(child: Text(c['template_name']?.toString() ?? 'Canned Response')),
-            LcStatusPill(label: c['subject']?.toString() ?? '/shortcut', color: Theme.of(context).colorScheme.primary),
+            Expanded(
+                child:
+                    Text(c['template_name']?.toString() ?? 'Canned Response')),
+            LcStatusPill(
+                label: c['subject']?.toString() ?? '/shortcut',
+                color: Theme.of(context).colorScheme.primary),
           ],
         ),
         content: SizedBox(
@@ -2316,7 +2941,8 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Raw Template:', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+              const Text('Raw Template:',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey)),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -2324,19 +2950,29 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: Theme.of(context).dividerColor),
                 ),
-                child: Text(c['body']?.toString() ?? '', style: const TextStyle(fontSize: 13)),
+                child: Text(c['body']?.toString() ?? '',
+                    style: const TextStyle(fontSize: 13)),
               ),
               const SizedBox(height: 12),
-              const Text('Rendered Visitor Preview:', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+              const Text('Rendered Visitor Preview:',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey)),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.3)),
                 ),
-                child: Text(body, style: const TextStyle(fontSize: 13, height: 1.4)),
+                child: Text(body,
+                    style: const TextStyle(fontSize: 13, height: 1.4)),
               ),
             ],
           ),
@@ -2344,23 +2980,30 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
         actions: [
           TextButton.icon(
             onPressed: () {
-              Clipboard.setData(ClipboardData(text: c['body']?.toString() ?? ''));
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Canned response copied to clipboard')));
+              Clipboard.setData(
+                  ClipboardData(text: c['body']?.toString() ?? ''));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Canned response copied to clipboard')));
             },
             icon: const Icon(Icons.copy_rounded, size: 15),
             label: const Text('Copy Text'),
           ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
       ),
     );
   }
 
   void _openDialog([Map<String, dynamic>? item]) {
-    final codeCtrl = TextEditingController(text: item?['template_code']?.toString() ?? '');
-    final nameCtrl = TextEditingController(text: item?['template_name']?.toString() ?? '');
-    final shortcutCtrl = TextEditingController(text: item?['subject']?.toString() ?? '/shortcut');
-    final bodyCtrl = TextEditingController(text: item?['body']?.toString() ?? '');
+    final codeCtrl =
+        TextEditingController(text: item?['template_code']?.toString() ?? '');
+    final nameCtrl =
+        TextEditingController(text: item?['template_name']?.toString() ?? '');
+    final shortcutCtrl = TextEditingController(
+        text: item?['subject']?.toString() ?? '/shortcut');
+    final bodyCtrl =
+        TextEditingController(text: item?['body']?.toString() ?? '');
     String lang = item?['language']?.toString() ?? 'English';
     bool isActive = item?['is_active'] != false;
 
@@ -2369,7 +3012,8 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => lcFormDialog(
           ctx,
-          title: item == null ? 'Create Canned Response' : 'Edit Canned Response',
+          title:
+              item == null ? 'Create Canned Response' : 'Edit Canned Response',
           maxWidth: 580,
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2379,14 +3023,22 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                 Expanded(
                   child: TextField(
                     controller: codeCtrl,
-                    decoration: const InputDecoration(labelText: 'Template Code *', hintText: 'e.g. LC_ADMISSION_INFO', border: OutlineInputBorder(), isDense: true),
+                    decoration: const InputDecoration(
+                        labelText: 'Template Code *',
+                        hintText: 'e.g. LC_ADMISSION_INFO',
+                        border: OutlineInputBorder(),
+                        isDense: true),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     controller: shortcutCtrl,
-                    decoration: const InputDecoration(labelText: 'Slash Shortcut *', hintText: '/admission', border: OutlineInputBorder(), isDense: true),
+                    decoration: const InputDecoration(
+                        labelText: 'Slash Shortcut *',
+                        hintText: '/admission',
+                        border: OutlineInputBorder(),
+                        isDense: true),
                   ),
                 ),
               ]),
@@ -2396,15 +3048,31 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                   flex: 2,
                   child: TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Display Name *', border: OutlineInputBorder(), isDense: true),
+                    decoration: const InputDecoration(
+                        labelText: 'Display Name *',
+                        border: OutlineInputBorder(),
+                        isDense: true),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                    value: const ['English', 'Hindi', 'Spanish', 'French'].contains(lang) ? lang : 'English',
-                    initialValue: const ['English', 'Hindi', 'Spanish', 'French'].contains(lang) ? lang : 'English',
-                    decoration: const InputDecoration(labelText: 'Language', border: OutlineInputBorder(), isDense: true),
+                    value: const ['English', 'Hindi', 'Spanish', 'French']
+                            .contains(lang)
+                        ? lang
+                        : 'English',
+                    initialValue: const [
+                      'English',
+                      'Hindi',
+                      'Spanish',
+                      'French'
+                    ].contains(lang)
+                        ? lang
+                        : 'English',
+                    decoration: const InputDecoration(
+                        labelText: 'Language',
+                        border: OutlineInputBorder(),
+                        isDense: true),
                     items: const ['English', 'Hindi', 'Spanish', 'French']
                         .map((l) => DropdownMenuItem(value: l, child: Text(l)))
                         .toList(),
@@ -2413,31 +3081,39 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                 ),
               ]),
               const SizedBox(height: 10),
-              Text('Click to insert dynamic variable:', style: GoogleFonts.dmSans(fontSize: 11.5, color: Colors.grey)),
+              Text('Click to insert dynamic variable:',
+                  style:
+                      GoogleFonts.dmSans(fontSize: 11.5, color: Colors.grey)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: _variables.map((v) => ActionChip(
-                      label: Text(v, style: const TextStyle(fontSize: 11)),
-                      onPressed: () {
-                        final cur = bodyCtrl.text;
-                        final sel = bodyCtrl.selection;
-                        final insertAt = sel.isValid ? sel.start : cur.length;
-                        final next = cur.replaceRange(insertAt, sel.isValid ? sel.end : cur.length, v);
-                        setS(() {
-                          bodyCtrl.text = next;
-                          bodyCtrl.selection = TextSelection.collapsed(offset: insertAt + v.length);
-                        });
-                      },
-                    )).toList(),
+                children: _variables
+                    .map((v) => ActionChip(
+                          label: Text(v, style: const TextStyle(fontSize: 11)),
+                          onPressed: () {
+                            final cur = bodyCtrl.text;
+                            final sel = bodyCtrl.selection;
+                            final insertAt =
+                                sel.isValid ? sel.start : cur.length;
+                            final next = cur.replaceRange(insertAt,
+                                sel.isValid ? sel.end : cur.length, v);
+                            setS(() {
+                              bodyCtrl.text = next;
+                              bodyCtrl.selection = TextSelection.collapsed(
+                                  offset: insertAt + v.length);
+                            });
+                          },
+                        ))
+                    .toList(),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: bodyCtrl,
                 maxLines: 5,
                 onChanged: (_) => setS(() {}),
-                decoration: const InputDecoration(labelText: 'Response Body *', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    labelText: 'Response Body *', border: OutlineInputBorder()),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -2448,14 +3124,21 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton.icon(
               onPressed: () async {
-                if (codeCtrl.text.trim().isEmpty || bodyCtrl.text.trim().isEmpty) return;
+                if (codeCtrl.text.trim().isEmpty ||
+                    bodyCtrl.text.trim().isEmpty) return;
                 await LiveChatApiService.instance.saveCannedResponse({
                   'template_code': codeCtrl.text.trim(),
-                  'template_name': nameCtrl.text.trim().isEmpty ? codeCtrl.text.trim() : nameCtrl.text.trim(),
-                  'subject': shortcutCtrl.text.trim().isEmpty ? '/reply' : shortcutCtrl.text.trim(),
+                  'template_name': nameCtrl.text.trim().isEmpty
+                      ? codeCtrl.text.trim()
+                      : nameCtrl.text.trim(),
+                  'subject': shortcutCtrl.text.trim().isEmpty
+                      ? '/reply'
+                      : shortcutCtrl.text.trim(),
                   'body': bodyCtrl.text.trim(),
                   'language': lang,
                   'is_active': isActive,
@@ -2466,7 +3149,9 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
               },
               icon: const Icon(Icons.save, size: 16),
               label: const Text('Save Response'),
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white),
             ),
           ],
         ),
@@ -2477,11 +3162,15 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
   @override
   Widget build(BuildContext context) {
     final activeCount = _items.where((c) => c['is_active'] != false).length;
-    final langCount = _items.map((c) => (c['language'] ?? 'English').toString()).toSet().length;
+    final langCount = _items
+        .map((c) => (c['language'] ?? 'English').toString())
+        .toSet()
+        .length;
     final filtered = _filtered;
     final totalPages = (filtered.length / _pageSize).ceil().clamp(1, 9999);
     final safePage = _page.clamp(1, totalPages);
-    final pageRows = filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
+    final pageRows =
+        filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2535,7 +3224,8 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
             children: [
               LcGridToolbar(
                 title: 'Canned Responses & Quick Reply Library',
-                subtitle: 'Reusable macros with `/` shortcuts and dynamic visitor variables for rapid agent replies.',
+                subtitle:
+                    'Reusable macros with `/` shortcuts and dynamic visitor variables for rapid agent replies.',
                 searchController: _searchCtrl,
                 searchHint: 'Search shortcut, title, code, or message...',
                 onSearchChanged: (_) => setState(() => _page = 1),
@@ -2557,18 +3247,24 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                     onPressed: () => _openDialog(),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('New Canned Response'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
               if (_loading)
-                const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
+                const Center(
+                    child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: CircularProgressIndicator()))
               else if (_error != null)
                 Row(children: [
                   const Icon(Icons.error_outline, color: Colors.redAccent),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('Error loading canned responses: $_error')),
+                  Expanded(
+                      child: Text('Error loading canned responses: $_error')),
                   ElevatedButton(onPressed: _load, child: const Text('Retry')),
                 ])
               else if (_viewMode == 'CARDS')
@@ -2587,33 +3283,63 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                           children: [
                             Row(
                               children: [
-                                LcStatusPill(label: c['subject']?.toString() ?? '/reply', color: Theme.of(context).colorScheme.primary),
+                                LcStatusPill(
+                                    label: c['subject']?.toString() ?? '/reply',
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 6),
                                 Expanded(
-                                  child: Text(c['template_name']?.toString() ?? '', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14), overflow: TextOverflow.ellipsis),
+                                  child: Text(
+                                      c['template_name']?.toString() ?? '',
+                                      style: GoogleFonts.outfit(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14),
+                                      overflow: TextOverflow.ellipsis),
                                 ),
-                                LcStatusPill(label: active ? 'Active' : 'Off', color: active ? Colors.green : Colors.grey),
+                                LcStatusPill(
+                                    label: active ? 'Active' : 'Off',
+                                    color: active ? Colors.green : Colors.grey),
                               ],
                             ),
                             const SizedBox(height: 8),
-                            Text(c['body']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4)),
+                            Text(c['body']?.toString() ?? '',
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey,
+                                    height: 1.4)),
                             const SizedBox(height: 10),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                IconButton(icon: const Icon(Icons.visibility_outlined, size: 16), onPressed: () => _openPreviewDialog(c)),
                                 IconButton(
-                                  icon: const Icon(Icons.copy_rounded, size: 16),
+                                    icon: const Icon(Icons.visibility_outlined,
+                                        size: 16),
+                                    onPressed: () => _openPreviewDialog(c)),
+                                IconButton(
+                                  icon:
+                                      const Icon(Icons.copy_rounded, size: 16),
                                   onPressed: () {
-                                    Clipboard.setData(ClipboardData(text: c['body']?.toString() ?? ''));
-                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied response text')));
+                                    Clipboard.setData(ClipboardData(
+                                        text: c['body']?.toString() ?? ''));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                            content:
+                                                Text('Copied response text')));
                                   },
                                 ),
-                                IconButton(icon: const Icon(Icons.edit_outlined, size: 16), onPressed: () => _openDialog(c)),
                                 IconButton(
-                                  icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
+                                    icon: const Icon(Icons.edit_outlined,
+                                        size: 16),
+                                    onPressed: () => _openDialog(c)),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      size: 16, color: Colors.redAccent),
                                   onPressed: () async {
-                                    await LiveChatApiService.instance.deleteCannedResponse(c['id'].toString());
+                                    await LiveChatApiService.instance
+                                        .deleteCannedResponse(
+                                            c['id'].toString());
                                     _load();
                                     widget.onChanged();
                                   },
@@ -2637,7 +3363,8 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                     _page = 1;
                   }),
                   emptyTitle: 'No canned responses found',
-                  emptySubtitle: 'Create reusable `/` shortcuts to speed up human support replies.',
+                  emptySubtitle:
+                      'Create reusable `/` shortcuts to speed up human support replies.',
                   columns: const [
                     DataColumn(label: Text('Shortcut')),
                     DataColumn(label: Text('Template Name & Code')),
@@ -2649,26 +3376,39 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                   rows: pageRows.map((c) {
                     final active = c['is_active'] != false;
                     return DataRow(cells: [
-                      DataCell(LcStatusPill(label: c['subject']?.toString() ?? '/reply', color: Theme.of(context).colorScheme.primary)),
+                      DataCell(LcStatusPill(
+                          label: c['subject']?.toString() ?? '/reply',
+                          color: Theme.of(context).colorScheme.primary)),
                       DataCell(Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(c['template_name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
-                          Text(c['template_code']?.toString() ?? '', style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+                          Text(c['template_name']?.toString() ?? '',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 12.5)),
+                          Text(c['template_code']?.toString() ?? '',
+                              style: const TextStyle(
+                                  fontSize: 10.5, color: Colors.grey)),
                         ],
                       )),
                       DataCell(SizedBox(
                         width: 340,
-                        child: Text(c['body']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                        child: Text(c['body']?.toString() ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12)),
                       )),
-                      DataCell(LcStatusPill(label: c['language']?.toString() ?? 'English', color: const Color(0xFF06B6D4))),
+                      DataCell(LcStatusPill(
+                          label: c['language']?.toString() ?? 'English',
+                          color: const Color(0xFF06B6D4))),
                       DataCell(Switch(
                         value: active,
                         onChanged: (v) async {
                           await LiveChatApiService.instance.saveCannedResponse({
-                            'template_code': c['template_code']?.toString() ?? 'CODE',
-                            'template_name': c['template_name']?.toString() ?? 'Template',
+                            'template_code':
+                                c['template_code']?.toString() ?? 'CODE',
+                            'template_name':
+                                c['template_name']?.toString() ?? 'Template',
                             'subject': c['subject']?.toString() ?? '/reply',
                             'body': c['body']?.toString() ?? '',
                             'language': c['language']?.toString() ?? 'English',
@@ -2681,21 +3421,33 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                       DataCell(Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IconButton(tooltip: 'Preview', icon: const Icon(Icons.visibility_outlined, size: 17), onPressed: () => _openPreviewDialog(c)),
+                          IconButton(
+                              tooltip: 'Preview',
+                              icon: const Icon(Icons.visibility_outlined,
+                                  size: 17),
+                              onPressed: () => _openPreviewDialog(c)),
                           IconButton(
                             tooltip: 'Copy Text',
                             icon: const Icon(Icons.copy_rounded, size: 16),
                             onPressed: () {
-                              Clipboard.setData(ClipboardData(text: c['body']?.toString() ?? ''));
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied canned response')));
+                              Clipboard.setData(ClipboardData(
+                                  text: c['body']?.toString() ?? ''));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text('Copied canned response')));
                             },
                           ),
-                          IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 17), onPressed: () => _openDialog(c)),
+                          IconButton(
+                              tooltip: 'Edit',
+                              icon: const Icon(Icons.edit_outlined, size: 17),
+                              onPressed: () => _openDialog(c)),
                           IconButton(
                             tooltip: 'Delete',
-                            icon: const Icon(Icons.delete_outline, size: 17, color: Colors.redAccent),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 17, color: Colors.redAccent),
                             onPressed: () async {
-                              await LiveChatApiService.instance.deleteCannedResponse(c['id'].toString());
+                              await LiveChatApiService.instance
+                                  .deleteCannedResponse(c['id'].toString());
                               _load();
                               widget.onChanged();
                             },
@@ -2717,10 +3469,12 @@ class LiveChatKnowledgeBaseSubtab extends StatefulWidget {
   const LiveChatKnowledgeBaseSubtab({super.key});
 
   @override
-  State<LiveChatKnowledgeBaseSubtab> createState() => _LiveChatKnowledgeBaseSubtabState();
+  State<LiveChatKnowledgeBaseSubtab> createState() =>
+      _LiveChatKnowledgeBaseSubtabState();
 }
 
-class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubtab> {
+class _LiveChatKnowledgeBaseSubtabState
+    extends State<LiveChatKnowledgeBaseSubtab> {
   List<Map<String, dynamic>> _articles = [];
   bool _loading = true;
   String? _error;
@@ -2770,7 +3524,9 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
     try {
       final results = await Future.wait([
         LiveChatApiService.instance.fetchKnowledgeBase(),
-        LiveChatApiService.instance.fetchAdminLookups().catchError((_) => <String, dynamic>{}),
+        LiveChatApiService.instance
+            .fetchAdminLookups()
+            .catchError((_) => <String, dynamic>{}),
       ]);
       if (!mounted) return;
       final res = results[0];
@@ -2786,10 +3542,14 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
           .where((s) => s.isNotEmpty)
           .toList();
       setState(() {
-        _articles = (res['data'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _articles = (res['data'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         if (dbTypes.isNotEmpty) _kbTypes = dbTypes;
         if (dbStatuses.isNotEmpty) _kbStatuses = dbStatuses;
-        _selectedIds.removeWhere((id) => !_articles.any((a) => a['id'].toString() == id));
+        _selectedIds.removeWhere(
+            (id) => !_articles.any((a) => a['id'].toString() == id));
         _loading = false;
       });
     } catch (e) {
@@ -2809,16 +3569,22 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
       final status = (a['status']?.toString() ?? 'PUBLISHED').toUpperCase();
       final ctype = (a['content_type']?.toString() ?? 'FAQ').toUpperCase();
 
-      if (_visFilter == 'PUBLIC_AI' && !(isPub && status == 'PUBLISHED')) return false;
+      if (_visFilter == 'PUBLIC_AI' && !(isPub && status == 'PUBLISHED'))
+        return false;
       if (_visFilter == 'PRIVATE' && isPub) return false;
       if (_visFilter == 'PUBLISHED' && status != 'PUBLISHED') return false;
       if (_visFilter == 'DRAFT' && status != 'DRAFT') return false;
       if (_typeFilter != 'ALL' && ctype != _typeFilter) return false;
 
       if (q.isEmpty) return true;
-      final blob = [a['title'], a['summary'], a['content'], a['content_type'], a['category'], a['tags']]
-          .map((e) => (e ?? '').toString().toLowerCase())
-          .join(' ');
+      final blob = [
+        a['title'],
+        a['summary'],
+        a['content'],
+        a['content_type'],
+        a['category'],
+        a['tags']
+      ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
       return blob.contains(q);
     }).toList();
   }
@@ -2839,7 +3605,8 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
 
   Future<void> _bulkTogglePublic(bool isPublic) async {
     for (final id in _selectedIds.toList()) {
-      final a = _articles.firstWhere((x) => x['id'].toString() == id, orElse: () => {});
+      final a = _articles.firstWhere((x) => x['id'].toString() == id,
+          orElse: () => {});
       if (a.isNotEmpty) {
         await _togglePublicFlag(a, isPublic);
       }
@@ -2854,7 +3621,8 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            Expanded(child: Text(a['title']?.toString() ?? 'Knowledge Article')),
+            Expanded(
+                child: Text(a['title']?.toString() ?? 'Knowledge Article')),
             LcStatusPill(
               label: isPublic ? 'Public AI ON' : 'Private Only',
               color: isPublic ? const Color(0xFF10B981) : Colors.amber.shade700,
@@ -2871,19 +3639,30 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                 Wrap(
                   spacing: 8,
                   children: [
-                    LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: Theme.of(context).colorScheme.primary),
-                    LcStatusPill(label: a['status']?.toString() ?? 'PUBLISHED', color: const Color(0xFF06B6D4)),
-                    LcStatusPill(label: 'v${a['version'] ?? 1}', color: Colors.grey),
+                    LcStatusPill(
+                        label: a['content_type']?.toString() ?? 'FAQ',
+                        color: Theme.of(context).colorScheme.primary),
+                    LcStatusPill(
+                        label: a['status']?.toString() ?? 'PUBLISHED',
+                        color: const Color(0xFF06B6D4)),
+                    LcStatusPill(
+                        label: 'v${a['version'] ?? 1}', color: Colors.grey),
                   ],
                 ),
                 if ((a['summary']?.toString() ?? '').isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text('Summary', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                  Text('Summary',
+                      style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 4),
-                  Text(a['summary'].toString(), style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+                  Text(a['summary'].toString(),
+                      style:
+                          const TextStyle(fontSize: 12.5, color: Colors.grey)),
                 ],
                 const SizedBox(height: 12),
-                Text('Full Article Content', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                Text('Full Article Content',
+                    style: GoogleFonts.outfit(
+                        fontWeight: FontWeight.bold, fontSize: 13)),
                 const SizedBox(height: 6),
                 Container(
                   width: double.infinity,
@@ -2892,14 +3671,16 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Theme.of(context).dividerColor),
                   ),
-                  child: SelectableText(a['content']?.toString() ?? '', style: const TextStyle(fontSize: 13, height: 1.45)),
+                  child: SelectableText(a['content']?.toString() ?? '',
+                      style: const TextStyle(fontSize: 13, height: 1.45)),
                 ),
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
           ElevatedButton.icon(
             onPressed: () {
               Navigator.pop(ctx);
@@ -2914,10 +3695,14 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
   }
 
   void _openArticleDialog([Map<String, dynamic>? item]) {
-    final titleCtrl = TextEditingController(text: item?['title']?.toString() ?? '');
-    final categoryCtrl = TextEditingController(text: item?['category']?.toString() ?? 'General');
-    final summaryCtrl = TextEditingController(text: item?['summary']?.toString() ?? '');
-    final contentCtrl = TextEditingController(text: item?['content']?.toString() ?? '');
+    final titleCtrl =
+        TextEditingController(text: item?['title']?.toString() ?? '');
+    final categoryCtrl =
+        TextEditingController(text: item?['category']?.toString() ?? 'General');
+    final summaryCtrl =
+        TextEditingController(text: item?['summary']?.toString() ?? '');
+    final contentCtrl =
+        TextEditingController(text: item?['content']?.toString() ?? '');
     final tagsCtrl = TextEditingController(
       text: (item?['tags'] is List) ? (item!['tags'] as List).join(', ') : '',
     );
@@ -2934,12 +3719,19 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => lcFormDialog(
           ctx,
-          title: item == null ? 'Add Knowledge Base Article' : 'Edit Knowledge Article',
+          title: item == null
+              ? 'Add Knowledge Base Article'
+              : 'Edit Knowledge Article',
           maxWidth: 600,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Article Title *', border: OutlineInputBorder(), isDense: true)),
+              TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Article Title *',
+                      border: OutlineInputBorder(),
+                      isDense: true)),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -2950,9 +3742,17 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                     child: AppSearchableDropdownFormField<String>.fromMenuItems(
                       value: ctype,
                       initialValue: ctype,
-                      items: _kbTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12.5)))).toList(),
+                      items: _kbTypes
+                          .map((t) => DropdownMenuItem(
+                              value: t,
+                              child: Text(t,
+                                  style: const TextStyle(fontSize: 12.5))))
+                          .toList(),
                       onChanged: (v) => setS(() => ctype = v ?? 'FAQ'),
-                      decoration: const InputDecoration(labelText: 'Content Type', border: OutlineInputBorder(), isDense: true),
+                      decoration: const InputDecoration(
+                          labelText: 'Content Type',
+                          border: OutlineInputBorder(),
+                          isDense: true),
                     ),
                   ),
                   SizedBox(
@@ -2960,43 +3760,82 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                     child: AppSearchableDropdownFormField<String>.fromMenuItems(
                       value: status,
                       initialValue: status,
-                      items: _kbStatuses.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12.5)))).toList(),
+                      items: _kbStatuses
+                          .map((s) => DropdownMenuItem(
+                              value: s,
+                              child: Text(s,
+                                  style: const TextStyle(fontSize: 12.5))))
+                          .toList(),
                       onChanged: (v) => setS(() => status = v ?? 'PUBLISHED'),
-                      decoration: const InputDecoration(labelText: 'Publish Status', border: OutlineInputBorder(), isDense: true),
+                      decoration: const InputDecoration(
+                          labelText: 'Publish Status',
+                          border: OutlineInputBorder(),
+                          isDense: true),
                     ),
                   ),
                   SizedBox(
                     width: 195,
-                    child: TextField(controller: categoryCtrl, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder(), isDense: true)),
+                    child: TextField(
+                        controller: categoryCtrl,
+                        decoration: const InputDecoration(
+                            labelText: 'Category',
+                            border: OutlineInputBorder(),
+                            isDense: true)),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              TextField(controller: summaryCtrl, decoration: const InputDecoration(labelText: 'Short Summary (shown in search cards)', border: OutlineInputBorder(), isDense: true)),
+              TextField(
+                  controller: summaryCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Short Summary (shown in search cards)',
+                      border: OutlineInputBorder(),
+                      isDense: true)),
               const SizedBox(height: 10),
-              TextField(controller: tagsCtrl, decoration: const InputDecoration(labelText: 'Search Tags (comma separated)', hintText: 'admissions, fees, transport, lms', border: OutlineInputBorder(), isDense: true)),
+              TextField(
+                  controller: tagsCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Search Tags (comma separated)',
+                      hintText: 'admissions, fees, transport, lms',
+                      border: OutlineInputBorder(),
+                      isDense: true)),
               const SizedBox(height: 10),
-              TextField(controller: contentCtrl, maxLines: 6, decoration: const InputDecoration(labelText: 'Article Content *', border: OutlineInputBorder())),
+              TextField(
+                  controller: contentCtrl,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                      labelText: 'Article Content *',
+                      border: OutlineInputBorder())),
               const SizedBox(height: 6),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Expose to Public Support AI (is_public)'),
-                subtitle: const Text('Turn OFF for internal staff-only SOPs & sensitive guidelines.'),
+                subtitle: const Text(
+                    'Turn OFF for internal staff-only SOPs & sensitive guidelines.'),
                 value: isPublic,
                 onChanged: (v) => setS(() => isPublic = v),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton.icon(
               onPressed: () async {
-                if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) return;
-                final tags = tagsCtrl.text.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
+                if (titleCtrl.text.trim().isEmpty ||
+                    contentCtrl.text.trim().isEmpty) return;
+                final tags = tagsCtrl.text
+                    .split(',')
+                    .map((t) => t.trim())
+                    .where((t) => t.isNotEmpty)
+                    .toList();
                 await LiveChatApiService.instance.saveKnowledgeArticle({
                   'title': titleCtrl.text.trim(),
                   'content_type': ctype,
-                  'category': categoryCtrl.text.trim().isEmpty ? 'General' : categoryCtrl.text.trim(),
+                  'category': categoryCtrl.text.trim().isEmpty
+                      ? 'General'
+                      : categoryCtrl.text.trim(),
                   'status': status,
                   'is_public': isPublic,
                   'summary': summaryCtrl.text.trim(),
@@ -3008,7 +3847,9 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
               },
               icon: const Icon(Icons.save, size: 16),
               label: const Text('Save Article'),
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white),
             ),
           ],
         ),
@@ -3018,14 +3859,21 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
 
   @override
   Widget build(BuildContext context) {
-    final publicAiLiveCount = _articles.where((a) => a['is_public'] == true && (a['status']?.toString() ?? '') == 'PUBLISHED').length;
+    final publicAiLiveCount = _articles
+        .where((a) =>
+            a['is_public'] == true &&
+            (a['status']?.toString() ?? '') == 'PUBLISHED')
+        .length;
     final privateCount = _articles.where((a) => a['is_public'] != true).length;
-    final draftCount = _articles.where((a) => (a['status']?.toString() ?? '') == 'DRAFT').length;
+    final draftCount = _articles
+        .where((a) => (a['status']?.toString() ?? '') == 'DRAFT')
+        .length;
 
     final filtered = _filtered;
     final totalPages = (filtered.length / _pageSize).ceil().clamp(1, 9999);
     final safePage = _page.clamp(1, totalPages);
-    final pageRows = filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
+    final pageRows =
+        filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3088,9 +3936,12 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
             children: [
               Row(
                 children: [
-                  const Icon(Icons.troubleshoot_rounded, size: 19, color: Color(0xFF818CF8)),
+                  const Icon(Icons.troubleshoot_rounded,
+                      size: 19, color: Color(0xFF818CF8)),
                   const SizedBox(width: 8),
-                  Text('Public AI Retrieval Simulator & Privacy Guard', style: GoogleFonts.outfit(fontSize: 15.5, fontWeight: FontWeight.bold)),
+                  Text('Public AI Retrieval Simulator & Privacy Guard',
+                      style: GoogleFonts.outfit(
+                          fontSize: 15.5, fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 4),
@@ -3107,21 +3958,27 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                       onSubmitted: (_) async {
                         setState(() => _testingRetrieval = true);
                         try {
-                          final res = await LiveChatApiService.instance.testKnowledgeRetrieval(_testQueryCtrl.text);
+                          final res = await LiveChatApiService.instance
+                              .testKnowledgeRetrieval(_testQueryCtrl.text);
                           if (mounted) {
                             setState(() {
-                              _testMatches = (res['matches'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+                              _testMatches = (res['matches'] as List? ?? [])
+                                  .whereType<Map>()
+                                  .map((e) => Map<String, dynamic>.from(e))
+                                  .toList();
                               _hasTestedQuery = true;
                               _testingRetrieval = false;
                             });
                           }
                         } catch (_) {
-                          if (mounted) setState(() => _testingRetrieval = false);
+                          if (mounted)
+                            setState(() => _testingRetrieval = false);
                         }
                       },
                       decoration: const InputDecoration(
                         isDense: true,
-                        hintText: 'Try e.g. "documents for Grade 6 admissions" or "fee refund policy"...',
+                        hintText:
+                            'Try e.g. "documents for Grade 6 admissions" or "fee refund policy"...',
                         prefixIcon: Icon(Icons.search_rounded, size: 18),
                         border: OutlineInputBorder(),
                       ),
@@ -3134,39 +3991,54 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                         : () async {
                             setState(() => _testingRetrieval = true);
                             try {
-                              final res = await LiveChatApiService.instance.testKnowledgeRetrieval(_testQueryCtrl.text);
+                              final res = await LiveChatApiService.instance
+                                  .testKnowledgeRetrieval(_testQueryCtrl.text);
                               if (mounted) {
                                 setState(() {
-                                  _testMatches = (res['matches'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+                                  _testMatches = (res['matches'] as List? ?? [])
+                                      .whereType<Map>()
+                                      .map((e) => Map<String, dynamic>.from(e))
+                                      .toList();
                                   _hasTestedQuery = true;
                                   _testingRetrieval = false;
                                 });
                               }
                             } catch (_) {
-                              if (mounted) setState(() => _testingRetrieval = false);
+                              if (mounted)
+                                setState(() => _testingRetrieval = false);
                             }
                           },
                     icon: _testingRetrieval
-                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.play_arrow_rounded, size: 17),
                     label: const Text('Test Public Retrieval'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white),
                   ),
                 ],
               ),
               if (_hasTestedQuery) ...[
                 const SizedBox(height: 10),
                 if (_testMatches.isEmpty)
-                  const Text('No public KB articles matched that query.', style: TextStyle(fontSize: 12, color: Colors.orange))
+                  const Text('No public KB articles matched that query.',
+                      style: TextStyle(fontSize: 12, color: Colors.orange))
                 else
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: _testMatches.map((m) => LcStatusPill(
-                          label: '${m['title']} (score ${((m['score'] as num?) ?? 0).toStringAsFixed(1)})',
-                          color: const Color(0xFF10B981),
-                          icon: Icons.verified_outlined,
-                        )).toList(),
+                    children: _testMatches
+                        .map((m) => LcStatusPill(
+                              label:
+                                  '${m['title']} (score ${((m['score'] as num?) ?? 0).toStringAsFixed(1)})',
+                              color: const Color(0xFF10B981),
+                              icon: Icons.verified_outlined,
+                            ))
+                        .toList(),
                   ),
               ],
             ],
@@ -3182,7 +4054,8 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
             children: [
               LcGridToolbar(
                 title: 'Knowledge Base Articles',
-                subtitle: 'Curate FAQs, Admission guides, Fee policies, and Help docs powering EduAI.',
+                subtitle:
+                    'Curate FAQs, Admission guides, Fee policies, and Help docs powering EduAI.',
                 searchController: _searchCtrl,
                 searchHint: 'Search title, tags, summary, or content...',
                 onSearchChanged: (_) => setState(() => _page = 1),
@@ -3202,12 +4075,21 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                   SizedBox(
                     width: 195,
                     child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                      value: _kbTypes.contains(_typeFilter) ? _typeFilter : 'ALL',
+                      value:
+                          _kbTypes.contains(_typeFilter) ? _typeFilter : 'ALL',
                       labelText: 'Content Type',
                       isDense: true,
                       items: [
-                        const DropdownMenuItem(value: 'ALL', child: Text('All Types', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
-                        ..._kbTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)))),
+                        const DropdownMenuItem(
+                            value: 'ALL',
+                            child: Text('All Types',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12))),
+                        ..._kbTypes.map((t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(t,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12)))),
                       ],
                       onChanged: (v) => setState(() {
                         _typeFilter = v ?? 'ALL';
@@ -3224,18 +4106,24 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                     onPressed: () => _openArticleDialog(),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('Add Article'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
               if (_loading)
-                const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
+                const Center(
+                    child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: CircularProgressIndicator()))
               else if (_error != null)
                 Row(children: [
                   const Icon(Icons.error_outline, color: Colors.redAccent),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('Error loading knowledge base: $_error')),
+                  Expanded(
+                      child: Text('Error loading knowledge base: $_error')),
                   ElevatedButton(onPressed: _load, child: const Text('Retry')),
                 ])
               else if (_viewMode == 'CARDS')
@@ -3255,27 +4143,63 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                           children: [
                             Row(
                               children: [
-                                LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: Theme.of(context).colorScheme.primary),
+                                LcStatusPill(
+                                    label:
+                                        a['content_type']?.toString() ?? 'FAQ',
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 6),
-                                LcStatusPill(label: status, color: status == 'PUBLISHED' ? const Color(0xFF06B6D4) : Colors.grey),
+                                LcStatusPill(
+                                    label: status,
+                                    color: status == 'PUBLISHED'
+                                        ? const Color(0xFF06B6D4)
+                                        : Colors.grey),
                                 const Spacer(),
-                                LcStatusPill(label: isPublic ? 'Public AI ON' : 'Private', color: isPublic ? const Color(0xFF10B981) : Colors.amber.shade700),
+                                LcStatusPill(
+                                    label:
+                                        isPublic ? 'Public AI ON' : 'Private',
+                                    color: isPublic
+                                        ? const Color(0xFF10B981)
+                                        : Colors.amber.shade700),
                               ],
                             ),
                             const SizedBox(height: 10),
-                            Text(a['title']?.toString() ?? '', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(a['title']?.toString() ?? '',
+                                style: GoogleFonts.outfit(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14.5),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
                             const SizedBox(height: 4),
-                            Text(a['summary']?.toString() ?? a['content']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4)),
+                            Text(
+                                a['summary']?.toString() ??
+                                    a['content']?.toString() ??
+                                    '',
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey,
+                                    height: 1.4)),
                             const SizedBox(height: 10),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                IconButton(icon: const Icon(Icons.visibility_outlined, size: 17), onPressed: () => _openPreviewDialog(a)),
-                                IconButton(icon: const Icon(Icons.edit_outlined, size: 17), onPressed: () => _openArticleDialog(a)),
                                 IconButton(
-                                  icon: const Icon(Icons.delete_outline, size: 17, color: Colors.redAccent),
+                                    icon: const Icon(Icons.visibility_outlined,
+                                        size: 17),
+                                    onPressed: () => _openPreviewDialog(a)),
+                                IconButton(
+                                    icon: const Icon(Icons.edit_outlined,
+                                        size: 17),
+                                    onPressed: () => _openArticleDialog(a)),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      size: 17, color: Colors.redAccent),
                                   onPressed: () async {
-                                    await LiveChatApiService.instance.deleteKnowledgeArticle(a['id'].toString());
+                                    await LiveChatApiService.instance
+                                        .deleteKnowledgeArticle(
+                                            a['id'].toString());
                                     _load();
                                   },
                                 ),
@@ -3300,20 +4224,31 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                   bulkActionBar: _selectedIds.isEmpty
                       ? null
                       : Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10)),
                           child: Row(
                             children: [
-                              Text('${_selectedIds.length} articles selected', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              Text('${_selectedIds.length} articles selected',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12.5)),
                               const Spacer(),
                               TextButton.icon(
                                 onPressed: () => _bulkTogglePublic(true),
-                                icon: const Icon(Icons.public, size: 15, color: Colors.green),
+                                icon: const Icon(Icons.public,
+                                    size: 15, color: Colors.green),
                                 label: const Text('Enable Public AI'),
                               ),
                               TextButton.icon(
                                 onPressed: () => _bulkTogglePublic(false),
-                                icon: const Icon(Icons.lock_outline, size: 15, color: Colors.orange),
+                                icon: const Icon(Icons.lock_outline,
+                                    size: 15, color: Colors.orange),
                                 label: const Text('Make Private'),
                               ),
                             ],
@@ -3347,32 +4282,59 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(a['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5), maxLines: 1, overflow: TextOverflow.ellipsis),
-                              Text(a['summary']?.toString() ?? a['content']?.toString() ?? '', style: const TextStyle(fontSize: 11, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(a['title']?.toString() ?? '',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12.5),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                              Text(
+                                  a['summary']?.toString() ??
+                                      a['content']?.toString() ??
+                                      '',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Colors.grey),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
                             ],
                           ),
                         )),
-                        DataCell(LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: Theme.of(context).colorScheme.primary)),
+                        DataCell(LcStatusPill(
+                            label: a['content_type']?.toString() ?? 'FAQ',
+                            color: Theme.of(context).colorScheme.primary)),
                         DataCell(LcStatusPill(
                           label: status,
-                          color: status == 'PUBLISHED' ? const Color(0xFF06B6D4) : Colors.grey,
+                          color: status == 'PUBLISHED'
+                              ? const Color(0xFF06B6D4)
+                              : Colors.grey,
                           showDot: status == 'PUBLISHED',
                         )),
                         DataCell(Switch(
                           value: isPublic,
                           onChanged: (v) => _togglePublicFlag(a, v),
                         )),
-                        DataCell(Text('v${a['version'] ?? 1}', style: const TextStyle(fontSize: 12, color: Colors.grey))),
+                        DataCell(Text('v${a['version'] ?? 1}',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey))),
                         DataCell(Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            IconButton(tooltip: 'Read Preview', icon: const Icon(Icons.visibility_outlined, size: 17), onPressed: () => _openPreviewDialog(a)),
-                            IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 17), onPressed: () => _openArticleDialog(a)),
+                            IconButton(
+                                tooltip: 'Read Preview',
+                                icon: const Icon(Icons.visibility_outlined,
+                                    size: 17),
+                                onPressed: () => _openPreviewDialog(a)),
+                            IconButton(
+                                tooltip: 'Edit',
+                                icon: const Icon(Icons.edit_outlined, size: 17),
+                                onPressed: () => _openArticleDialog(a)),
                             IconButton(
                               tooltip: 'Delete',
-                              icon: const Icon(Icons.delete_outline, size: 17, color: Colors.redAccent),
+                              icon: const Icon(Icons.delete_outline,
+                                  size: 17, color: Colors.redAccent),
                               onPressed: () async {
-                                await LiveChatApiService.instance.deleteKnowledgeArticle(id);
+                                await LiveChatApiService.instance
+                                    .deleteKnowledgeArticle(id);
                                 _load();
                               },
                             ),
@@ -3426,9 +4388,29 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
   ];
 
   static const List<String> _timeSlots = [
-    '06:00', '07:00', '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
-    '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '17:30',
-    '18:00', '18:30', '19:00', '20:00', '21:00', '22:00', '23:00',
+    '06:00',
+    '07:00',
+    '08:00',
+    '08:30',
+    '09:00',
+    '09:30',
+    '10:00',
+    '10:30',
+    '11:00',
+    '12:00',
+    '13:00',
+    '14:00',
+    '15:00',
+    '16:00',
+    '17:00',
+    '17:30',
+    '18:00',
+    '18:30',
+    '19:00',
+    '20:00',
+    '21:00',
+    '22:00',
+    '23:00',
   ];
 
   static const List<String> _timezones = [
@@ -3457,14 +4439,22 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
   }
 
   Map<String, dynamic> _normalizedSchedule(Map<String, dynamic> ops) {
-    final raw = (ops['schedule'] is Map) ? Map<String, dynamic>.from(ops['schedule'] as Map) : <String, dynamic>{};
-    final rawDays = (raw['working_days'] is Map) ? Map<String, dynamic>.from(raw['working_days'] as Map) : <String, dynamic>{};
+    final raw = (ops['schedule'] is Map)
+        ? Map<String, dynamic>.from(ops['schedule'] as Map)
+        : <String, dynamic>{};
+    final rawDays = (raw['working_days'] is Map)
+        ? Map<String, dynamic>.from(raw['working_days'] as Map)
+        : <String, dynamic>{};
     final workingDays = <String, dynamic>{};
     for (final d in _dayDefs) {
       final k = d['key']!;
-      final existing = (rawDays[k] is Map) ? Map<String, dynamic>.from(rawDays[k] as Map) : <String, dynamic>{};
+      final existing = (rawDays[k] is Map)
+          ? Map<String, dynamic>.from(rawDays[k] as Map)
+          : <String, dynamic>{};
       workingDays[k] = {
-        'enabled': existing.containsKey('enabled') ? existing['enabled'] == true : (k != 'sun'),
+        'enabled': existing.containsKey('enabled')
+            ? existing['enabled'] == true
+            : (k != 'sun'),
         'start': existing['start']?.toString() ?? '09:00',
         'end': existing['end']?.toString() ?? (k == 'sat' ? '14:00' : '18:00'),
       };
@@ -3490,8 +4480,10 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
     try {
       final res = await LiveChatApiService.instance.fetchConfig();
       if (!mounted) return;
-      final draft = Map<String, dynamic>.from((res['draft_config'] as Map?) ?? {});
-      final ops = Map<String, dynamic>.from((draft['operations'] as Map?) ?? {});
+      final draft =
+          Map<String, dynamic>.from((res['draft_config'] as Map?) ?? {});
+      final ops =
+          Map<String, dynamic>.from((draft['operations'] as Map?) ?? {});
       final sched = _normalizedSchedule(ops);
       ops['schedule'] = sched;
       draft['operations'] = ops;
@@ -3558,11 +4550,15 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
       widget.onChanged();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Channel settings, ringing bell & schedule published live!'), backgroundColor: Colors.green),
+        const SnackBar(
+            content: Text(
+                'Channel settings, ringing bell & schedule published live!'),
+            backgroundColor: Colors.green),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save failed: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Save failed: $e'), backgroundColor: Colors.red));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -3571,7 +4567,10 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()));
+    if (_loading)
+      return const Center(
+          child: Padding(
+              padding: EdgeInsets.all(32), child: CircularProgressIndicator()));
     if (_error != null) {
       return lcSurfaceCard(
         context,
@@ -3587,11 +4586,17 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
     final ops = Map<String, dynamic>.from((_draft['operations'] as Map?) ?? {});
     final sched = _normalizedSchedule(ops);
     final workingDays = Map<String, dynamic>.from(sched['working_days'] as Map);
-    final holidays = (sched['holidays'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final ringSec = int.tryParse('${ops['ring_timeout_seconds'] ?? 300}') ?? 300;
+    final holidays = (sched['holidays'] as List)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final ringSec =
+        int.tryParse('${ops['ring_timeout_seconds'] ?? 300}') ?? 300;
     final maxAttachMb = int.tryParse('${ops['max_attachment_mb'] ?? 5}') ?? 5;
     final currentTz = sched['timezone']?.toString() ?? 'Asia/Kolkata';
-    final tzOptions = _timezones.contains(currentTz) ? _timezones : [currentTz, ..._timezones];
+    final tzOptions = _timezones.contains(currentTz)
+        ? _timezones
+        : [currentTz, ..._timezones];
     final masterOnline = ops['live_chat_online'] != false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -3612,67 +4617,110 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.settings_phone_rounded, color: Color(0xFF818CF8), size: 20),
+                        decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.settings_phone_rounded,
+                            color: Color(0xFF818CF8), size: 20),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Live Support Channels & Ringing Bell', style: GoogleFonts.outfit(fontSize: 16.5, fontWeight: FontWeight.bold)),
-                            Text('Master online switch, call-style bell timing, and file policies.', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                            Text('Live Support Channels & Ringing Bell',
+                                style: GoogleFonts.outfit(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.bold)),
+                            Text(
+                                'Master online switch, call-style bell timing, and file policies.',
+                                style: GoogleFonts.dmSans(
+                                    fontSize: 12, color: Colors.grey)),
                           ],
                         ),
                       ),
                       LcStatusPill(
                         label: masterOnline ? 'Online' : 'Offline',
-                        color: masterOnline ? const Color(0xFF10B981) : Colors.amber.shade700,
+                        color: masterOnline
+                            ? const Color(0xFF10B981)
+                            : Colors.amber.shade700,
                         showDot: true,
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
                   Material(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                      side: BorderSide(
+                          color: isDark
+                              ? Colors.white10
+                              : const Color(0xFFE2E8F0)),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       child: Column(
                         children: [
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Master Live Human Support', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                            subtitle: const Text('When OFF, EduAI assists visitors 24/7 & captures Contact Enquiries.', style: TextStyle(fontSize: 11.5)),
+                            title: const Text('Master Live Human Support',
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: const Text(
+                                'When OFF, EduAI assists visitors 24/7 & captures Contact Enquiries.',
+                                style: TextStyle(fontSize: 11.5)),
                             value: masterOnline,
-                            onChanged: (v) => _updateOps({'live_chat_online': v}),
+                            onChanged: (v) =>
+                                _updateOps({'live_chat_online': v}),
                           ),
                           const Divider(height: 10),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Ring All Selected Responders Simultaneously', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                            subtitle: const Text('Bell rings for every available responder until any one agent accepts.', style: TextStyle(fontSize: 11.5)),
+                            title: const Text(
+                                'Ring All Selected Responders Simultaneously',
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: const Text(
+                                'Bell rings for every available responder until any one agent accepts.',
+                                style: TextStyle(fontSize: 11.5)),
                             value: ops['ring_all_selected_agents'] != false,
-                            onChanged: (v) => _updateOps({'ring_all_selected_agents': v}),
+                            onChanged: (v) =>
+                                _updateOps({'ring_all_selected_agents': v}),
                           ),
                           const Divider(height: 10),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Auto-Convert Offline Chats to Enquiries', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                            subtitle: const Text('Log unresolved off-hours requests into Contact Management.', style: TextStyle(fontSize: 11.5)),
-                            value: ops['auto_convert_offline_to_enquiry'] != false,
-                            onChanged: (v) => _updateOps({'auto_convert_offline_to_enquiry': v}),
+                            title: const Text(
+                                'Auto-Convert Offline Chats to Enquiries',
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600)),
+                            subtitle: const Text(
+                                'Log unresolved off-hours requests into Contact Management.',
+                                style: TextStyle(fontSize: 11.5)),
+                            value:
+                                ops['auto_convert_offline_to_enquiry'] != false,
+                            onChanged: (v) => _updateOps(
+                                {'auto_convert_offline_to_enquiry': v}),
                           ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('Call Ringing Bell Duration', style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  Text('Call Ringing Bell Duration',
+                      style: GoogleFonts.outfit(
+                          fontSize: 13.5, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -3688,25 +4736,35 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                         final s = opt['sec'] as int;
                         final sel = ringSec == s;
                         return ChoiceChip(
-                          label: Text(opt['label'].toString(), style: const TextStyle(fontSize: 12)),
+                          label: Text(opt['label'].toString(),
+                              style: const TextStyle(fontSize: 12)),
                           selected: sel,
-                          onSelected: (_) => _updateOps({'ring_timeout_seconds': s}),
+                          onSelected: (_) =>
+                              _updateOps({'ring_timeout_seconds': s}),
                         );
                       }),
                       OutlinedButton.icon(
                         onPressed: _toggleBellPreview,
-                        icon: Icon(_testingBell ? Icons.stop_rounded : Icons.volume_up_rounded, size: 16),
-                        label: Text(_testingBell ? 'Stop Bell' : 'Test Bell Sound'),
+                        icon: Icon(
+                            _testingBell
+                                ? Icons.stop_rounded
+                                : Icons.volume_up_rounded,
+                            size: 16),
+                        label: Text(
+                            _testingBell ? 'Stop Bell' : 'Test Bell Sound'),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
                   AppSearchableDropdownFormField<int>.fromMenuItems(
-                    value: [2, 5, 10, 20].contains(maxAttachMb) ? maxAttachMb : 5,
+                    value:
+                        [2, 5, 10, 20].contains(maxAttachMb) ? maxAttachMb : 5,
                     labelText: 'Max Public Visitor Attachment Size',
                     isDense: true,
                     items: const [2, 5, 10, 20]
-                        .map((mb) => DropdownMenuItem(value: mb, child: Text('$mb MB (PDF, JPG, PNG, DOC, DOCX)')))
+                        .map((mb) => DropdownMenuItem(
+                            value: mb,
+                            child: Text('$mb MB (PDF, JPG, PNG, DOC, DOCX)')))
                         .toList(),
                     onChanged: (v) => _updateOps({'max_attachment_mb': v ?? 5}),
                   ),
@@ -3723,17 +4781,25 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(10)),
-                        child: Icon(Icons.celebration_outlined, color: Colors.amber.shade700, size: 20),
+                        decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10)),
+                        child: Icon(Icons.celebration_outlined,
+                            color: Colors.amber.shade700, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Holidays & Visitor Notices', style: GoogleFonts.outfit(fontSize: 16.5, fontWeight: FontWeight.bold)),
-                            Text('On holidays or closed hours, visitors are informed cleanly while EduAI assists 24/7.',
-                                style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                            Text('Holidays & Visitor Notices',
+                                style: GoogleFonts.outfit(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.bold)),
+                            Text(
+                                'On holidays or closed hours, visitors are informed cleanly while EduAI assists 24/7.',
+                                style: GoogleFonts.dmSans(
+                                    fontSize: 12, color: Colors.grey)),
                           ],
                         ),
                       ),
@@ -3757,7 +4823,8 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                             setState(() => _newHolidayDate = picked);
                           }
                         },
-                        icon: const Icon(Icons.calendar_today_rounded, size: 15),
+                        icon:
+                            const Icon(Icons.calendar_today_rounded, size: 15),
                         label: Text(_formatDateYmd(_newHolidayDate)),
                       ),
                       SizedBox(
@@ -3777,7 +4844,8 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                         children: [
                           Checkbox(
                             value: _newHolidayRecurring,
-                            onChanged: (v) => setState(() => _newHolidayRecurring = v == true),
+                            onChanged: (v) => setState(
+                                () => _newHolidayRecurring = v == true),
                           ),
                           const Text('Yearly', style: TextStyle(fontSize: 12)),
                         ],
@@ -3788,15 +4856,25 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                           if (name.isEmpty) return;
                           final dateStr = _formatDateYmd(_newHolidayDate);
                           final next = List<Map<String, dynamic>>.from(holidays)
-                            ..removeWhere((h) => h['date']?.toString() == dateStr)
-                            ..add({'date': dateStr, 'name': name, 'recurring': _newHolidayRecurring})
-                            ..sort((a, b) => (a['date'] ?? '').toString().compareTo((b['date'] ?? '').toString()));
+                            ..removeWhere(
+                                (h) => h['date']?.toString() == dateStr)
+                            ..add({
+                              'date': dateStr,
+                              'name': name,
+                              'recurring': _newHolidayRecurring
+                            })
+                            ..sort((a, b) => (a['date'] ?? '')
+                                .toString()
+                                .compareTo((b['date'] ?? '').toString()));
                           _newHolidayNameCtrl.clear();
                           _updateSchedule({'holidays': next});
                         },
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Add'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            foregroundColor: Colors.white),
                       ),
                     ],
                   ),
@@ -3805,11 +4883,18 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? Colors.white10
+                                : const Color(0xFFE2E8F0)),
                       ),
-                      child: const Text('No holidays scheduled. Agents follow weekly working hours.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      child: const Text(
+                          'No holidays scheduled. Agents follow weekly working hours.',
+                          style: TextStyle(fontSize: 12, color: Colors.grey)),
                     )
                   else
                     Wrap(
@@ -3820,11 +4905,16 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                         final n = h['name']?.toString() ?? 'Holiday';
                         final rec = h['recurring'] == true ? ' • Yearly' : '';
                         return Chip(
-                          avatar: const Icon(Icons.event_busy, size: 15, color: Colors.orange),
-                          label: Text('$d — $n$rec', style: const TextStyle(fontSize: 12)),
+                          avatar: const Icon(Icons.event_busy,
+                              size: 15, color: Colors.orange),
+                          label: Text('$d — $n$rec',
+                              style: const TextStyle(fontSize: 12)),
                           onDeleted: () {
-                            final next = List<Map<String, dynamic>>.from(holidays)
-                              ..removeWhere((x) => x['date']?.toString() == d && x['name']?.toString() == n);
+                            final next =
+                                List<Map<String, dynamic>>.from(holidays)
+                                  ..removeWhere((x) =>
+                                      x['date']?.toString() == d &&
+                                      x['name']?.toString() == n);
                             _updateSchedule({'holidays': next});
                           },
                         );
@@ -3836,7 +4926,8 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                     maxLines: 2,
                     decoration: const InputDecoration(
                       labelText: 'Custom Holiday Visitor Notice (optional)',
-                      hintText: 'Leave blank for auto-notice with holiday name + 24/7 EduAI support.',
+                      hintText:
+                          'Leave blank for auto-notice with holiday name + 24/7 EduAI support.',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -3846,7 +4937,8 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                     maxLines: 2,
                     decoration: const InputDecoration(
                       labelText: 'Custom Outside-Hours Notice (optional)',
-                      hintText: 'Leave blank for auto-notice showing working hours + 24/7 EduAI support.',
+                      hintText:
+                          'Leave blank for auto-notice showing working hours + 24/7 EduAI support.',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -3866,7 +4958,11 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [operationsCard, const SizedBox(height: 16), holidaysCard],
+              children: [
+                operationsCard,
+                const SizedBox(height: 16),
+                holidaysCard
+              ],
             );
           },
         ),
@@ -3887,9 +4983,13 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Weekly Real-Agent Support Hours', style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold)),
-                      Text('Configure active human support hours per weekday. Outside these hours, visitors see your schedule notice and chat with EduAI.',
-                          style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                      Text('Weekly Real-Agent Support Hours',
+                          style: GoogleFonts.outfit(
+                              fontSize: 17, fontWeight: FontWeight.bold)),
+                      Text(
+                          'Configure active human support hours per weekday. Outside these hours, visitors see your schedule notice and chat with EduAI.',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, color: Colors.grey)),
                     ],
                   ),
                   Wrap(
@@ -3901,30 +5001,47 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                         onPressed: () {
                           for (final d in _dayDefs) {
                             final k = d['key']!;
-                            workingDays[k] = {'enabled': k != 'sun', 'start': '09:00', 'end': k == 'sat' ? '14:00' : '18:00'};
+                            workingDays[k] = {
+                              'enabled': k != 'sun',
+                              'start': '09:00',
+                              'end': k == 'sat' ? '14:00' : '18:00'
+                            };
                           }
                           _updateSchedule({'working_days': workingDays});
                         },
-                        child: const Text('Preset: Mon–Sat', style: TextStyle(fontSize: 12)),
+                        child: const Text('Preset: Mon–Sat',
+                            style: TextStyle(fontSize: 12)),
                       ),
                       OutlinedButton(
                         onPressed: () {
                           for (final d in _dayDefs) {
                             final k = d['key']!;
-                            workingDays[k] = {'enabled': k != 'sat' && k != 'sun', 'start': '09:00', 'end': '18:00'};
+                            workingDays[k] = {
+                              'enabled': k != 'sat' && k != 'sun',
+                              'start': '09:00',
+                              'end': '18:00'
+                            };
                           }
                           _updateSchedule({'working_days': workingDays});
                         },
-                        child: const Text('Preset: Mon–Fri', style: TextStyle(fontSize: 12)),
+                        child: const Text('Preset: Mon–Fri',
+                            style: TextStyle(fontSize: 12)),
                       ),
                       SizedBox(
                         width: 225,
-                        child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                        child: AppSearchableDropdownFormField<
+                            String>.fromMenuItems(
                           value: currentTz,
                           labelText: 'Support Timezone',
                           isDense: true,
-                          items: tzOptions.map((tz) => DropdownMenuItem(value: tz, child: Text(tz, overflow: TextOverflow.ellipsis))).toList(),
-                          onChanged: (v) => _updateSchedule({'timezone': v ?? 'Asia/Kolkata'}),
+                          items: tzOptions
+                              .map((tz) => DropdownMenuItem(
+                                  value: tz,
+                                  child: Text(tz,
+                                      overflow: TextOverflow.ellipsis)))
+                              .toList(),
+                          onChanged: (v) => _updateSchedule(
+                              {'timezone': v ?? 'Asia/Kolkata'}),
                         ),
                       ),
                     ],
@@ -3934,20 +5051,31 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
               const SizedBox(height: 14),
               ..._dayDefs.map((d) {
                 final key = d['key']!;
-                final cfg = Map<String, dynamic>.from((workingDays[key] as Map?) ?? {'enabled': true, 'start': '09:00', 'end': '18:00'});
+                final cfg = Map<String, dynamic>.from(
+                    (workingDays[key] as Map?) ??
+                        {'enabled': true, 'start': '09:00', 'end': '18:00'});
                 final enabled = cfg['enabled'] == true;
                 final startVal = cfg['start']?.toString() ?? '09:00';
                 final endVal = cfg['end']?.toString() ?? '18:00';
-                final startItems = _timeSlots.contains(startVal) ? _timeSlots : [startVal, ..._timeSlots];
-                final endItems = _timeSlots.contains(endVal) ? _timeSlots : [endVal, ..._timeSlots];
+                final startItems = _timeSlots.contains(startVal)
+                    ? _timeSlots
+                    : [startVal, ..._timeSlots];
+                final endItems = _timeSlots.contains(endVal)
+                    ? _timeSlots
+                    : [endVal, ..._timeSlots];
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                   ),
                   child: Wrap(
                     spacing: 12,
@@ -3958,7 +5086,12 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(width: 105, child: Text(d['label']!, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+                          SizedBox(
+                              width: 105,
+                              child: Text(d['label']!,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13))),
                           Switch(
                             value: enabled,
                             onChanged: (v) {
@@ -3969,7 +5102,8 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                           const SizedBox(width: 6),
                           LcStatusPill(
                             label: enabled ? 'Open' : 'Closed',
-                            color: enabled ? const Color(0xFF10B981) : Colors.grey,
+                            color:
+                                enabled ? const Color(0xFF10B981) : Colors.grey,
                             showDot: enabled,
                           ),
                         ],
@@ -3980,31 +5114,51 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                           children: [
                             SizedBox(
                               width: 132,
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 value: startVal,
                                 labelText: 'Start',
                                 isDense: true,
-                                items: startItems.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12.5)))).toList(),
+                                items: startItems
+                                    .map((t) => DropdownMenuItem(
+                                        value: t,
+                                        child: Text(t,
+                                            style: const TextStyle(
+                                                fontSize: 12.5))))
+                                    .toList(),
                                 onChanged: (v) {
                                   if (v != null) {
                                     workingDays[key] = {...cfg, 'start': v};
-                                    _updateSchedule({'working_days': workingDays});
+                                    _updateSchedule(
+                                        {'working_days': workingDays});
                                   }
                                 },
                               ),
                             ),
-                            const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('to', style: TextStyle(fontSize: 12, color: Colors.grey))),
+                            const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Text('to',
+                                    style: TextStyle(
+                                        fontSize: 12, color: Colors.grey))),
                             SizedBox(
                               width: 132,
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 value: endVal,
                                 labelText: 'End',
                                 isDense: true,
-                                items: endItems.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12.5)))).toList(),
+                                items: endItems
+                                    .map((t) => DropdownMenuItem(
+                                        value: t,
+                                        child: Text(t,
+                                            style: const TextStyle(
+                                                fontSize: 12.5))))
+                                    .toList(),
                                 onChanged: (v) {
                                   if (v != null) {
                                     workingDays[key] = {...cfg, 'end': v};
-                                    _updateSchedule({'working_days': workingDays});
+                                    _updateSchedule(
+                                        {'working_days': workingDays});
                                   }
                                 },
                               ),
@@ -4012,7 +5166,8 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                           ],
                         )
                       else
-                        const Text('Agents off — EduAI active 24/7', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        const Text('Agents off — EduAI active 24/7',
+                            style: TextStyle(fontSize: 12, color: Colors.grey)),
                     ],
                   ),
                 );
@@ -4030,11 +5185,14 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                   ElevatedButton.icon(
                     onPressed: _saving ? null : _saveAndPublish,
                     icon: const Icon(Icons.publish_rounded, size: 16),
-                    label: Text(_saving ? 'Publishing...' : 'Save & Publish All Settings'),
+                    label: Text(_saving
+                        ? 'Publishing...'
+                        : 'Save & Publish All Settings'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 22, vertical: 14),
                     ),
                   ),
                 ],
@@ -4089,7 +5247,10 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
       );
       if (!mounted) return;
       setState(() {
-        _logs = (res['data'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _logs = (res['data'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         _loading = false;
       });
     } catch (e) {
@@ -4108,7 +5269,8 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
       final cat = (l['category'] ?? '').toString();
       final status = (l['status'] ?? 'Success').toString();
       if (_categoryFilter != 'ALL' && cat != _categoryFilter) return false;
-      if (_statusFilter != 'ALL' && status.toLowerCase() != _statusFilter.toLowerCase()) return false;
+      if (_statusFilter != 'ALL' &&
+          status.toLowerCase() != _statusFilter.toLowerCase()) return false;
       if (q.isEmpty) return true;
       final blob = [
         l['actor_name'],
@@ -4124,10 +5286,15 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
   }
 
   Future<void> _exportCsv(List<Map<String, dynamic>> rows) async {
-    final buf = StringBuffer('Timestamp,Actor,Role,Category,Event,Action,Resource,Status\n');
+    final buf = StringBuffer(
+        'Timestamp,Actor,Role,Category,Event,Action,Resource,Status\n');
     for (final l in rows) {
-      final ts = (l['created_at']?.toString() ?? '').split('.').first.replaceAll('T', ' ');
-      final actor = (l['actor_name'] ?? 'System').toString().replaceAll(',', ' ');
+      final ts = (l['created_at']?.toString() ?? '')
+          .split('.')
+          .first
+          .replaceAll('T', ' ');
+      final actor =
+          (l['actor_name'] ?? 'System').toString().replaceAll(',', ' ');
       final role = (l['actor_role'] ?? '').toString().replaceAll(',', ' ');
       final cat = (l['category'] ?? '').toString().replaceAll(',', ' ');
       final ev = (l['event_type'] ?? '').toString().replaceAll(',', ' ');
@@ -4143,7 +5310,8 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
   }
 
   void _inspectLog(Map<String, dynamic> l) {
-    final prettyDetails = const JsonEncoder.withIndent('  ').convert(l['details'] ?? {});
+    final prettyDetails =
+        const JsonEncoder.withIndent('  ').convert(l['details'] ?? {});
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -4155,15 +5323,24 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Timestamp: ${(l['created_at']?.toString() ?? '').split('.').first.replaceAll('T', ' ')}', style: const TextStyle(fontSize: 12)),
+                Text(
+                    'Timestamp: ${(l['created_at']?.toString() ?? '').split('.').first.replaceAll('T', ' ')}',
+                    style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 4),
-                Text('Actor: ${l['actor_name'] ?? 'System'} (${l['actor_role'] ?? '-'})', style: const TextStyle(fontSize: 12)),
+                Text(
+                    'Actor: ${l['actor_name'] ?? 'System'} (${l['actor_role'] ?? '-'})',
+                    style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 4),
-                Text('Category: ${l['category'] ?? '-'} • Resource: ${l['resource'] ?? '-'}', style: const TextStyle(fontSize: 12)),
+                Text(
+                    'Category: ${l['category'] ?? '-'} • Resource: ${l['resource'] ?? '-'}',
+                    style: const TextStyle(fontSize: 12)),
                 const SizedBox(height: 4),
-                Text('Action: ${l['action'] ?? '-'}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                Text('Action: ${l['action'] ?? '-'}',
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 12),
-                const Text('Structured Payload / Changes:', style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                const Text('Structured Payload / Changes:',
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                 const SizedBox(height: 6),
                 Container(
                   width: double.infinity,
@@ -4172,14 +5349,17 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Theme.of(context).dividerColor),
                   ),
-                  child: SelectableText(prettyDetails, style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5)),
+                  child: SelectableText(prettyDetails,
+                      style: const TextStyle(
+                          fontFamily: 'monospace', fontSize: 11.5)),
                 ),
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
       ),
     );
@@ -4187,14 +5367,22 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
 
   @override
   Widget build(BuildContext context) {
-    final successCount = _logs.where((l) => (l['status']?.toString() ?? 'Success') == 'Success').length;
-    final routingCount = _logs.where((l) => (l['category']?.toString() ?? '') == 'Routing & Handover').length;
-    final configSecCount = _logs.where((l) => (l['category']?.toString() ?? '') == 'Settings & Security').length;
+    final successCount = _logs
+        .where((l) => (l['status']?.toString() ?? 'Success') == 'Success')
+        .length;
+    final routingCount = _logs
+        .where((l) => (l['category']?.toString() ?? '') == 'Routing & Handover')
+        .length;
+    final configSecCount = _logs
+        .where(
+            (l) => (l['category']?.toString() ?? '') == 'Settings & Security')
+        .length;
 
     final filtered = _filtered;
     final totalPages = (filtered.length / _pageSize).ceil().clamp(1, 9999);
     final safePage = _page.clamp(1, totalPages);
-    final pageRows = filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
+    final pageRows =
+        filtered.skip((safePage - 1) * _pageSize).take(_pageSize).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4257,7 +5445,8 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
             children: [
               LcGridToolbar(
                 title: 'Live Chat & AI Support Audit Log',
-                subtitle: 'Full tamper-evident trail of agent acceptances, routing handovers, automation runs, KB edits, and config publishes.',
+                subtitle:
+                    'Full tamper-evident trail of agent acceptances, routing handovers, automation runs, KB edits, and config publishes.',
                 searchController: _searchCtrl,
                 searchHint: 'Search actor, event, action, or CHT ref...',
                 onSearchChanged: (_) => setState(() => _page = 1),
@@ -4284,7 +5473,11 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                       labelText: 'Status',
                       isDense: true,
                       items: const ['ALL', 'Success', 'Failed']
-                          .map((s) => DropdownMenuItem(value: s, child: Text(s == 'ALL' ? 'All Status' : s, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))))
+                          .map((s) => DropdownMenuItem(
+                              value: s,
+                              child: Text(s == 'ALL' ? 'All Status' : s,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12))))
                           .toList(),
                       onChanged: (v) => setState(() {
                         _statusFilter = v ?? 'ALL';
@@ -4296,7 +5489,8 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                 onRefresh: _load,
                 actions: [
                   OutlinedButton.icon(
-                    onPressed: filtered.isEmpty ? null : () => _exportCsv(filtered),
+                    onPressed:
+                        filtered.isEmpty ? null : () => _exportCsv(filtered),
                     icon: const Icon(Icons.download_rounded, size: 16),
                     label: const Text('Export CSV'),
                   ),
@@ -4304,17 +5498,24 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
               ),
               const SizedBox(height: 14),
               if (_loading)
-                const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+                const Center(
+                    child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: CircularProgressIndicator()))
               else if (_error != null)
                 Container(
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.redAccent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(
+                      color: Colors.redAccent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10)),
                   child: Row(
                     children: [
                       const Icon(Icons.error_outline, color: Colors.redAccent),
                       const SizedBox(width: 10),
-                      Expanded(child: Text('Could not load audit logs: $_error')),
-                      ElevatedButton(onPressed: _load, child: const Text('Retry')),
+                      Expanded(
+                          child: Text('Could not load audit logs: $_error')),
+                      ElevatedButton(
+                          onPressed: _load, child: const Text('Retry')),
                     ],
                   ),
                 )
@@ -4329,7 +5530,8 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                     _page = 1;
                   }),
                   emptyTitle: 'No audit log entries recorded yet',
-                  emptySubtitle: 'Activity from handovers, agent assignments, KB updates, and settings changes appears here automatically.',
+                  emptySubtitle:
+                      'Activity from handovers, agent assignments, KB updates, and settings changes appears here automatically.',
                   columns: const [
                     DataColumn(label: Text('Timestamp')),
                     DataColumn(label: Text('Actor')),
@@ -4340,23 +5542,34 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                     DataColumn(label: Text('Details')),
                   ],
                   rows: pageRows.map((l) {
-                    final ts = (l['created_at']?.toString() ?? '').split('.').first.replaceAll('T', ' ');
+                    final ts = (l['created_at']?.toString() ?? '')
+                        .split('.')
+                        .first
+                        .replaceAll('T', ' ');
                     final cat = l['category']?.toString() ?? 'Live Chat';
                     final st = l['status']?.toString() ?? 'Success';
                     final catColor = cat == 'Routing & Handover'
                         ? const Color(0xFF06B6D4)
                         : (cat == 'Settings & Security'
                             ? Colors.amber.shade700
-                            : (cat == 'Automation' ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary));
+                            : (cat == 'Automation'
+                                ? const Color(0xFF8B5CF6)
+                                : Theme.of(context).colorScheme.primary));
 
                     return DataRow(cells: [
-                      DataCell(Text(ts, style: const TextStyle(fontSize: 11.5, color: Colors.grey))),
+                      DataCell(Text(ts,
+                          style: const TextStyle(
+                              fontSize: 11.5, color: Colors.grey))),
                       DataCell(Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(l['actor_name']?.toString() ?? 'System', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
-                          Text(l['actor_role']?.toString() ?? '', style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+                          Text(l['actor_name']?.toString() ?? 'System',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 12.5)),
+                          Text(l['actor_role']?.toString() ?? '',
+                              style: const TextStyle(
+                                  fontSize: 10.5, color: Colors.grey)),
                         ],
                       )),
                       DataCell(LcStatusPill(label: cat, color: catColor)),
@@ -4366,15 +5579,26 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(l['event_type']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text(l['action']?.toString() ?? '', style: const TextStyle(fontSize: 11, color: Colors.grey), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(l['event_type']?.toString() ?? '',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600, fontSize: 12),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
+                            Text(l['action']?.toString() ?? '',
+                                style: const TextStyle(
+                                    fontSize: 11, color: Colors.grey),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
                           ],
                         ),
                       )),
-                      DataCell(Text(l['resource']?.toString() ?? '-', style: const TextStyle(fontSize: 12))),
+                      DataCell(Text(l['resource']?.toString() ?? '-',
+                          style: const TextStyle(fontSize: 12))),
                       DataCell(LcStatusPill(
                         label: st,
-                        color: st == 'Success' ? const Color(0xFF10B981) : Colors.redAccent,
+                        color: st == 'Success'
+                            ? const Color(0xFF10B981)
+                            : Colors.redAccent,
                         showDot: true,
                       )),
                       DataCell(IconButton(

@@ -37,17 +37,36 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
   ];
 
   static const _presets = <Map<String, String>>[
-    {'label': 'Quadratic Formula', 'latex': r'x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}'},
+    {
+      'label': 'Quadratic Formula',
+      'latex': r'x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}'
+    },
     {'label': 'Pythagorean Theorem', 'latex': 'a^2 + b^2 = c^2'},
     {'label': "Newton's 2nd Law", 'latex': r'\vec{F} = m \cdot \vec{a}'},
-    {'label': 'Calculus Fund. Theorem', 'latex': r'\int_{a}^{b} f(x) dx = F(b) - F(a)'},
+    {
+      'label': 'Calculus Fund. Theorem',
+      'latex': r'\int_{a}^{b} f(x) dx = F(b) - F(a)'
+    },
     {'label': "Euler's Identity", 'latex': r'e^{i\pi} + 1 = 0'},
-    {'label': 'Binomial Theorem', 'latex': r'(x + y)^n = \sum_{k=0}^{n} \binom{n}{k} x^{n-k} y^k'},
+    {
+      'label': 'Binomial Theorem',
+      'latex': r'(x + y)^n = \sum_{k=0}^{n} \binom{n}{k} x^{n-k} y^k'
+    },
     {'label': 'Standard Polynomial', 'latex': 'ax^2 + bx + c = 0'},
     {'label': 'Discriminant', 'latex': r'\Delta = b^2 - 4ac'},
-    {'label': 'Limit Definition', 'latex': r'\lim_{x \to 0} \frac{\sin x}{x} = 1'},
-    {'label': 'Log Change of Base', 'latex': r'\log_b(a) = \frac{\ln a}{\ln b}'},
-    {'label': 'Normal Distribution', 'latex': r'f(x) = \frac{1}{\sigma\sqrt{2\pi}} e^{-\frac{1}{2}\left(\frac{x-\mu}{\sigma}\right)^2}'},
+    {
+      'label': 'Limit Definition',
+      'latex': r'\lim_{x \to 0} \frac{\sin x}{x} = 1'
+    },
+    {
+      'label': 'Log Change of Base',
+      'latex': r'\log_b(a) = \frac{\ln a}{\ln b}'
+    },
+    {
+      'label': 'Normal Distribution',
+      'latex':
+          r'f(x) = \frac{1}{\sigma\sqrt{2\pi}} e^{-\frac{1}{2}\left(\frac{x-\mu}{\sigma}\right)^2}'
+    },
     {'label': 'Matrix Determinant', 'latex': r'\det(A) = ad - bc'},
   ];
 
@@ -138,12 +157,31 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
       {'label': 'g(x)', 'insert': 'g(x)'},
     ],
     'Matrices': [
-      {'label': '2×2 Bracket', 'insert': r'\begin{bmatrix} a & b \\ c & d \end{bmatrix}'},
-      {'label': '2×2 Parenthesis', 'insert': r'\begin{pmatrix} a & b \\ c & d \end{pmatrix}'},
-      {'label': '2×2 Determinant', 'insert': r'\begin{vmatrix} a & b \\ c & d \end{vmatrix}'},
-      {'label': '3×3 Matrix', 'insert': r'\begin{bmatrix} a & b & c \\ d & e & f \\ g & h & i \end{bmatrix}'},
-      {'label': 'Row Vector', 'insert': r'\begin{bmatrix} x & y & z \end{bmatrix}'},
-      {'label': 'Column Vector', 'insert': r'\begin{bmatrix} x \\ y \\ z \end{bmatrix}'},
+      {
+        'label': '2×2 Bracket',
+        'insert': r'\begin{bmatrix} a & b \\ c & d \end{bmatrix}'
+      },
+      {
+        'label': '2×2 Parenthesis',
+        'insert': r'\begin{pmatrix} a & b \\ c & d \end{pmatrix}'
+      },
+      {
+        'label': '2×2 Determinant',
+        'insert': r'\begin{vmatrix} a & b \\ c & d \end{vmatrix}'
+      },
+      {
+        'label': '3×3 Matrix',
+        'insert':
+            r'\begin{bmatrix} a & b & c \\ d & e & f \\ g & h & i \end{bmatrix}'
+      },
+      {
+        'label': 'Row Vector',
+        'insert': r'\begin{bmatrix} x & y & z \end{bmatrix}'
+      },
+      {
+        'label': 'Column Vector',
+        'insert': r'\begin{bmatrix} x \\ y \\ z \end{bmatrix}'
+      },
       {'label': 'v⃗', 'insert': r'\vec{v}'},
       {'label': 'î', 'insert': r'\hat{i}'},
       {'label': 'ĵ', 'insert': r'\hat{j}'},
@@ -194,13 +232,48 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
   };
 
   static const _tintPresets = [
-    {'name': 'Ice Blue', 'hex': '#E0F2FE', 'border': '#93C5FD', 'text': '#0369A1'},
-    {'name': 'Mint Green', 'hex': '#DCFCE7', 'border': '#86EFAC', 'text': '#15803D'},
-    {'name': 'Warm Amber', 'hex': '#FEF3C7', 'border': '#FCD34D', 'text': '#B45309'},
-    {'name': 'Lavender', 'hex': '#F3E8FF', 'border': '#D8B4FE', 'text': '#7E22CE'},
-    {'name': 'Rose Pearl', 'hex': '#FFE4E6', 'border': '#FDA4AF', 'text': '#BE123C'},
-    {'name': 'Blackboard', 'hex': '#0F172A', 'border': '#334155', 'text': '#38BDF8'},
-    {'name': 'Pure Canvas', 'hex': '#FFFFFF', 'border': '#CBD5E1', 'text': '#0F172A'},
+    {
+      'name': 'Ice Blue',
+      'hex': '#E0F2FE',
+      'border': '#93C5FD',
+      'text': '#0369A1'
+    },
+    {
+      'name': 'Mint Green',
+      'hex': '#DCFCE7',
+      'border': '#86EFAC',
+      'text': '#15803D'
+    },
+    {
+      'name': 'Warm Amber',
+      'hex': '#FEF3C7',
+      'border': '#FCD34D',
+      'text': '#B45309'
+    },
+    {
+      'name': 'Lavender',
+      'hex': '#F3E8FF',
+      'border': '#D8B4FE',
+      'text': '#7E22CE'
+    },
+    {
+      'name': 'Rose Pearl',
+      'hex': '#FFE4E6',
+      'border': '#FDA4AF',
+      'text': '#BE123C'
+    },
+    {
+      'name': 'Blackboard',
+      'hex': '#0F172A',
+      'border': '#334155',
+      'text': '#38BDF8'
+    },
+    {
+      'name': 'Pure Canvas',
+      'hex': '#FFFFFF',
+      'border': '#CBD5E1',
+      'text': '#0F172A'
+    },
   ];
 
   @override
@@ -372,11 +445,15 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final dialogBg = isDark ? const Color(0xFF0F172A) : Colors.white;
     final cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-    final bgTint = Color(int.parse(_selectedBgHex.replaceFirst('#', 'FF'), radix: 16));
+    final bgTint =
+        Color(int.parse(_selectedBgHex.replaceFirst('#', 'FF'), radix: 16));
     final isBlackboard = _selectedBgHex == '#0F172A';
 
     return AlertDialog(
@@ -393,10 +470,14 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
           Container(
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary]),
+              gradient: LinearGradient(colors: [
+                Theme.of(context).colorScheme.primary,
+                Theme.of(context).colorScheme.primary
+              ]),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.functions_rounded, color: Colors.white, size: 20),
+            child: const Icon(Icons.functions_rounded,
+                color: Colors.white, size: 20),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -409,16 +490,27 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                     children: [
                       Text(
                         'Mathematical Equation Editor',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimary),
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('LaTeX & Math Engine', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF3B82F6))),
+                        child: const Text('LaTeX & Math Engine',
+                            style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF3B82F6))),
                       ),
                     ],
                   ),
@@ -442,17 +534,21 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
               // 1. Live Formula Preview Box
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: BoxDecoration(
                   color: bgTint,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isBlackboard ? const Color(0xFF38BDF8).withValues(alpha: 0.6) : const Color(0xFF93C5FD),
+                    color: isBlackboard
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.6)
+                        : const Color(0xFF93C5FD),
                     width: 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
+                      color:
+                          Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -469,7 +565,9 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                             fontSize: 9.5,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.8,
-                            color: isBlackboard ? const Color(0xFF38BDF8) : textSecondary,
+                            color: isBlackboard
+                                ? const Color(0xFF38BDF8)
+                                : textSecondary,
                           ),
                         ),
                         Text(
@@ -477,7 +575,9 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                           style: TextStyle(
                             fontSize: 9.5,
                             fontWeight: FontWeight.w600,
-                            color: isBlackboard ? const Color(0xFF94A3B8) : textSecondary,
+                            color: isBlackboard
+                                ? const Color(0xFF94A3B8)
+                                : textSecondary,
                           ),
                         ),
                       ],
@@ -507,9 +607,12 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                           onTap: () => _insertSnippet(k['insert']!),
                           borderRadius: BorderRadius.circular(4),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 5),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(color: borderColor),
                             ),
@@ -539,7 +642,9 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                   fontFamily: 'monospace',
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF1E293B),
+                  color: isDark
+                      ? const Color(0xFF38BDF8)
+                      : const Color(0xFF1E293B),
                 ),
                 decoration: InputDecoration(
                   labelText: 'LaTeX / Mathematical Expression',
@@ -548,27 +653,40 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                   hintStyle: TextStyle(fontSize: 12, color: textSecondary),
                   filled: true,
                   fillColor: cardBg,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.6)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: borderColor)),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: borderColor)),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1.6)),
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
                         tooltip: 'Copy LaTeX',
-                        icon: Icon(Icons.copy_rounded, size: 15, color: textSecondary),
+                        icon: Icon(Icons.copy_rounded,
+                            size: 15, color: textSecondary),
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: _ctrl.text));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('LaTeX copied to clipboard'), duration: Duration(seconds: 1)),
+                            const SnackBar(
+                                content: Text('LaTeX copied to clipboard'),
+                                duration: Duration(seconds: 1)),
                           );
                         },
                       ),
                       if (_ctrl.text.isNotEmpty)
                         IconButton(
                           tooltip: 'Clear',
-                          icon: Icon(Icons.clear_rounded, size: 16, color: textSecondary),
+                          icon: Icon(Icons.clear_rounded,
+                              size: 16, color: textSecondary),
                           onPressed: () => setState(() => _ctrl.clear()),
                         ),
                     ],
@@ -588,7 +706,8 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                       child: ChoiceChip(
                         label: Text(_categories[idx]),
                         selected: isSel,
-                        onSelected: (_) => setState(() => _activeCategoryIndex = idx),
+                        onSelected: (_) =>
+                            setState(() => _activeCategoryIndex = idx),
                         selectedColor: Theme.of(context).colorScheme.primary,
                         backgroundColor: cardBg,
                         labelStyle: TextStyle(
@@ -596,7 +715,10 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                           fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                           color: isSel ? Colors.white : textPrimary,
                         ),
-                        side: BorderSide(color: isSel ? Theme.of(context).colorScheme.primary : borderColor),
+                        side: BorderSide(
+                            color: isSel
+                                ? Theme.of(context).colorScheme.primary
+                                : borderColor),
                         visualDensity: VisualDensity.compact,
                       ),
                     );
@@ -606,34 +728,50 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
               const SizedBox(height: 8),
 
               // 5. Active Tab Contents
-              _buildCategoryContent(isDark, cardBg, borderColor, textPrimary, textSecondary),
+              _buildCategoryContent(
+                  isDark, cardBg, borderColor, textPrimary, textSecondary),
               const SizedBox(height: 12),
 
               // 6. Style Customization: Highlight Tint & Font Size
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text('Box Tint:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary)),
+                  Text('Box Tint:',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: textSecondary)),
                   const SizedBox(width: 8),
                   for (final tint in _tintPresets)
                     GestureDetector(
-                      onTap: () => setState(() => _selectedBgHex = tint['hex']!),
+                      onTap: () =>
+                          setState(() => _selectedBgHex = tint['hex']!),
                       child: Container(
                         width: 22,
                         height: 22,
                         margin: const EdgeInsets.only(right: 6),
                         decoration: BoxDecoration(
-                          color: Color(int.parse(tint['hex']!.replaceFirst('#', 'FF'), radix: 16)),
+                          color: Color(int.parse(
+                              tint['hex']!.replaceFirst('#', 'FF'),
+                              radix: 16)),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: _selectedBgHex == tint['hex'] ? Theme.of(context).colorScheme.primary : Color(int.parse(tint['border']!.replaceFirst('#', 'FF'), radix: 16)),
+                            color: _selectedBgHex == tint['hex']
+                                ? Theme.of(context).colorScheme.primary
+                                : Color(int.parse(
+                                    tint['border']!.replaceFirst('#', 'FF'),
+                                    radix: 16)),
                             width: _selectedBgHex == tint['hex'] ? 2.5 : 1,
                           ),
                         ),
                       ),
                     ),
                   const Spacer(),
-                  Text('Size:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary)),
+                  Text('Size:',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: textSecondary)),
                   const SizedBox(width: 6),
                   for (final sz in [16.0, 18.0, 20.0, 24.0, 28.0])
                     Padding(
@@ -642,18 +780,26 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                         onTap: () => setState(() => _selectedFontSize = sz),
                         borderRadius: BorderRadius.circular(4),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(
-                            color: _selectedFontSize == sz ? Theme.of(context).colorScheme.primary : cardBg,
+                            color: _selectedFontSize == sz
+                                ? Theme.of(context).colorScheme.primary
+                                : cardBg,
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: _selectedFontSize == sz ? Theme.of(context).colorScheme.primary : borderColor),
+                            border: Border.all(
+                                color: _selectedFontSize == sz
+                                    ? Theme.of(context).colorScheme.primary
+                                    : borderColor),
                           ),
                           child: Text(
                             '${sz.toInt()}pt',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: _selectedFontSize == sz ? Colors.white : textPrimary,
+                              color: _selectedFontSize == sz
+                                  ? Colors.white
+                                  : textPrimary,
                             ),
                           ),
                         ),
@@ -677,7 +823,8 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           onPressed: () {
             final raw = _ctrl.text.trim();
@@ -687,8 +834,10 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
               'display': formatReadablePreview(raw),
               'bgColor': _selectedBgHex,
               'fontSize': _selectedFontSize,
-              'color': _selectedBgHex == '#0F172A' ? '#38BDF8' : _selectedTextColor,
-              'borderColor': _selectedBgHex == '#0F172A' ? '#38BDF8' : '#93C5FD',
+              'color':
+                  _selectedBgHex == '#0F172A' ? '#38BDF8' : _selectedTextColor,
+              'borderColor':
+                  _selectedBgHex == '#0F172A' ? '#38BDF8' : '#93C5FD',
             });
           },
         ),
@@ -721,12 +870,17 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
               final isCurrent = _ctrl.text.trim() == p['latex']!.trim();
               return ActionChip(
                 label: Text(p['label']!, style: const TextStyle(fontSize: 11)),
-                backgroundColor: isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF0F172A) : Colors.white),
+                backgroundColor: isCurrent
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark ? const Color(0xFF0F172A) : Colors.white),
                 labelStyle: TextStyle(
                   color: isCurrent ? Colors.white : textPrimary,
                   fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                 ),
-                side: BorderSide(color: isCurrent ? Theme.of(context).colorScheme.primary : borderColor),
+                side: BorderSide(
+                    color: isCurrent
+                        ? Theme.of(context).colorScheme.primary
+                        : borderColor),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _ctrl.text = p['latex']!),
@@ -737,7 +891,9 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
       );
     }
 
-    final groupKey = _categories[_activeCategoryIndex].replaceAll(RegExp(r'^[^\w]+'), '').trim();
+    final groupKey = _categories[_activeCategoryIndex]
+        .replaceAll(RegExp(r'^[^\w]+'), '')
+        .trim();
     final group = _symbolGroups[groupKey] ?? [];
 
     return Container(
@@ -784,14 +940,19 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
     if (raw.isEmpty) {
       return const Text(
         'Type an equation or select a preset above...',
-        style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Color(0xFF94A3B8)),
+        style: TextStyle(
+            fontSize: 13,
+            fontStyle: FontStyle.italic,
+            color: Color(0xFF94A3B8)),
       );
     }
 
-    final textColor = isBlackboard ? const Color(0xFF38BDF8) : const Color(0xFF0F172A);
+    final textColor =
+        isBlackboard ? const Color(0xFF38BDF8) : const Color(0xFF0F172A);
 
     // Check stacked fraction for quadratic formula or \frac
-    final fracMatch = RegExp(r'^(.*?)=\s*\\frac\{(.+?)\}\{(.+?)\}$').firstMatch(raw);
+    final fracMatch =
+        RegExp(r'^(.*?)=\s*\\frac\{(.+?)\}\{(.+?)\}$').firstMatch(raw);
     if (fracMatch != null) {
       final lhs = '${fracMatch.group(1)!.trim()} = ';
       final numStr = formatReadablePreview(fracMatch.group(2)!);

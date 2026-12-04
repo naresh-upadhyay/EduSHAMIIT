@@ -17,10 +17,12 @@ class BlacklistedVisitorsTab extends ConsumerStatefulWidget {
   const BlacklistedVisitorsTab({super.key});
 
   @override
-  ConsumerState<BlacklistedVisitorsTab> createState() => _BlacklistedVisitorsTabState();
+  ConsumerState<BlacklistedVisitorsTab> createState() =>
+      _BlacklistedVisitorsTabState();
 }
 
-class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab> {
+class _BlacklistedVisitorsTabState
+    extends ConsumerState<BlacklistedVisitorsTab> {
   int _activeDetailTab = 0; // 0: Overview, 1: Documents, 2: Incident History
   int _docPage = 1;
   static const int _docPageSize = 5;
@@ -36,7 +38,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final kpis = state.blacklistKpis;
     final restrictions = state.restrictions;
-    final selectedRest = state.selectedRestriction ?? (restrictions.isNotEmpty ? restrictions.first : null);
+    final selectedRest = state.selectedRestriction ??
+        (restrictions.isNotEmpty ? restrictions.first : null);
     final detail = state.selectedRestrictionDetail;
 
     if (selectedRest != null && selectedRest.id != _lastRestrictionId) {
@@ -49,7 +52,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     final isMobile = screenWidth < 600;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24, vertical: isMobile ? 10 : 16),
+      padding: EdgeInsets.symmetric(
+          horizontal: isMobile ? 12 : 24, vertical: isMobile ? 10 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -68,7 +72,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
               } else {
                 crossAxisCount = 1;
               }
-              final cardWidth = (constraints.maxWidth - ((crossAxisCount - 1) * 10)) / crossAxisCount;
+              final cardWidth =
+                  (constraints.maxWidth - ((crossAxisCount - 1) * 10)) /
+                      crossAxisCount;
               final cards = [
                 _buildKpiCard(
                   context,
@@ -119,7 +125,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
               return Wrap(
                 spacing: 10,
                 runSpacing: 10,
-                children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+                children: cards
+                    .map((c) => SizedBox(width: cardWidth, child: c))
+                    .toList(),
               );
             },
           ),
@@ -133,7 +141,10 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: LayoutBuilder(
               builder: (context, filterConstraints) {
@@ -146,130 +157,196 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     // Search field
                     SizedBox(
                       width: isNarrowFilter ? filterConstraints.maxWidth : 320,
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'Search by name, mobile, ID number, reason...',
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      isDense: true,
-                    ),
-                    onChanged: (v) => notifier.setSearchQuery(v),
-                  ),
-                ),
-
-                // All Locations Dropdown
-                _buildDropdown(
-                  value: const ['All Locations', 'Main Gate', 'Library', 'Lab', 'Girls Hostel', 'Auditorium', 'Science Lab'].contains(state.selectedLocation) ? state.selectedLocation : 'All Locations',
-                  items: const ['All Locations', 'Main Gate', 'Library', 'Lab', 'Girls Hostel', 'Auditorium', 'Science Lab'],
-                  isDark: isDark,
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setLocationFilter(val);
-                    }
-                  },
-                ),
-
-                // All Block Reasons Dropdown
-                _buildDropdown(
-                  value: const [
-                    'All Block Reasons',
-                    'Security Incident',
-                    'Threat / Harassment',
-                    'Policy Violation',
-                    'Unauthorized Entry',
-                    'Legal Order',
-                    'Theft',
-                    'Misbehavior',
-                    'Harassment',
-                    'Other'
-                  ].contains(state.selectedCategory) ? state.selectedCategory : 'All Block Reasons',
-                  items: const [
-                    'All Block Reasons',
-                    'Security Incident',
-                    'Threat / Harassment',
-                    'Policy Violation',
-                    'Unauthorized Entry',
-                    'Legal Order',
-                    'Theft',
-                    'Misbehavior',
-                    'Harassment',
-                    'Other'
-                  ],
-                  isDark: isDark,
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setCategoryFilter(val);
-                    }
-                  },
-                ),
-
-                // All Status Dropdown
-                _buildDropdown(
-                  value: const ['All Status', 'Active', 'Ended', 'Attempted', 'Expired', 'Lifted'].contains(state.selectedStatus) ? state.selectedStatus : 'All Status',
-                  items: const ['All Status', 'Active', 'Ended', 'Attempted', 'Expired', 'Lifted'],
-                  isDark: isDark,
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setStatusFilter(val);
-                    }
-                  },
-                ),
-
-                // Date Range Button (Interactive)
-                InkWell(
-                  onTap: () => showVisitorDateRangeDialog(context, ref),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : Colors.white,
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF64748B)),
-                        const SizedBox(width: 8),
-                        Text(
-                          state.selectedDateRange,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      child: TextField(
+                        decoration: InputDecoration(
+                          hintText:
+                              'Search by name, mobile, ID number, reason...',
+                          hintStyle: const TextStyle(
+                              fontSize: 13, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.search,
+                              size: 18, color: Color(0xFF94A3B8)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          isDense: true,
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.keyboard_arrow_down, size: 16, color: Color(0xFF64748B)),
-                      ],
+                        onChanged: (v) => notifier.setSearchQuery(v),
+                      ),
                     ),
-                  ),
-                ),
 
-                // More Filters Button (Interactive)
-                OutlinedButton.icon(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => const VisitorsMoreFiltersDialog(),
-                    );
-                  },
-                  icon: const Icon(Icons.tune_rounded, size: 15, color: Color(0xFF64748B)),
-                  label: const Text('More Filters', style: TextStyle(fontSize: 12, color: Color(0xFF334155))),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ],
-            );
-          },
+                    // All Locations Dropdown
+                    _buildDropdown(
+                      value: const [
+                        'All Locations',
+                        'Main Gate',
+                        'Library',
+                        'Lab',
+                        'Girls Hostel',
+                        'Auditorium',
+                        'Science Lab'
+                      ].contains(state.selectedLocation)
+                          ? state.selectedLocation
+                          : 'All Locations',
+                      items: const [
+                        'All Locations',
+                        'Main Gate',
+                        'Library',
+                        'Lab',
+                        'Girls Hostel',
+                        'Auditorium',
+                        'Science Lab'
+                      ],
+                      isDark: isDark,
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.setLocationFilter(val);
+                        }
+                      },
+                    ),
+
+                    // All Block Reasons Dropdown
+                    _buildDropdown(
+                      value: const [
+                        'All Block Reasons',
+                        'Security Incident',
+                        'Threat / Harassment',
+                        'Policy Violation',
+                        'Unauthorized Entry',
+                        'Legal Order',
+                        'Theft',
+                        'Misbehavior',
+                        'Harassment',
+                        'Other'
+                      ].contains(state.selectedCategory)
+                          ? state.selectedCategory
+                          : 'All Block Reasons',
+                      items: const [
+                        'All Block Reasons',
+                        'Security Incident',
+                        'Threat / Harassment',
+                        'Policy Violation',
+                        'Unauthorized Entry',
+                        'Legal Order',
+                        'Theft',
+                        'Misbehavior',
+                        'Harassment',
+                        'Other'
+                      ],
+                      isDark: isDark,
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.setCategoryFilter(val);
+                        }
+                      },
+                    ),
+
+                    // All Status Dropdown
+                    _buildDropdown(
+                      value: const [
+                        'All Status',
+                        'Active',
+                        'Ended',
+                        'Attempted',
+                        'Expired',
+                        'Lifted'
+                      ].contains(state.selectedStatus)
+                          ? state.selectedStatus
+                          : 'All Status',
+                      items: const [
+                        'All Status',
+                        'Active',
+                        'Ended',
+                        'Attempted',
+                        'Expired',
+                        'Lifted'
+                      ],
+                      isDark: isDark,
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.setStatusFilter(val);
+                        }
+                      },
+                    ),
+
+                    // Date Range Button (Interactive)
+                    InkWell(
+                      onTap: () => showVisitorDateRangeDialog(context, ref),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color:
+                              isDark ? const Color(0xFF0F172A) : Colors.white,
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.calendar_today_outlined,
+                                size: 14, color: Color(0xFF64748B)),
+                            const SizedBox(width: 8),
+                            Text(
+                              state.selectedDateRange,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.keyboard_arrow_down,
+                                size: 16, color: Color(0xFF64748B)),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // More Filters Button (Interactive)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => const VisitorsMoreFiltersDialog(),
+                        );
+                      },
+                      icon: const Icon(Icons.tune_rounded,
+                          size: 15, color: Color(0xFF64748B)),
+                      label: const Text('More Filters',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0xFF334155))),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 16),
@@ -280,8 +357,10 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
           LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth > 1050;
-              final tableWidget = _buildRestrictionsTable(context, isDark, state, notifier, selectedRest);
-              final drawerWidget = _buildRightInspector(context, isDark, state, notifier, selectedRest, detail);
+              final tableWidget = _buildRestrictionsTable(
+                  context, isDark, state, notifier, selectedRest);
+              final drawerWidget = _buildRightInspector(
+                  context, isDark, state, notifier, selectedRest, detail);
 
               if (isWide) {
                 return Row(
@@ -330,7 +409,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -360,7 +441,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -377,7 +460,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     subtitle,
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                     ),
                   ),
                 ],
@@ -404,7 +489,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         borderRadius: BorderRadius.circular(8),
       ),
       child: DropdownButtonHideUnderline(
@@ -412,8 +498,13 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
           value: items.contains(value) ? value : items.first,
           isDense: true,
           isExpanded: false,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: items.map((it) => DropdownMenuItem(value: it, child: Text(it))).toList(),
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: items
+              .map((it) => DropdownMenuItem(value: it, child: Text(it)))
+              .toList(),
           onChanged: onChanged,
         ),
       ),
@@ -436,7 +527,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -465,18 +557,27 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Exported ${bytes.length} bytes of blacklisted restrictions!'),
+                            content: Text(
+                                'Exported ${bytes.length} bytes of blacklisted restrictions!'),
                             backgroundColor: const Color(0xFF16A34A),
                           ),
                         );
                       }
                     },
-                    icon: const Icon(Icons.file_download_outlined, size: 15, color: Color(0xFF475569)),
-                    label: const Text('Export', style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                    icon: const Icon(Icons.file_download_outlined,
+                        size: 15, color: Color(0xFF475569)),
+                    label: const Text('Export',
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFF475569))),
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -487,18 +588,24 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     onSelected: (action) async {
                       if (_selectedRestrictionIds.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please select restrictions to perform bulk action.')),
+                          const SnackBar(
+                              content: Text(
+                                  'Please select restrictions to perform bulk action.')),
                         );
                         return;
                       }
                       if (action == 'lift') {
                         for (final id in _selectedRestrictionIds) {
-                          await notifier.liftRestriction(id, 'Bulk lifted by administrator');
+                          await notifier.liftRestriction(
+                              id, 'Bulk lifted by administrator');
                         }
                         setState(() => _selectedRestrictionIds.clear());
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Bulk restriction lift completed.'), backgroundColor: Color(0xFF16A34A)),
+                            const SnackBar(
+                                content:
+                                    Text('Bulk restriction lift completed.'),
+                                backgroundColor: Color(0xFF16A34A)),
                           );
                         }
                       }
@@ -508,7 +615,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                         value: 'lift',
                         child: Row(
                           children: [
-                            Icon(Icons.lock_open_rounded, size: 16, color: Color(0xFF16A34A)),
+                            Icon(Icons.lock_open_rounded,
+                                size: 16, color: Color(0xFF16A34A)),
                             SizedBox(width: 8),
                             Text('Bulk Lift Restrictions'),
                           ],
@@ -516,17 +624,24 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                       ),
                     ],
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
                       decoration: BoxDecoration(
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Bulk Actions', style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                          Text('Bulk Actions',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF475569))),
                           SizedBox(width: 4),
-                          Icon(Icons.keyboard_arrow_down, size: 16, color: Color(0xFF64748B)),
+                          Icon(Icons.keyboard_arrow_down,
+                              size: 16, color: Color(0xFF64748B)),
                         ],
                       ),
                     ),
@@ -539,13 +654,26 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     itemBuilder: (ctx) => [
                       const PopupMenuItem(
                         enabled: false,
-                        child: Text('Toggle Columns', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        child: Text('Toggle Columns',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13)),
                       ),
-                      ...['Photo', 'Name', 'ID Type & Number', 'Mobile No.', 'Block Reason', 'Location(s)', 'Blocked On', 'Valid Till', 'Status'].map((col) {
+                      ...[
+                        'Photo',
+                        'Name',
+                        'ID Type & Number',
+                        'Mobile No.',
+                        'Block Reason',
+                        'Location(s)',
+                        'Blocked On',
+                        'Valid Till',
+                        'Status'
+                      ].map((col) {
                         return CheckedPopupMenuItem<String>(
                           value: col,
                           checked: true,
-                          child: Text(col, style: const TextStyle(fontSize: 12.5)),
+                          child:
+                              Text(col, style: const TextStyle(fontSize: 12.5)),
                         );
                       }),
                     ],
@@ -553,24 +681,32 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     child: Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.view_column_outlined, size: 18, color: Color(0xFF64748B)),
+                      child: const Icon(Icons.view_column_outlined,
+                          size: 18, color: Color(0xFF64748B)),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // Scrollable Table Content with responsive dynamic width
           LayoutBuilder(
             builder: (context, tableConstraints) {
               const minWidth = 1180.0;
               final tableWidth = math.max(tableConstraints.maxWidth, minWidth);
-              final extra = tableWidth > minWidth ? (tableWidth - minWidth) : 0.0;
+              final extra =
+                  tableWidth > minWidth ? (tableWidth - minWidth) : 0.0;
               final nameWidth = 140.0 + (extra * 0.25);
               final idWidth = 125.0 + (extra * 0.20);
               final phoneWidth = 125.0 + (extra * 0.20);
@@ -585,24 +721,31 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     children: [
                       // Table Column Header
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         child: Row(
                           children: [
                             SizedBox(
                               width: 34,
                               child: Checkbox(
-                                value: _selectedRestrictionIds.length == restrictions.length && restrictions.isNotEmpty,
+                                value: _selectedRestrictionIds.length ==
+                                        restrictions.length &&
+                                    restrictions.isNotEmpty,
                                 onChanged: (val) {
                                   setState(() {
                                     if (val == true) {
-                                      _selectedRestrictionIds.addAll(restrictions.map((r) => r.id));
+                                      _selectedRestrictionIds.addAll(
+                                          restrictions.map((r) => r.id));
                                     } else {
                                       _selectedRestrictionIds.clear();
                                     }
                                   });
                                 },
-                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
                               ),
                             ),
                             _buildSortableHeaderCell(
@@ -612,9 +755,18 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               currentSortBy: state.restrictionsSortBy,
                               currentSortOrder: state.restrictionsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('created_at'),
+                              onTap: () =>
+                                  notifier.sortRestrictions('created_at'),
                             ),
-                            SizedBox(width: 44, child: Text('Photo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B)))),
+                            SizedBox(
+                                width: 44,
+                                child: Text('Photo',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? const Color(0xFFF8FAFC)
+                                            : const Color(0xFF1E293B)))),
                             _buildSortableHeaderCell(
                               title: 'Name',
                               sortKey: 'visitor_name',
@@ -622,7 +774,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               currentSortBy: state.restrictionsSortBy,
                               currentSortOrder: state.restrictionsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('visitor_name'),
+                              onTap: () =>
+                                  notifier.sortRestrictions('visitor_name'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'ID Type & Number',
@@ -631,7 +784,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               currentSortBy: state.restrictionsSortBy,
                               currentSortOrder: state.restrictionsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('id_number_masked'),
+                              onTap: () =>
+                                  notifier.sortRestrictions('id_number_masked'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Mobile No.',
@@ -649,7 +803,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               currentSortBy: state.restrictionsSortBy,
                               currentSortOrder: state.restrictionsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('reason_category'),
+                              onTap: () =>
+                                  notifier.sortRestrictions('reason_category'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Location(s)',
@@ -658,7 +813,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               currentSortBy: state.restrictionsSortBy,
                               currentSortOrder: state.restrictionsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('scope_name'),
+                              onTap: () =>
+                                  notifier.sortRestrictions('scope_name'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Blocked On',
@@ -667,7 +823,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               currentSortBy: state.restrictionsSortBy,
                               currentSortOrder: state.restrictionsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('blocked_on'),
+                              onTap: () =>
+                                  notifier.sortRestrictions('blocked_on'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Valid Till',
@@ -676,7 +833,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               currentSortBy: state.restrictionsSortBy,
                               currentSortOrder: state.restrictionsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('valid_till'),
+                              onTap: () =>
+                                  notifier.sortRestrictions('valid_till'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Status',
@@ -687,34 +845,61 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               isDark: isDark,
                               onTap: () => notifier.sortRestrictions('status'),
                             ),
-                            SizedBox(width: 115, child: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B)))),
+                            SizedBox(
+                                width: 115,
+                                child: Text('Actions',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? const Color(0xFFF8FAFC)
+                                            : const Color(0xFF1E293B)))),
                           ],
                         ),
                       ),
-                      Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      Divider(
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
 
                       // Table Rows
                       if (restrictions.isEmpty)
                         const Padding(
                           padding: EdgeInsets.all(40),
-                          child: Center(child: Text('No restricted or blacklisted visitors found.')),
+                          child: Center(
+                              child: Text(
+                                  'No restricted or blacklisted visitors found.')),
                         )
                       else
                         ...List.generate(restrictions.length, (idx) {
                           final item = restrictions[idx];
                           final isSelected = selectedRest?.id == item.id;
-                          final isActive = item.status.toLowerCase() == 'active';
+                          final isActive =
+                              item.status.toLowerCase() == 'active';
 
                           return InkWell(
                             onTap: () => notifier.openRestrictionDetail(item),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
-                                    : (idx.isEven ? Colors.transparent : (isDark ? const Color(0xFF0F172A).withValues(alpha: 0.3) : const Color(0xFFFAFAFA))),
+                                    ? (isDark
+                                        ? const Color(0xFF1E3A8A)
+                                            .withValues(alpha: 0.2)
+                                        : const Color(0xFFEFF6FF))
+                                    : (idx.isEven
+                                        ? Colors.transparent
+                                        : (isDark
+                                            ? const Color(0xFF0F172A)
+                                                .withValues(alpha: 0.3)
+                                            : const Color(0xFFFAFAFA))),
                                 border: Border(
-                                  bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                                  bottom: BorderSide(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFF1F5F9)),
                                 ),
                               ),
                               child: Row(
@@ -722,22 +907,29 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                   SizedBox(
                                     width: 34,
                                     child: Checkbox(
-                                      value: _selectedRestrictionIds.contains(item.id),
+                                      value: _selectedRestrictionIds
+                                          .contains(item.id),
                                       onChanged: (v) {
                                         setState(() {
                                           if (v == true) {
-                                            _selectedRestrictionIds.add(item.id);
+                                            _selectedRestrictionIds
+                                                .add(item.id);
                                           } else {
-                                            _selectedRestrictionIds.remove(item.id);
+                                            _selectedRestrictionIds
+                                                .remove(item.id);
                                           }
                                         });
                                       },
-                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
                                   ),
                                   SizedBox(
                                     width: 25,
-                                    child: Text('${idx + 1}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                    child: Text('${idx + 1}',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF64748B))),
                                   ),
                                   SizedBox(
                                     width: 44,
@@ -755,7 +947,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -763,11 +957,23 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                   SizedBox(
                                     width: idWidth,
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Text(item.idType, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                                        Text(item.idNumberMasked, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                        Text(item.idType,
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A))),
+                                        Text(item.idNumberMasked,
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B))),
                                       ],
                                     ),
                                   ),
@@ -775,24 +981,38 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                     width: phoneWidth,
                                     child: Text(
                                       item.mobileNo,
-                                      style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? const Color(0xFFCBD5E1)
+                                              : const Color(0xFF475569)),
                                     ),
                                   ),
                                   SizedBox(
                                     width: reasonWidth,
-                                    child: _buildReasonPill(item.reasonCategory),
+                                    child:
+                                        _buildReasonPill(item.reasonCategory),
                                   ),
                                   SizedBox(
                                     width: locationWidth,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+                                        color: isDark
+                                            ? const Color(0xFF1E3A8A)
+                                                .withValues(alpha: 0.3)
+                                            : const Color(0xFFEFF6FF),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
                                         item.scopeName,
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
                                         textAlign: TextAlign.center,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -801,8 +1021,14 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                   SizedBox(
                                     width: 95,
                                     child: Text(
-                                      item.blockedOnText.isNotEmpty ? item.blockedOnText : item.effectiveFrom,
-                                      style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                      item.blockedOnText.isNotEmpty
+                                          ? item.blockedOnText
+                                          : item.effectiveFrom,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B)),
                                     ),
                                   ),
                                   SizedBox(
@@ -811,17 +1037,32 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                       item.validTillText,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontWeight: item.validTillText.toLowerCase() == 'permanent' ? FontWeight.w600 : FontWeight.normal,
-                                        color: item.validTillText.toLowerCase() == 'permanent' ? const Color(0xFFEF4444) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                        fontWeight:
+                                            item.validTillText.toLowerCase() ==
+                                                    'permanent'
+                                                ? FontWeight.w600
+                                                : FontWeight.normal,
+                                        color:
+                                            item.validTillText.toLowerCase() ==
+                                                    'permanent'
+                                                ? const Color(0xFFEF4444)
+                                                : (isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B)),
                                       ),
                                     ),
                                   ),
                                   SizedBox(
                                     width: 80,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: isActive ? const Color(0xFFFEE2E2) : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                                        color: isActive
+                                            ? const Color(0xFFFEE2E2)
+                                            : (isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFF1F5F9)),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(
@@ -829,7 +1070,11 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: isActive ? const Color(0xFFDC2626) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                          color: isActive
+                                              ? const Color(0xFFDC2626)
+                                              : (isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B)),
                                         ),
                                         textAlign: TextAlign.center,
                                       ),
@@ -844,9 +1089,15 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                           height: 32,
                                           child: IconButton(
                                             padding: EdgeInsets.zero,
-                                            icon: Icon(Icons.visibility_outlined, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                            icon: Icon(
+                                                Icons.visibility_outlined,
+                                                size: 16,
+                                                color: isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B)),
                                             tooltip: 'View Details',
-                                            onPressed: () => notifier.openRestrictionDetail(item),
+                                            onPressed: () => notifier
+                                                .openRestrictionDetail(item),
                                           ),
                                         ),
                                         SizedBox(
@@ -854,12 +1105,18 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                           height: 32,
                                           child: IconButton(
                                             padding: EdgeInsets.zero,
-                                            icon: Icon(Icons.edit_outlined, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                            icon: Icon(Icons.edit_outlined,
+                                                size: 16,
+                                                color: isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B)),
                                             tooltip: 'Update Details',
                                             onPressed: () {
                                               showDialog(
                                                 context: context,
-                                                builder: (ctx) => RestrictionUpdateDialog(restriction: item),
+                                                builder: (ctx) =>
+                                                    RestrictionUpdateDialog(
+                                                        restriction: item),
                                               );
                                             },
                                           ),
@@ -869,45 +1126,70 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                           height: 32,
                                           child: PopupMenuButton<String>(
                                             padding: EdgeInsets.zero,
-                                            icon: Icon(Icons.more_vert, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                            icon: Icon(Icons.more_vert,
+                                                size: 16,
+                                                color: isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B)),
                                             onSelected: (val) {
                                               if (val == 'lift') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => RestrictionLiftDialog(restriction: item),
+                                                  builder: (ctx) =>
+                                                      RestrictionLiftDialog(
+                                                          restriction: item),
                                                 );
                                               } else if (val == 'block') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => VisitorRestrictionDialog(
-                                                    initialProfile: VisitorProfileItem(
+                                                  builder: (ctx) =>
+                                                      VisitorRestrictionDialog(
+                                                    initialProfile:
+                                                        VisitorProfileItem(
                                                       id: item.visitorId,
                                                       schoolId: '',
-                                                      fullName: item.visitorName,
+                                                      fullName:
+                                                          item.visitorName,
                                                       phone: item.visitorPhone,
                                                       photoUrl: item.photoUrl,
                                                       idType: item.idType,
-                                                      idNumberMasked: item.idNumberMasked,
+                                                      idNumberMasked:
+                                                          item.idNumberMasked,
                                                     ),
                                                   ),
                                                 );
                                               } else if (val == 'update') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => RestrictionUpdateDialog(restriction: item),
+                                                  builder: (ctx) =>
+                                                      RestrictionUpdateDialog(
+                                                          restriction: item),
                                                 );
                                               }
                                             },
                                             itemBuilder: (ctx) => [
-                                              const PopupMenuItem(value: 'update', child: Text('Update Details')),
-                                              if (item.status.toUpperCase() != 'LIFTED')
+                                              const PopupMenuItem(
+                                                  value: 'update',
+                                                  child:
+                                                      Text('Update Details')),
+                                              if (item.status.toUpperCase() !=
+                                                  'LIFTED')
                                                 const PopupMenuItem(
                                                   value: 'lift',
                                                   child: Row(
                                                     children: [
-                                                      Icon(Icons.remove_circle_outline, size: 16, color: Color(0xFFDC2626)),
+                                                      Icon(
+                                                          Icons
+                                                              .remove_circle_outline,
+                                                          size: 16,
+                                                          color: Color(
+                                                              0xFFDC2626)),
                                                       SizedBox(width: 8),
-                                                      Text('Remove from Blocklist', style: TextStyle(color: Color(0xFFDC2626))),
+                                                      Text(
+                                                          'Remove from Blocklist',
+                                                          style: TextStyle(
+                                                              color: Color(
+                                                                  0xFFDC2626))),
                                                     ],
                                                   ),
                                                 )
@@ -916,9 +1198,15 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                                   value: 'block',
                                                   child: Row(
                                                     children: [
-                                                      Icon(Icons.block_rounded, size: 16, color: Color(0xFFDC2626)),
+                                                      Icon(Icons.block_rounded,
+                                                          size: 16,
+                                                          color: Color(
+                                                              0xFFDC2626)),
                                                       SizedBox(width: 8),
-                                                      Text('Block Visitor', style: TextStyle(color: Color(0xFFDC2626))),
+                                                      Text('Block Visitor',
+                                                          style: TextStyle(
+                                                              color: Color(
+                                                                  0xFFDC2626))),
                                                     ],
                                                   ),
                                                 ),
@@ -951,7 +1239,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     'Showing ${state.restrictionPagination.totalRecords == 0 ? 0 : (state.restrictionPagination.page - 1) * state.restrictionPagination.pageSize + 1} - ${(state.restrictionPagination.page * state.restrictionPagination.pageSize).clamp(0, state.restrictionPagination.totalRecords)} of ${state.restrictionPagination.totalRecords} blacklisted visitors',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                   const SizedBox(width: 24),
@@ -959,46 +1249,69 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                   IconButton(
                     icon: const Icon(Icons.chevron_left_rounded, size: 20),
                     onPressed: state.restrictionPagination.page > 1
-                        ? () => notifier.fetchRestrictions(page: state.restrictionPagination.page - 1)
+                        ? () => notifier.fetchRestrictions(
+                            page: state.restrictionPagination.page - 1)
                         : null,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '${state.restrictionPagination.page}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                    onPressed: state.restrictionPagination.page < state.restrictionPagination.totalPages
-                        ? () => notifier.fetchRestrictions(page: state.restrictionPagination.page + 1)
+                    onPressed: state.restrictionPagination.page <
+                            state.restrictionPagination.totalPages
+                        ? () => notifier.fetchRestrictions(
+                            page: state.restrictionPagination.page + 1)
                         : null,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
                   const SizedBox(width: 16),
-                  Text('Rows per page', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  Text('Rows per page',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
                     decoration: BoxDecoration(
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<int>.fromMenuItems(
-                        value: [10, 25, 50, 100].contains(state.restrictionPagination.pageSize) ? state.restrictionPagination.pageSize : 10,
+                        value: [10, 25, 50, 100]
+                                .contains(state.restrictionPagination.pageSize)
+                            ? state.restrictionPagination.pageSize
+                            : 10,
                         isDense: true,
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                         items: const [
                           DropdownMenuItem(value: 10, child: Text('10')),
                           DropdownMenuItem(value: 25, child: Text('25')),
@@ -1029,7 +1342,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     Color bg;
     Color fg;
     final r = reason.toLowerCase();
-    if (r.contains('theft') || r.contains('disruptive') || r.contains('police')) {
+    if (r.contains('theft') ||
+        r.contains('disruptive') ||
+        r.contains('police')) {
       bg = const Color(0xFFFEE2E2);
       fg = const Color(0xFFDC2626);
     } else if (r.contains('misbehavior') || r.contains('harassment')) {
@@ -1047,7 +1362,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
       child: Text(
         reason,
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
@@ -1074,9 +1390,12 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
-        child: const Center(child: Text('Select a restricted visitor to inspect')),
+        child:
+            const Center(child: Text('Select a restricted visitor to inspect')),
       );
     }
 
@@ -1096,7 +1415,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
         {
           'document_name': 'Incident Report & Proof',
           'document_type': 'Incident Report',
-          'file_name': 'incident_report_${rest.reasonCategory.toLowerCase().replaceAll(' ', '_')}.pdf',
+          'file_name':
+              'incident_report_${rest.reasonCategory.toLowerCase().replaceAll(' ', '_')}.pdf',
           'status': 'Confidential',
           'is_verified': true,
           'uploaded_at': rest.effectiveFrom,
@@ -1110,18 +1430,22 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     } else {
       hist = [
         {
-          'performed_at': rest.blockedOnText.isNotEmpty ? rest.blockedOnText : '12 May 2024, 10:30 AM',
-          'action': 'Restriction Created by ${rest.blockedByName ?? "Security"}',
+          'performed_at': rest.blockedOnText.isNotEmpty
+              ? rest.blockedOnText
+              : '12 May 2024, 10:30 AM',
+          'action':
+              'Restriction Created by ${rest.blockedByName ?? "Security"}',
           'reason': 'Reason: ${rest.reasonCategory}',
         },
         {
           'performed_at': 'Incident recorded at ${rest.scopeName}',
           'action': 'Security flag logged',
-          'reason': rest.confidentialNotes.isNotEmpty ? rest.confidentialNotes : rest.remarks ?? 'Incident flagged',
+          'reason': rest.confidentialNotes.isNotEmpty
+              ? rest.confidentialNotes
+              : rest.remarks ?? 'Incident flagged',
         },
       ];
     }
-
 
     return Column(
       children: [
@@ -1131,7 +1455,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1152,15 +1478,22 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     onTap: () {
                       showDialog(
                         context: context,
-                        builder: (ctx) => RestrictionUpdateDialog(restriction: rest),
+                        builder: (ctx) =>
+                            RestrictionUpdateDialog(restriction: rest),
                       );
                     },
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 4),
-                        Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                        Icon(Icons.edit_outlined,
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 4),
+                        Text('Edit',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary)),
                       ],
                     ),
                   ),
@@ -1191,7 +1524,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                             ),
@@ -1200,14 +1535,17 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: rest.status.toUpperCase() == 'LIFTED' ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                                color: rest.status.toUpperCase() == 'LIFTED'
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFFDC2626),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         _buildProfileField('ID Type', rest.idType, isDark),
-                        _buildProfileField('ID Number', rest.idNumberMasked, isDark),
+                        _buildProfileField(
+                            'ID Number', rest.idNumberMasked, isDark),
                         _buildProfileField('Mobile', rest.mobileNo, isDark),
                         _buildProfileField('Email', rest.email ?? '-', isDark),
                       ],
@@ -1223,34 +1561,67 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                 child: Row(
                   children: [
                     _buildSubTab(0, 'Overview', _activeDetailTab == 0),
-                    _buildSubTab(1, 'Documents (${docs.length})', _activeDetailTab == 1),
-                    _buildSubTab(2, 'Incident History (${hist.length})', _activeDetailTab == 2),
+                    _buildSubTab(
+                        1, 'Documents (${docs.length})', _activeDetailTab == 1),
+                    _buildSubTab(2, 'Incident History (${hist.length})',
+                        _activeDetailTab == 2),
                   ],
                 ),
               ),
-              Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
               const SizedBox(height: 14),
 
               // Sub-tab content: Key-value details
               if (_activeDetailTab == 0) ...[
-                _buildDetailRow(Icons.gavel_outlined, 'Block Reason', rest.reasonCategory, isDark),
-                _buildDetailRow(Icons.place_outlined, 'Location(s)', rest.scopeName, isDark),
-                _buildDetailRow(Icons.calendar_today_outlined, 'Blocked On', rest.blockedOnText.isNotEmpty ? rest.blockedOnText : '12 May 2024, 10:30 AM', isDark),
-                _buildDetailRow(Icons.lock_clock_outlined, 'Valid Till', rest.validTillText, isDark),
-                _buildDetailRow(Icons.security_outlined, 'Blocked By', rest.blockedByName ?? 'Rahul Sharma (Security)', isDark),
-                _buildDetailRow(Icons.chat_bubble_outline, 'Remarks', rest.remarks ?? 'Attempted unauthorized entry.', isDark),
+                _buildDetailRow(Icons.gavel_outlined, 'Block Reason',
+                    rest.reasonCategory, isDark),
+                _buildDetailRow(Icons.place_outlined, 'Location(s)',
+                    rest.scopeName, isDark),
+                _buildDetailRow(
+                    Icons.calendar_today_outlined,
+                    'Blocked On',
+                    rest.blockedOnText.isNotEmpty
+                        ? rest.blockedOnText
+                        : '12 May 2024, 10:30 AM',
+                    isDark),
+                _buildDetailRow(Icons.lock_clock_outlined, 'Valid Till',
+                    rest.validTillText, isDark),
+                _buildDetailRow(Icons.security_outlined, 'Blocked By',
+                    rest.blockedByName ?? 'Rahul Sharma (Security)', isDark),
+                _buildDetailRow(Icons.chat_bubble_outline, 'Remarks',
+                    rest.remarks ?? 'Attempted unauthorized entry.', isDark),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.circle, size: 10, color: Color(0xFFDC2626)),
+                      const Icon(Icons.circle,
+                          size: 10, color: Color(0xFFDC2626)),
                       const SizedBox(width: 12),
-                      SizedBox(width: 95, child: Text('Status', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)))),
-                      Text(': ', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                      SizedBox(
+                          width: 95,
+                          child: Text('Status',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)))),
+                      Text(': ',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B))),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: rest.status.toUpperCase() == 'LIFTED' ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                          color: rest.status.toUpperCase() == 'LIFTED'
+                              ? const Color(0xFFDCFCE7)
+                              : const Color(0xFFFEE2E2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -1258,7 +1629,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: rest.status.toUpperCase() == 'LIFTED' ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                            color: rest.status.toUpperCase() == 'LIFTED'
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFDC2626),
                           ),
                         ),
                       ),
@@ -1296,24 +1669,33 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                         } else {
                           showDialog(
                             context: context,
-                            builder: (ctx) => RestrictionLiftDialog(restriction: rest),
+                            builder: (ctx) =>
+                                RestrictionLiftDialog(restriction: rest),
                           );
                         }
                       },
                       icon: Icon(
-                        rest.status.toUpperCase() == 'LIFTED' ? Icons.block_rounded : Icons.lock_open_rounded,
+                        rest.status.toUpperCase() == 'LIFTED'
+                            ? Icons.block_rounded
+                            : Icons.lock_open_rounded,
                         size: 16,
                         color: Colors.white,
                       ),
                       label: Text(
-                        rest.status.toUpperCase() == 'LIFTED' ? 'Block Visitor' : 'Remove from Blocklist',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                        rest.status.toUpperCase() == 'LIFTED'
+                            ? 'Block Visitor'
+                            : 'Remove from Blocklist',
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFDC2626),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ),
@@ -1323,16 +1705,29 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                       onPressed: () {
                         showDialog(
                           context: context,
-                          builder: (ctx) => RestrictionUpdateDialog(restriction: rest),
+                          builder: (ctx) =>
+                              RestrictionUpdateDialog(restriction: rest),
                         );
                       },
-                      icon: Icon(Icons.edit_note, size: 16, color: Theme.of(context).colorScheme.primary),
-                      label: Text('Update Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                      icon: Icon(Icons.edit_note,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
+                      label: Text('Update Details',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary)),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE)),
-                        backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+                        side: BorderSide(
+                            color: isDark
+                                ? Theme.of(context).colorScheme.primary
+                                : const Color(0xFFBFDBFE)),
+                        backgroundColor: isDark
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                            : const Color(0xFFEFF6FF),
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ),
@@ -1356,7 +1751,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
               label,
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ),
@@ -1391,7 +1787,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               width: 2,
             ),
           ),
@@ -1401,20 +1799,26 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF64748B),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value, bool isDark) {
+  Widget _buildDetailRow(
+      IconData icon, String label, String value, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 14, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          Icon(icon,
+              size: 14,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           const SizedBox(width: 8),
           SizedBox(
             width: 95,
@@ -1422,7 +1826,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -1449,13 +1854,16 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     );
   }
 
-  Widget _buildDocumentsTab(BuildContext context, bool isDark, List<Map<String, dynamic>> docs, BlacklistedVisitorItem rest) {
+  Widget _buildDocumentsTab(BuildContext context, bool isDark,
+      List<Map<String, dynamic>> docs, BlacklistedVisitorItem rest) {
     final totalDocs = docs.length;
     final totalPages = (totalDocs / _docPageSize).ceil().clamp(1, 999999);
     final currentPage = _docPage.clamp(1, totalPages);
     final startIndex = (currentPage - 1) * _docPageSize;
     final endIndex = (startIndex + _docPageSize).clamp(0, totalDocs);
-    final pagedDocs = docs.isNotEmpty ? docs.sublist(startIndex, endIndex) : <Map<String, dynamic>>[];
+    final pagedDocs = docs.isNotEmpty
+        ? docs.sublist(startIndex, endIndex)
+        : <Map<String, dynamic>>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1487,13 +1895,20 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                   ),
                 );
               },
-              icon: const Icon(Icons.add_rounded, size: 14, color: Colors.white),
-              label: const Text('Upload Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
+              icon:
+                  const Icon(Icons.add_rounded, size: 14, color: Colors.white),
+              label: const Text('Upload Document',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
               ),
             ),
           ],
@@ -1507,11 +1922,15 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               children: [
-                const Icon(Icons.description_outlined, size: 36, color: Color(0xFF94A3B8)),
+                const Icon(Icons.description_outlined,
+                    size: 36, color: Color(0xFF94A3B8)),
                 const SizedBox(height: 8),
                 Text(
                   'No restriction documents uploaded yet',
@@ -1524,7 +1943,11 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                 const SizedBox(height: 4),
                 Text(
                   'Upload incident evidence, FIR, police reports, or barring notices.',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
@@ -1539,12 +1962,19 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                       ),
                     );
                   },
-                  icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
-                  label: const Text('Upload Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                  icon: const Icon(Icons.upload_file_rounded,
+                      size: 14, color: Colors.white),
+                  label: const Text('Upload Document',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -1553,23 +1983,34 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
         else ...[
           ...pagedDocs.map((doc) {
             final docId = doc['id']?.toString();
-            final docName = doc['document_name']?.toString() ?? doc['file_name']?.toString() ?? 'Document';
-            final docType = doc['document_type']?.toString() ?? 'Security Record';
-            final isVerified = doc['is_verified'] == true || doc['status'] == 'Verified' || doc['status'] == 'Confidential';
-            final status = doc['status']?.toString() ?? (isVerified ? 'Verified' : 'Pending');
+            final docName = doc['document_name']?.toString() ??
+                doc['file_name']?.toString() ??
+                'Document';
+            final docType =
+                doc['document_type']?.toString() ?? 'Security Record';
+            final isVerified = doc['is_verified'] == true ||
+                doc['status'] == 'Verified' ||
+                doc['status'] == 'Confidential';
+            final status = doc['status']?.toString() ??
+                (isVerified ? 'Verified' : 'Pending');
             final fileUrl = doc['file_url']?.toString();
 
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.picture_as_pdf_outlined, size: 24, color: Color(0xFFDC2626)),
+                  const Icon(Icons.picture_as_pdf_outlined,
+                      size: 24, color: Color(0xFFDC2626)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1580,7 +2021,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1591,21 +2033,27 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                           runSpacing: 2,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1.5),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFEFF6FF),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 docType,
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1D4ED8)),
                               ),
                             ),
                             Text(
                               '• $status',
                               style: TextStyle(
                                 fontSize: 10,
-                                color: status == 'Confidential' ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+                                color: status == 'Confidential'
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF16A34A),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -1615,7 +2063,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.download_rounded,
+                        size: 18, color: Color(0xFF64748B)),
                     tooltip: 'Download $docName',
                     onPressed: () {
                       if (fileUrl != null && fileUrl.isNotEmpty) {
@@ -1628,26 +2077,34 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                   ),
                   if (docId != null && docId.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 18, color: Color(0xFFEF4444)),
                       tooltip: 'Delete $docName',
                       onPressed: () async {
                         final confirm = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
                             title: const Text('Delete Document'),
-                            content: Text('Are you sure you want to delete "$docName"?'),
+                            content: Text(
+                                'Are you sure you want to delete "$docName"?'),
                             actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                              TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel')),
                               ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEF4444)),
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                child: const Text('Delete',
+                                    style: TextStyle(color: Colors.white)),
                               ),
                             ],
                           ),
                         );
                         if (confirm == true) {
-                          ref.read(visitorsProvider.notifier).deleteDocument(docId, restrictionId: rest.id);
+                          ref
+                              .read(visitorsProvider.notifier)
+                              .deleteDocument(docId, restrictionId: rest.id);
                         }
                       },
                     ),
@@ -1672,14 +2129,16 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     );
   }
 
-  Widget _buildIncidentHistoryTab(BuildContext context, bool isDark, List<Map<String, dynamic>> hist) {
+  Widget _buildIncidentHistoryTab(
+      BuildContext context, bool isDark, List<Map<String, dynamic>> hist) {
     if (hist.isEmpty) {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
         alignment: Alignment.center,
         child: Column(
           children: [
-            const Icon(Icons.history_rounded, size: 36, color: Color(0xFF94A3B8)),
+            const Icon(Icons.history_rounded,
+                size: 36, color: Color(0xFF94A3B8)),
             const SizedBox(height: 8),
             Text(
               'No incident history recorded',
@@ -1705,7 +2164,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ...pagedHist.map((h) {
-          final time = h['performed_at']?.toString() ?? h['created_at']?.toString() ?? '-';
+          final time = h['performed_at']?.toString() ??
+              h['created_at']?.toString() ??
+              '-';
           final action = h['action']?.toString() ?? 'Security Record';
           final reason = h['reason']?.toString() ?? '';
           return Padding(
@@ -1748,7 +2209,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1759,7 +2221,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -1775,15 +2238,22 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 color: currentPage > 1
                     ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                    : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                onPressed: currentPage > 1 ? () => onPageChanged(currentPage - 1) : null,
+                    : (isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                onPressed: currentPage > 1
+                    ? () => onPageChanged(currentPage - 1)
+                    : null,
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: Text(
                   '$currentPage/$totalPages',
@@ -1801,8 +2271,12 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 color: currentPage < totalPages
                     ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                    : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                onPressed: currentPage < totalPages ? () => onPageChanged(currentPage + 1) : null,
+                    : (isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                onPressed: currentPage < totalPages
+                    ? () => onPageChanged(currentPage + 1)
+                    : null,
               ),
             ],
           ),
@@ -1811,18 +2285,25 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
     );
   }
 
-  Widget _buildHistoryRow(String time, String action, String note, bool isDark) {
+  Widget _buildHistoryRow(
+      String time, String action, String note, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(time, style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          Text(time,
+              style: TextStyle(
+                  fontSize: 10,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
           const SizedBox(height: 2),
           Text(
             action,
@@ -1832,12 +2313,16 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
               color: isDark ? Colors.white : const Color(0xFF0F172A),
             ),
           ),
-          Text(note, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          Text(note,
+              style: TextStyle(
+                  fontSize: 11,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
         ],
       ),
     );
   }
-
 
   Widget _buildSortableHeaderCell({
     required String title,
@@ -1850,7 +2335,8 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
   }) {
     final isSorted = currentSortBy.toLowerCase() == sortKey.toLowerCase();
     final isAsc = currentSortOrder.toUpperCase() == 'ASC';
-    final baseColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
+    final baseColor =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
 
     return InkWell(
       onTap: onTap,
@@ -1866,7 +2352,9 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: isSorted ? Theme.of(context).colorScheme.primary : baseColor,
+                  color: isSorted
+                      ? Theme.of(context).colorScheme.primary
+                      : baseColor,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1874,10 +2362,14 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
             const SizedBox(width: 3),
             Icon(
               isSorted
-                  ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (isAsc
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.6),
+              color: isSorted
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF94A3B8).withValues(alpha: 0.6),
             ),
           ],
         ),
@@ -1897,7 +2389,8 @@ class AllAttemptedEntriesDialog extends StatefulWidget {
   });
 
   @override
-  State<AllAttemptedEntriesDialog> createState() => _AllAttemptedEntriesDialogState();
+  State<AllAttemptedEntriesDialog> createState() =>
+      _AllAttemptedEntriesDialogState();
 }
 
 class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
@@ -1909,11 +2402,18 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
     final filtered = widget.attempts.where((a) {
       if (_searchFilter.isEmpty) return true;
       final q = _searchFilter.toLowerCase();
-      final loc = (a['location'] ?? a['gate_name'] ?? '').toString().toLowerCase();
-      final time = (a['attempted_at'] ?? a['created_at'] ?? '').toString().toLowerCase();
+      final loc =
+          (a['location'] ?? a['gate_name'] ?? '').toString().toLowerCase();
+      final time =
+          (a['attempted_at'] ?? a['created_at'] ?? '').toString().toLowerCase();
       final action = (a['action_taken'] ?? '').toString().toLowerCase();
-      final op = (a['operator_name'] ?? a['guard_name'] ?? '').toString().toLowerCase();
-      return loc.contains(q) || time.contains(q) || action.contains(q) || op.contains(q);
+      final op = (a['operator_name'] ?? a['guard_name'] ?? '')
+          .toString()
+          .toLowerCase();
+      return loc.contains(q) ||
+          time.contains(q) ||
+          action.contains(q) ||
+          op.contains(q);
     }).toList();
 
     return Dialog(
@@ -1934,7 +2434,8 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                       color: const Color(0xFFDC2626).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.security, color: Color(0xFFDC2626), size: 20),
+                    child: const Icon(Icons.security,
+                        color: Color(0xFFDC2626), size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1946,7 +2447,8 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1954,7 +2456,9 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                           'Security incidents and blocked gate entrance history',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -1962,31 +2466,42 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, size: 20, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    icon: Icon(Icons.close,
+                        size: 20,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ],
               ),
             ),
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: TextField(
                 onChanged: (v) => setState(() => _searchFilter = v),
                 decoration: InputDecoration(
                   hintText: 'Filter by gate location, action taken, guard...',
-                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                  hintStyle:
+                      const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search,
+                      size: 18, color: Color(0xFF94A3B8)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   isDense: true,
                 ),
               ),
             ),
-
             Expanded(
               child: filtered.isEmpty
                   ? Center(
@@ -1996,33 +2511,50 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                           'No attempted entries match your search criteria.',
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 8),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                       itemBuilder: (context, idx) {
                         final a = filtered[idx];
-                        final time = a['attempted_at']?.toString() ?? a['created_at']?.toString() ?? '-';
-                        final loc = a['location']?.toString() ?? a['gate_name']?.toString() ?? 'Main Gate';
-                        final action = a['action_taken']?.toString() ?? 'Access Denied / Blocked';
-                        final guard = a['operator_name']?.toString() ?? a['guard_name']?.toString() ?? 'Security Guard';
+                        final time = a['attempted_at']?.toString() ??
+                            a['created_at']?.toString() ??
+                            '-';
+                        final loc = a['location']?.toString() ??
+                            a['gate_name']?.toString() ??
+                            'Main Gate';
+                        final action = a['action_taken']?.toString() ??
+                            'Access Denied / Blocked';
+                        final guard = a['operator_name']?.toString() ??
+                            a['guard_name']?.toString() ??
+                            'Security Guard';
 
                         return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 12, horizontal: 8),
                           child: Row(
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFDC2626).withValues(alpha: 0.1),
+                                  color: const Color(0xFFDC2626)
+                                      .withValues(alpha: 0.1),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.block_rounded, color: Color(0xFFDC2626), size: 16),
+                                child: const Icon(Icons.block_rounded,
+                                    color: Color(0xFFDC2626), size: 16),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -2034,7 +2566,9 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
                                       ),
                                     ),
                                     const SizedBox(height: 2),
@@ -2042,14 +2576,17 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                                       'Reported by: $guard  •  $time',
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFFEE2E2),
                                   borderRadius: BorderRadius.circular(6),
@@ -2069,8 +2606,10 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                       },
                     ),
             ),
-
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -2079,8 +2618,10 @@ class _AllAttemptedEntriesDialogState extends State<AllAttemptedEntriesDialog> {
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Close', style: TextStyle(fontSize: 12)),
                   ),

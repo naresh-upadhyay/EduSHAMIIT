@@ -27,10 +27,12 @@ class EditStaffSalaryStructureDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EditStaffSalaryStructureDialog> createState() => _EditStaffSalaryStructureDialogState();
+  ConsumerState<EditStaffSalaryStructureDialog> createState() =>
+      _EditStaffSalaryStructureDialogState();
 }
 
-class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalaryStructureDialog> {
+class _EditStaffSalaryStructureDialogState
+    extends ConsumerState<EditStaffSalaryStructureDialog> {
   late TextEditingController _basicController;
   late TextEditingController _hraController;
   late TextEditingController _daController;
@@ -60,7 +62,8 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
 
   List<Map<String, dynamic>> _unconfiguredStaffList = [];
 
-  bool get _isEditMode => widget.initialStructure != null || widget.staffId != null;
+  bool get _isEditMode =>
+      widget.initialStructure != null || widget.staffId != null;
 
   @override
   void initState() {
@@ -72,20 +75,32 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
     _selectedDesignation = widget.initialStructure?.designation;
 
     final s = widget.initialStructure;
-    _basicController = TextEditingController(text: (s?.basicPay ?? widget.currentBasic).toInt().toString());
-    _hraController = TextEditingController(text: (s?.hra ?? widget.currentHra).toInt().toString());
-    _daController = TextEditingController(text: (s?.da ?? 5000.0).toInt().toString());
-    _taController = TextEditingController(text: (s?.ta ?? 3000.0).toInt().toString());
-    _specialController = TextEditingController(text: (s?.specialAllowance ?? 4000.0).toInt().toString());
-    _medicalController = TextEditingController(text: (s?.medicalAllowance ?? 2000.0).toInt().toString());
+    _basicController = TextEditingController(
+        text: (s?.basicPay ?? widget.currentBasic).toInt().toString());
+    _hraController = TextEditingController(
+        text: (s?.hra ?? widget.currentHra).toInt().toString());
+    _daController =
+        TextEditingController(text: (s?.da ?? 5000.0).toInt().toString());
+    _taController =
+        TextEditingController(text: (s?.ta ?? 3000.0).toInt().toString());
+    _specialController = TextEditingController(
+        text: (s?.specialAllowance ?? 4000.0).toInt().toString());
+    _medicalController = TextEditingController(
+        text: (s?.medicalAllowance ?? 2000.0).toInt().toString());
 
-    _pfController = TextEditingController(text: (s?.pfDeduction ?? 4200.0).toInt().toString());
-    _tdsController = TextEditingController(text: (s?.tds ?? 2500.0).toInt().toString());
-    _ptaxController = TextEditingController(text: (s?.professionalTax ?? 200.0).toInt().toString());
-    _insuranceController = TextEditingController(text: (s?.insuranceDeduction ?? 1000.0).toInt().toString());
+    _pfController = TextEditingController(
+        text: (s?.pfDeduction ?? 4200.0).toInt().toString());
+    _tdsController =
+        TextEditingController(text: (s?.tds ?? 2500.0).toInt().toString());
+    _ptaxController = TextEditingController(
+        text: (s?.professionalTax ?? 200.0).toInt().toString());
+    _insuranceController = TextEditingController(
+        text: (s?.insuranceDeduction ?? 1000.0).toInt().toString());
 
-    _bankNameController = TextEditingController(text: s?.bankName ?? widget.initialBankName ?? 'HDFC Bank');
-    _accountNumController = TextEditingController(text: s?.accountNumber ?? widget.initialAccountNumber ?? '');
+    _bankNameController = TextEditingController(
+        text: s?.bankName ?? widget.initialBankName ?? 'HDFC Bank');
+    _accountNumController = TextEditingController(
+        text: s?.accountNumber ?? widget.initialAccountNumber ?? '');
     _ifscController = TextEditingController(text: s?.ifscCode ?? '');
     _panController = TextEditingController(text: s?.panNumber ?? '');
     _paymentMode = s?.paymentMode ?? 'Direct Bank Transfer (NEFT/RTGS)';
@@ -97,7 +112,8 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
 
   Future<void> _loadUnconfiguredStaff() async {
     setState(() => _loadingUnconfigured = true);
-    final list = await PaymentManagementApiService.instance.getUnconfiguredStaffForSalary();
+    final list = await PaymentManagementApiService.instance
+        .getUnconfiguredStaffForSalary();
     if (mounted) {
       setState(() {
         _unconfiguredStaffList = list;
@@ -111,8 +127,6 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
     }
   }
 
-
-
   void _onSelectStaff(Map<String, dynamic> staff) {
     setState(() {
       _selectedStaffId = staff['staff_id']?.toString();
@@ -122,7 +136,8 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
       _selectedDesignation = staff['designation']?.toString();
 
       // Auto-populate banking and tax credentials from user's canonical profile (SSOT)
-      if ((staff['pan_number']?.toString().isNotEmpty ?? false) && _panController.text.isEmpty) {
+      if ((staff['pan_number']?.toString().isNotEmpty ?? false) &&
+          _panController.text.isEmpty) {
         _panController.text = staff['pan_number'].toString();
       }
       if ((staff['bank_name']?.toString().isNotEmpty ?? false)) {
@@ -255,21 +270,27 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFF8B5CF6).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF8B5CF6), size: 22),
+                        child: const Icon(Icons.account_balance_wallet_rounded,
+                            color: Color(0xFF8B5CF6), size: 22),
                       ),
                       const SizedBox(width: 12),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _isEditMode ? 'Edit Salary Compensation Structure' : 'Configure New Staff Salary Structure',
+                            _isEditMode
+                                ? 'Edit Salary Compensation Structure'
+                                : 'Configure New Staff Salary Structure',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                           Text(
@@ -278,7 +299,9 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                                 : 'Select from staff members without configured compensation packages',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],
@@ -299,18 +322,27 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
+                        backgroundColor:
+                            const Color(0xFF8B5CF6).withValues(alpha: 0.2),
                         child: Text(
-                          (_selectedStaffName?.isNotEmpty == true) ? _selectedStaffName![0].toUpperCase() : 'S',
-                          style: const TextStyle(color: Color(0xFF8B5CF6), fontWeight: FontWeight.bold, fontSize: 16),
+                          (_selectedStaffName?.isNotEmpty == true)
+                              ? _selectedStaffName![0].toUpperCase()
+                              : 'S',
+                          style: const TextStyle(
+                              color: Color(0xFF8B5CF6),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -320,33 +352,47 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                           children: [
                             Text(
                               _selectedStaffName ?? 'Staff Member',
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 14),
                             ),
                             const SizedBox(height: 3),
                             Wrap(
                               spacing: 6,
                               runSpacing: 4,
                               children: [
-                                if (_selectedEmployeeId != null && _selectedEmployeeId!.isNotEmpty)
-                                  _metaBadge(_selectedEmployeeId!, const Color(0xFF64748B), isDark),
-                                if (_selectedDepartment != null && _selectedDepartment!.isNotEmpty)
-                                  _metaBadge(_selectedDepartment!, Theme.of(context).colorScheme.primary, isDark),
-                                if (_selectedDesignation != null && _selectedDesignation!.isNotEmpty)
-                                  _metaBadge(_selectedDesignation!, const Color(0xFF059669), isDark),
+                                if (_selectedEmployeeId != null &&
+                                    _selectedEmployeeId!.isNotEmpty)
+                                  _metaBadge(_selectedEmployeeId!,
+                                      const Color(0xFF64748B), isDark),
+                                if (_selectedDepartment != null &&
+                                    _selectedDepartment!.isNotEmpty)
+                                  _metaBadge(
+                                      _selectedDepartment!,
+                                      Theme.of(context).colorScheme.primary,
+                                      isDark),
+                                if (_selectedDesignation != null &&
+                                    _selectedDesignation!.isNotEmpty)
+                                  _metaBadge(_selectedDesignation!,
+                                      const Color(0xFF059669), isDark),
                               ],
                             ),
                           ],
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+                          color:
+                              const Color(0xFF8B5CF6).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Text(
                           'CONFIGURED',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF8B5CF6)),
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF8B5CF6)),
                         ),
                       ),
                     ],
@@ -357,19 +403,27 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                 // Add Mode: Select from UNCONFIGURED staff members only
                 Text(
                   'Select Unconfigured Staff Member',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Showing active staff who do not yet have a salary structure in the database',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 8),
 
                 if (_loadingUnconfigured)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 14),
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    child: Center(
+                        child: CircularProgressIndicator(strokeWidth: 2)),
                   )
                 else if (_unconfiguredStaffList.isEmpty)
                   Container(
@@ -377,16 +431,22 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                     decoration: BoxDecoration(
                       color: const Color(0xFF16A34A).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color:
+                              const Color(0xFF16A34A).withValues(alpha: 0.3)),
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 20),
+                        Icon(Icons.check_circle_rounded,
+                            color: Color(0xFF16A34A), size: 20),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'All active staff members currently have salary structures configured! Use the grid edit icon to update existing structures.',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF166534)),
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF166534)),
                           ),
                         ),
                       ],
@@ -395,11 +455,17 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                 else ...[
                   // Search & Dropdown for unconfigured staff
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -408,8 +474,11 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                           child: AppSearchableDropdown<String>.fromMenuItems(
                             value: _selectedStaffId,
                             isExpanded: true,
-                            hint: const Text('Choose an unconfigured staff member...', style: TextStyle(fontSize: 13)),
-                            dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            hint: const Text(
+                                'Choose an unconfigured staff member...',
+                                style: TextStyle(fontSize: 13)),
+                            dropdownColor:
+                                isDark ? const Color(0xFF1E293B) : Colors.white,
                             items: _unconfiguredStaffList.map((s) {
                               final name = s['staff_name'] ?? 'Staff';
                               final empId = s['employee_id'] ?? '';
@@ -448,11 +517,21 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                 children: [
                   Text(
                     'HR Compensation Presets',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                   Text(
                     'Click to apply formula',
-                    style: TextStyle(fontSize: 10.5, fontStyle: FontStyle.italic, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        fontStyle: FontStyle.italic,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
                   ),
                 ],
               ),
@@ -475,36 +554,80 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
 
               // 4. Live Net Salary Preview Card
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     Column(
                       children: [
-                        Text('Gross Earnings', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        Text('Gross Earnings',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                         const SizedBox(height: 2),
-                        Text('₹ ${NumberFormat('#,##,###').format(_gross.toInt())}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                        Text(
+                            '₹ ${NumberFormat('#,##,###').format(_gross.toInt())}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700, fontSize: 13)),
                       ],
                     ),
-                    Text('-', style: TextStyle(fontSize: 16, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+                    Text('-',
+                        style: TextStyle(
+                            fontSize: 16,
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8))),
                     Column(
                       children: [
-                        Text('Total Deductions', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        Text('Total Deductions',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                         const SizedBox(height: 2),
-                        Text('₹ ${NumberFormat('#,##,###').format(_deductions.toInt())}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFFDC2626))),
+                        Text(
+                            '₹ ${NumberFormat('#,##,###').format(_deductions.toInt())}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: Color(0xFFDC2626))),
                       ],
                     ),
-                    Text('=', style: TextStyle(fontSize: 16, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+                    Text('=',
+                        style: TextStyle(
+                            fontSize: 16,
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8))),
                     Column(
                       children: [
-                        Text('Net Take-Home', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        Text('Net Take-Home',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                         const SizedBox(height: 2),
-                        Text('₹ ${NumberFormat('#,##,###').format(_net.toInt())}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF16A34A))),
+                        Text(
+                            '₹ ${NumberFormat('#,##,###').format(_net.toInt())}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                color: Color(0xFF16A34A))),
                       ],
                     ),
                   ],
@@ -515,30 +638,45 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
               // 5. Earnings Breakdown
               const Text(
                 'EARNINGS & ALLOWANCES',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF8B5CF6), letterSpacing: 0.6),
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF8B5CF6),
+                    letterSpacing: 0.6),
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _field('Basic Pay', _basicController, isDark)),
+                  Expanded(
+                      child: _field('Basic Pay', _basicController, isDark)),
                   const SizedBox(width: 10),
-                  Expanded(child: _field('House Rent Allow. (HRA)', _hraController, isDark)),
+                  Expanded(
+                      child: _field(
+                          'House Rent Allow. (HRA)', _hraController, isDark)),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _field('Dearness Allow. (DA)', _daController, isDark)),
+                  Expanded(
+                      child: _field(
+                          'Dearness Allow. (DA)', _daController, isDark)),
                   const SizedBox(width: 10),
-                  Expanded(child: _field('Transport Allow. (TA)', _taController, isDark)),
+                  Expanded(
+                      child: _field(
+                          'Transport Allow. (TA)', _taController, isDark)),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _field('Special Allowance', _specialController, isDark)),
+                  Expanded(
+                      child: _field(
+                          'Special Allowance', _specialController, isDark)),
                   const SizedBox(width: 10),
-                  Expanded(child: _field('Medical Allowance', _medicalController, isDark)),
+                  Expanded(
+                      child: _field(
+                          'Medical Allowance', _medicalController, isDark)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -546,22 +684,33 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
               // 6. Statutory Deductions
               const Text(
                 'STATUTORY DEDUCTIONS',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFDC2626), letterSpacing: 0.6),
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFDC2626),
+                    letterSpacing: 0.6),
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _field('PF Deduction', _pfController, isDark)),
+                  Expanded(
+                      child: _field('PF Deduction', _pfController, isDark)),
                   const SizedBox(width: 10),
-                  Expanded(child: _field('TDS (Income Tax)', _tdsController, isDark)),
+                  Expanded(
+                      child:
+                          _field('TDS (Income Tax)', _tdsController, isDark)),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _field('Professional Tax (PT)', _ptaxController, isDark)),
+                  Expanded(
+                      child: _field(
+                          'Professional Tax (PT)', _ptaxController, isDark)),
                   const SizedBox(width: 10),
-                  Expanded(child: _field('Insurance / ESI', _insuranceController, isDark)),
+                  Expanded(
+                      child: _field(
+                          'Insurance / ESI', _insuranceController, isDark)),
                 ],
               ),
               const SizedBox(height: 16),
@@ -572,45 +721,77 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                 children: [
                   Text(
                     'BANKING & TAX PROFILE (PROFILE SSOT)',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary, letterSpacing: 0.6),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.primary,
+                        letterSpacing: 0.6),
                   ),
-                  Text('Syncs to Employee Profile', style: TextStyle(fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+                  const Text('Syncs to Employee Profile',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: Color(0xFF16A34A),
+                          fontWeight: FontWeight.w600)),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _field('Bank Name', _bankNameController, isDark, isNumber: false)),
+                  Expanded(
+                      child: _field('Bank Name', _bankNameController, isDark,
+                          isNumber: false)),
                   const SizedBox(width: 10),
-                  Expanded(child: _field('Account Number', _accountNumController, isDark, isNumber: false)),
+                  Expanded(
+                      child: _field(
+                          'Account Number', _accountNumController, isDark,
+                          isNumber: false)),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _field('IFSC Code', _ifscController, isDark, isNumber: false)),
+                  Expanded(
+                      child: _field('IFSC Code', _ifscController, isDark,
+                          isNumber: false)),
                   const SizedBox(width: 10),
-                  Expanded(child: _field('PAN Card Number', _panController, isDark, isNumber: false)),
+                  Expanded(
+                      child: _field('PAN Card Number', _panController, isDark,
+                          isNumber: false)),
                 ],
               ),
               const SizedBox(height: 8),
-              Text('Disbursal Channel Mode', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+              Text('Disbursal Channel Mode',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
                     value: _paymentMode,
                     isExpanded: true,
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
                     items: const [
-                      DropdownMenuItem(value: 'Direct Bank Transfer (NEFT/RTGS)', child: Text('Direct Bank Transfer (NEFT/RTGS)')),
-                      DropdownMenuItem(value: 'UPI Direct', child: Text('UPI Direct')),
+                      DropdownMenuItem(
+                          value: 'Direct Bank Transfer (NEFT/RTGS)',
+                          child: Text('Direct Bank Transfer (NEFT/RTGS)')),
+                      DropdownMenuItem(
+                          value: 'UPI Direct', child: Text('UPI Direct')),
                       DropdownMenuItem(value: 'Cheque', child: Text('Cheque')),
                       DropdownMenuItem(value: 'Cash', child: Text('Cash')),
                     ],
@@ -634,14 +815,25 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF8B5CF6),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 22, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                       elevation: 2,
                     ),
                     onPressed: _submitting ? null : _submit,
                     child: _submitting
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text(_isEditMode ? 'Update Structure' : 'Save & Activate Structure', style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : Text(
+                            _isEditMode
+                                ? 'Update Structure'
+                                : 'Save & Activate Structure',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -661,14 +853,21 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.25)),
+          border: Border.all(
+              color: const Color(0xFF8B5CF6).withValues(alpha: 0.25)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            Text(label,
+                style:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
             const SizedBox(width: 4),
-            Text(approxCtc, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF8B5CF6))),
+            Text(approxCtc,
+                style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF8B5CF6))),
           ],
         ),
       ),
@@ -682,15 +881,24 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
         color: color.withValues(alpha: isDark ? 0.25 : 0.12),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w600, color: color)),
     );
   }
 
-  Widget _field(String label, TextEditingController ctrl, bool isDark, {bool isNumber = true}) {
+  Widget _field(String label, TextEditingController ctrl, bool isDark,
+      {bool isNumber = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+        Text(label,
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B))),
         const SizedBox(height: 4),
         TextFormField(
           controller: ctrl,
@@ -699,9 +907,11 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
           decoration: InputDecoration(
             prefixText: isNumber ? '₹ ' : null,
             filled: true,
-            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            fillColor:
+                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             isDense: true,
           ),
         ),
@@ -713,13 +923,16 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
     final targetStaffId = _selectedStaffId ?? widget.staffId;
     if (targetStaffId == null || targetStaffId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select an unconfigured staff member'), backgroundColor: Color(0xFFDC2626)),
+        const SnackBar(
+            content: Text('Please select an unconfigured staff member'),
+            backgroundColor: Color(0xFFDC2626)),
       );
       return;
     }
 
     setState(() => _submitting = true);
-    final ok = await ref.read(staffSalaryProvider.notifier).saveSalaryStructure({
+    final ok =
+        await ref.read(staffSalaryProvider.notifier).saveSalaryStructure({
       'staff_id': targetStaffId,
       'basic_pay': double.tryParse(_basicController.text) ?? 35000.0,
       'hra': double.tryParse(_hraController.text) ?? 14000.0,
@@ -730,7 +943,8 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
       'pf_deduction': double.tryParse(_pfController.text) ?? 4200.0,
       'tds': double.tryParse(_tdsController.text) ?? 2500.0,
       'professional_tax': double.tryParse(_ptaxController.text) ?? 200.0,
-      'insurance_deduction': double.tryParse(_insuranceController.text) ?? 1000.0,
+      'insurance_deduction':
+          double.tryParse(_insuranceController.text) ?? 1000.0,
       'payment_mode': _paymentMode,
       'bank_name': _bankNameController.text.trim(),
       'account_number': _accountNumController.text.trim(),
@@ -748,7 +962,8 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
               children: [
                 Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
                 SizedBox(width: 8),
-                Text('Salary structure saved and profile synchronized successfully!'),
+                Text(
+                    'Salary structure saved and profile synchronized successfully!'),
               ],
             ),
             backgroundColor: Color(0xFF16A34A),

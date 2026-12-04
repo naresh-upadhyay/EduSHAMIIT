@@ -29,17 +29,20 @@ class CreateEditWorkItemDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CreateEditWorkItemDialog> createState() => _CreateEditWorkItemDialogState();
+  ConsumerState<CreateEditWorkItemDialog> createState() =>
+      _CreateEditWorkItemDialogState();
 }
 
-class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDialog> {
+class _CreateEditWorkItemDialogState
+    extends ConsumerState<CreateEditWorkItemDialog> {
   final _formKey = GlobalKey<FormState>();
 
   late String _workType;
   late String _priority;
   late String _status;
   late String _category;
-  String _assignmentMode = 'INDIVIDUAL'; // 'INDIVIDUAL', 'ROLE', 'CLASS_SECTION'
+  String _assignmentMode =
+      'INDIVIDUAL'; // 'INDIVIDUAL', 'ROLE', 'CLASS_SECTION'
 
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
@@ -51,7 +54,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   // Academic specific fields
   final TextEditingController _subjectController = TextEditingController();
   final TextEditingController _maxMarksController = TextEditingController();
-  final TextEditingController _xpRewardController = TextEditingController(text: '25');
+  final TextEditingController _xpRewardController =
+      TextEditingController(text: '25');
   bool _countsTowardResult = false;
   bool _isAcademicEvaluationType([String? type]) {
     final t = (type ?? _workType).trim().toUpperCase();
@@ -116,8 +120,21 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     'ISSUE',
   ];
 
-  final List<String> _priorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT', 'CRITICAL'];
-  final List<String> _statuses = ['NEW', 'ACTIVE', 'RESOLVED', 'COMPLETED', 'BLOCKED', 'CLOSED'];
+  final List<String> _priorities = [
+    'LOW',
+    'MEDIUM',
+    'HIGH',
+    'URGENT',
+    'CRITICAL'
+  ];
+  final List<String> _statuses = [
+    'NEW',
+    'ACTIVE',
+    'RESOLVED',
+    'COMPLETED',
+    'BLOCKED',
+    'CLOSED'
+  ];
 
   List<String> _categories = [
     'Academic',
@@ -132,14 +149,18 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     'Student Activity',
   ];
 
-  List<String> _departmentsList = List<String>.from(WorkFilterHelper.defaultDepartments);
+  List<String> _departmentsList =
+      List<String>.from(WorkFilterHelper.defaultDepartments);
 
-  List<String> _rolesList = WorkFilterHelper.defaultRoles.where((r) => r != 'All').toList();
+  List<String> _rolesList =
+      WorkFilterHelper.defaultRoles.where((r) => r != 'All').toList();
 
   @override
   void initState() {
     super.initState();
-    final rawType = (widget.initialWorkType ?? widget.existingItem?.workType ?? 'TASK').toUpperCase();
+    final rawType =
+        (widget.initialWorkType ?? widget.existingItem?.workType ?? 'TASK')
+            .toUpperCase();
     _workType = _types.contains(rawType) ? rawType : 'TASK';
     if (_isAcademicEvaluationType(_workType)) {
       _assignmentMode = 'CLASS_SECTION';
@@ -150,16 +171,26 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       _xpRewardController.text = '0';
     }
 
-    final rawPriority = (widget.initialPriority ?? widget.existingItem?.priority ?? 'MEDIUM').toUpperCase();
+    final rawPriority =
+        (widget.initialPriority ?? widget.existingItem?.priority ?? 'MEDIUM')
+            .toUpperCase();
     _priority = _priorities.contains(rawPriority) ? rawPriority : 'MEDIUM';
 
-    String rawStatus = (widget.initialStatus ?? widget.existingItem?.status ?? 'NEW').toUpperCase();
-    if (rawStatus == 'IN PROGRESS' || rawStatus == 'IN_PROGRESS') rawStatus = 'ACTIVE';
+    String rawStatus =
+        (widget.initialStatus ?? widget.existingItem?.status ?? 'NEW')
+            .toUpperCase();
+    if (rawStatus == 'IN PROGRESS' || rawStatus == 'IN_PROGRESS')
+      rawStatus = 'ACTIVE';
     if (rawStatus == 'DONE') rawStatus = 'COMPLETED';
     _status = _statuses.contains(rawStatus) ? rawStatus : 'NEW';
 
-    _category = widget.initialCategory ?? widget.existingItem?.category ?? (_workType == 'HOMEWORK' || _workType == 'ASSIGNMENT' ? 'Academic' : 'General');
-    if (!_categories.contains(_category)) _categories = [..._categories, _category]..sort();
+    _category = widget.initialCategory ??
+        widget.existingItem?.category ??
+        (_workType == 'HOMEWORK' || _workType == 'ASSIGNMENT'
+            ? 'Academic'
+            : 'General');
+    if (!_categories.contains(_category))
+      _categories = [..._categories, _category]..sort();
     _selectedBoardId = widget.existingItem?.boardId ?? _effectiveBoardId();
     _selectedSprintId = widget.sprintId ?? widget.existingItem?.sprintId;
     _selectedParentId = widget.parentId ?? widget.existingItem?.parentId;
@@ -169,10 +200,12 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       final item = widget.existingItem!;
       _titleController.text = item.title;
       _descController.text = item.description;
-      if (item.estimatedHours > 0) _estimateController.text = '${item.estimatedHours}';
+      if (item.estimatedHours > 0)
+        _estimateController.text = '${item.estimatedHours}';
       if (item.storyPoints > 0) _pointsController.text = '${item.storyPoints}';
       if (item.dueDate != null) _dueDate = DateTime.tryParse(item.dueDate!);
-      if (item.startDate != null) _startDate = DateTime.tryParse(item.startDate!);
+      if (item.startDate != null)
+        _startDate = DateTime.tryParse(item.startDate!);
       if (item.labels.isNotEmpty) _tagsController.text = item.labels.join(', ');
       if (item.assignmentMode != null && item.assignmentMode!.isNotEmpty) {
         _assignmentMode = item.assignmentMode!;
@@ -193,7 +226,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           _subjectController.text = item.subjectName!;
         }
         if (item.maxMarks != null && item.maxMarks! > 0) {
-          _maxMarksController.text = '${item.maxMarks!.toInt() == item.maxMarks! ? item.maxMarks!.toInt() : item.maxMarks}';
+          _maxMarksController.text =
+              '${item.maxMarks!.toInt() == item.maxMarks! ? item.maxMarks!.toInt() : item.maxMarks}';
         }
         _countsTowardResult = item.countsTowardResult;
         _xpRewardController.text = '${item.xpReward}';
@@ -232,22 +266,32 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   }
 
   String? _effectiveBoardId() {
-    if (_selectedBoardId != null && _selectedBoardId != 'all' && _selectedBoardId!.isNotEmpty) {
+    if (_selectedBoardId != null &&
+        _selectedBoardId != 'all' &&
+        _selectedBoardId!.isNotEmpty) {
       return _selectedBoardId;
     }
-    if (widget.boardId != null && widget.boardId != 'all' && widget.boardId!.isNotEmpty) {
+    if (widget.boardId != null &&
+        widget.boardId != 'all' &&
+        widget.boardId!.isNotEmpty) {
       return widget.boardId;
     }
     final boardTabState = ref.read(workBoardProvider);
-    if (boardTabState.boardId != null && boardTabState.boardId != 'all' && boardTabState.boardId!.isNotEmpty) {
+    if (boardTabState.boardId != null &&
+        boardTabState.boardId != 'all' &&
+        boardTabState.boardId!.isNotEmpty) {
       return boardTabState.boardId;
     }
     final listTabState = ref.read(workListProvider);
-    if (listTabState.boardId != null && listTabState.boardId != 'all' && listTabState.boardId!.isNotEmpty) {
+    if (listTabState.boardId != null &&
+        listTabState.boardId != 'all' &&
+        listTabState.boardId!.isNotEmpty) {
       return listTabState.boardId;
     }
     final backlogTabState = ref.read(workBacklogProvider);
-    if (backlogTabState.boardId != null && backlogTabState.boardId != 'all' && backlogTabState.boardId!.isNotEmpty) {
+    if (backlogTabState.boardId != null &&
+        backlogTabState.boardId != 'all' &&
+        backlogTabState.boardId!.isNotEmpty) {
       return backlogTabState.boardId;
     }
     if (_availableBoards.isNotEmpty) {
@@ -264,11 +308,22 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       final usersFuture = api.getAssignableUsers(limit: 200);
       final academicOptionsFuture = api.getAcademicOptions();
       final sprintsFuture = api.getSprints(boardId: activeBoard);
-      final backlogFuture = api.getBacklogTree(boardId: activeBoard, pageSize: 100);
+      final backlogFuture =
+          api.getBacklogTree(boardId: activeBoard, pageSize: 100);
       final deptsFuture = api.getDepartments();
-      final detailFuture = widget.existingItem != null ? api.getItemDetail(widget.existingItem!.id) : Future<WorkItemModel?>.value(null);
+      final detailFuture = widget.existingItem != null
+          ? api.getItemDetail(widget.existingItem!.id)
+          : Future<WorkItemModel?>.value(null);
 
-      final results = await Future.wait([metaFuture, usersFuture, academicOptionsFuture, sprintsFuture, backlogFuture, deptsFuture, detailFuture]);
+      final results = await Future.wait([
+        metaFuture,
+        usersFuture,
+        academicOptionsFuture,
+        sprintsFuture,
+        backlogFuture,
+        deptsFuture,
+        detailFuture
+      ]);
       final meta = results[0] as WorkFilterMetadata;
       final users = results[1] as List<WorkAssigneeModel>;
       final academicData = results[2] as Map<String, dynamic>;
@@ -293,10 +348,12 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         _selectedSectionName ??= freshDetail.sectionName;
         if (_isAcademicEvaluationType()) {
           _selectedSubjectId ??= freshDetail.subjectId;
-          if (_subjectController.text.trim().isEmpty && (freshDetail.subjectName ?? '').isNotEmpty) {
+          if (_subjectController.text.trim().isEmpty &&
+              (freshDetail.subjectName ?? '').isNotEmpty) {
             _subjectController.text = freshDetail.subjectName!;
           }
-          if (_maxMarksController.text.trim().isEmpty && (freshDetail.maxMarks ?? 0) > 0) {
+          if (_maxMarksController.text.trim().isEmpty &&
+              (freshDetail.maxMarks ?? 0) > 0) {
             _maxMarksController.text = '${freshDetail.maxMarks}';
           }
           _countsTowardResult = freshDetail.countsTowardResult;
@@ -320,11 +377,13 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       List<Map<String, dynamic>> allSubjects = [];
       if (academicData['all_subjects'] is List) {
         allSubjects = (academicData['all_subjects'] as List)
-            .map((s) => s is Map ? Map<String, dynamic>.from(s) : <String, dynamic>{})
+            .map((s) =>
+                s is Map ? Map<String, dynamic>.from(s) : <String, dynamic>{})
             .toList();
       } else if (academicData['subjects'] is List) {
         allSubjects = (academicData['subjects'] as List)
-            .map((s) => s is Map ? Map<String, dynamic>.from(s) : <String, dynamic>{})
+            .map((s) =>
+                s is Map ? Map<String, dynamic>.from(s) : <String, dynamic>{})
             .toList();
       }
 
@@ -333,7 +392,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         (academicData['class_subjects'] as Map).forEach((k, v) {
           if (v is List) {
             classSubjectsMap[k.toString()] = v
-                .map((s) => s is Map ? Map<String, dynamic>.from(s) : <String, dynamic>{})
+                .map((s) => s is Map
+                    ? Map<String, dynamic>.from(s)
+                    : <String, dynamic>{})
                 .toList();
           }
         });
@@ -342,8 +403,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       if (mounted) {
         setState(() {
           _availableBoards = meta.boards;
-          if (_selectedBoardId == null || _selectedBoardId == 'all' || _selectedBoardId!.isEmpty) {
-            if (freshDetail?.boardId != null && freshDetail!.boardId!.isNotEmpty) {
+          if (_selectedBoardId == null ||
+              _selectedBoardId == 'all' ||
+              _selectedBoardId!.isEmpty) {
+            if (freshDetail?.boardId != null &&
+                freshDetail!.boardId!.isNotEmpty) {
               _selectedBoardId = freshDetail.boardId;
             } else if (_availableBoards.isNotEmpty) {
               _selectedBoardId = _availableBoards.first.id;
@@ -353,7 +417,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             final cleanRoles = meta.roles.where((r) => r != 'All').toList();
             if (cleanRoles.isNotEmpty) {
               _rolesList = cleanRoles;
-              if (!_rolesList.any((r) => r.toLowerCase() == _selectedRole.toLowerCase())) {
+              if (!_rolesList
+                  .any((r) => r.toLowerCase() == _selectedRole.toLowerCase())) {
                 _selectedRole = _rolesList.firstWhere(
                   (r) => r.toLowerCase() == 'teacher',
                   orElse: () => _rolesList.first,
@@ -368,7 +433,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
           _departmentsList = ['All', ...mergedDepts];
 
-          final lookupCats = WorkFilterHelper.areaOptions.where((c) => c != 'All').toList();
+          final lookupCats =
+              WorkFilterHelper.areaOptions.where((c) => c != 'All').toList();
           if (lookupCats.isNotEmpty) {
             _categories = <String>{...lookupCats, 'General', _category}.toList()
               ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -399,14 +465,18 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               orElse: () => preferredClass,
             );
             if (currentCls.sections.isNotEmpty &&
-                (_selectedSectionId == null || !currentCls.sections.any((s) => s.id == _selectedSectionId))) {
+                (_selectedSectionId == null ||
+                    !currentCls.sections
+                        .any((s) => s.id == _selectedSectionId))) {
               _selectedSectionId = currentCls.sections.first.id;
               _selectedSectionName = currentCls.sections.first.name;
             }
           }
 
           // Compute dynamic subjects for the selected class
-          if (_selectedClassId != null && _classSubjectsMap.containsKey(_selectedClassId) && _classSubjectsMap[_selectedClassId]!.isNotEmpty) {
+          if (_selectedClassId != null &&
+              _classSubjectsMap.containsKey(_selectedClassId) &&
+              _classSubjectsMap[_selectedClassId]!.isNotEmpty) {
             _currentClassSubjects = _classSubjectsMap[_selectedClassId]!;
           } else {
             _currentClassSubjects = allSubjects;
@@ -416,45 +486,61 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           if (_isAcademicEvaluationType()) {
             if (_subjectController.text.trim().isNotEmpty) {
               final match = _currentClassSubjects.firstWhere(
-                (s) => s['name']?.toString().toLowerCase() == _subjectController.text.trim().toLowerCase(),
+                (s) =>
+                    s['name']?.toString().toLowerCase() ==
+                    _subjectController.text.trim().toLowerCase(),
                 orElse: () => _allSubjects.firstWhere(
-                  (s) => s['name']?.toString().toLowerCase() == _subjectController.text.trim().toLowerCase(),
+                  (s) =>
+                      s['name']?.toString().toLowerCase() ==
+                      _subjectController.text.trim().toLowerCase(),
                   orElse: () => {},
                 ),
               );
               if (match.isNotEmpty) {
                 _selectedSubjectId = match['id']?.toString();
-                _subjectController.text = match['name']?.toString() ?? _subjectController.text;
+                _subjectController.text =
+                    match['name']?.toString() ?? _subjectController.text;
               }
             } else if (_currentClassSubjects.isNotEmpty) {
-              _selectedSubjectId = _currentClassSubjects.first['id']?.toString();
-              _subjectController.text = _currentClassSubjects.first['name']?.toString() ?? '';
+              _selectedSubjectId =
+                  _currentClassSubjects.first['id']?.toString();
+              _subjectController.text =
+                  _currentClassSubjects.first['name']?.toString() ?? '';
             }
           }
 
           _availableSprints = sprints;
           _availableEpics = epics;
-          _availableStories = items.where((i) => i.workType.toUpperCase() == 'STORY').toList();
+          _availableStories =
+              items.where((i) => i.workType.toUpperCase() == 'STORY').toList();
 
           // Auto-default Parent Epic if creating a STORY
           if (_workType == 'STORY') {
             final activeEpic = ref.read(workBacklogProvider).selectedEpic;
             if (_selectedParentId == null && activeEpic != null) {
               final match = epics.firstWhere(
-                (e) => (activeEpic.id.isNotEmpty && e.id == activeEpic.id) ||
-                       (activeEpic.itemNumber.isNotEmpty && e.itemNumber.toUpperCase() == activeEpic.itemNumber.toUpperCase()),
+                (e) =>
+                    (activeEpic.id.isNotEmpty && e.id == activeEpic.id) ||
+                    (activeEpic.itemNumber.isNotEmpty &&
+                        e.itemNumber.toUpperCase() ==
+                            activeEpic.itemNumber.toUpperCase()),
                 orElse: () => activeEpic,
               );
-              _selectedParentId = match.id.isNotEmpty ? match.id : match.itemNumber;
+              _selectedParentId =
+                  match.id.isNotEmpty ? match.id : match.itemNumber;
             } else if (_selectedParentId != null) {
               for (final e in epics) {
-                if (e.id == _selectedParentId || e.itemNumber.toUpperCase() == _selectedParentId!.toUpperCase()) {
+                if (e.id == _selectedParentId ||
+                    e.itemNumber.toUpperCase() ==
+                        _selectedParentId!.toUpperCase()) {
                   _selectedParentId = e.id.isNotEmpty ? e.id : e.itemNumber;
                   break;
                 }
               }
             } else if (_selectedParentId == null && epics.isNotEmpty) {
-              _selectedParentId = epics.first.id.isNotEmpty ? epics.first.id : epics.first.itemNumber;
+              _selectedParentId = epics.first.id.isNotEmpty
+                  ? epics.first.id
+                  : epics.first.itemNumber;
             }
           }
         });
@@ -490,8 +576,15 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     setState(() {
       _displayedUsers = _allUsers.where((u) {
         final ur = u.role.toLowerCase().trim();
-        final matchesRole = _userRoleFilter == 'All' || ur == rf || ur.contains(rf) || rf.contains(ur);
-        final matchesDept = _userDeptFilter == 'All' || (u.department != null && u.department!.toLowerCase().contains(_userDeptFilter.toLowerCase()));
+        final matchesRole = _userRoleFilter == 'All' ||
+            ur == rf ||
+            ur.contains(rf) ||
+            rf.contains(ur);
+        final matchesDept = _userDeptFilter == 'All' ||
+            (u.department != null &&
+                u.department!
+                    .toLowerCase()
+                    .contains(_userDeptFilter.toLowerCase()));
         final matchesQuery = query.isEmpty ||
             u.fullName.toLowerCase().contains(query) ||
             (u.email != null && u.email!.toLowerCase().contains(query)) ||
@@ -519,14 +612,16 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         if (_classesList.isNotEmpty) {
           final cls = _classesList.firstWhere(
             (c) => c.id == _selectedClassId,
-            orElse: () => _classesList.firstWhere((c) => c.sections.isNotEmpty, orElse: () => _classesList.first),
+            orElse: () => _classesList.firstWhere((c) => c.sections.isNotEmpty,
+                orElse: () => _classesList.first),
           );
           if (_selectedClassId != cls.id) {
             _selectedClassId = cls.id;
             _selectedClassName = cls.name;
           }
           if (cls.sections.isNotEmpty &&
-              (_selectedSectionId == null || !cls.sections.any((s) => s.id == _selectedSectionId))) {
+              (_selectedSectionId == null ||
+                  !cls.sections.any((s) => s.id == _selectedSectionId))) {
             _selectedSectionId = cls.sections.first.id;
             _selectedSectionName = cls.sections.first.name;
           }
@@ -610,44 +705,69 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       'sprint_id': _selectedSprintId,
       'parent_id': _selectedParentId,
       'team_name': _selectedTeamName,
-      'estimated_hours': double.tryParse(_estimateController.text.trim()) ?? 0.0,
+      'estimated_hours':
+          double.tryParse(_estimateController.text.trim()) ?? 0.0,
       'story_points': double.tryParse(_pointsController.text.trim()) ?? 0.0,
       'start_date': _startDate?.toIso8601String().substring(0, 10),
       'due_date': _dueDate?.toIso8601String().substring(0, 10),
       'assignee_ids': _selectedUserIds.toList(),
       'assignment_mode': _assignmentMode,
-      'target_role': _assignmentMode == 'ROLE' ? _selectedRole : (_assignmentMode == 'CLASS_SECTION' ? _targetClassRole : null),
+      'target_role': _assignmentMode == 'ROLE'
+          ? _selectedRole
+          : (_assignmentMode == 'CLASS_SECTION' ? _targetClassRole : null),
       'class_id': _assignmentMode == 'CLASS_SECTION' ? _selectedClassId : null,
-      'class_name': _assignmentMode == 'CLASS_SECTION' ? _selectedClassName : null,
-      'section_id': _assignmentMode == 'CLASS_SECTION' ? _selectedSectionId : null,
-      'section_name': _assignmentMode == 'CLASS_SECTION' ? _selectedSectionName : null,
+      'class_name':
+          _assignmentMode == 'CLASS_SECTION' ? _selectedClassName : null,
+      'section_id':
+          _assignmentMode == 'CLASS_SECTION' ? _selectedSectionId : null,
+      'section_name':
+          _assignmentMode == 'CLASS_SECTION' ? _selectedSectionName : null,
       'is_class_wide': false,
       'labels': _tagsController.text.isNotEmpty
-          ? _tagsController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList()
+          ? _tagsController.text
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
           : [],
       // Academic Evaluation applies strictly to HOMEWORK and ASSIGNMENT types only
       'subject_id': isAcademicEval ? _selectedSubjectId : null,
-      'subject_name': isAcademicEval && _subjectController.text.trim().isNotEmpty ? _subjectController.text.trim() : null,
-      'max_marks': isAcademicEval && _countsTowardResult ? (double.tryParse(_maxMarksController.text.trim()) ?? 0.0) : 0.0,
+      'subject_name':
+          isAcademicEval && _subjectController.text.trim().isNotEmpty
+              ? _subjectController.text.trim()
+              : null,
+      'max_marks': isAcademicEval && _countsTowardResult
+          ? (double.tryParse(_maxMarksController.text.trim()) ?? 0.0)
+          : 0.0,
       'counts_toward_result': isAcademicEval ? _countsTowardResult : false,
-      'xp_reward': isAcademicEval ? (int.tryParse(_xpRewardController.text.trim()) ?? 0) : 0,
+      'xp_reward': isAcademicEval
+          ? (int.tryParse(_xpRewardController.text.trim()) ?? 0)
+          : 0,
     };
 
     final bool isEdit = widget.existingItem != null;
     final Map<String, dynamic> result;
     if (isEdit) {
       final success = await api.updateItem(widget.existingItem!.id, payload);
-      result = {'success': success, 'item_number': widget.existingItem!.itemNumber};
+      result = {
+        'success': success,
+        'item_number': widget.existingItem!.itemNumber
+      };
     } else {
       result = await api.createWorkItem(payload);
     }
 
-    if (result.isNotEmpty && (result['success'] == true || result.containsKey('item_id') || result.containsKey('id'))) {
+    if (result.isNotEmpty &&
+        (result['success'] == true ||
+            result.containsKey('item_id') ||
+            result.containsKey('id'))) {
       api.invalidateCache();
       ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
       ref.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
       ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-      ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
+      ref
+          .read(workSprintDashboardProvider.notifier)
+          .loadSprintDashboard(forceRefresh: true);
       ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
       final teamNotifier = ref.read(workSprintTeamProvider.notifier);
       teamNotifier.loadTeams(silent: true, forceRefresh: true);
@@ -675,7 +795,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Failed to save work item. Please verify fields and try again.'),
+            content: Text(
+                'Failed to save work item. Please verify fields and try again.'),
             backgroundColor: Color(0xFFEF4444),
           ),
         );
@@ -789,7 +910,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                           VerticalDivider(
                             width: 1,
                             thickness: 1,
-                            color: isDark ? const Color(0xFF13182C) : const Color(0xFFE2E8F0),
+                            color: isDark
+                                ? const Color(0xFF13182C)
+                                : const Color(0xFFE2E8F0),
                           ),
                           // Right Column: Smart Assignment Engine (46%)
                           Expanded(
@@ -840,7 +963,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               color: _getTypeColor(_workType).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(_getTypeIcon(_workType), color: _getTypeColor(_workType), size: 22),
+            child: Icon(_getTypeIcon(_workType),
+                color: _getTypeColor(_workType), size: 22),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -853,7 +977,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      widget.existingItem != null ? 'Edit ${widget.existingItem!.itemNumber}' : 'Create New Work Item',
+                      widget.existingItem != null
+                          ? 'Edit ${widget.existingItem!.itemNumber}'
+                          : 'Create New Work Item',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
@@ -861,11 +987,14 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: _getTypeColor(_workType).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: _getTypeColor(_workType).withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: _getTypeColor(_workType)
+                                .withValues(alpha: 0.3)),
                       ),
                       child: Text(
                         _workType,
@@ -885,7 +1014,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -918,7 +1049,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
               ),
             ),
           ),
@@ -932,40 +1064,56 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   final activeEpic = ref.read(workBacklogProvider).selectedEpic;
                   if (activeEpic != null) {
                     final match = _availableEpics.firstWhere(
-                      (e) => (activeEpic.id.isNotEmpty && e.id == activeEpic.id) ||
-                             (activeEpic.itemNumber.isNotEmpty && e.itemNumber.toUpperCase() == activeEpic.itemNumber.toUpperCase()),
+                      (e) =>
+                          (activeEpic.id.isNotEmpty && e.id == activeEpic.id) ||
+                          (activeEpic.itemNumber.isNotEmpty &&
+                              e.itemNumber.toUpperCase() ==
+                                  activeEpic.itemNumber.toUpperCase()),
                       orElse: () => activeEpic,
                     );
-                    _selectedParentId = match.id.isNotEmpty ? match.id : match.itemNumber;
+                    _selectedParentId =
+                        match.id.isNotEmpty ? match.id : match.itemNumber;
                   } else if (_availableEpics.isNotEmpty) {
-                    _selectedParentId = _availableEpics.first.id.isNotEmpty ? _availableEpics.first.id : _availableEpics.first.itemNumber;
+                    _selectedParentId = _availableEpics.first.id.isNotEmpty
+                        ? _availableEpics.first.id
+                        : _availableEpics.first.itemNumber;
                   }
                 }
                 if (_isAcademicEvaluationType(type)) {
                   _category = 'Academic';
                   _assignmentMode = 'CLASS_SECTION';
                   _countsTowardResult = (widget.existingItem != null &&
-                          widget.existingItem!.workType.toUpperCase() == type.toUpperCase())
+                          widget.existingItem!.workType.toUpperCase() ==
+                              type.toUpperCase())
                       ? widget.existingItem!.countsTowardResult
                       : true;
-                  if (_xpRewardController.text.trim().isEmpty || _xpRewardController.text.trim() == '0') {
+                  if (_xpRewardController.text.trim().isEmpty ||
+                      _xpRewardController.text.trim() == '0') {
                     _xpRewardController.text = '25';
                   }
                   if (_classesList.isNotEmpty) {
                     final cls = _classesList.firstWhere(
                       (c) => c.id == _selectedClassId,
-                      orElse: () => _classesList.firstWhere((c) => c.sections.isNotEmpty, orElse: () => _classesList.first),
+                      orElse: () => _classesList.firstWhere(
+                          (c) => c.sections.isNotEmpty,
+                          orElse: () => _classesList.first),
                     );
                     _selectedClassId = cls.id;
                     _selectedClassName = cls.name;
-                    if (cls.sections.isNotEmpty && (_selectedSectionId == null || !cls.sections.any((s) => s.id == _selectedSectionId))) {
+                    if (cls.sections.isNotEmpty &&
+                        (_selectedSectionId == null ||
+                            !cls.sections
+                                .any((s) => s.id == _selectedSectionId))) {
                       _selectedSectionId = cls.sections.first.id;
                       _selectedSectionName = cls.sections.first.name;
                     }
                   }
-                  if (_subjectController.text.trim().isEmpty && _currentClassSubjects.isNotEmpty) {
-                    _selectedSubjectId = _currentClassSubjects.first['id']?.toString();
-                    _subjectController.text = _currentClassSubjects.first['name']?.toString() ?? '';
+                  if (_subjectController.text.trim().isEmpty &&
+                      _currentClassSubjects.isNotEmpty) {
+                    _selectedSubjectId =
+                        _currentClassSubjects.first['id']?.toString();
+                    _subjectController.text =
+                        _currentClassSubjects.first['name']?.toString() ?? '';
                   }
                   _selectedUserIds.clear();
                   _selectedUsersMap.clear();
@@ -985,12 +1133,19 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               borderRadius: BorderRadius.circular(8),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: isSelected ? color : (isDark ? const Color(0xFF13182C) : Colors.white),
+                  color: isSelected
+                      ? color
+                      : (isDark ? const Color(0xFF13182C) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isSelected ? color : (isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+                    color: isSelected
+                        ? color
+                        : (isDark
+                            ? const Color(0xFF1F293D)
+                            : const Color(0xFFCBD5E1)),
                   ),
                 ),
                 child: Row(
@@ -999,15 +1154,24 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                     Icon(
                       _getTypeIcon(type),
                       size: 15,
-                      color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF475569)),
                     ),
                     const SizedBox(width: 6),
                     Text(
                       type,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected
+                            ? Colors.white
+                            : (isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF475569)),
                       ),
                     ),
                   ],
@@ -1051,7 +1215,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Work Item Specifications', Icons.tune_rounded, isDark),
+        _buildSectionTitle(
+            'Work Item Specifications', Icons.tune_rounded, isDark),
         const SizedBox(height: 14),
 
         // Title
@@ -1059,8 +1224,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         const SizedBox(height: 6),
         TextFormField(
           controller: _titleController,
-          validator: (v) => v == null || v.trim().isEmpty ? 'Title is required' : null,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+          validator: (v) =>
+              v == null || v.trim().isEmpty ? 'Title is required' : null,
+          style: TextStyle(
+              fontSize: 13, color: isDark ? Colors.white : Colors.black),
           decoration: _inputDecoration(
             'e.g., Prepare and submit Unit-3 Mathematics Assignment',
             isDark,
@@ -1091,7 +1258,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         TextFormField(
           controller: _descController,
           maxLines: 4,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+          style: TextStyle(
+              fontSize: 13, color: isDark ? Colors.white : Colors.black),
           decoration: _inputDecoration(
             'Detailed instructions, deliverables, requirements or acceptance criteria...',
             isDark,
@@ -1110,7 +1278,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         _responsivePair(
           _buildDropdown(
             label: 'Category',
-            value: _categories.contains(_category) ? _category : _categories.first,
+            value:
+                _categories.contains(_category) ? _category : _categories.first,
             items: _categories,
             onChanged: (v) => setState(() => _category = v!),
             isDark: isDark,
@@ -1129,8 +1298,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               TextFormField(
                 controller: _pointsController,
                 keyboardType: TextInputType.number,
-                style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
-                decoration: _inputDecoration('e.g., 5', isDark, prefixIcon: Icons.star_border_rounded),
+                style: TextStyle(
+                    fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                decoration: _inputDecoration('e.g., 5', isDark,
+                    prefixIcon: Icons.star_border_rounded),
               ),
             ],
           ),
@@ -1142,8 +1313,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               TextFormField(
                 controller: _estimateController,
                 keyboardType: TextInputType.number,
-                style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
-                decoration: _inputDecoration('e.g., 16', isDark, prefixIcon: Icons.schedule_rounded),
+                style: TextStyle(
+                    fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                decoration: _inputDecoration('e.g., 16', isDark,
+                    prefixIcon: Icons.schedule_rounded),
               ),
             ],
           ),
@@ -1178,22 +1351,25 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         ),
         const SizedBox(height: 16),
 
-
         // Academic Extra Fields (Strictly shown ONLY for HOMEWORK & ASSIGNMENT)
         if (isAcademic) ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF13182C).withValues(alpha: 0.6) : const Color(0xFFF1F5F9),
+              color: isDark
+                  ? const Color(0xFF13182C).withValues(alpha: 0.6)
+                  : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+              border: Border.all(
+                  color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.school_rounded, color: Color(0xFF3B82F6), size: 16),
+                    const Icon(Icons.school_rounded,
+                        color: Color(0xFF3B82F6), size: 16),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1201,7 +1377,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -1226,8 +1403,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                         TextFormField(
                           controller: _maxMarksController,
                           keyboardType: TextInputType.number,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
-                          decoration: _inputDecoration('Marks (e.g. 50)', isDark),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white : Colors.black),
+                          decoration:
+                              _inputDecoration('Marks (e.g. 50)', isDark),
                         ),
                       ],
                     );
@@ -1239,8 +1419,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                         TextFormField(
                           controller: _xpRewardController,
                           keyboardType: TextInputType.number,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
-                          decoration: _inputDecoration('XP (e.g. 25)', isDark, prefixIcon: Icons.bolt_rounded),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white : Colors.black),
+                          decoration: _inputDecoration('XP (e.g. 25)', isDark,
+                              prefixIcon: Icons.bolt_rounded),
                         ),
                       ],
                     );
@@ -1275,7 +1458,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 const SizedBox(height: 8),
                 Text(
                   'Academic Year is automatically derived from Start / Due Date in Results & Assessment.',
-                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 10),
                 Material(
@@ -1284,11 +1471,15 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                       : const Color(0xFFF59E0B).withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: (_countsTowardResult ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.35),
+                        color: (_countsTowardResult
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFF59E0B))
+                            .withValues(alpha: 0.35),
                       ),
                     ),
                     child: SwitchListTile.adaptive(
@@ -1297,14 +1488,25 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                       value: _countsTowardResult,
                       onChanged: (v) => setState(() => _countsTowardResult = v),
                       title: Text(
-                        _countsTowardResult ? 'Counts Toward Academic Results & Report Card' : 'XP Improvement / Practice Only (Excluded from Results)',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        _countsTowardResult
+                            ? 'Counts Toward Academic Results & Report Card'
+                            : 'XP Improvement / Practice Only (Excluded from Results)',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                       ),
                       subtitle: Text(
                         _countsTowardResult
                             ? 'Syncs into Results & Assessment and earns XP on completion'
                             : 'Students earn XP Points without affecting official academic grades',
-                        style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     ),
                   ),
@@ -1320,8 +1522,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         const SizedBox(height: 6),
         TextFormField(
           controller: _tagsController,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
-          decoration: _inputDecoration('e.g., Mathematics, Homework, Term-1', isDark, prefixIcon: Icons.local_offer_outlined),
+          style: TextStyle(
+              fontSize: 13, color: isDark ? Colors.white : Colors.black),
+          decoration: _inputDecoration(
+              'e.g., Mathematics, Homework, Term-1', isDark,
+              prefixIcon: Icons.local_offer_outlined),
         ),
       ],
     );
@@ -1331,7 +1536,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('Smart Assignment Engine', Icons.group_add_rounded, isDark),
+        _buildSectionTitle(
+            'Smart Assignment Engine', Icons.group_add_rounded, isDark),
         const SizedBox(height: 12),
 
         // Assignment Mode Segmented Control
@@ -1344,18 +1550,23 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           ),
           child: Row(
             children: [
-              _buildModeSegment('INDIVIDUAL', 'Individual Users', Icons.person_rounded, isDark),
-              _buildModeSegment('ROLE', 'By Role / Group', Icons.badge_rounded, isDark),
-              _buildModeSegment('CLASS_SECTION', 'Class & Section', Icons.school_rounded, isDark),
+              _buildModeSegment('INDIVIDUAL', 'Individual Users',
+                  Icons.person_rounded, isDark),
+              _buildModeSegment(
+                  'ROLE', 'By Role / Group', Icons.badge_rounded, isDark),
+              _buildModeSegment('CLASS_SECTION', 'Class & Section',
+                  Icons.school_rounded, isDark),
             ],
           ),
         ),
         const SizedBox(height: 14),
 
         // Mode-specific configuration view
-        if (_assignmentMode == 'INDIVIDUAL') _buildIndividualAssignmentControls(isDark),
+        if (_assignmentMode == 'INDIVIDUAL')
+          _buildIndividualAssignmentControls(isDark),
         if (_assignmentMode == 'ROLE') _buildRoleAssignmentControls(isDark),
-        if (_assignmentMode == 'CLASS_SECTION') _buildClassSectionAssignmentControls(isDark),
+        if (_assignmentMode == 'CLASS_SECTION')
+          _buildClassSectionAssignmentControls(isDark),
 
         const SizedBox(height: 12),
 
@@ -1366,16 +1577,28 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             padding: const EdgeInsets.all(8),
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.07),
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withValues(alpha: isDark ? 0.14 : 0.07),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Currently Tagged (${_selectedUserIds.length}) — click × to remove',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: isDark
+                          ? const Color(0xFF93C5FD)
+                          : const Color(0xFF1D4ED8)),
                 ),
                 const SizedBox(height: 6),
                 ConstrainedBox(
@@ -1386,13 +1609,21 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                       runSpacing: 6,
                       children: _selectedUserIds.map((uid) {
                         final u = _selectedUsersMap[uid];
-                        final name = u?.fullName ?? 'User ${uid.substring(0, uid.length > 6 ? 6 : uid.length)}';
+                        final name = u?.fullName ??
+                            'User ${uid.substring(0, uid.length > 6 ? 6 : uid.length)}';
                         return InputChip(
-                          label: Text(name, style: TextStyle(fontSize: 11, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          label: Text(name,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A))),
+                          backgroundColor:
+                              isDark ? const Color(0xFF1E293B) : Colors.white,
                           deleteIconColor: const Color(0xFFEF4444),
                           visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                           onDeleted: () => setState(() {
                             _selectedUserIds.remove(uid);
                             _selectedUsersMap.remove(uid);
@@ -1416,20 +1647,28 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                  color: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF475569),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             TextButton(
               onPressed: _selectAllDisplayedUsers,
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
-              child: const Text('Select All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
+              child: const Text('Select All',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
             ),
             TextButton(
               onPressed: _clearSelectedUsers,
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
-              child: const Text('Clear', style: TextStyle(fontSize: 11, color: Color(0xFFEF4444))),
+              style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
+              child: const Text('Clear',
+                  style: TextStyle(fontSize: 11, color: Color(0xFFEF4444))),
             ),
           ],
         ),
@@ -1438,9 +1677,13 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         Container(
           height: 270,
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF13182C).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+            color: isDark
+                ? const Color(0xFF13182C).withValues(alpha: 0.5)
+                : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           clipBehavior: Clip.antiAlias,
           child: _isLoadingUsers
@@ -1450,7 +1693,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.search_off_rounded, size: 36, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                          Icon(Icons.search_off_rounded,
+                              size: 36,
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8)),
                           const SizedBox(height: 8),
                           Text(
                             _assignmentMode == 'CLASS_SECTION'
@@ -1458,7 +1705,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                                     ? 'No teachers assigned to this class / section'
                                     : 'No students enrolled in this class / section')
                                 : 'No matching users found',
-                            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -1470,21 +1721,31 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                       itemCount: _displayedUsers.length,
                       itemBuilder: (context, index) {
                         final user = _displayedUsers[index];
-                        final uid = user.userId.isNotEmpty ? user.userId : user.id;
+                        final uid =
+                            user.userId.isNotEmpty ? user.userId : user.id;
                         final isSelected = _selectedUserIds.contains(uid);
                         final roleColor = _getRoleColor(user.role);
 
                         return InkWell(
                           onTap: () => _toggleUserSelection(user),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? (isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF))
+                                  ? (isDark
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.15)
+                                      : const Color(0xFFEFF6FF))
                                   : Colors.transparent,
                               border: Border(
                                 bottom: BorderSide(
-                                  color: isDark ? const Color(0xFF1F293D).withValues(alpha: 0.5) : const Color(0xFFE2E8F0),
+                                  color: isDark
+                                      ? const Color(0xFF1F293D)
+                                          .withValues(alpha: 0.5)
+                                      : const Color(0xFFE2E8F0),
                                 ),
                               ),
                             ),
@@ -1493,34 +1754,48 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                                 Checkbox(
                                   value: isSelected,
                                   onChanged: (_) => _toggleUserSelection(user),
-                                  activeColor: Theme.of(context).colorScheme.primary,
-                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  activeColor:
+                                      Theme.of(context).colorScheme.primary,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                   visualDensity: VisualDensity.compact,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(4)),
                                 ),
                                 const SizedBox(width: 4),
                                 CircleAvatar(
                                   radius: 15,
-                                  backgroundColor: roleColor.withValues(alpha: 0.2),
-                                  backgroundImage: user.avatarUrl != null ? NetworkImage(user.avatarUrl!) : null,
+                                  backgroundColor:
+                                      roleColor.withValues(alpha: 0.2),
+                                  backgroundImage: user.avatarUrl != null
+                                      ? NetworkImage(user.avatarUrl!)
+                                      : null,
                                   child: user.avatarUrl == null
                                       ? Text(
-                                          user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : '?',
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: roleColor),
+                                          user.fullName.isNotEmpty
+                                              ? user.fullName[0].toUpperCase()
+                                              : '?',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: roleColor),
                                         )
                                       : null,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         user.fullName,
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -1533,7 +1808,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                                                 user.email!,
                                                 style: TextStyle(
                                                   fontSize: 11,
-                                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                                  color: isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : const Color(0xFF64748B),
                                                 ),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
@@ -1542,7 +1819,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                                           if (user.className != null)
                                             Text(
                                               'Class: ${user.className}',
-                                              style: const TextStyle(fontSize: 10, color: Color(0xFF3B82F6), fontWeight: FontWeight.w600),
+                                              style: const TextStyle(
+                                                  fontSize: 10,
+                                                  color: Color(0xFF3B82F6),
+                                                  fontWeight: FontWeight.w600),
                                             ),
                                         ],
                                       ),
@@ -1551,15 +1831,21 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: roleColor.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: roleColor.withValues(alpha: 0.3)),
+                                    border: Border.all(
+                                        color:
+                                            roleColor.withValues(alpha: 0.3)),
                                   ),
                                   child: Text(
                                     user.role.toUpperCase(),
-                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: roleColor),
+                                    style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: roleColor),
                                   ),
                                 ),
                               ],
@@ -1590,7 +1876,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 final roleColor = _getRoleColor(u.role);
                 return Container(
                   margin: const EdgeInsets.only(right: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: roleColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(16),
@@ -1601,12 +1888,16 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                     children: [
                       Text(
                         u.fullName,
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: roleColor),
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: roleColor),
                       ),
                       const SizedBox(width: 4),
                       InkWell(
                         onTap: () => _toggleUserSelection(u),
-                        child: Icon(Icons.close_rounded, size: 14, color: roleColor),
+                        child: Icon(Icons.close_rounded,
+                            size: 14, color: roleColor),
                       ),
                     ],
                   ),
@@ -1619,7 +1910,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     );
   }
 
-  Widget _buildModeSegment(String mode, String label, IconData icon, bool isDark) {
+  Widget _buildModeSegment(
+      String mode, String label, IconData icon, bool isDark) {
     final isSelected = _assignmentMode == mode;
     final primary = Theme.of(context).colorScheme.primary;
     return Expanded(
@@ -1634,11 +1926,15 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             if (mode == 'CLASS_SECTION' && _classesList.isNotEmpty) {
               final cls = _classesList.firstWhere(
                 (c) => c.id == _selectedClassId,
-                orElse: () => _classesList.firstWhere((c) => c.sections.isNotEmpty, orElse: () => _classesList.first),
+                orElse: () => _classesList.firstWhere(
+                    (c) => c.sections.isNotEmpty,
+                    orElse: () => _classesList.first),
               );
               _selectedClassId = cls.id;
               _selectedClassName = cls.name;
-              if (cls.sections.isNotEmpty && (_selectedSectionId == null || !cls.sections.any((s) => s.id == _selectedSectionId))) {
+              if (cls.sections.isNotEmpty &&
+                  (_selectedSectionId == null ||
+                      !cls.sections.any((s) => s.id == _selectedSectionId))) {
                 _selectedSectionId = cls.sections.first.id;
                 _selectedSectionName = cls.sections.first.name;
               }
@@ -1653,9 +1949,18 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
-            color: isSelected ? (isDark ? primary : Colors.white) : Colors.transparent,
+            color: isSelected
+                ? (isDark ? primary : Colors.white)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            boxShadow: isSelected && !isDark ? [const BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1))] : null,
+            boxShadow: isSelected && !isDark
+                ? [
+                    const BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 4,
+                        offset: Offset(0, 1))
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1665,7 +1970,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 size: 14,
                 color: isSelected
                     ? (isDark ? Colors.white : primary)
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               const SizedBox(width: 4),
               Flexible(
@@ -1676,7 +1983,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
                         ? (isDark ? Colors.white : primary)
-                        : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                        : (isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF475569)),
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
@@ -1696,7 +2005,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         TextField(
           controller: _searchUserController,
           onChanged: _onSearchUserChanged,
-          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+          style: TextStyle(
+              fontSize: 12, color: isDark ? Colors.white : Colors.black),
           decoration: _inputDecoration(
             'Search any user by name, email, roll number...',
             isDark,
@@ -1737,14 +2047,16 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       decoration: BoxDecoration(
         color: const Color(0xFF8B5CF6).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
+        border:
+            Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.flash_on_rounded, color: Color(0xFF8B5CF6), size: 16),
+              const Icon(Icons.flash_on_rounded,
+                  color: Color(0xFF8B5CF6), size: 16),
               const SizedBox(width: 8),
               Text(
                 'Bulk Role Assignment Engine',
@@ -1759,7 +2071,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           const SizedBox(height: 4),
           Text(
             'Select institutional members holding the target role and department from the roster below.',
-            style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: TextStyle(
+                fontSize: 11,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           const SizedBox(height: 10),
           _responsivePair(
@@ -1798,7 +2113,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         (c) => c.sections.isNotEmpty,
         orElse: () => _classesList.isNotEmpty
             ? _classesList.first
-            : const WorkAcademicClassModel(id: '', name: 'Class 5', sections: []),
+            : const WorkAcademicClassModel(
+                id: '', name: 'Class 5', sections: []),
       ),
     );
     final sections = currentClass.sections;
@@ -1806,7 +2122,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       _selectedClassId = currentClass.id;
       _selectedClassName = currentClass.name;
     }
-    if (sections.isNotEmpty && (_selectedSectionId == null || !sections.any((s) => s.id == _selectedSectionId))) {
+    if (sections.isNotEmpty &&
+        (_selectedSectionId == null ||
+            !sections.any((s) => s.id == _selectedSectionId))) {
       _selectedSectionId = sections.first.id;
       _selectedSectionName = sections.first.name;
     }
@@ -1816,14 +2134,16 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       decoration: BoxDecoration(
         color: const Color(0xFF3B82F6).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+        border:
+            Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.school_rounded, color: Color(0xFF3B82F6), size: 16),
+              const Icon(Icons.school_rounded,
+                  color: Color(0xFF3B82F6), size: 16),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1840,7 +2160,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           const SizedBox(height: 4),
           Text(
             'Select enrolled students in the selected class and section from the roster below.',
-            style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: TextStyle(
+                fontSize: 11,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           const SizedBox(height: 10),
           _responsivePair(
@@ -1892,11 +2215,15 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
-              value: _classesList.any((c) => c.id == _selectedClassId) ? _selectedClassId : (_classesList.isNotEmpty ? _classesList.first.id : null),
+              value: _classesList.any((c) => c.id == _selectedClassId)
+                  ? _selectedClassId
+                  : (_classesList.isNotEmpty ? _classesList.first.id : null),
               isExpanded: true,
               dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
               icon: const Icon(Icons.arrow_drop_down_rounded),
@@ -1905,7 +2232,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: c.id,
                   child: Text(
                     c.name,
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white : Colors.black),
                     overflow: TextOverflow.ellipsis,
                   ),
                 );
@@ -1925,14 +2254,17 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   }
 
                   // Dynamically update subjects for this selected class
-                  if (_classSubjectsMap.containsKey(cls.id) && _classSubjectsMap[cls.id]!.isNotEmpty) {
+                  if (_classSubjectsMap.containsKey(cls.id) &&
+                      _classSubjectsMap[cls.id]!.isNotEmpty) {
                     _currentClassSubjects = _classSubjectsMap[cls.id]!;
                   } else {
                     _currentClassSubjects = _allSubjects;
                   }
                   if (_currentClassSubjects.isNotEmpty) {
-                    _selectedSubjectId = _currentClassSubjects.first['id']?.toString();
-                    _subjectController.text = _currentClassSubjects.first['name']?.toString() ?? '';
+                    _selectedSubjectId =
+                        _currentClassSubjects.first['id']?.toString();
+                    _subjectController.text =
+                        _currentClassSubjects.first['name']?.toString() ?? '';
                   } else {
                     _selectedSubjectId = null;
                     _subjectController.clear();
@@ -1955,7 +2287,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     );
   }
 
-  Widget _buildSectionDropdown(List<WorkAcademicSectionModel> sections, bool isDark) {
+  Widget _buildSectionDropdown(
+      List<WorkAcademicSectionModel> sections, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1965,7 +2298,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
@@ -1980,7 +2315,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: s.id,
                   child: Text(
                     s.name,
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white : Colors.black),
                     overflow: TextOverflow.ellipsis,
                   ),
                 );
@@ -2027,7 +2364,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  _assignmentMode == 'CLASS_SECTION' ? Icons.school_rounded : Icons.people_alt_rounded,
+                  _assignmentMode == 'CLASS_SECTION'
+                      ? Icons.school_rounded
+                      : Icons.people_alt_rounded,
                   size: 14,
                   color: const Color(0xFF3B82F6),
                 ),
@@ -2054,7 +2393,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(
                     'Cancel',
-                    style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ),
                 ElevatedButton(
@@ -2062,24 +2404,34 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                     elevation: 2,
                   ),
                   child: _isSubmitting
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
                       : Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(widget.existingItem != null ? Icons.save_rounded : Icons.add_task_rounded, size: 16),
+                            Icon(
+                                widget.existingItem != null
+                                    ? Icons.save_rounded
+                                    : Icons.add_task_rounded,
+                                size: 16),
                             const SizedBox(width: 6),
                             Text(
-                              widget.existingItem != null ? 'Update Work Item' : 'Create Work Item',
-                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              widget.existingItem != null
+                                  ? 'Update Work Item'
+                                  : 'Create Work Item',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),
@@ -2128,9 +2480,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     return InkWell(
       onTap: () {
         if (label == 'Acceptance Criteria') {
-          _descController.text += '\n\nAcceptance Criteria:\n- [ ] Deliverable verified\n- [ ] Quality criteria satisfied';
+          _descController.text +=
+              '\n\nAcceptance Criteria:\n- [ ] Deliverable verified\n- [ ] Quality criteria satisfied';
         } else if (label == 'Steps to Reproduce') {
-          _descController.text += '\n\nSteps to Reproduce:\n1. Navigate to module\n2. Perform action\n3. Observed behavior';
+          _descController.text +=
+              '\n\nSteps to Reproduce:\n1. Navigate to module\n2. Perform action\n3. Observed behavior';
         }
       },
       borderRadius: BorderRadius.circular(4),
@@ -2162,7 +2516,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
@@ -2197,9 +2553,17 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: s,
                   child: Row(
                     children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: sColor, shape: BoxShape.circle)),
+                      Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                              color: sColor, shape: BoxShape.circle)),
                       const SizedBox(width: 8),
-                      Text(s, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: sColor)),
+                      Text(s,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: sColor)),
                     ],
                   ),
                 );
@@ -2222,7 +2586,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
@@ -2251,9 +2617,17 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: p,
                   child: Row(
                     children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: pColor, shape: BoxShape.circle)),
+                      Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                              color: pColor, shape: BoxShape.circle)),
                       const SizedBox(width: 8),
-                      Text(p, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: pColor)),
+                      Text(p,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: pColor)),
                     ],
                   ),
                 );
@@ -2282,7 +2656,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
@@ -2292,7 +2668,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               items: items.map((e) {
                 return DropdownMenuItem<String>(
                   value: e,
-                  child: Text(e, style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black)),
+                  child: Text(e,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white : Colors.black)),
                 );
               }).toList(),
               onChanged: onChanged,
@@ -2307,12 +2686,15 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     final providerBoards = ref.watch(workBoardsProvider);
     final effectiveBoards = providerBoards.isNotEmpty
         ? providerBoards
-        : (_availableBoards.isNotEmpty ? _availableBoards : WorkFilterHelper.cachedBoards);
+        : (_availableBoards.isNotEmpty
+            ? _availableBoards
+            : WorkFilterHelper.cachedBoards);
     if (effectiveBoards.isEmpty) {
       return const SizedBox.shrink();
     }
     final hasMatch = effectiveBoards.any((b) => b.id == _selectedBoardId);
-    final effectiveValue = hasMatch ? _selectedBoardId : effectiveBoards.first.id;
+    final effectiveValue =
+        hasMatch ? _selectedBoardId : effectiveBoards.first.id;
     _selectedBoardId ??= effectiveValue;
 
     return Column(
@@ -2324,7 +2706,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String?>.fromMenuItems(
@@ -2336,12 +2720,16 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: b.id,
                   child: Row(
                     children: [
-                      Icon(Icons.dashboard_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+                      Icon(Icons.dashboard_outlined,
+                          size: 15,
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           b.code.isNotEmpty ? '${b.name} (${b.code})' : b.name,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white : Colors.black),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -2359,7 +2747,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
 
   Widget _buildSprintDropdown(bool isDark) {
     final providerSprints = ref.watch(allSprintsProvider).sprints;
-    final effectiveSprints = providerSprints.isNotEmpty ? providerSprints : _availableSprints;
+    final effectiveSprints =
+        providerSprints.isNotEmpty ? providerSprints : _availableSprints;
     final sprintOptions = [
       {'id': null, 'label': 'Product Backlog (Unassigned)'},
       ...effectiveSprints.map((s) => {'id': s.id, 'label': s.displayLabel}),
@@ -2376,7 +2765,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String?>.fromMenuItems(
@@ -2388,7 +2779,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: opt['id'],
                   child: Text(
                     opt['label']!,
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white : Colors.black),
                     overflow: TextOverflow.ellipsis,
                   ),
                 );
@@ -2423,38 +2816,49 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     if (_selectedParentId != null) {
       for (final opt in parentOptions) {
         if (opt['id'] == _selectedParentId ||
-            (opt['itemNumber'] != null && opt['itemNumber']!.toUpperCase() == _selectedParentId!.toUpperCase())) {
+            (opt['itemNumber'] != null &&
+                opt['itemNumber']!.toUpperCase() ==
+                    _selectedParentId!.toUpperCase())) {
           effectiveValue = opt['id'];
           break;
         }
       }
     }
 
-    if (effectiveValue == null && showEpicOptions && _availableEpics.isNotEmpty) {
+    if (effectiveValue == null &&
+        showEpicOptions &&
+        _availableEpics.isNotEmpty) {
       final activeEpic = ref.read(workBacklogProvider).selectedEpic;
       if (activeEpic != null) {
         for (final opt in parentOptions) {
           if (opt['id'] == activeEpic.id ||
-              (opt['itemNumber'] != null && opt['itemNumber']!.toUpperCase() == activeEpic.itemNumber.toUpperCase())) {
+              (opt['itemNumber'] != null &&
+                  opt['itemNumber']!.toUpperCase() ==
+                      activeEpic.itemNumber.toUpperCase())) {
             effectiveValue = opt['id'];
             break;
           }
         }
       }
-      effectiveValue ??= parentOptions.length > 1 ? parentOptions[1]['id'] : null;
+      effectiveValue ??=
+          parentOptions.length > 1 ? parentOptions[1]['id'] : null;
       _selectedParentId = effectiveValue;
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildLabel(showEpicOptions ? 'Parent Epic' : 'Parent Story / Work Item', isDark),
+        _buildLabel(
+            showEpicOptions ? 'Parent Epic' : 'Parent Story / Work Item',
+            isDark),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String?>.fromMenuItems(
@@ -2466,7 +2870,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: opt['id'],
                   child: Text(
                     opt['label'] ?? '',
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white : Colors.black),
                     overflow: TextOverflow.ellipsis,
                   ),
                 );
@@ -2480,16 +2886,28 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   }
 
   Widget _buildSubjectDropdown(bool isDark) {
-    final availableSubjects = _currentClassSubjects.isNotEmpty ? _currentClassSubjects : _allSubjects;
+    final availableSubjects =
+        _currentClassSubjects.isNotEmpty ? _currentClassSubjects : _allSubjects;
 
-    final hasMatch = availableSubjects.any((s) => s['name']?.toString().toLowerCase() == _subjectController.text.trim().toLowerCase());
+    final hasMatch = availableSubjects.any((s) =>
+        s['name']?.toString().toLowerCase() ==
+        _subjectController.text.trim().toLowerCase());
     final effectiveValue = hasMatch
-        ? availableSubjects.firstWhere((s) => s['name']?.toString().toLowerCase() == _subjectController.text.trim().toLowerCase())['name']?.toString()
-        : (availableSubjects.isNotEmpty ? availableSubjects.first['name']?.toString() : null);
+        ? availableSubjects
+            .firstWhere((s) =>
+                s['name']?.toString().toLowerCase() ==
+                _subjectController.text.trim().toLowerCase())['name']
+            ?.toString()
+        : (availableSubjects.isNotEmpty
+            ? availableSubjects.first['name']?.toString()
+            : null);
 
-    if (effectiveValue != null && _subjectController.text.trim() != effectiveValue) {
+    if (effectiveValue != null &&
+        _subjectController.text.trim() != effectiveValue) {
       _subjectController.text = effectiveValue;
-      final match = availableSubjects.firstWhere((s) => s['name']?.toString() == effectiveValue, orElse: () => {});
+      final match = availableSubjects.firstWhere(
+          (s) => s['name']?.toString() == effectiveValue,
+          orElse: () => {});
       _selectedSubjectId = match['id']?.toString();
     }
 
@@ -2498,7 +2916,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
@@ -2506,7 +2925,12 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           isExpanded: true,
           dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
           icon: const Icon(Icons.arrow_drop_down_rounded),
-          hint: Text('Select Subject', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          hint: Text('Select Subject',
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
           items: availableSubjects.map((s) {
             final name = s['name']?.toString() ?? '';
             final code = s['code']?.toString() ?? '';
@@ -2517,20 +2941,27 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   Expanded(
                     child: Text(
                       name,
-                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white : Colors.black,
+                          fontWeight: FontWeight.w500),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (code.isNotEmpty)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: const Color(0xFF3B82F6).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         code,
-                        style: const TextStyle(fontSize: 10, color: Color(0xFF3B82F6), fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF3B82F6),
+                            fontWeight: FontWeight.bold),
                       ),
                     ),
                 ],
@@ -2541,7 +2972,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             if (v != null) {
               setState(() {
                 _subjectController.text = v;
-                final match = availableSubjects.firstWhere((s) => s['name']?.toString() == v, orElse: () => {});
+                final match = availableSubjects.firstWhere(
+                    (s) => s['name']?.toString() == v,
+                    orElse: () => {});
                 _selectedSubjectId = match['id']?.toString();
               });
             }
@@ -2555,10 +2988,15 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     final dynamicTeams = ref.watch(workTeamsListProvider);
     final teamNames = <String>{
       ...dynamicTeams.where((t) => t != 'All' && t != 'All Teams'),
-      ...WorkFilterHelper.defaultTeams.where((t) => t != 'All' && t != 'All Teams'),
-      if (_selectedTeamName != null && _selectedTeamName!.isNotEmpty && _selectedTeamName != 'Unassigned')
+      ...WorkFilterHelper.defaultTeams
+          .where((t) => t != 'All' && t != 'All Teams'),
+      if (_selectedTeamName != null &&
+          _selectedTeamName!.isNotEmpty &&
+          _selectedTeamName != 'Unassigned')
         _selectedTeamName!,
-      if (widget.existingItem?.teamName != null && widget.existingItem!.teamName!.isNotEmpty && widget.existingItem!.teamName != 'Unassigned')
+      if (widget.existingItem?.teamName != null &&
+          widget.existingItem!.teamName!.isNotEmpty &&
+          widget.existingItem!.teamName != 'Unassigned')
         widget.existingItem!.teamName!,
     }.toList();
 
@@ -2578,7 +3016,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String?>.fromMenuItems(
@@ -2591,13 +3031,17 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   child: Row(
                     children: [
                       if (opt['name'] != null) ...[
-                        Icon(Icons.groups_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+                        Icon(Icons.groups_rounded,
+                            size: 15,
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
                         child: Text(
                           opt['label']!,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white : Colors.black),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -2629,7 +3073,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
@@ -2641,7 +3087,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: e,
                   child: Text(
                     e.toUpperCase(),
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? Colors.white : Colors.black),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : Colors.black),
                     overflow: TextOverflow.ellipsis,
                   ),
                 );
@@ -2679,11 +3128,18 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1F293D)
+                      : const Color(0xFFCBD5E1)),
             ),
             child: Row(
               children: [
-                Icon(Icons.calendar_today_rounded, size: 14, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                Icon(Icons.calendar_today_rounded,
+                    size: 14,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
                 const SizedBox(width: 8),
                 Text(
                   selectedDate != null
@@ -2691,7 +3147,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                       : 'Select Date',
                   style: TextStyle(
                     fontSize: 12,
-                    color: selectedDate != null ? (isDark ? Colors.white : Colors.black) : const Color(0xFF94A3B8),
+                    color: selectedDate != null
+                        ? (isDark ? Colors.white : Colors.black)
+                        : const Color(0xFF94A3B8),
                   ),
                 ),
               ],
@@ -2702,25 +3160,31 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     );
   }
 
-  InputDecoration _inputDecoration(String hint, bool isDark, {IconData? prefixIcon}) {
+  InputDecoration _inputDecoration(String hint, bool isDark,
+      {IconData? prefixIcon}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-      prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 16, color: const Color(0xFF94A3B8)) : null,
+      prefixIcon: prefixIcon != null
+          ? Icon(prefixIcon, size: 16, color: const Color(0xFF94A3B8))
+          : null,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       filled: true,
       fillColor: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+        borderSide: BorderSide(
+            color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+        borderSide: BorderSide(
+            color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+        borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

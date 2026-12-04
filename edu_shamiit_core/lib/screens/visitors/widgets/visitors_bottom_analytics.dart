@@ -71,7 +71,8 @@ class VisitorCategoriesCard extends ConsumerWidget {
               'No visitor category data available',
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             )
           else
@@ -90,7 +91,9 @@ class VisitorCategoriesCard extends ConsumerWidget {
                   count,
                   colors[0],
                   colors[1],
-                  () => ref.read(visitorsProvider.notifier).setCategoryFilter(label),
+                  () => ref
+                      .read(visitorsProvider.notifier)
+                      .setCategoryFilter(label),
                 );
               }).toList(),
             ),
@@ -114,10 +117,12 @@ class VisitorCategoriesCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(6),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+          decoration:
+              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
           child: Text(
             '$label $pct',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: text),
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w600, color: text),
           ),
         ),
       ),
@@ -129,7 +134,8 @@ class LocationBarChartCard extends ConsumerWidget {
   final VoidCallback? onViewAll;
   final Function(String location)? onSelectLocation;
 
-  const LocationBarChartCard({super.key, this.onViewAll, this.onSelectLocation});
+  const LocationBarChartCard(
+      {super.key, this.onViewAll, this.onSelectLocation});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,15 +144,20 @@ class LocationBarChartCard extends ConsumerWidget {
     final notifier = ref.read(visitorsProvider.notifier);
 
     // 1. Get raw locations from analytics or fallback to aggregating state.visits
-    List<Map<String, dynamic>> rawLocations = List<Map<String, dynamic>>.from(state.analytics.locations);
+    List<Map<String, dynamic>> rawLocations =
+        List<Map<String, dynamic>>.from(state.analytics.locations);
     if (rawLocations.isEmpty && state.visits.isNotEmpty) {
       final Map<String, int> counts = {};
       for (final v in state.visits) {
         final loc = v.location.trim().isNotEmpty ? v.location : 'Main Gate';
         counts[loc] = (counts[loc] ?? 0) + 1;
       }
-      final sortedEntries = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-      rawLocations = sortedEntries.take(7).map((e) => {'location': e.key, 'count': e.value}).toList();
+      final sortedEntries = counts.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      rawLocations = sortedEntries
+          .take(7)
+          .map((e) => {'location': e.key, 'count': e.value})
+          .toList();
     }
 
     int maxCount = 1;
@@ -201,9 +212,12 @@ class LocationBarChartCard extends ConsumerWidget {
                           locations: rawLocations,
                           onSelectLocation: (loc) {
                             final now = DateTime.now();
-                            final todayStart = DateTime(now.year, now.month, now.day);
-                            final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
-                            notifier.setDateRangeFilter('Today', startDate: todayStart, endDate: todayEnd);
+                            final todayStart =
+                                DateTime(now.year, now.month, now.day);
+                            final todayEnd = DateTime(
+                                now.year, now.month, now.day, 23, 59, 59);
+                            notifier.setDateRangeFilter('Today',
+                                startDate: todayStart, endDate: todayEnd);
                             notifier.setLocationFilter(loc);
                           },
                         ),
@@ -227,7 +241,11 @@ class LocationBarChartCard extends ConsumerWidget {
               alignment: Alignment.center,
               child: Text(
                 'No visits recorded for locations today',
-                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
             )
           else
@@ -254,9 +272,12 @@ class LocationBarChartCard extends ConsumerWidget {
                       isDark: isDark,
                       onTap: () {
                         final now = DateTime.now();
-                        final todayStart = DateTime(now.year, now.month, now.day);
-                        final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
-                        notifier.setDateRangeFilter('Today', startDate: todayStart, endDate: todayEnd);
+                        final todayStart =
+                            DateTime(now.year, now.month, now.day);
+                        final todayEnd =
+                            DateTime(now.year, now.month, now.day, 23, 59, 59);
+                        notifier.setDateRangeFilter('Today',
+                            startDate: todayStart, endDate: todayEnd);
                         notifier.setLocationFilter(label);
                         onSelectLocation?.call(label);
                       },
@@ -314,7 +335,9 @@ class LocationBarChartCard extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
             ),
@@ -330,7 +353,8 @@ class RecentVisitorsCard extends ConsumerWidget {
   final Function(VisitorItem visit)? onSelectVisit;
   final Function(String name)? onSelect;
 
-  const RecentVisitorsCard({super.key, this.onViewAll, this.onSelectVisit, this.onSelect});
+  const RecentVisitorsCard(
+      {super.key, this.onViewAll, this.onSelectVisit, this.onSelect});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -346,15 +370,18 @@ class RecentVisitorsCard extends ConsumerWidget {
     if (recentAnalytics.isNotEmpty) {
       items = List<Map<String, dynamic>>.from(recentAnalytics);
     } else if (liveVisits.isNotEmpty) {
-      items = liveVisits.take(5).map((v) => {
-        'id': v.id,
-        'visitor_name': v.visitorName,
-        'purpose': v.purpose,
-        'destination': v.location,
-        'time': _formatTime(v.checkInAt),
-        'status': v.status,
-        'photo_url': v.photoUrl,
-      }).toList();
+      items = liveVisits
+          .take(5)
+          .map((v) => {
+                'id': v.id,
+                'visitor_name': v.visitorName,
+                'purpose': v.purpose,
+                'destination': v.location,
+                'time': _formatTime(v.checkInAt),
+                'status': v.status,
+                'photo_url': v.photoUrl,
+              })
+          .toList();
     }
 
     return Container(
@@ -388,7 +415,9 @@ class RecentVisitorsCard extends ConsumerWidget {
                         builder: (ctx) => RecentVisitorsActivityDialog(
                           items: items,
                           onSelectVisitor: (id) {
-                            final match = state.visits.where((v) => v.id == id).firstOrNull;
+                            final match = state.visits
+                                .where((v) => v.id == id)
+                                .firstOrNull;
                             if (match != null) {
                               notifier.openVisitDetail(match);
                             }
@@ -414,7 +443,11 @@ class RecentVisitorsCard extends ConsumerWidget {
               alignment: Alignment.center,
               child: Text(
                 'No recent visitor logs found',
-                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
             )
           else
@@ -422,7 +455,8 @@ class RecentVisitorsCard extends ConsumerWidget {
               final id = rv['id']?.toString() ?? '';
               final name = rv['visitor_name']?.toString() ?? 'Visitor';
               final purpose = rv['purpose']?.toString() ?? 'Visit';
-              final time = rv['time']?.toString() ?? _formatTime(rv['check_in_at']?.toString());
+              final time = rv['time']?.toString() ??
+                  _formatTime(rv['check_in_at']?.toString());
               final status = rv['status']?.toString() ?? 'Inside';
               final photoUrl = rv['photo_url']?.toString();
 
@@ -456,8 +490,12 @@ class RecentVisitorsCard extends ConsumerWidget {
                   onTap: () {
                     onSelect?.call(name);
                     final match = liveVisits.firstWhere(
-                      (v) => v.id == id || v.visitorName.toLowerCase() == name.toLowerCase(),
-                      orElse: () => liveVisits.isNotEmpty ? liveVisits.first : VisitorItem.fromJson(rv),
+                      (v) =>
+                          v.id == id ||
+                          v.visitorName.toLowerCase() == name.toLowerCase(),
+                      orElse: () => liveVisits.isNotEmpty
+                          ? liveVisits.first
+                          : VisitorItem.fromJson(rv),
                     );
                     if (onSelectVisit != null) {
                       onSelectVisit!(match);
@@ -508,11 +546,16 @@ class RecentVisitorsCard extends ConsumerWidget {
             CircleAvatar(
               radius: 14,
               backgroundColor: const Color(0xFFDBEAFE),
-              backgroundImage: photoUrl != null && photoUrl.isNotEmpty ? getVisitorImageProvider(photoUrl) : null,
+              backgroundImage: photoUrl != null && photoUrl.isNotEmpty
+                  ? getVisitorImageProvider(photoUrl)
+                  : null,
               child: photoUrl == null || photoUrl.isEmpty
                   ? Text(
                       name.isNotEmpty ? name[0].toUpperCase() : 'V',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF2563EB)),
                     )
                   : null,
             ),
@@ -534,7 +577,9 @@ class RecentVisitorsCard extends ConsumerWidget {
                     purpose,
                     style: TextStyle(
                       fontSize: 10.5,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -545,16 +590,21 @@ class RecentVisitorsCard extends ConsumerWidget {
               time,
               style: TextStyle(
                 fontSize: 10.5,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(4)),
+              decoration: BoxDecoration(
+                  color: statusBg, borderRadius: BorderRadius.circular(4)),
               child: Text(
                 status,
-                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: statusColor),
+                style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    color: statusColor),
               ),
             ),
           ],
@@ -594,10 +644,12 @@ class CampusLocationsBreakdownDialog extends StatefulWidget {
   });
 
   @override
-  State<CampusLocationsBreakdownDialog> createState() => _CampusLocationsBreakdownDialogState();
+  State<CampusLocationsBreakdownDialog> createState() =>
+      _CampusLocationsBreakdownDialogState();
 }
 
-class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdownDialog> {
+class _CampusLocationsBreakdownDialogState
+    extends State<CampusLocationsBreakdownDialog> {
   String _search = '';
 
   @override
@@ -610,7 +662,8 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
 
     final filtered = widget.locations.where((it) {
       if (_search.isEmpty) return true;
-      final name = (it['location'] ?? it['destination'] ?? '').toString().toLowerCase();
+      final name =
+          (it['location'] ?? it['destination'] ?? '').toString().toLowerCase();
       return name.contains(_search.toLowerCase());
     }).toList();
 
@@ -629,10 +682,14 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.place_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
+                    child: Icon(Icons.place_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -646,19 +703,26 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFEFF6FF),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 '$totalVisits total',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ],
@@ -668,7 +732,9 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                           'Distribution of physical visits across institute gates, offices, and halls',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -676,48 +742,73 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, size: 20, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    icon: Icon(Icons.close,
+                        size: 20,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ],
               ),
             ),
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: TextField(
                 onChanged: (v) => setState(() => _search = v),
                 decoration: InputDecoration(
-                  hintText: 'Search campus location (e.g. Main Gate, Library, Lab)...',
-                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                  hintText:
+                      'Search campus location (e.g. Main Gate, Library, Lab)...',
+                  hintStyle:
+                      const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search,
+                      size: 18, color: Color(0xFF94A3B8)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   isDense: true,
                 ),
               ),
             ),
-
             Expanded(
               child: filtered.isEmpty
                   ? Center(
                       child: Text(
                         'No location visits match your search.',
-                        style: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 8),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                       itemBuilder: (context, idx) {
                         final it = filtered[idx];
-                        final name = it['location']?.toString() ?? it['destination']?.toString() ?? 'Location';
-                        final count = int.tryParse(it['count']?.toString() ?? '0') ?? 0;
-                        final percent = totalVisits > 0 ? (count / totalVisits) : 0.0;
+                        final name = it['location']?.toString() ??
+                            it['destination']?.toString() ??
+                            'Location';
+                        final count =
+                            int.tryParse(it['count']?.toString() ?? '0') ?? 0;
+                        final percent =
+                            totalVisits > 0 ? (count / totalVisits) : 0.0;
                         final color = [
                           const Color(0xFF06B6D4),
                           const Color(0xFFF97316),
@@ -728,13 +819,15 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                         ][idx % 6];
 
                         return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 10, horizontal: 4),
                           child: Row(
                             children: [
                               Container(
                                 width: 12,
                                 height: 12,
-                                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                                decoration: BoxDecoration(
+                                    color: color, shape: BoxShape.circle),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -747,7 +840,9 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                                       style: TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -755,8 +850,12 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                                       borderRadius: BorderRadius.circular(4),
                                       child: LinearProgressIndicator(
                                         value: percent.clamp(0.0, 1.0),
-                                        backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                                        backgroundColor: isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFF1F5F9),
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                                color),
                                         minHeight: 6,
                                       ),
                                     ),
@@ -772,14 +871,18 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w700,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                   ),
                                   Text(
                                     '${(percent * 100).toStringAsFixed(1)}%',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
                                     ),
                                   ),
                                 ],
@@ -791,14 +894,21 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                                   widget.onSelectLocation(name);
                                 },
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.primary,
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
                                   minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(6)),
                                 ),
-                                child: const Text('Filter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                child: const Text('Filter',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600)),
                               ),
                             ],
                           ),
@@ -806,8 +916,10 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                       },
                     ),
             ),
-
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -819,13 +931,16 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                       widget.onSelectLocation('All Locations');
                     },
                     icon: const Icon(Icons.refresh, size: 14),
-                    label: const Text('Reset to All Locations', style: TextStyle(fontSize: 12)),
+                    label: const Text('Reset to All Locations',
+                        style: TextStyle(fontSize: 12)),
                   ),
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Close', style: TextStyle(fontSize: 12)),
                   ),
@@ -850,10 +965,12 @@ class RecentVisitorsActivityDialog extends StatefulWidget {
   });
 
   @override
-  State<RecentVisitorsActivityDialog> createState() => _RecentVisitorsActivityDialogState();
+  State<RecentVisitorsActivityDialog> createState() =>
+      _RecentVisitorsActivityDialogState();
 }
 
-class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDialog> {
+class _RecentVisitorsActivityDialogState
+    extends State<RecentVisitorsActivityDialog> {
   String _search = '';
 
   @override
@@ -883,10 +1000,14 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                    child: Icon(Icons.history_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -898,7 +1019,8 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -906,7 +1028,9 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                           'Comprehensive real-time activity log of campus visits and checkouts',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -914,83 +1038,123 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, size: 20, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    icon: Icon(Icons.close,
+                        size: 20,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ],
               ),
             ),
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: TextField(
                 onChanged: (v) => setState(() => _search = v),
                 decoration: InputDecoration(
                   hintText: 'Filter by visitor name, purpose, or status...',
-                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                  hintStyle:
+                      const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search,
+                      size: 18, color: Color(0xFF94A3B8)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   isDense: true,
                 ),
               ),
             ),
-
             Expanded(
               child: filtered.isEmpty
                   ? Center(
                       child: Text(
                         'No visitor activity records found.',
-                        style: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 8),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                       itemBuilder: (context, idx) {
                         final rv = filtered[idx];
                         final id = rv['id']?.toString() ?? '';
-                        final name = rv['visitor_name']?.toString() ?? 'Visitor';
+                        final name =
+                            rv['visitor_name']?.toString() ?? 'Visitor';
                         final purpose = rv['purpose']?.toString() ?? 'Visit';
-                        final time = rv['time']?.toString() ?? rv['check_in_at']?.toString() ?? '-';
+                        final time = rv['time']?.toString() ??
+                            rv['check_in_at']?.toString() ??
+                            '-';
                         final status = rv['status']?.toString() ?? 'Inside';
-                        final isCompleted = status.toLowerCase() == 'checked out' || status.toLowerCase() == 'completed';
+                        final isCompleted =
+                            status.toLowerCase() == 'checked out' ||
+                                status.toLowerCase() == 'completed';
 
                         return InkWell(
                           onTap: () {
                             Navigator.of(context).pop();
-                            if (widget.onSelectVisitor != null && id.isNotEmpty) {
+                            if (widget.onSelectVisitor != null &&
+                                id.isNotEmpty) {
                               widget.onSelectVisitor!(id);
                             }
                           },
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 12, horizontal: 8),
                             child: Row(
                               children: [
                                 CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.1),
                                   child: Text(
-                                    name.isNotEmpty ? name[0].toUpperCase() : 'V',
-                                    style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, fontSize: 13),
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : 'V',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontSize: 13),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         name,
                                         style: TextStyle(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -998,7 +1162,9 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                                         purpose,
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B),
                                         ),
                                       ),
                                     ],
@@ -1009,9 +1175,12 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFEFF6FF),
+                                        color: isCompleted
+                                            ? const Color(0xFFDCFCE7)
+                                            : const Color(0xFFEFF6FF),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
@@ -1019,7 +1188,11 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                                         style: TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
-                                          color: isCompleted ? Color(0xFF15803D) : Theme.of(context).colorScheme.primary,
+                                          color: isCompleted
+                                              ? const Color(0xFF15803D)
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
                                         ),
                                       ),
                                     ),
@@ -1028,7 +1201,9 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                                       time,
                                       style: TextStyle(
                                         fontSize: 10,
-                                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                        color: isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8),
                                       ),
                                     ),
                                   ],
@@ -1040,8 +1215,10 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                       },
                     ),
             ),
-
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -1050,8 +1227,10 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Close', style: TextStyle(fontSize: 12)),
                   ),
@@ -1064,7 +1243,6 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
     );
   }
 }
-
 
 class ExecutiveBriefingCard extends ConsumerWidget {
   const ExecutiveBriefingCard({super.key});
@@ -1095,7 +1273,8 @@ class ExecutiveBriefingCard extends ConsumerWidget {
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Icon(Icons.assessment_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                child: Icon(Icons.assessment_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1112,7 +1291,11 @@ class ExecutiveBriefingCard extends ConsumerWidget {
                     ),
                     Text(
                       'Board-level summary across all gates, visits & security restrictions',
-                      style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -1138,21 +1321,30 @@ class ExecutiveBriefingCard extends ConsumerWidget {
                   if (report.isNotEmpty) {
                     showDialog(
                       context: context,
-                      builder: (ctx) => ExecutiveSummaryPreviewDialog(report: report),
+                      builder: (ctx) =>
+                          ExecutiveSummaryPreviewDialog(report: report),
                     );
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Failed to generate executive report.')),
+                      const SnackBar(
+                          content:
+                              Text('Failed to generate executive report.')),
                     );
                   }
                 }
               },
-              icon: const Icon(Icons.picture_as_pdf_outlined, size: 16, color: Colors.white),
-              label: const Text('Export Executive Report', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white)),
+              icon: const Icon(Icons.picture_as_pdf_outlined,
+                  size: 16, color: Colors.white),
+              label: const Text('Export Executive Report',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ),
@@ -1171,8 +1363,10 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visitsKpis = (report['visits_kpis'] as Map<String, dynamic>?) ?? {};
-    final scheduledKpis = (report['scheduled_kpis'] as Map<String, dynamic>?) ?? {};
-    final blacklistedKpis = (report['blacklisted_kpis'] as Map<String, dynamic>?) ?? {};
+    final scheduledKpis =
+        (report['scheduled_kpis'] as Map<String, dynamic>?) ?? {};
+    final blacklistedKpis =
+        (report['blacklisted_kpis'] as Map<String, dynamic>?) ?? {};
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1187,7 +1381,8 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.security, color: Theme.of(context).colorScheme.primary, size: 24),
+                Icon(Icons.security,
+                    color: Theme.of(context).colorScheme.primary, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1198,12 +1393,17 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       Text(
                         'Official Institution Campus Log',
-                        style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     ],
                   ),
@@ -1222,19 +1422,47 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
                   children: [
                     Text(
                       'Consolidated Executive Key Metrics',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                     ),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 12,
                       runSpacing: 12,
                       children: [
-                        _buildMetricTile('Inside Campus', '${visitsKpis['active_visitors'] ?? 0}', Theme.of(context).colorScheme.primary, isDark),
-                        _buildMetricTile('Total Today', '${visitsKpis['total_visitors'] ?? 0}', const Color(0xFF16A34A), isDark),
-                        _buildMetricTile('Scheduled Expected', '${scheduledKpis['expected_visitors'] ?? 0}', const Color(0xFF9333EA), isDark),
-                        _buildMetricTile('Overstay Alerts', '${visitsKpis['overstay'] ?? 0}', const Color(0xFFDC2626), isDark),
-                        _buildMetricTile('Restricted / Flagged', '${blacklistedKpis['total_blacklisted'] ?? 0}', const Color(0xFFB91C1C), isDark),
-                        _buildMetricTile('Avg Duration', '${visitsKpis['avg_duration_minutes'] ?? 45} mins', const Color(0xFF0F766E), isDark),
+                        _buildMetricTile(
+                            'Inside Campus',
+                            '${visitsKpis['active_visitors'] ?? 0}',
+                            Theme.of(context).colorScheme.primary,
+                            isDark),
+                        _buildMetricTile(
+                            'Total Today',
+                            '${visitsKpis['total_visitors'] ?? 0}',
+                            const Color(0xFF16A34A),
+                            isDark),
+                        _buildMetricTile(
+                            'Scheduled Expected',
+                            '${scheduledKpis['expected_visitors'] ?? 0}',
+                            const Color(0xFF9333EA),
+                            isDark),
+                        _buildMetricTile(
+                            'Overstay Alerts',
+                            '${visitsKpis['overstay'] ?? 0}',
+                            const Color(0xFFDC2626),
+                            isDark),
+                        _buildMetricTile(
+                            'Restricted / Flagged',
+                            '${blacklistedKpis['total_blacklisted'] ?? 0}',
+                            const Color(0xFFB91C1C),
+                            isDark),
+                        _buildMetricTile(
+                            'Avg Duration',
+                            '${visitsKpis['avg_duration_minutes'] ?? 45} mins',
+                            const Color(0xFF0F766E),
+                            isDark),
                       ],
                     ),
                   ],
@@ -1254,9 +1482,13 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
                   onPressed: () {
                     printExecutiveSummaryHtml(report: report);
                   },
-                  icon: const Icon(Icons.print_outlined, size: 16, color: Colors.white),
-                  label: const Text('Print / Save PDF', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                  icon: const Icon(Icons.print_outlined,
+                      size: 16, color: Colors.white),
+                  label: const Text('Print / Save PDF',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary),
                 ),
               ],
             ),
@@ -1266,21 +1498,31 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildMetricTile(String title, String value, Color color, bool isDark) {
+  Widget _buildMetricTile(
+      String title, String value, Color color, bool isDark) {
     return Container(
       width: 160,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontWeight: FontWeight.w600)),
+          Text(title,
+              style: TextStyle(
+                  fontSize: 10.5,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.bold, color: color)),
         ],
       ),
     );

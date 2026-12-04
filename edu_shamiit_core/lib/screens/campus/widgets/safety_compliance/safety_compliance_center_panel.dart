@@ -23,10 +23,12 @@ class SafetyComplianceCenterPanel extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<SafetyComplianceCenterPanel> createState() => _SafetyComplianceCenterPanelState();
+  ConsumerState<SafetyComplianceCenterPanel> createState() =>
+      _SafetyComplianceCenterPanelState();
 }
 
-class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCenterPanel> {
+class _SafetyComplianceCenterPanelState
+    extends ConsumerState<SafetyComplianceCenterPanel> {
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -43,8 +45,10 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
 
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return SingleChildScrollView(
       child: Column(
@@ -66,25 +70,73 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                         children: [
                           Row(
                             children: [
-                              Expanded(child: _buildSubTabItem(0, 'Inspections', state.inspections.totalCount, isDark, state.activeSubTab == 0)),
-                              Expanded(child: _buildSubTabItem(1, 'Incidents', state.incidents.totalCount, isDark, state.activeSubTab == 1)),
+                              Expanded(
+                                  child: _buildSubTabItem(
+                                      0,
+                                      'Inspections',
+                                      state.inspections.totalCount,
+                                      isDark,
+                                      state.activeSubTab == 0)),
+                              Expanded(
+                                  child: _buildSubTabItem(
+                                      1,
+                                      'Incidents',
+                                      state.incidents.totalCount,
+                                      isDark,
+                                      state.activeSubTab == 1)),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              Expanded(child: _buildSubTabItem(2, 'Certificates', state.certificates.totalCount, isDark, state.activeSubTab == 2)),
-                              Expanded(child: _buildSubTabItem(3, 'Emergency Drills', state.drills.totalCount, isDark, state.activeSubTab == 3)),
+                              Expanded(
+                                  child: _buildSubTabItem(
+                                      2,
+                                      'Certificates',
+                                      state.certificates.totalCount,
+                                      isDark,
+                                      state.activeSubTab == 2)),
+                              Expanded(
+                                  child: _buildSubTabItem(
+                                      3,
+                                      'Emergency Drills',
+                                      state.drills.totalCount,
+                                      isDark,
+                                      state.activeSubTab == 3)),
                             ],
                           ),
                         ],
                       )
                     : Row(
                         children: [
-                          Expanded(child: _buildSubTabItem(0, 'Safety Inspections', state.inspections.totalCount, isDark, state.activeSubTab == 0)),
-                          Expanded(child: _buildSubTabItem(1, 'Incident Reports', state.incidents.totalCount, isDark, state.activeSubTab == 1)),
-                          Expanded(child: _buildSubTabItem(2, 'Statutory Certificates', state.certificates.totalCount, isDark, state.activeSubTab == 2)),
-                          Expanded(child: _buildSubTabItem(3, 'Emergency Drills', state.drills.totalCount, isDark, state.activeSubTab == 3)),
+                          Expanded(
+                              child: _buildSubTabItem(
+                                  0,
+                                  'Safety Inspections',
+                                  state.inspections.totalCount,
+                                  isDark,
+                                  state.activeSubTab == 0)),
+                          Expanded(
+                              child: _buildSubTabItem(
+                                  1,
+                                  'Incident Reports',
+                                  state.incidents.totalCount,
+                                  isDark,
+                                  state.activeSubTab == 1)),
+                          Expanded(
+                              child: _buildSubTabItem(
+                                  2,
+                                  'Statutory Certificates',
+                                  state.certificates.totalCount,
+                                  isDark,
+                                  state.activeSubTab == 2)),
+                          Expanded(
+                              child: _buildSubTabItem(
+                                  3,
+                                  'Emergency Drills',
+                                  state.drills.totalCount,
+                                  isDark,
+                                  state.activeSubTab == 3)),
                         ],
                       );
               },
@@ -104,7 +156,8 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
               children: [
                 // Top Search & Filter Bar
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: LayoutBuilder(
                     builder: (context, fltConstraints) {
                       final maxW = fltConstraints.maxWidth;
@@ -123,8 +176,10 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                               onSubmitted: (v) => notifier.setSearchQuery(v),
                               decoration: InputDecoration(
                                 hintText: 'Search by title, code, location...',
-                                hintStyle: TextStyle(fontSize: 12, color: textMuted),
-                                prefixIcon: Icon(Icons.search, size: 17, color: textMuted),
+                                hintStyle:
+                                    TextStyle(fontSize: 12, color: textMuted),
+                                prefixIcon: Icon(Icons.search,
+                                    size: 17, color: textMuted),
                                 suffixIcon: _searchController.text.isNotEmpty
                                     ? IconButton(
                                         icon: const Icon(Icons.clear, size: 16),
@@ -135,9 +190,12 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                                       )
                                     : null,
                                 isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
                                 filled: true,
-                                fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                fillColor: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(8),
                                   borderSide: BorderSide(color: borderColor),
@@ -147,7 +205,8 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                                   borderSide: BorderSide(color: borderColor),
                                 ),
                               ),
-                              style: TextStyle(fontSize: 12.5, color: textPrimary),
+                              style:
+                                  TextStyle(fontSize: 12.5, color: textPrimary),
                             ),
                           ),
 
@@ -155,29 +214,42 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                           Container(
                             height: 36,
                             constraints: BoxConstraints(
-                              maxWidth: isMobile ? (maxW - 140).clamp(120.0, 220.0) : 200,
+                              maxWidth: isMobile
+                                  ? (maxW - 140).clamp(120.0, 220.0)
+                                  : 200,
                             ),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: borderColor),
                             ),
                             child: DropdownButtonHideUnderline(
                               child: Builder(
                                 builder: (context) {
-                                  final options = _getStatusDropdownOptions(state.activeSubTab);
-                                  final currentVal = options.contains(state.selectedStatus) ? state.selectedStatus : options.first;
-                                  return AppSearchableDropdown<String>.fromMenuItems(
+                                  final options = _getStatusDropdownOptions(
+                                      state.activeSubTab);
+                                  final currentVal =
+                                      options.contains(state.selectedStatus)
+                                          ? state.selectedStatus
+                                          : options.first;
+                                  return AppSearchableDropdown<
+                                      String>.fromMenuItems(
                                     value: currentVal,
                                     isExpanded: false,
                                     isDense: true,
                                     dropdownColor: cardBg,
-                                    icon: Icon(Icons.keyboard_arrow_down, size: 16, color: textMuted),
+                                    icon: Icon(Icons.keyboard_arrow_down,
+                                        size: 16, color: textMuted),
                                     items: options
                                         .map((s) => DropdownMenuItem(
                                               value: s,
-                                              child: Text(s, style: TextStyle(fontSize: 12, color: textPrimary)),
+                                              child: Text(s,
+                                                  style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: textPrimary)),
                                             ))
                                         .toList(),
                                     onChanged: (v) {
@@ -194,29 +266,45 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.file_download_outlined, size: 18),
+                                icon: const Icon(Icons.file_download_outlined,
+                                    size: 18),
                                 tooltip: 'Export CSV',
                                 color: Theme.of(context).colorScheme.primary,
                                 onPressed: () {
-                                  final types = ['inspections', 'incidents', 'certificates', 'drills'];
-                                  notifier.exportData(types[state.activeSubTab]);
+                                  final types = [
+                                    'inspections',
+                                    'incidents',
+                                    'certificates',
+                                    'drills'
+                                  ];
+                                  notifier
+                                      .exportData(types[state.activeSubTab]);
                                 },
                               ),
                               const SizedBox(width: 4),
                               SizedBox(
                                 height: 36,
                                 child: ElevatedButton.icon(
-                                  onPressed: () => _triggerAddModal(state.activeSubTab),
-                                  icon: const Icon(Icons.add, size: 15, color: Colors.white),
+                                  onPressed: () =>
+                                      _triggerAddModal(state.activeSubTab),
+                                  icon: const Icon(Icons.add,
+                                      size: 15, color: Colors.white),
                                   label: Text(
                                     _getAddButtonLabel(state.activeSubTab),
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white),
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: state.activeSubTab == 1 ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary,
+                                    backgroundColor: state.activeSubTab == 1
+                                        ? const Color(0xFFDC2626)
+                                        : Theme.of(context).colorScheme.primary,
                                     elevation: 0,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(6)),
                                   ),
                                 ),
                               ),
@@ -250,17 +338,26 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
     );
   }
 
-  Widget _buildSubTabItem(int index, String title, int count, bool isDark, bool isSelected) {
+  Widget _buildSubTabItem(
+      int index, String title, int count, bool isDark, bool isSelected) {
     return InkWell(
-      onTap: () => ref.read(safetyComplianceProvider.notifier).setActiveSubTab(index),
+      onTap: () =>
+          ref.read(safetyComplianceProvider.notifier).setActiveSubTab(index),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
         decoration: BoxDecoration(
-          color: isSelected ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white) : Colors.transparent,
+          color: isSelected
+              ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           boxShadow: isSelected && !isDark
-              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 1))]
+              ? [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1))
+                ]
               : null,
         ),
         child: Row(
@@ -276,8 +373,12 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary)
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      ? (isDark
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.primary)
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ),
             ),
@@ -286,8 +387,12 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? (isDark ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
-                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    ? (isDark
+                        ? Colors.white.withValues(alpha: 0.2)
+                        : const Color(0xFFEFF6FF))
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -296,8 +401,12 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
                   color: isSelected
-                      ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary)
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      ? (isDark
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.primary)
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ),
             ),
@@ -308,9 +417,25 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
   }
 
   List<String> _getStatusDropdownOptions(int subTab) {
-    if (subTab == 0) return ['All', 'Passed', 'Needs Attention', 'Critical Action', 'Scheduled'];
-    if (subTab == 1) return ['All', 'Reported', 'Under Investigation', 'Action Taken', 'Resolved', 'Closed'];
-    if (subTab == 2) return ['All', 'Valid', 'Expiring Soon', 'Expired', 'Renewal Pending'];
+    if (subTab == 0)
+      return [
+        'All',
+        'Passed',
+        'Needs Attention',
+        'Critical Action',
+        'Scheduled'
+      ];
+    if (subTab == 1)
+      return [
+        'All',
+        'Reported',
+        'Under Investigation',
+        'Action Taken',
+        'Resolved',
+        'Closed'
+      ];
+    if (subTab == 2)
+      return ['All', 'Valid', 'Expiring Soon', 'Expired', 'Renewal Pending'];
     return ['All', 'Scheduled', 'Completed', 'Cancelled'];
   }
 
@@ -328,7 +453,8 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
     if (subTab == 3) widget.onOpenScheduleDrill();
   }
 
-  Widget _buildTableForSubTab(SafetyComplianceState state, SafetyComplianceNotifier notifier, bool isDark) {
+  Widget _buildTableForSubTab(SafetyComplianceState state,
+      SafetyComplianceNotifier notifier, bool isDark) {
     if (state.activeSubTab == 0) {
       return _buildInspectionsTable(state, isDark);
     } else if (state.activeSubTab == 1) {
@@ -347,35 +473,83 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
 
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        border: TableBorder(horizontalInside: BorderSide(color: borderColor, width: 0.8)),
+        border: TableBorder(
+            horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
         headingRowHeight: 40,
         dataRowMinHeight: 48,
         dataRowMaxHeight: 60,
         columnSpacing: 18,
         columns: [
-          DataColumn(label: Text('# Code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Inspection Title / Category', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Location', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Inspector', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Score', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
+          DataColumn(
+              label: Text('# Code',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Inspection Title / Category',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Location',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Inspector',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Date',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Status',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Score',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Actions',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
         ],
         rows: list.map((item) {
           final isPassed = item.status.toLowerCase() == 'passed';
-          final statusColor = isPassed ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
+          final statusColor =
+              isPassed ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
 
           return DataRow(
             cells: [
-              DataCell(Text(item.inspectionCode, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary))),
+              DataCell(Text(item.inspectionCode,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textPrimary))),
               DataCell(
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 240),
@@ -383,9 +557,18 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textPrimary)),
+                      Text(item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary)),
                       const SizedBox(height: 2),
-                      Text(item.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: textMuted)),
+                      Text(item.category,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: textMuted)),
                     ],
                   ),
                 ),
@@ -393,7 +576,10 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
               DataCell(
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 180),
-                  child: Text(item.locationDisplay, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: textPrimary)),
+                  child: Text(item.locationDisplay,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: textPrimary)),
                 ),
               ),
               DataCell(
@@ -403,22 +589,35 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(item.inspectorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: textPrimary)),
+                      Text(item.inspectorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: textPrimary)),
                       const SizedBox(height: 2),
-                      Text(item.inspectorRole, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: textMuted)),
+                      Text(item.inspectorRole,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: textMuted)),
                     ],
                   ),
                 ),
               ),
-              DataCell(Text('${item.inspectionDate.day}/${item.inspectionDate.month}/${item.inspectionDate.year}', style: TextStyle(fontSize: 12, color: textMuted))),
+              DataCell(Text(
+                  '${item.inspectionDate.day}/${item.inspectionDate.month}/${item.inspectionDate.year}',
+                  style: TextStyle(fontSize: 12, color: textMuted))),
               DataCell(
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(item.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: statusColor)),
+                  child: Text(item.status,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor)),
                 ),
               ),
               DataCell(
@@ -427,7 +626,9 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: item.complianceScore >= 90 ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                    color: item.complianceScore >= 90
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFF59E0B),
                   ),
                 ),
               ),
@@ -446,9 +647,11 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                       onPressed: () => widget.onEditItem?.call(item),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: Color(0xFFEF4444)),
                       tooltip: 'Delete',
-                      onPressed: () => _confirmDelete(context, 'inspection', item.id, item.inspectionCode),
+                      onPressed: () => _confirmDelete(
+                          context, 'inspection', item.id, item.inspectionCode),
                     ),
                   ],
                 ),
@@ -467,38 +670,87 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
 
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        border: TableBorder(horizontalInside: BorderSide(color: borderColor, width: 0.8)),
+        border: TableBorder(
+            horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
         headingRowHeight: 40,
         dataRowMinHeight: 48,
         dataRowMaxHeight: 60,
         columnSpacing: 18,
         columns: [
-          DataColumn(label: Text('# Code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Incident / Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Severity', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Location', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Reported By', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Date & Time', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
+          DataColumn(
+              label: Text('# Code',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Incident / Type',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Severity',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Location',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Reported By',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Date & Time',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Status',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Actions',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
         ],
         rows: list.map((item) {
           final isCritical = item.severity.toLowerCase() == 'critical';
           final isHigh = item.severity.toLowerCase() == 'high';
           final sevColor = isCritical
               ? const Color(0xFFDC2626)
-              : (isHigh ? Color(0xFFEA580C) : Theme.of(context).colorScheme.primary);
+              : (isHigh
+                  ? const Color(0xFFEA580C)
+                  : Theme.of(context).colorScheme.primary);
 
           return DataRow(
             cells: [
-              DataCell(Text(item.incidentCode, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary))),
+              DataCell(Text(item.incidentCode,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textPrimary))),
               DataCell(
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 240),
@@ -506,29 +758,48 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textPrimary)),
+                      Text(item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary)),
                       const SizedBox(height: 2),
-                      Text(item.incidentType, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: textMuted)),
+                      Text(item.incidentType,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: textMuted)),
                     ],
                   ),
                 ),
               ),
               DataCell(
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: sevColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(item.severity, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: sevColor)),
+                  child: Text(item.severity,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: sevColor)),
                 ),
               ),
-              DataCell(Text(item.locationDisplay, style: TextStyle(fontSize: 12, color: textPrimary))),
-              DataCell(Text(item.reportedByName, style: TextStyle(fontSize: 12, color: textPrimary))),
-              DataCell(Text('${item.incidentTime.day}/${item.incidentTime.month} ${item.incidentTime.hour.toString().padLeft(2, '0')}:${item.incidentTime.minute.toString().padLeft(2, '0')}', style: TextStyle(fontSize: 11.5, color: textMuted))),
+              DataCell(Text(item.locationDisplay,
+                  style: TextStyle(fontSize: 12, color: textPrimary))),
+              DataCell(Text(item.reportedByName,
+                  style: TextStyle(fontSize: 12, color: textPrimary))),
+              DataCell(Text(
+                  '${item.incidentTime.day}/${item.incidentTime.month} ${item.incidentTime.hour.toString().padLeft(2, '0')}:${item.incidentTime.minute.toString().padLeft(2, '0')}',
+                  style: TextStyle(fontSize: 11.5, color: textMuted))),
               DataCell(
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: item.status == 'Resolved'
                         ? const Color(0xFF10B981).withValues(alpha: 0.15)
@@ -540,7 +811,9 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: item.status == 'Resolved' ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                      color: item.status == 'Resolved'
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFF59E0B),
                     ),
                   ),
                 ),
@@ -561,30 +834,44 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                     ),
                     if (item.severity == 'Critical')
                       IconButton(
-                        icon: const Icon(Icons.emergency_share_rounded, size: 16, color: Color(0xFFEF4444)),
-                        tooltip: 'Dispatch Life Safety IoT Interlock (Unlock Doors, Trip HVAC, Sound Sirens)',
+                        icon: const Icon(Icons.emergency_share_rounded,
+                            size: 16, color: Color(0xFFEF4444)),
+                        tooltip:
+                            'Dispatch Life Safety IoT Interlock (Unlock Doors, Trip HVAC, Sound Sirens)',
                         onPressed: () async {
                           final confirm = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
-                              title: const Text('Trigger Emergency Life Safety Interlock'),
-                              content: Text('Are you sure you want to trigger emergency evacuation override for incident ${item.incidentCode}? This will immediately unlock all magnetic doors, stop ventilation to prevent smoke propagation, and activate campus alarm beacons.'),
+                              title: const Text(
+                                  'Trigger Emergency Life Safety Interlock'),
+                              content: Text(
+                                  'Are you sure you want to trigger emergency evacuation override for incident ${item.incidentCode}? This will immediately unlock all magnetic doors, stop ventilation to prevent smoke propagation, and activate campus alarm beacons.'),
                               actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel')),
                                 ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFEF4444)),
                                   onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('DISPATCH EMERGENCY OVERRIDE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                                  child: const Text(
+                                      'DISPATCH EMERGENCY OVERRIDE',
+                                      style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700)),
                                 ),
                               ],
                             ),
                           );
                           if (confirm == true) {
-                            final res = await ref.read(safetyComplianceProvider.notifier).triggerEmergencyOverride(item.id);
+                            final res = await ref
+                                .read(safetyComplianceProvider.notifier)
+                                .triggerEmergencyOverride(item.id);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(res['message']?.toString() ?? 'Emergency override dispatched!'),
+                                  content: Text(res['message']?.toString() ??
+                                      'Emergency override dispatched!'),
                                   backgroundColor: const Color(0xFFDC2626),
                                 ),
                               );
@@ -593,9 +880,11 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                         },
                       ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: Color(0xFFEF4444)),
                       tooltip: 'Delete',
-                      onPressed: () => _confirmDelete(context, 'incident', item.id, item.incidentCode),
+                      onPressed: () => _confirmDelete(
+                          context, 'incident', item.id, item.incidentCode),
                     ),
                   ],
                 ),
@@ -610,41 +899,86 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
   // 3. Certificates Table
   Widget _buildCertificatesTable(SafetyComplianceState state, bool isDark) {
     final list = state.certificates.records;
-    if (list.isEmpty) return _buildEmptyTable('No statutory compliance certificates found.');
+    if (list.isEmpty)
+      return _buildEmptyTable('No statutory compliance certificates found.');
 
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        border: TableBorder(horizontalInside: BorderSide(color: borderColor, width: 0.8)),
+        border: TableBorder(
+            horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
         headingRowHeight: 40,
         dataRowMinHeight: 48,
         dataRowMaxHeight: 60,
         columnSpacing: 18,
         columns: [
-          DataColumn(label: Text('# Code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Certificate Title / Authority', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Category', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('License / Reg No.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Expiry Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Validity Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
+          DataColumn(
+              label: Text('# Code',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Certificate Title / Authority',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Category',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('License / Reg No.',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Expiry Date',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Validity Status',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Actions',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
         ],
         rows: list.map((item) {
           final isExpiring = item.status.toLowerCase() == 'expiring soon';
           final isExpired = item.status.toLowerCase() == 'expired';
           final statusColor = isExpired
               ? const Color(0xFFEF4444)
-              : (isExpiring ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+              : (isExpiring
+                  ? const Color(0xFFF59E0B)
+                  : const Color(0xFF10B981));
 
           return DataRow(
             cells: [
-              DataCell(Text(item.certificateCode, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary))),
+              DataCell(Text(item.certificateCode,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textPrimary))),
               DataCell(
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 240),
@@ -652,36 +986,59 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textPrimary)),
+                      Text(item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary)),
                       const SizedBox(height: 2),
-                      Text(item.issuingAuthority, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: textMuted)),
+                      Text(item.issuingAuthority,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: textMuted)),
                     ],
                   ),
                 ),
               ),
-              DataCell(Text(item.category, style: TextStyle(fontSize: 12, color: textPrimary))),
-              DataCell(Text(item.certificateNumber, style: TextStyle(fontSize: 12, color: textMuted))),
+              DataCell(Text(item.category,
+                  style: TextStyle(fontSize: 12, color: textPrimary))),
+              DataCell(Text(item.certificateNumber,
+                  style: TextStyle(fontSize: 12, color: textMuted))),
               DataCell(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text('${item.expiryDate.day}/${item.expiryDate.month}/${item.expiryDate.year}', style: TextStyle(fontSize: 12, color: textPrimary)),
                     Text(
-                      item.daysToExpiry > 0 ? '${item.daysToExpiry} days left' : 'Expired',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor),
+                        '${item.expiryDate.day}/${item.expiryDate.month}/${item.expiryDate.year}',
+                        style: TextStyle(fontSize: 12, color: textPrimary)),
+                    Text(
+                      item.daysToExpiry > 0
+                          ? '${item.daysToExpiry} days left'
+                          : 'Expired',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor),
                     ),
                   ],
                 ),
               ),
               DataCell(
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(item.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: statusColor)),
+                  child: Text(item.status,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor)),
                 ),
               ),
               DataCell(
@@ -699,9 +1056,11 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                       onPressed: () => widget.onEditItem?.call(item),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: Color(0xFFEF4444)),
                       tooltip: 'Delete',
-                      onPressed: () => _confirmDelete(context, 'certificate', item.id, item.certificateCode),
+                      onPressed: () => _confirmDelete(context, 'certificate',
+                          item.id, item.certificateCode),
                     ),
                   ],
                 ),
@@ -720,35 +1079,84 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
 
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
-        border: TableBorder(horizontalInside: BorderSide(color: borderColor, width: 0.8)),
+        border: TableBorder(
+            horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
         headingRowHeight: 40,
         dataRowMinHeight: 48,
         dataRowMaxHeight: 60,
         columnSpacing: 18,
         columns: [
-          DataColumn(label: Text('# Code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Drill Title / Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Location', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Scheduled / Conducted', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Participants', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Evac Time / Target', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Rating / Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
-          DataColumn(label: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted))),
+          DataColumn(
+              label: Text('# Code',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Drill Title / Type',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Location',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Scheduled / Conducted',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Participants',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Evac Time / Target',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Rating / Status',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
+          DataColumn(
+              label: Text('Actions',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: textMuted))),
         ],
         rows: list.map((item) {
           final isCompleted = item.status.toLowerCase() == 'completed';
-          final statusColor = isCompleted ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary;
+          final statusColor = isCompleted
+              ? const Color(0xFF10B981)
+              : Theme.of(context).colorScheme.primary;
 
           return DataRow(
             cells: [
-              DataCell(Text(item.drillCode, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary))),
+              DataCell(Text(item.drillCode,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textPrimary))),
               DataCell(
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 240),
@@ -756,21 +1164,35 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textPrimary)),
+                      Text(item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary)),
                       const SizedBox(height: 2),
-                      Text(item.drillType, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: textMuted)),
+                      Text(item.drillType,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: textMuted)),
                     ],
                   ),
                 ),
               ),
-              DataCell(Text(item.locationDisplay, style: TextStyle(fontSize: 12, color: textPrimary))),
+              DataCell(Text(item.locationDisplay,
+                  style: TextStyle(fontSize: 12, color: textPrimary))),
               DataCell(
                 Text(
                   '${item.scheduledDate.day}/${item.scheduledDate.month}/${item.scheduledDate.year}',
                   style: TextStyle(fontSize: 12, color: textPrimary),
                 ),
               ),
-              DataCell(Text('${item.participantsCount}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary))),
+              DataCell(Text('${item.participantsCount}',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: textPrimary))),
               DataCell(
                 Text(
                   item.evacuationTimeSeconds > 0
@@ -779,18 +1201,25 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: item.evacuationTimeSeconds <= item.targetTimeSeconds ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    color: item.evacuationTimeSeconds <= item.targetTimeSeconds
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFEF4444),
                   ),
                 ),
               ),
               DataCell(
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text('${item.performanceRating} (${item.status})', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: statusColor)),
+                  child: Text('${item.performanceRating} (${item.status})',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor)),
                 ),
               ),
               DataCell(
@@ -808,9 +1237,11 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                       onPressed: () => widget.onEditItem?.call(item),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: Color(0xFFEF4444)),
                       tooltip: 'Delete',
-                      onPressed: () => _confirmDelete(context, 'drill', item.id, item.drillCode),
+                      onPressed: () => _confirmDelete(
+                          context, 'drill', item.id, item.drillCode),
                     ),
                   ],
                 ),
@@ -827,15 +1258,18 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
       child: Column(
         children: [
-          Icon(Icons.shield_outlined, size: 44, color: Colors.grey.withValues(alpha: 0.4)),
+          Icon(Icons.shield_outlined,
+              size: 44, color: Colors.grey.withValues(alpha: 0.4)),
           const SizedBox(height: 12),
-          Text(message, style: const TextStyle(fontSize: 14, color: Colors.grey)),
+          Text(message,
+              style: const TextStyle(fontSize: 14, color: Colors.grey)),
         ],
       ),
     );
   }
 
-  Widget _buildPaginationFooter(SafetyComplianceState state, SafetyComplianceNotifier notifier, bool isDark) {
+  Widget _buildPaginationFooter(SafetyComplianceState state,
+      SafetyComplianceNotifier notifier, bool isDark) {
     int totalCount = 0;
     String label = 'inspections';
     if (state.activeSubTab == 0) {
@@ -865,19 +1299,22 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
     );
   }
 
-  void _confirmDelete(BuildContext context, String entityType, String entityId, String code) {
+  void _confirmDelete(
+      BuildContext context, String entityType, String entityId, String code) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete $code?'),
-        content: Text('Are you sure you want to remove this $entityType from safety records?'),
+        content: Text(
+            'Are you sure you want to remove this $entityType from safety records?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             onPressed: () {
               Navigator.pop(ctx);
               final notifier = ref.read(safetyComplianceProvider.notifier);

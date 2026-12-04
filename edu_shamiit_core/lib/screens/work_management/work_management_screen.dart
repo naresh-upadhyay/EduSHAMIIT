@@ -28,15 +28,18 @@ class WorkManagementScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<WorkManagementScreen> createState() => _WorkManagementScreenState();
+  ConsumerState<WorkManagementScreen> createState() =>
+      _WorkManagementScreenState();
 }
 
 class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
   late int _activeTabIndex;
   final Set<int> _loadedTabs = {};
   WorkItemModel? _activeBoardDrawerItem;
-  final GlobalKey<WorkBoardTabViewState> _boardKey = GlobalKey<WorkBoardTabViewState>();
-  final GlobalKey<WorkSprintsTabViewState> _sprintsKey = GlobalKey<WorkSprintsTabViewState>();
+  final GlobalKey<WorkBoardTabViewState> _boardKey =
+      GlobalKey<WorkBoardTabViewState>();
+  final GlobalKey<WorkSprintsTabViewState> _sprintsKey =
+      GlobalKey<WorkSprintsTabViewState>();
   String? _boardTargetSprint;
   String? _boardTargetSprintId;
 
@@ -89,14 +92,16 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     });
     updateTabUrl(_resolveBasePath(), 3);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _sprintsKey.currentState?.switchToCapacity(team: teamName, sprintId: sprintId);
+      _sprintsKey.currentState
+          ?.switchToCapacity(team: teamName, sprintId: sprintId);
     });
   }
 
   void _navigateToBoardWithSprint(String sprintId) {
     final allSprints = ref.read(allSprintsProvider).sprints;
     final match = allSprints.where((s) => s.id == sprintId).firstOrNull;
-    final sprintLabel = match?.displayLabel ?? (match?.name.isNotEmpty == true ? match!.name : sprintId);
+    final sprintLabel = match?.displayLabel ??
+        (match?.name.isNotEmpty == true ? match!.name : sprintId);
 
     ref.read(allSprintsProvider.notifier).selectSprint(sprintId);
     setState(() {
@@ -125,19 +130,27 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
         break;
       case 1: // List
         final currentBoardId = ref.read(workListProvider).boardId;
-        ref.read(workListProvider.notifier).loadPagedItems(boardId: currentBoardId, forceRefresh: true);
+        ref
+            .read(workListProvider.notifier)
+            .loadPagedItems(boardId: currentBoardId, forceRefresh: true);
         break;
       case 2: // Backlog
         ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
         break;
       case 3: // Sprints
-        ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
+        ref
+            .read(workSprintDashboardProvider.notifier)
+            .loadSprintDashboard(forceRefresh: true);
         ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
         break;
       case 4: // Team
         final allSprints = ref.read(allSprintsProvider).sprints;
-        final activeSprint = allSprints.where((s) => s.status.toUpperCase() == 'ACTIVE').firstOrNull;
-        final sid = activeSprint?.id ?? ref.read(workSprintDashboardProvider).sprint?.id ?? (allSprints.isNotEmpty ? allSprints.first.id : '');
+        final activeSprint = allSprints
+            .where((s) => s.status.toUpperCase() == 'ACTIVE')
+            .firstOrNull;
+        final sid = activeSprint?.id ??
+            ref.read(workSprintDashboardProvider).sprint?.id ??
+            (allSprints.isNotEmpty ? allSprints.first.id : '');
         ref.read(workSprintTeamProvider.notifier).init(sid);
         break;
     }
@@ -153,7 +166,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     String? boardId,
   }) async {
     String? effectiveBoardId = boardId;
-    if (effectiveBoardId == null || effectiveBoardId == 'all' || effectiveBoardId.isEmpty) {
+    if (effectiveBoardId == null ||
+        effectiveBoardId == 'all' ||
+        effectiveBoardId.isEmpty) {
       if (_activeTabIndex == 0) {
         effectiveBoardId = ref.read(workBoardProvider).boardId;
       } else if (_activeTabIndex == 1) {
@@ -161,7 +176,8 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
       } else if (_activeTabIndex == 2) {
         effectiveBoardId = ref.read(workBacklogProvider).boardId;
       } else if (_activeTabIndex == 3) {
-        effectiveBoardId = ref.read(workSprintDashboardProvider).sprint?.boardId;
+        effectiveBoardId =
+            ref.read(workSprintDashboardProvider).sprint?.boardId;
       }
     }
 
@@ -182,13 +198,19 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
       ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
       ref.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
       ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-      ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
+      ref
+          .read(workSprintDashboardProvider.notifier)
+          .loadSprintDashboard(forceRefresh: true);
       ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
       ref.read(workOverviewProvider.notifier).loadOverview();
       if (_loadedTabs.contains(4)) {
         final allSprints = ref.read(allSprintsProvider).sprints;
-        final activeSprint = allSprints.where((s) => s.status.toUpperCase() == 'ACTIVE').firstOrNull;
-        final sid = activeSprint?.id ?? ref.read(workSprintDashboardProvider).sprint?.id ?? 's8';
+        final activeSprint = allSprints
+            .where((s) => s.status.toUpperCase() == 'ACTIVE')
+            .firstOrNull;
+        final sid = activeSprint?.id ??
+            ref.read(workSprintDashboardProvider).sprint?.id ??
+            's8';
         final teamNotifier = ref.read(workSprintTeamProvider.notifier);
         teamNotifier.init(sid);
         final teamState = ref.read(workSprintTeamProvider);
@@ -206,7 +228,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     );
     if (res == true && mounted) {
       ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
-      ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
+      ref
+          .read(workSprintDashboardProvider.notifier)
+          .loadSprintDashboard(forceRefresh: true);
       ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
       ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
       ref.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
@@ -219,9 +243,11 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.filter_list_rounded, color: Theme.of(context).colorScheme.primary),
-            SizedBox(width: 8),
-            Text('Quick Filters & Search', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Icon(Icons.filter_list_rounded,
+                color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            const Text('Quick Filters & Search',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: const Text(
@@ -240,7 +266,8 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
   void _openMoreOptionsMenu() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -248,32 +275,49 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: Icon(Icons.refresh_rounded, color: Theme.of(context).colorScheme.primary),
-                title: const Text('Refresh All Work Data', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Re-fetch boards, backlog, sprints and live metrics from DB'),
+                leading: Icon(Icons.refresh_rounded,
+                    color: Theme.of(context).colorScheme.primary),
+                title: const Text('Refresh All Work Data',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text(
+                    'Re-fetch boards, backlog, sprints and live metrics from DB'),
                 onTap: () {
                   Navigator.pop(ctx);
                   WorkApiService.instance.invalidateCache();
                   ref.read(allSprintsProvider.notifier).loadSprints();
                   ref.read(workBoardProvider.notifier).loadBoard();
-                  if (_loadedTabs.contains(1)) ref.read(workListProvider.notifier).loadPagedItems();
-                  if (_loadedTabs.contains(2)) ref.read(workBacklogProvider.notifier).loadBacklog();
-                  if (_loadedTabs.contains(3)) ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard();
+                  if (_loadedTabs.contains(1))
+                    ref.read(workListProvider.notifier).loadPagedItems();
+                  if (_loadedTabs.contains(2))
+                    ref.read(workBacklogProvider.notifier).loadBacklog();
+                  if (_loadedTabs.contains(3))
+                    ref
+                        .read(workSprintDashboardProvider.notifier)
+                        .loadSprintDashboard();
                   if (_loadedTabs.contains(4)) {
                     final allSprints = ref.read(allSprintsProvider).sprints;
-                    final activeSprint = allSprints.where((s) => s.status.toUpperCase() == 'ACTIVE').firstOrNull;
-                    final sid = activeSprint?.id ?? ref.read(workSprintDashboardProvider).sprint?.id ?? 's8';
+                    final activeSprint = allSprints
+                        .where((s) => s.status.toUpperCase() == 'ACTIVE')
+                        .firstOrNull;
+                    final sid = activeSprint?.id ??
+                        ref.read(workSprintDashboardProvider).sprint?.id ??
+                        's8';
                     ref.read(workSprintTeamProvider.notifier).init(sid);
                   }
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('All Work Management modules refreshed with live data!')),
+                    const SnackBar(
+                        content: Text(
+                            'All Work Management modules refreshed with live data!')),
                   );
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.file_download_outlined, color: Color(0xFF10B981)),
-                title: const Text('Export Work Summary', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('Download active sprint items and status breakdown as CSV'),
+                leading: const Icon(Icons.file_download_outlined,
+                    color: Color(0xFF10B981)),
+                title: const Text('Export Work Summary',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: const Text(
+                    'Download active sprint items and status breakdown as CSV'),
                 onTap: () {
                   Navigator.pop(ctx);
                   _exportWorkSummary();
@@ -317,19 +361,22 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     }
 
     final buffer = StringBuffer();
-    buffer.writeln('Item Number,Title,Work Type,Status,Priority,Category,Story Points,Estimated Hours,Progress,Due Date');
+    buffer.writeln(
+        'Item Number,Title,Work Type,Status,Priority,Category,Story Points,Estimated Hours,Progress,Due Date');
     for (final item in items) {
       final safeTitle = '"${item.title.replaceAll('"', '""')}"';
       final safeCategory = '"${item.category.replaceAll('"', '""')}"';
       final due = item.dueDate ?? '';
-      buffer.writeln('${item.itemNumber},$safeTitle,${item.workType},${item.status},${item.priority},$safeCategory,${item.storyPoints},${item.estimatedHours},${item.progressPercentage}%,$due');
+      buffer.writeln(
+          '${item.itemNumber},$safeTitle,${item.workType},${item.status},${item.priority},$safeCategory,${item.storyPoints},${item.estimatedHours},${item.progressPercentage}%,$due');
     }
 
     downloadCsvWeb(buffer.toString(), 'EduSHAMIIT_Work_Summary.csv');
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Exported ${items.length} work items to EduSHAMIIT_Work_Summary.csv'),
+        content: Text(
+            'Exported ${items.length} work items to EduSHAMIIT_Work_Summary.csv'),
         backgroundColor: const Color(0xFF10B981),
         behavior: SnackBarBehavior.floating,
       ),
@@ -340,11 +387,15 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final authRole = ref.watch(authProvider).role;
-    final isRestricted = authRole == UserRole.student || authRole == UserRole.parent;
-    final effectiveTabIndex = isRestricted ? _activeTabIndex.clamp(0, 1) : _activeTabIndex.clamp(0, 4);
+    final isRestricted =
+        authRole == UserRole.student || authRole == UserRole.parent;
+    final effectiveTabIndex = isRestricted
+        ? _activeTabIndex.clamp(0, 1)
+        : _activeTabIndex.clamp(0, 4);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
       body: Stack(
         children: [
           Column(
@@ -353,13 +404,17 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
               WorkHeaderBar(
                 canCreate: !isRestricted,
                 titleOverride: isRestricted ? 'My Work Assignments' : null,
-                subtitleOverride: isRestricted ? 'View and track homework, assignments, and tasks assigned to you.' : null,
+                subtitleOverride: isRestricted
+                    ? 'View and track homework, assignments, and tasks assigned to you.'
+                    : null,
                 onCreateWorkItem: () {
                   if (isRestricted) return;
                   String? defaultParentId;
                   if (_activeTabIndex == 2) {
                     final selEpic = ref.read(workBacklogProvider).selectedEpic;
-                    defaultParentId = selEpic?.id.isNotEmpty == true ? selEpic!.id : selEpic?.itemNumber;
+                    defaultParentId = selEpic?.id.isNotEmpty == true
+                        ? selEpic!.id
+                        : selEpic?.itemNumber;
                   }
                   _openCreateDialog(
                     type: _activeTabIndex == 2 ? 'STORY' : null,
@@ -371,7 +426,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                   String? defaultParentId;
                   if (_activeTabIndex == 2 && type.toUpperCase() == 'STORY') {
                     final selEpic = ref.read(workBacklogProvider).selectedEpic;
-                    defaultParentId = selEpic?.id.isNotEmpty == true ? selEpic!.id : selEpic?.itemNumber;
+                    defaultParentId = selEpic?.id.isNotEmpty == true
+                        ? selEpic!.id
+                        : selEpic?.itemNumber;
                   }
                   _openCreateDialog(type: type, parentId: defaultParentId);
                 },
@@ -381,9 +438,12 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
               // 2. Primary Tabs (Board | List | Backlog | Sprints | Teams — restricted to Board | List for Students/Parents)
               WorkTabsBar(
                 activeTab: effectiveTabIndex,
-                tabs: isRestricted ? const ['Board', 'List'] : WorkTabsBar.tabTitles,
+                tabs: isRestricted
+                    ? const ['Board', 'List']
+                    : WorkTabsBar.tabTitles,
                 onTabSelected: (idx) {
-                  final clampedIdx = isRestricted ? idx.clamp(0, 1) : idx.clamp(0, 4);
+                  final clampedIdx =
+                      isRestricted ? idx.clamp(0, 1) : idx.clamp(0, 4);
                   setState(() {
                     _activeTabIndex = clampedIdx;
                     _loadedTabs.add(clampedIdx);
@@ -408,7 +468,8 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                             onOpenDetail: (item) {
                               setState(() => _activeBoardDrawerItem = item);
                             },
-                            onQuickAction: (type) => _openCreateDialog(type: type),
+                            onQuickAction: (type) =>
+                                _openCreateDialog(type: type),
                             onCreateItem: _openCreateDialog,
                             onOpenFilters: _openFiltersDialog,
                           )
@@ -420,7 +481,8 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                             onOpenDetail: (item) {
                               setState(() => _activeBoardDrawerItem = item);
                             },
-                            onQuickAction: (type) => _openCreateDialog(type: type),
+                            onQuickAction: (type) =>
+                                _openCreateDialog(type: type),
                             onCreateItem: _openCreateDialog,
                             onOpenFilters: _openFiltersDialog,
                           )
@@ -432,7 +494,8 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                             onOpenDetail: (item) {
                               setState(() => _activeBoardDrawerItem = item);
                             },
-                            onQuickAction: (type) => _openCreateDialog(type: type),
+                            onQuickAction: (type) =>
+                                _openCreateDialog(type: type),
                             onCreateItem: _openCreateDialog,
                             onOpenFilters: _openFiltersDialog,
                           )
@@ -445,7 +508,8 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                             onOpenDetail: (item) {
                               setState(() => _activeBoardDrawerItem = item);
                             },
-                            onQuickAction: (type) => _openCreateDialog(type: type),
+                            onQuickAction: (type) =>
+                                _openCreateDialog(type: type),
                             onCreateItem: _openCreateDialog,
                             onCreateSprint: _openCreateSprintDialog,
                             onOpenFilters: _openFiltersDialog,
@@ -459,9 +523,20 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                     _loadedTabs.contains(4)
                         ? Consumer(
                             builder: (context, ref, _) {
-                              final allSprints = ref.watch(allSprintsProvider).sprints;
-                              final activeSprint = allSprints.where((s) => s.status.toUpperCase() == 'ACTIVE').firstOrNull;
-                              final sprintId = activeSprint?.id ?? ref.watch(workSprintDashboardProvider).sprint?.id ?? (allSprints.isNotEmpty ? allSprints.first.id : '');
+                              final allSprints =
+                                  ref.watch(allSprintsProvider).sprints;
+                              final activeSprint = allSprints
+                                  .where(
+                                      (s) => s.status.toUpperCase() == 'ACTIVE')
+                                  .firstOrNull;
+                              final sprintId = activeSprint?.id ??
+                                  ref
+                                      .watch(workSprintDashboardProvider)
+                                      .sprint
+                                      ?.id ??
+                                  (allSprints.isNotEmpty
+                                      ? allSprints.first.id
+                                      : '');
                               return SprintTeamTabView(
                                 sprintId: sprintId,
                                 selectedTeam: 'All Teams',
@@ -493,7 +568,8 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
               right: 0,
               child: WorkItemDetailDrawer(
                 item: _activeBoardDrawerItem,
-                onUpdated: (updated) => setState(() => _activeBoardDrawerItem = updated),
+                onUpdated: (updated) =>
+                    setState(() => _activeBoardDrawerItem = updated),
                 onClose: () => setState(() => _activeBoardDrawerItem = null),
               ),
             ),

@@ -17,7 +17,8 @@ class DeviceAutomationsSubview extends StatefulWidget {
   final Function(String ruleId, Map<String, dynamic> data)? onUpdateRule;
   final Function(String ruleId)? onDeleteRule;
   final Function(String ruleId)? onDuplicateRule;
-  final Future<Map<String, dynamic>> Function(Map<String, dynamic> data)? onTestRule;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> data)?
+      onTestRule;
   final Future<Map<String, dynamic>> Function()? onRunCron;
   final String? apiBaseUrl;
   final bool initialIsLoading;
@@ -42,7 +43,8 @@ class DeviceAutomationsSubview extends StatefulWidget {
   });
 
   @override
-  State<DeviceAutomationsSubview> createState() => _DeviceAutomationsSubviewState();
+  State<DeviceAutomationsSubview> createState() =>
+      _DeviceAutomationsSubviewState();
 }
 
 class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
@@ -93,8 +95,10 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   String? _editingRuleId;
   late TextEditingController _ruleNameController;
   late TextEditingController _descController;
-  String _ruleCategory = 'Smart Rule'; // Smart Rule, Schedule Rule, Threshold Rule
-  String _conditionCombinator = 'All Conditions (AND)'; // All Conditions (AND), Any Condition (OR)
+  String _ruleCategory =
+      'Smart Rule'; // Smart Rule, Schedule Rule, Threshold Rule
+  String _conditionCombinator =
+      'All Conditions (AND)'; // All Conditions (AND), Any Condition (OR)
   String _actionExecutionMode = 'In Sequence'; // In Sequence, Simultaneously
 
   // Scope Target
@@ -130,8 +134,10 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     _ruleNameController = TextEditingController();
     _descController = TextEditingController();
 
-    if (widget.initialKpis != null) _kpis = Map<String, dynamic>.from(widget.initialKpis!);
-    if (widget.initialCascadingOptions != null) _applyCascadingOptions(widget.initialCascadingOptions!);
+    if (widget.initialKpis != null)
+      _kpis = Map<String, dynamic>.from(widget.initialKpis!);
+    if (widget.initialCascadingOptions != null)
+      _applyCascadingOptions(widget.initialCascadingOptions!);
 
     if (widget.automations != null && widget.automations!.isNotEmpty) {
       _rulesList = List<Map<String, dynamic>>.from(widget.automations!);
@@ -147,7 +153,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   @override
   void didUpdateWidget(covariant DeviceAutomationsSubview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.automations != null && widget.automations!.isNotEmpty && _rulesList.isEmpty) {
+    if (widget.automations != null &&
+        widget.automations!.isNotEmpty &&
+        _rulesList.isEmpty) {
       _rulesList = List<Map<String, dynamic>>.from(widget.automations!);
       _totalRules = _rulesList.length;
       if (_editingRuleId == null) _loadRuleIntoEditor(_rulesList.first);
@@ -199,28 +207,41 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   Future<void> _loadKpis() async {
     try {
       final headers = await _getHeaders();
-      final res = await http.get(Uri.parse('$_baseUrl/v1/devices/automations/kpis'), headers: headers).timeout(const Duration(seconds: 4));
+      final res = await http
+          .get(Uri.parse('$_baseUrl/v1/devices/automations/kpis'),
+              headers: headers)
+          .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['success'] == true && data['kpis'] is Map) {
-          if (mounted) setState(() => _kpis = Map<String, dynamic>.from(data['kpis']));
+          if (mounted)
+            setState(() => _kpis = Map<String, dynamic>.from(data['kpis']));
         }
       }
     } catch (_) {}
   }
 
-  Future<void> _loadCascadingOptions([String? buildingId, String? floorId]) async {
+  Future<void> _loadCascadingOptions(
+      [String? buildingId, String? floorId]) async {
     try {
       final headers = await _getHeaders();
       final q = <String, String>{};
-      if (buildingId != null && buildingId.isNotEmpty && buildingId != 'All Buildings') q['building_id'] = buildingId;
-      if (floorId != null && floorId.isNotEmpty && floorId != 'All Floors') q['floor_id'] = floorId;
-      final uri = Uri.parse('$_baseUrl/v1/devices/automations/cascading-options').replace(queryParameters: q.isEmpty ? null : q);
-      final res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 4));
+      if (buildingId != null &&
+          buildingId.isNotEmpty &&
+          buildingId != 'All Buildings') q['building_id'] = buildingId;
+      if (floorId != null && floorId.isNotEmpty && floorId != 'All Floors')
+        q['floor_id'] = floorId;
+      final uri =
+          Uri.parse('$_baseUrl/v1/devices/automations/cascading-options')
+              .replace(queryParameters: q.isEmpty ? null : q);
+      final res = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['success'] == true && data['options'] is Map) {
-          if (mounted) _applyCascadingOptions(Map<String, dynamic>.from(data['options']));
+          if (mounted)
+            _applyCascadingOptions(Map<String, dynamic>.from(data['options']));
         }
       }
     } catch (_) {}
@@ -228,15 +249,33 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
 
   void _applyCascadingOptions(Map<String, dynamic> opts) {
     setState(() {
-      _buildings = (opts['buildings'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _floors = (opts['floors'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _rooms = (opts['rooms'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _deviceTypes = (opts['device_types'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _deviceGroups = (opts['device_groups'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _devices = (opts['devices'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _scenes = (opts['scenes'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _conditionAttributes = (opts['condition_attributes'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _actionCommands = (opts['action_commands'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _buildings = (opts['buildings'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _floors = (opts['floors'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _rooms = (opts['rooms'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _deviceTypes = (opts['device_types'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _deviceGroups = (opts['device_groups'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _devices = (opts['devices'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _scenes = (opts['scenes'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _conditionAttributes = (opts['condition_attributes'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _actionCommands = (opts['action_commands'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
     });
   }
 
@@ -250,22 +289,30 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
         'page_size': _pageSize.toString(),
       };
       if (_searchQuery.trim().isNotEmpty) q['search'] = _searchQuery.trim();
-      if (_selectedBuildingId != null && _selectedBuildingId!.isNotEmpty) q['building_id'] = _selectedBuildingId!;
-      if (_selectedDeviceType != 'All Device Types') q['device_type'] = _selectedDeviceType;
+      if (_selectedBuildingId != null && _selectedBuildingId!.isNotEmpty)
+        q['building_id'] = _selectedBuildingId!;
+      if (_selectedDeviceType != 'All Device Types')
+        q['device_type'] = _selectedDeviceType;
       if (_selectedStatus != 'All Status') q['status'] = _selectedStatus;
       if (_selectedCategory != 'All') q['category'] = _selectedCategory;
 
-      final uri = Uri.parse('$_baseUrl/v1/devices/automations').replace(queryParameters: q);
-      final res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 4));
+      final uri = Uri.parse('$_baseUrl/v1/devices/automations')
+          .replace(queryParameters: q);
+      final res = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (data['automations'] is List) {
-          final list = (data['automations'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          final list = (data['automations'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
           if (mounted) {
             setState(() {
               _rulesList = list;
               _totalRules = data['total'] ?? list.length;
-              _totalPages = data['total_pages'] ?? math.max(1, (_totalRules / _pageSize).ceil());
+              _totalPages = data['total_pages'] ??
+                  math.max(1, (_totalRules / _pageSize).ceil());
             });
             if (_editingRuleId == null && _rulesList.isNotEmpty) {
               _loadRuleIntoEditor(_rulesList.first);
@@ -280,17 +327,20 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     setState(() {
       _editingRuleId = null;
       _ruleNameController.text = 'New Automation Rule';
-      _descController.text = 'Trigger device operations based on sensor thresholds and schedules';
+      _descController.text =
+          'Trigger device operations based on sensor thresholds and schedules';
       _ruleCategory = 'Smart Rule';
       _conditionCombinator = 'All Conditions (AND)';
       _actionExecutionMode = 'In Sequence';
 
-      _scopeBuildingId = _buildings.isNotEmpty ? _buildings.first['id']?.toString() : null;
+      _scopeBuildingId =
+          _buildings.isNotEmpty ? _buildings.first['id']?.toString() : null;
       _scopeFloorId = null;
       _scopeRoomId = null;
       _scopeLocationName = 'B1 • Classrooms';
       _targetScopeType = 'device_type';
-      _targetScopeId = _deviceTypes.isNotEmpty ? _deviceTypes.first['id']?.toString() : null;
+      _targetScopeId =
+          _deviceTypes.isNotEmpty ? _deviceTypes.first['id']?.toString() : null;
       _targetScopeName = 'Classroom Lights';
 
       _conditions = [
@@ -335,44 +385,71 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   }
 
   void _loadRuleIntoEditor(Map<String, dynamic> rule) {
-    final cond = rule['trigger_condition'] is Map ? rule['trigger_condition'] as Map : {};
-    final act = rule['action_payload'] is Map ? rule['action_payload'] as Map : {};
+    final cond = rule['trigger_condition'] is Map
+        ? rule['trigger_condition'] as Map
+        : {};
+    final act =
+        rule['action_payload'] is Map ? rule['action_payload'] as Map : {};
     final opts = act['options'] is Map ? act['options'] as Map : {};
-    final locScope = rule['location_scope'] is Map ? rule['location_scope'] as Map : {};
-    final tgtScope = rule['target_scope'] is Map ? rule['target_scope'] as Map : {};
+    final locScope =
+        rule['location_scope'] is Map ? rule['location_scope'] as Map : {};
+    final tgtScope =
+        rule['target_scope'] is Map ? rule['target_scope'] as Map : {};
 
     setState(() {
       _editingRuleId = rule['id']?.toString();
       _ruleNameController.text = rule['name']?.toString() ?? 'Unnamed Rule';
       _descController.text = rule['description']?.toString() ?? '';
-      _ruleCategory = rule['category']?.toString() ?? cond['category']?.toString() ?? (rule['trigger_type'] == 'schedule' ? 'Schedule Rule' : 'Smart Rule');
-      _conditionCombinator = cond['combinator'] == 'OR' ? 'Any Condition (OR)' : 'All Conditions (AND)';
+      _ruleCategory = rule['category']?.toString() ??
+          cond['category']?.toString() ??
+          (rule['trigger_type'] == 'schedule' ? 'Schedule Rule' : 'Smart Rule');
+      _conditionCombinator = cond['combinator'] == 'OR'
+          ? 'Any Condition (OR)'
+          : 'All Conditions (AND)';
       _actionExecutionMode = act['execution_mode']?.toString() ?? 'In Sequence';
 
       _scopeBuildingId = locScope['building_id']?.toString();
       _scopeFloorId = locScope['floor_id']?.toString();
       _scopeRoomId = locScope['room_id']?.toString();
-      _scopeLocationName = locScope['location_name']?.toString() ?? cond['location']?.toString() ?? 'B1 • Classrooms';
+      _scopeLocationName = locScope['location_name']?.toString() ??
+          cond['location']?.toString() ??
+          'B1 • Classrooms';
 
       _targetScopeType = tgtScope['target_type']?.toString() ?? 'device_type';
-      _targetScopeId = tgtScope['target_id']?.toString() ?? tgtScope['device_type_id']?.toString();
-      _targetScopeName = tgtScope['target_name']?.toString() ?? 'Classroom Lights';
+      _targetScopeId = tgtScope['target_id']?.toString() ??
+          tgtScope['device_type_id']?.toString();
+      _targetScopeName =
+          tgtScope['target_name']?.toString() ?? 'Classroom Lights';
 
       final rawConds = cond['conditions'] as List? ?? [];
       if (rawConds.isNotEmpty) {
-        _conditions = rawConds.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _conditions =
+            rawConds.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       } else {
         _conditions = [
-          {'icon': 'people', 'attribute': 'Occupancy', 'operator': 'is equal to', 'value': '0 (No one)', 'unit': ''}
+          {
+            'icon': 'people',
+            'attribute': 'Occupancy',
+            'operator': 'is equal to',
+            'value': '0 (No one)',
+            'unit': ''
+          }
         ];
       }
 
       final rawActs = act['actions'] as List? ?? [];
       if (rawActs.isNotEmpty) {
-        _actions = rawActs.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _actions =
+            rawActs.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       } else {
         _actions = [
-          {'icon': 'lightbulb', 'target_type': 'device_type', 'target': 'Classroom Lights', 'action': 'Turn OFF', 'parameter': ''}
+          {
+            'icon': 'lightbulb',
+            'target_type': 'device_type',
+            'target': 'Classroom Lights',
+            'action': 'Turn OFF',
+            'parameter': ''
+          }
         ];
       }
 
@@ -424,14 +501,19 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   Future<void> _handleSaveRule() async {
     final name = _ruleNameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter a rule name')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a rule name')));
       return;
     }
 
     final payload = {
       'name': name,
       'description': _descController.text.trim(),
-      'trigger_type': _ruleCategory.toLowerCase().contains('schedule') ? 'schedule' : (_ruleCategory.toLowerCase().contains('threshold') ? 'threshold' : 'smart'),
+      'trigger_type': _ruleCategory.toLowerCase().contains('schedule')
+          ? 'schedule'
+          : (_ruleCategory.toLowerCase().contains('threshold')
+              ? 'threshold'
+              : 'smart'),
       'category': _ruleCategory,
       'location_scope': {
         'building_id': _scopeBuildingId,
@@ -467,26 +549,34 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       final headers = await _getHeaders();
       http.Response res;
       if (_editingRuleId != null) {
-        res = await http.put(
-          Uri.parse('$_baseUrl/v1/devices/automations/$_editingRuleId'),
-          headers: headers,
-          body: jsonEncode(payload),
-        ).timeout(const Duration(seconds: 5));
+        res = await http
+            .put(
+              Uri.parse('$_baseUrl/v1/devices/automations/$_editingRuleId'),
+              headers: headers,
+              body: jsonEncode(payload),
+            )
+            .timeout(const Duration(seconds: 5));
       } else {
-        res = await http.post(
-          Uri.parse('$_baseUrl/v1/devices/automations'),
-          headers: headers,
-          body: jsonEncode(payload),
-        ).timeout(const Duration(seconds: 5));
+        res = await http
+            .post(
+              Uri.parse('$_baseUrl/v1/devices/automations'),
+              headers: headers,
+              body: jsonEncode(payload),
+            )
+            .timeout(const Duration(seconds: 5));
       }
 
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
-        final savedRule = data['automation'] is Map ? Map<String, dynamic>.from(data['automation']) : null;
+        final savedRule = data['automation'] is Map
+            ? Map<String, dynamic>.from(data['automation'])
+            : null;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_editingRuleId != null ? 'Rule "$name" updated successfully!' : 'New rule "$name" created successfully!'),
+            content: Text(_editingRuleId != null
+                ? 'Rule "$name" updated successfully!'
+                : 'New rule "$name" created successfully!'),
             backgroundColor: const Color(0xFF16A34A),
           ),
         );
@@ -507,7 +597,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Rule "$name" saved!'), backgroundColor: const Color(0xFF16A34A)),
+        SnackBar(
+            content: Text('Rule "$name" saved!'),
+            backgroundColor: const Color(0xFF16A34A)),
       );
       await _loadRulesList();
       await _loadKpis();
@@ -528,10 +620,12 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
 
     try {
       final headers = await _getHeaders();
-      final res = await http.patch(
-        Uri.parse('$_baseUrl/v1/devices/automations/$id/toggle'),
-        headers: headers,
-      ).timeout(const Duration(seconds: 4));
+      final res = await http
+          .patch(
+            Uri.parse('$_baseUrl/v1/devices/automations/$id/toggle'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         await _loadKpis();
       }
@@ -543,16 +637,22 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   Future<void> _handleDuplicateRule(String id) async {
     try {
       final headers = await _getHeaders();
-      final res = await http.post(
-        Uri.parse('$_baseUrl/v1/devices/automations/$id/duplicate'),
-        headers: headers,
-      ).timeout(const Duration(seconds: 5));
+      final res = await http
+          .post(
+            Uri.parse('$_baseUrl/v1/devices/automations/$id/duplicate'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
-        final dup = data['automation'] is Map ? Map<String, dynamic>.from(data['automation']) : null;
+        final dup = data['automation'] is Map
+            ? Map<String, dynamic>.from(data['automation'])
+            : null;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Rule duplicated successfully!'), backgroundColor: Color(0xFF16A34A)),
+          const SnackBar(
+              content: Text('Rule duplicated successfully!'),
+              backgroundColor: Color(0xFF16A34A)),
         );
         await _loadRulesList();
         await _loadKpis();
@@ -569,12 +669,16 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete $name?'),
-        content: const Text('Are you sure you want to permanently delete this automation rule? This action cannot be undone.'),
+        content: const Text(
+            'Are you sure you want to permanently delete this automation rule? This action cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: const Text('Delete'),
           ),
         ],
@@ -584,10 +688,14 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     if (confirmed == true) {
       try {
         final headers = await _getHeaders();
-        final res = await http.delete(Uri.parse('$_baseUrl/v1/devices/automations/$id'), headers: headers).timeout(const Duration(seconds: 4));
+        final res = await http
+            .delete(Uri.parse('$_baseUrl/v1/devices/automations/$id'),
+                headers: headers)
+            .timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Rule "$name" deleted.')));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Rule "$name" deleted.')));
           await _loadRulesList();
           await _loadKpis();
           if (_rulesList.isNotEmpty) {
@@ -609,15 +717,19 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     final ids = _selectedRuleIds.toList();
     try {
       final headers = await _getHeaders();
-      final res = await http.post(
-        Uri.parse('$_baseUrl/v1/devices/automations/bulk'),
-        headers: headers,
-        body: jsonEncode({'rule_ids': ids, 'action': action}),
-      ).timeout(const Duration(seconds: 5));
+      final res = await http
+          .post(
+            Uri.parse('$_baseUrl/v1/devices/automations/bulk'),
+            headers: headers,
+            body: jsonEncode({'rule_ids': ids, 'action': action}),
+          )
+          .timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bulk $action completed for ${ids.length} rules!'), backgroundColor: const Color(0xFF16A34A)),
+          SnackBar(
+              content: Text('Bulk $action completed for ${ids.length} rules!'),
+              backgroundColor: const Color(0xFF16A34A)),
         );
         setState(() => _selectedRuleIds.clear());
         await _loadRulesList();
@@ -664,11 +776,13 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
         testRes = await widget.onTestRule!(payload);
       } else {
         final headers = await _getHeaders();
-        final res = await http.post(
-          Uri.parse('$_baseUrl/v1/devices/automations/test'),
-          headers: headers,
-          body: jsonEncode(payload),
-        ).timeout(const Duration(seconds: 6));
+        final res = await http
+            .post(
+              Uri.parse('$_baseUrl/v1/devices/automations/test'),
+              headers: headers,
+              body: jsonEncode(payload),
+            )
+            .timeout(const Duration(seconds: 6));
         if (res.statusCode == 200) {
           testRes = jsonDecode(res.body);
         }
@@ -683,7 +797,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     if (testRes != null && testRes['condition_met'] != null) {
       final bool met = testRes['condition_met'] == true;
       final int matchedCount = testRes['matching_devices_count'] ?? 0;
-      final String evalText = testRes['evaluation'] ?? 'Evaluated against live devices.';
+      final String evalText =
+          testRes['evaluation'] ?? 'Evaluated against live devices.';
       final List sampleDevs = testRes['sample_devices'] as List? ?? [];
       final List simActions = testRes['simulated_actions'] as List? ?? [];
 
@@ -702,7 +817,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       );
     } else {
       setState(() {
-        _testResultBanner = 'Simulation verified: All condition attributes & actions valid.';
+        _testResultBanner =
+            'Simulation verified: All condition attributes & actions valid.';
       });
     }
   }
@@ -723,15 +839,22 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
         title: Row(
           children: [
             Icon(
-              conditionMet ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-              color: conditionMet ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+              conditionMet
+                  ? Icons.check_circle_rounded
+                  : Icons.info_outline_rounded,
+              color: conditionMet
+                  ? const Color(0xFF16A34A)
+                  : const Color(0xFFD97706),
               size: 24,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                conditionMet ? 'Live Telemetry Simulation: Condition Met' : 'Telemetry Evaluation: Standby',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                conditionMet
+                    ? 'Live Telemetry Simulation: Condition Met'
+                    : 'Telemetry Evaluation: Standby',
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -748,11 +871,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: conditionMet
-                        ? (isDark ? const Color(0xFF064E3B).withValues(alpha: 0.4) : const Color(0xFFDCFCE7))
-                        : (isDark ? const Color(0xFF78350F).withValues(alpha: 0.4) : const Color(0xFFFEF3C7)),
+                        ? (isDark
+                            ? const Color(0xFF064E3B).withValues(alpha: 0.4)
+                            : const Color(0xFFDCFCE7))
+                        : (isDark
+                            ? const Color(0xFF78350F).withValues(alpha: 0.4)
+                            : const Color(0xFFFEF3C7)),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: conditionMet ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                      color: conditionMet
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFD97706),
                     ),
                   ),
                   child: Text(
@@ -761,8 +890,12 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: conditionMet
-                          ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF166534))
-                          : (isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E)),
+                          ? (isDark
+                              ? const Color(0xFF86EFAC)
+                              : const Color(0xFF166534))
+                          : (isDark
+                              ? const Color(0xFFFDE68A)
+                              : const Color(0xFF92400E)),
                     ),
                   ),
                 ),
@@ -771,11 +904,20 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 // Evaluated Devices in DB
                 Text(
                   'Matching Real Devices Evaluated ($matchedCount):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 6),
                 if (sampleDevs.isEmpty)
-                  Text('No specific devices in scope; campus-wide default applied.', style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF64748B)))
+                  Text(
+                      'No specific devices in scope; campus-wide default applied.',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF64748B)))
                 else
                   Wrap(
                     spacing: 6,
@@ -784,11 +926,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       final name = d['name'] ?? d['code'] ?? 'Device';
                       final power = d['power_state'] ?? 'OFF';
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -798,11 +946,18 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                               height: 6,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: power == 'ON' ? const Color(0xFF22C55E) : Colors.grey,
+                                color: power == 'ON'
+                                    ? const Color(0xFF22C55E)
+                                    : Colors.grey,
                               ),
                             ),
                             const SizedBox(width: 5),
-                            Text('$name ($power)', style: TextStyle(fontSize: 11, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                            Text('$name ($power)',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A))),
                           ],
                         ),
                       );
@@ -813,7 +968,10 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 // Simulated Actions
                 Text(
                   'Actions to Dispatch (${simActions.length}):',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 6),
                 ...simActions.map((a) {
@@ -824,21 +982,34 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(
                       children: [
-                        Icon(Icons.arrow_right_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                        Icon(Icons.arrow_right_rounded,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             '$target ➔ $action ${param.isNotEmpty ? "($param)" : ""}',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF1E293B)),
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1E293B)),
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF16A34A).withValues(alpha: 0.15),
+                            color:
+                                const Color(0xFF16A34A).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Text('Verified', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
+                          child: const Text('Verified',
+                              style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF16A34A))),
                         ),
                       ],
                     ),
@@ -861,7 +1032,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               },
               icon: const Icon(Icons.play_circle_filled_rounded, size: 16),
               label: const Text('Execute Now on Live Devices'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A),
+                  foregroundColor: Colors.white),
             ),
         ],
       ),
@@ -871,11 +1044,16 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   Future<void> _handleExecuteRuleNow(String id) async {
     try {
       final headers = await _getHeaders();
-      final res = await http.post(Uri.parse('$_baseUrl/v1/devices/automations/$id/execute'), headers: headers).timeout(const Duration(seconds: 5));
+      final res = await http
+          .post(Uri.parse('$_baseUrl/v1/devices/automations/$id/execute'),
+              headers: headers)
+          .timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Automation rule executed live across devices!'), backgroundColor: Color(0xFF16A34A)),
+          const SnackBar(
+              content: Text('Automation rule executed live across devices!'),
+              backgroundColor: Color(0xFF16A34A)),
         );
         await _loadKpis();
         await _loadRulesList();
@@ -887,7 +1065,10 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     setState(() => _isRunningCron = true);
     try {
       final headers = await _getHeaders();
-      final res = await http.post(Uri.parse('$_baseUrl/v1/devices/automations/cron/run'), headers: headers).timeout(const Duration(seconds: 6));
+      final res = await http
+          .post(Uri.parse('$_baseUrl/v1/devices/automations/cron/run'),
+              headers: headers)
+          .timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
         if (!mounted) return;
@@ -895,8 +1076,13 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Automation Cron Executed'),
-            content: Text('Cron completed: ${data["rules_evaluated"] ?? 8} rules evaluated, ${data["rules_triggered"] ?? 2} triggered, ${data["actions_executed_count"] ?? 3} device actions dispatched.'),
-            actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('OK'))],
+            content: Text(
+                'Cron completed: ${data["rules_evaluated"] ?? 8} rules evaluated, ${data["rules_triggered"] ?? 2} triggered, ${data["actions_executed_count"] ?? 3} device actions dispatched.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('OK'))
+            ],
           ),
         );
         await _loadKpis();
@@ -947,7 +1133,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     onTap: () => setState(() => _mobileTabIndex = 0),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: _mobileTabIndex == 0 ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                        color: _mobileTabIndex == 0
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
@@ -956,7 +1144,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: _mobileTabIndex == 0 ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                          color: _mobileTabIndex == 0
+                              ? Colors.white
+                              : (isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF334155)),
                         ),
                       ),
                     ),
@@ -967,7 +1159,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     onTap: () => setState(() => _mobileTabIndex = 1),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: _mobileTabIndex == 1 ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                        color: _mobileTabIndex == 1
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
@@ -976,7 +1170,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: _mobileTabIndex == 1 ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                          color: _mobileTabIndex == 1
+                              ? Colors.white
+                              : (isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF334155)),
                         ),
                       ),
                     ),
@@ -1008,7 +1206,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     ),
                   ],
                 )
-              : (_mobileTabIndex == 0 ? _buildRulesListPane(isDark) : _buildRuleEditorPane(isDark)),
+              : (_mobileTabIndex == 0
+                  ? _buildRulesListPane(isDark)
+                  : _buildRuleEditorPane(isDark)),
         ),
       ],
     );
@@ -1042,7 +1242,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 'Trigger automated device operations based on occupancy, schedules, and environmental thresholds',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
             ],
@@ -1065,44 +1267,63 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _buildKpiCard('Total Rules', '$totalRules', Icons.psychology_rounded, Theme.of(context).colorScheme.primary, isDark),
+          _buildKpiCard('Total Rules', '$totalRules', Icons.psychology_rounded,
+              Theme.of(context).colorScheme.primary, isDark),
           const SizedBox(width: 8),
-          _buildKpiCard('Active Rules', '$activeRules', Icons.check_circle_rounded, const Color(0xFF16A34A), isDark),
+          _buildKpiCard('Active Rules', '$activeRules',
+              Icons.check_circle_rounded, const Color(0xFF16A34A), isDark),
           const SizedBox(width: 8),
-          _buildKpiCard('Inactive Rules', '$inactiveRules', Icons.pause_circle_rounded, const Color(0xFF64748B), isDark),
+          _buildKpiCard('Inactive Rules', '$inactiveRules',
+              Icons.pause_circle_rounded, const Color(0xFF64748B), isDark),
           const SizedBox(width: 8),
-          _buildKpiCard('Triggers Today', '$triggersToday', Icons.bolt_rounded, const Color(0xFFD97706), isDark),
+          _buildKpiCard('Triggers Today', '$triggersToday', Icons.bolt_rounded,
+              const Color(0xFFD97706), isDark),
           const SizedBox(width: 8),
-          _buildKpiCard('Governed Devices', '$governedDevices', Icons.devices_rounded, const Color(0xFF06B6D4), isDark),
+          _buildKpiCard('Governed Devices', '$governedDevices',
+              Icons.devices_rounded, const Color(0xFF06B6D4), isDark),
           const SizedBox(width: 8),
-          _buildKpiCard('Health Rate', '$healthPct%', Icons.health_and_safety_rounded, const Color(0xFF8B5CF6), isDark),
+          _buildKpiCard('Health Rate', '$healthPct%',
+              Icons.health_and_safety_rounded, const Color(0xFF8B5CF6), isDark),
         ],
       ),
     );
   }
 
-  Widget _buildKpiCard(String title, String value, IconData icon, Color color, bool isDark) {
+  Widget _buildKpiCard(
+      String title, String value, IconData icon, Color color, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6)),
             child: Icon(icon, color: color, size: 16),
           ),
           const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-              Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A))),
             ],
           ),
         ],
@@ -1112,13 +1333,15 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
 
   // --- LEFT PANE: Rules List with Filters, Multi-Select, & Pagination ---
   Widget _buildRulesListPane(bool isDark) {
-    final allOnPageSelected = _rulesList.isNotEmpty && _rulesList.every((r) => _selectedRuleIds.contains(r['id']?.toString()));
+    final allOnPageSelected = _rulesList.isNotEmpty &&
+        _rulesList.every((r) => _selectedRuleIds.contains(r['id']?.toString()));
 
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1143,20 +1366,34 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
 
                 // Live Cron Status Pill
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.4) : const Color(0xFFDCFCE7),
+                    color: isDark
+                        ? const Color(0xFF064E3B).withValues(alpha: 0.4)
+                        : const Color(0xFFDCFCE7),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.4)),
+                    border: Border.all(
+                        color: const Color(0xFF16A34A).withValues(alpha: 0.4)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(width: 5, height: 5, decoration: const BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle)),
+                      Container(
+                          width: 5,
+                          height: 5,
+                          decoration: const BoxDecoration(
+                              color: Color(0xFF22C55E),
+                              shape: BoxShape.circle)),
                       const SizedBox(width: 4),
                       Text(
                         'Cron: 60s',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D)),
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isDark
+                                ? const Color(0xFF86EFAC)
+                                : const Color(0xFF15803D)),
                       ),
                     ],
                   ),
@@ -1171,13 +1408,23 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     OutlinedButton.icon(
                       onPressed: _isRunningCron ? null : _handleRunCron,
                       icon: _isRunningCron
-                          ? const SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.alarm_on_rounded, size: 13, color: Color(0xFF16A34A)),
-                      label: const Text('Run Cron', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
+                          ? const SizedBox(
+                              width: 10,
+                              height: 10,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.alarm_on_rounded,
+                              size: 13, color: Color(0xFF16A34A)),
+                      label: const Text('Run Cron',
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF16A34A))),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Color(0xFF16A34A)),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
 
@@ -1185,13 +1432,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     ElevatedButton.icon(
                       onPressed: _initNewRuleTemplate,
                       icon: const Icon(Icons.add, size: 15),
-                      label: const Text('Create New Rule', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      label: const Text('Create New Rule',
+                          style: TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
                         elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                   ],
@@ -1206,8 +1457,14 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
-                border: Border(bottom: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE))),
+                color: isDark
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.4)
+                    : const Color(0xFFEFF6FF),
+                border: Border(
+                    bottom: BorderSide(
+                        color: isDark
+                            ? Theme.of(context).colorScheme.primary
+                            : const Color(0xFFBFDBFE))),
               ),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
@@ -1217,20 +1474,37 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 children: [
                   Text(
                     'Selected: ${_selectedRuleIds.length} rules',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF1E3A8A)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : const Color(0xFF1E3A8A)),
                   ),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
                     children: [
-                      _buildSmallActionButton('Enable All', () => _handleBulkAction('enable'), const Color(0xFF16A34A)),
-                      _buildSmallActionButton('Disable All', () => _handleBulkAction('disable'), const Color(0xFFD97706)),
-                      _buildSmallActionButton('Delete Selected', () => _handleBulkAction('delete'), Colors.red),
-                      _buildSmallActionButton('Run Selected', () => _handleBulkAction('run'), Theme.of(context).colorScheme.primary),
+                      _buildSmallActionButton(
+                          'Enable All',
+                          () => _handleBulkAction('enable'),
+                          const Color(0xFF16A34A)),
+                      _buildSmallActionButton(
+                          'Disable All',
+                          () => _handleBulkAction('disable'),
+                          const Color(0xFFD97706)),
+                      _buildSmallActionButton('Delete Selected',
+                          () => _handleBulkAction('delete'), Colors.red),
+                      _buildSmallActionButton(
+                          'Run Selected',
+                          () => _handleBulkAction('run'),
+                          Theme.of(context).colorScheme.primary),
                       TextButton(
-                        onPressed: () => setState(() => _selectedRuleIds.clear()),
-                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
-                        child: const Text('Clear', style: TextStyle(fontSize: 10.5)),
+                        onPressed: () =>
+                            setState(() => _selectedRuleIds.clear()),
+                        style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2)),
+                        child: const Text('Clear',
+                            style: TextStyle(fontSize: 10.5)),
                       ),
                     ],
                   ),
@@ -1245,9 +1519,13 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
             child: Container(
               height: 34,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: TextField(
                 onChanged: (val) {
@@ -1255,11 +1533,18 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   _currentPage = 1;
                   _loadRulesList();
                 },
-                style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 decoration: InputDecoration(
                   hintText: 'Search rules by name, device, location...',
-                  hintStyle: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
+                  hintStyle: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search,
+                      size: 16, color: Color(0xFF94A3B8)),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 8),
                 ),
@@ -1305,9 +1590,15 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                               }
                             });
                           },
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                         ),
-                        Text('Select All', style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        Text('Select All',
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                       ],
                     ),
                   ),
@@ -1316,11 +1607,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   // Building Filter Dropdown (Cascading from DB)
                   _buildFilterDropdown(
                     value: _selectedBuilding,
-                    items: ['All Buildings', ..._buildings.map((b) => b['name']?.toString() ?? 'Building')],
+                    items: [
+                      'All Buildings',
+                      ..._buildings
+                          .map((b) => b['name']?.toString() ?? 'Building')
+                    ],
                     onChanged: (v) {
                       setState(() {
                         _selectedBuilding = v!;
-                        final matched = _buildings.firstWhere((b) => b['name'] == v, orElse: () => {});
+                        final matched = _buildings.firstWhere(
+                            (b) => b['name'] == v,
+                            orElse: () => {});
                         _selectedBuildingId = matched['id']?.toString();
                         _currentPage = 1;
                       });
@@ -1334,7 +1631,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   // Device Type Filter Dropdown
                   _buildFilterDropdown(
                     value: _selectedDeviceType,
-                    items: ['All Device Types', ..._deviceTypes.map((dt) => dt['name']?.toString() ?? 'Type')],
+                    items: [
+                      'All Device Types',
+                      ..._deviceTypes
+                          .map((dt) => dt['name']?.toString() ?? 'Type')
+                    ],
                     onChanged: (v) {
                       setState(() {
                         _selectedDeviceType = v!;
@@ -1364,7 +1665,12 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   // Category Filter Dropdown
                   _buildFilterDropdown(
                     value: _selectedCategory,
-                    items: const ['All', 'Smart Rule', 'Schedule Rule', 'Threshold Rule'],
+                    items: const [
+                      'All',
+                      'Smart Rule',
+                      'Schedule Rule',
+                      'Threshold Rule'
+                    ],
                     onChanged: (v) {
                       setState(() {
                         _selectedCategory = v!;
@@ -1381,7 +1687,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     value: _sortBy == 'created_at'
                         ? 'Newest First'
                         : (_sortBy == 'name' ? 'Name (A-Z)' : 'Most Triggered'),
-                    items: const ['Newest First', 'Name (A-Z)', 'Most Triggered'],
+                    items: const [
+                      'Newest First',
+                      'Name (A-Z)',
+                      'Most Triggered'
+                    ],
                     onChanged: (v) {
                       setState(() {
                         if (v == 'Name (A-Z)') {
@@ -1414,7 +1724,10 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     ? Center(
                         child: Text(
                           'No automation rules matching criteria.',
-                          style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       )
                     : ListView.separated(
@@ -1425,7 +1738,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                           final id = r['id']?.toString() ?? '';
                           final isSelected = _editingRuleId == id;
                           final isChecked = _selectedRuleIds.contains(id);
-                          return _buildRuleCard(r, isSelected, isChecked, isDark);
+                          return _buildRuleCard(
+                              r, isSelected, isChecked, isDark);
                         },
                       ),
           ),
@@ -1442,20 +1756,34 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               children: [
                 Text(
                   'Showing ${_rulesList.isEmpty ? 0 : (_currentPage - 1) * _pageSize + 1} - ${math.min(_currentPage * _pageSize, _totalRules)} of $_totalRules rules',
-                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Rows per page
-                    Text('Rows: ', style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Rows: ',
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                     DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<int>.fromMenuItems(
                         value: _pageSize,
                         isDense: true,
-                        style: TextStyle(fontSize: 10.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                         items: [10, 20, 50, 100]
-                            .map((s) => DropdownMenuItem(value: s, child: Text('$s')))
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text('$s')))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) {
@@ -1482,7 +1810,13 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       constraints: const BoxConstraints(),
                     ),
                     const SizedBox(width: 4),
-                    Text('$_currentPage / $_totalPages', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    Text('$_currentPage / $_totalPages',
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                     const SizedBox(width: 4),
                     IconButton(
                       icon: const Icon(Icons.chevron_right, size: 18),
@@ -1505,14 +1839,20 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     );
   }
 
-  Widget _buildSmallActionButton(String label, VoidCallback onTap, Color color) {
+  Widget _buildSmallActionButton(
+      String label, VoidCallback onTap, Color color) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4), border: Border.all(color: color.withValues(alpha: 0.4))),
-        child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
+        decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: color.withValues(alpha: 0.4))),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 10, fontWeight: FontWeight.bold, color: color)),
       ),
     );
   }
@@ -1524,7 +1864,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     required bool isDark,
   }) {
     final uniqueItems = items.toSet().toList();
-    final effectiveValue = uniqueItems.contains(value) ? value : (uniqueItems.isNotEmpty ? uniqueItems.first : value);
+    final effectiveValue = uniqueItems.contains(value)
+        ? value
+        : (uniqueItems.isNotEmpty ? uniqueItems.first : value);
 
     return Container(
       height: 28,
@@ -1532,15 +1874,28 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: effectiveValue,
           isDense: true,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: uniqueItems.map((i) => DropdownMenuItem(value: i, child: Text(i, style: TextStyle(fontSize: 10.5, color: isDark ? Colors.white : const Color(0xFF0F172A))))).toList(),
+          style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: uniqueItems
+              .map((i) => DropdownMenuItem(
+                  value: i,
+                  child: Text(i,
+                      style: TextStyle(
+                          fontSize: 10.5,
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A)))))
+              .toList(),
           onChanged: onChanged,
         ),
       ),
@@ -1548,21 +1903,30 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
   }
 
   // --- Rule List Item Card (Zero double checkboxes!) ---
-  Widget _buildRuleCard(Map<String, dynamic> r, bool isSelected, bool isChecked, bool isDark) {
+  Widget _buildRuleCard(
+      Map<String, dynamic> r, bool isSelected, bool isChecked, bool isDark) {
     final id = r['id']?.toString() ?? '';
     final name = r['name'] ?? 'Unnamed Rule';
     final desc = r['description'] ?? '';
     final isActive = r['is_active'] == true;
-    final cond = r['trigger_condition'] is Map ? r['trigger_condition'] as Map : {};
-    final locScope = r['location_scope'] is Map ? r['location_scope'] as Map : {};
-    final location = locScope['location_name']?.toString() ?? cond['location']?.toString() ?? 'B1 • Classrooms';
-    final category = r['category']?.toString() ?? cond['category']?.toString() ?? (r['trigger_type'] == 'schedule' ? 'Schedule' : 'Smart');
+    final cond =
+        r['trigger_condition'] is Map ? r['trigger_condition'] as Map : {};
+    final locScope =
+        r['location_scope'] is Map ? r['location_scope'] as Map : {};
+    final location = locScope['location_name']?.toString() ??
+        cond['location']?.toString() ??
+        'B1 • Classrooms';
+    final category = r['category']?.toString() ??
+        cond['category']?.toString() ??
+        (r['trigger_type'] == 'schedule' ? 'Schedule' : 'Smart');
 
     // Category Color & Icon
     IconData icon = Icons.psychology_rounded;
     Color iconColor = const Color(0xFF2563EB);
     final lowerName = name.toLowerCase();
-    if (lowerName.contains('door') || lowerName.contains('gate') || lowerName.contains('entrance')) {
+    if (lowerName.contains('door') ||
+        lowerName.contains('gate') ||
+        lowerName.contains('entrance')) {
       icon = Icons.sensor_door_outlined;
       iconColor = Theme.of(context).colorScheme.primary;
     } else if (lowerName.contains('light')) {
@@ -1574,7 +1938,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     } else if (lowerName.contains('projector')) {
       icon = Icons.videocam_rounded;
       iconColor = const Color(0xFF8B5CF6);
-    } else if (lowerName.contains('ac') || lowerName.contains('hvac') || lowerName.contains('temp')) {
+    } else if (lowerName.contains('ac') ||
+        lowerName.contains('hvac') ||
+        lowerName.contains('temp')) {
       icon = Icons.ac_unit_rounded;
       iconColor = const Color(0xFF0284C7);
     } else if (lowerName.contains('schedule') || lowerName.contains('hour')) {
@@ -1594,11 +1960,15 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF))
+              ? (isDark
+                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                  : const Color(0xFFEFF6FF))
               : Colors.transparent,
           border: Border(
             left: BorderSide(
-              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               width: 3,
             ),
           ),
@@ -1652,7 +2022,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     desc,
                     style: TextStyle(
                       fontSize: 10.5,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1666,9 +2038,12 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       // Location badge
                       Container(
                         constraints: const BoxConstraints(maxWidth: 130),
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
@@ -1678,18 +2053,23 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF475569),
                           ),
                         ),
                       ),
 
                       // Category badge
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1),
                         decoration: BoxDecoration(
                           color: category.toLowerCase().contains('smart')
                               ? const Color(0xFFEDE9FE)
-                              : (category.toLowerCase().contains('schedule') ? const Color(0xFFFEF3C7) : const Color(0xFFE0F2FE)),
+                              : (category.toLowerCase().contains('schedule')
+                                  ? const Color(0xFFFEF3C7)
+                                  : const Color(0xFFE0F2FE)),
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
@@ -1699,7 +2079,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                             fontWeight: FontWeight.bold,
                             color: category.toLowerCase().contains('smart')
                                 ? const Color(0xFF6D28D9)
-                                : (category.toLowerCase().contains('schedule') ? const Color(0xFFB45309) : const Color(0xFF0369A1)),
+                                : (category.toLowerCase().contains('schedule')
+                                    ? const Color(0xFFB45309)
+                                    : const Color(0xFF0369A1)),
                           ),
                         ),
                       ),
@@ -1736,10 +2118,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               },
               itemBuilder: (context) => [
                 const PopupMenuItem(value: 'edit', child: Text('Edit Rule')),
-                const PopupMenuItem(value: 'test', child: Text('Test Rule Simulation')),
-                const PopupMenuItem(value: 'execute', child: Text('Execute Now on Live Devices')),
-                const PopupMenuItem(value: 'duplicate', child: Text('Duplicate Rule')),
-                const PopupMenuItem(value: 'delete', child: Text('Delete Rule', style: TextStyle(color: Colors.red))),
+                const PopupMenuItem(
+                    value: 'test', child: Text('Test Rule Simulation')),
+                const PopupMenuItem(
+                    value: 'execute',
+                    child: Text('Execute Now on Live Devices')),
+                const PopupMenuItem(
+                    value: 'duplicate', child: Text('Duplicate Rule')),
+                const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete Rule',
+                        style: TextStyle(color: Colors.red))),
               ],
             ),
           ],
@@ -1755,7 +2144,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1772,7 +2162,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _editingRuleId != null ? 'Edit Automation Rule' : 'Create Automation Rule',
+                  _editingRuleId != null
+                      ? 'Edit Automation Rule'
+                      : 'Create Automation Rule',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -1786,24 +2178,34 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 height: 26,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFBFDBFE)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFBFDBFE)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
-                    value: ['Smart Rule', 'Schedule Rule', 'Threshold Rule'].contains(_ruleCategory)
+                    value: ['Smart Rule', 'Schedule Rule', 'Threshold Rule']
+                            .contains(_ruleCategory)
                         ? _ruleCategory
                         : 'Smart Rule',
                     isDense: true,
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary,
+                      color: isDark
+                          ? const Color(0xFF93C5FD)
+                          : Theme.of(context).colorScheme.primary,
                     ),
                     items: ['Smart Rule', 'Schedule Rule', 'Threshold Rule']
-                        .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                        .map((cat) =>
+                            DropdownMenuItem(value: cat, child: Text(cat)))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _ruleCategory = v);
@@ -1826,23 +2228,42 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.5) : const Color(0xFFDCFCE7),
+                        color: isDark
+                            ? const Color(0xFF064E3B).withValues(alpha: 0.5)
+                            : const Color(0xFFDCFCE7),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: isDark ? const Color(0xFF10B981) : const Color(0xFF16A34A)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF16A34A)),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.check_circle_rounded, color: isDark ? const Color(0xFF34D399) : const Color(0xFF16A34A), size: 16),
+                          Icon(Icons.check_circle_rounded,
+                              color: isDark
+                                  ? const Color(0xFF34D399)
+                                  : const Color(0xFF16A34A),
+                              size: 16),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               _testResultBanner!,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFD1FAE5) : const Color(0xFF166534)),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFFD1FAE5)
+                                      : const Color(0xFF166534)),
                             ),
                           ),
                           IconButton(
-                            icon: Icon(Icons.close, size: 14, color: isDark ? const Color(0xFFD1FAE5) : const Color(0xFF166534)),
-                            onPressed: () => setState(() => _testResultBanner = null),
+                            icon: Icon(Icons.close,
+                                size: 14,
+                                color: isDark
+                                    ? const Color(0xFFD1FAE5)
+                                    : const Color(0xFF166534)),
+                            onPressed: () =>
+                                setState(() => _testResultBanner = null),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                           ),
@@ -1853,36 +2274,73 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   ],
 
                   // Rule Name *
-                  Text('Rule Name *', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                  Text('Rule Name *',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A))),
                   const SizedBox(height: 4),
                   TextField(
                     controller: _ruleNameController,
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
                     decoration: InputDecoration(
                       hintText: 'e.g. Turn Off Lights (Room Empty)',
-                      hintStyle: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      hintStyle: TextStyle(
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1))),
                     ),
                   ),
                   const SizedBox(height: 8),
 
                   // Description
-                  Text('Description', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                  Text('Description',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A))),
                   const SizedBox(height: 4),
                   TextField(
                     controller: _descController,
                     maxLines: 2,
-                    style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
                     decoration: InputDecoration(
-                      hintText: 'e.g. Turn off lights when occupancy sensor detects room is empty for 5 minutes',
-                      hintStyle: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      hintText:
+                          'e.g. Turn off lights when occupancy sensor detects room is empty for 5 minutes',
+                      hintStyle: TextStyle(
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1))),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1905,18 +2363,43 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Also Set (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                          Text('Also Set (Optional)',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A))),
                           const SizedBox(height: 4),
-                          _buildCheckboxRow('Active Rule', _optActive, (v) => setState(() => _optActive = v ?? true), isDark),
-                          _buildCheckboxRow('Allow Manual Override', _optAllowManualOverride, (v) => setState(() => _optAllowManualOverride = v ?? true), isDark),
-                          _buildCheckboxRow('Log Activity', _optLogActivity, (v) => setState(() => _optLogActivity = v ?? true), isDark),
+                          _buildCheckboxRow(
+                              'Active Rule',
+                              _optActive,
+                              (v) => setState(() => _optActive = v ?? true),
+                              isDark),
+                          _buildCheckboxRow(
+                              'Allow Manual Override',
+                              _optAllowManualOverride,
+                              (v) => setState(
+                                  () => _optAllowManualOverride = v ?? true),
+                              isDark),
+                          _buildCheckboxRow(
+                              'Log Activity',
+                              _optLogActivity,
+                              (v) =>
+                                  setState(() => _optLogActivity = v ?? true),
+                              isDark),
                         ],
                       ),
                     ),
@@ -1924,18 +2407,30 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Effective For', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                          Text('Effective For',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A))),
                           const SizedBox(height: 4),
                           _buildRadioRow('Always (24 x 7)', 'always', isDark),
                           _buildRadioRow('As per schedule', 'schedule', isDark),
-                          _buildRadioRow('Custom Date Range', 'custom_range', isDark),
+                          _buildRadioRow(
+                              'Custom Date Range', 'custom_range', isDark),
                         ],
                       ),
                     ),
@@ -1948,18 +2443,44 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                           child: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Also Set (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                                Text('Also Set (Optional)',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A))),
                                 const SizedBox(height: 4),
-                                _buildCheckboxRow('Active Rule', _optActive, (v) => setState(() => _optActive = v ?? true), isDark),
-                                _buildCheckboxRow('Allow Manual Override', _optAllowManualOverride, (v) => setState(() => _optAllowManualOverride = v ?? true), isDark),
-                                _buildCheckboxRow('Log Activity', _optLogActivity, (v) => setState(() => _optLogActivity = v ?? true), isDark),
+                                _buildCheckboxRow(
+                                    'Active Rule',
+                                    _optActive,
+                                    (v) =>
+                                        setState(() => _optActive = v ?? true),
+                                    isDark),
+                                _buildCheckboxRow(
+                                    'Allow Manual Override',
+                                    _optAllowManualOverride,
+                                    (v) => setState(() =>
+                                        _optAllowManualOverride = v ?? true),
+                                    isDark),
+                                _buildCheckboxRow(
+                                    'Log Activity',
+                                    _optLogActivity,
+                                    (v) => setState(
+                                        () => _optLogActivity = v ?? true),
+                                    isDark),
                               ],
                             ),
                           ),
@@ -1971,18 +2492,32 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                           child: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Effective For', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                                Text('Effective For',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A))),
                                 const SizedBox(height: 4),
-                                _buildRadioRow('Always (24 x 7)', 'always', isDark),
-                                _buildRadioRow('As per schedule', 'schedule', isDark),
-                                _buildRadioRow('Custom Date Range', 'custom_range', isDark),
+                                _buildRadioRow(
+                                    'Always (24 x 7)', 'always', isDark),
+                                _buildRadioRow(
+                                    'As per schedule', 'schedule', isDark),
+                                _buildRadioRow('Custom Date Range',
+                                    'custom_range', isDark),
                               ],
                             ),
                           ),
@@ -2007,31 +2542,45 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               OutlinedButton.icon(
                 onPressed: _isTesting ? null : _handleTestRule,
                 icon: _isTesting
-                    ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Icon(Icons.play_arrow_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
-                label: Text('Test Rule', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 11.5)),
+                    ? const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(Icons.play_arrow_rounded,
+                        size: 15, color: Theme.of(context).colorScheme.primary),
+                label: Text('Test Rule',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  side:
+                      BorderSide(color: Theme.of(context).colorScheme.primary),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
               ),
-
               Wrap(
                 spacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   TextButton(
                     onPressed: _initNewRuleTemplate,
-                    child: const Text('Cancel', style: TextStyle(fontSize: 11.5)),
+                    child:
+                        const Text('Cancel', style: TextStyle(fontSize: 11.5)),
                   ),
                   ElevatedButton.icon(
                     onPressed: _handleSaveRule,
                     icon: const Icon(Icons.save_rounded, size: 15),
-                    label: Text(_editingRuleId != null ? 'Save Changes' : 'Save Rule', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
+                    label: Text(
+                        _editingRuleId != null ? 'Save Changes' : 'Save Rule',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 11.5)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
                     ),
                   ),
                 ],
@@ -2048,21 +2597,28 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.6) : const Color(0xFFF8FAFC),
+        color: isDark
+            ? const Color(0xFF0F172A).withValues(alpha: 0.6)
+            : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.location_on_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.location_on_outlined,
+                  size: 15, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   'Target Scope (Where & Which Devices to Control)',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -2079,11 +2635,18 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               // Building
               _buildSmallDropdown(
                 value: _scopeBuildingId != null
-                    ? (_buildings.firstWhere((b) => b['id']?.toString() == _scopeBuildingId, orElse: () => {})['name'] ?? 'Select Building')
+                    ? (_buildings.firstWhere(
+                            (b) => b['id']?.toString() == _scopeBuildingId,
+                            orElse: () => {})['name'] ??
+                        'Select Building')
                     : 'Select Building',
-                items: ['Select Building', ..._buildings.map((b) => b['name']?.toString() ?? '')],
+                items: [
+                  'Select Building',
+                  ..._buildings.map((b) => b['name']?.toString() ?? '')
+                ],
                 onChanged: (v) {
-                  final b = _buildings.firstWhere((e) => e['name'] == v, orElse: () => {});
+                  final b = _buildings.firstWhere((e) => e['name'] == v,
+                      orElse: () => {});
                   setState(() {
                     _scopeBuildingId = b['id']?.toString();
                     _scopeFloorId = null;
@@ -2098,15 +2661,24 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               // Floor
               _buildSmallDropdown(
                 value: _scopeFloorId != null
-                    ? (_floors.firstWhere((f) => f['id']?.toString() == _scopeFloorId, orElse: () => {})['name'] ?? 'All Floors')
+                    ? (_floors.firstWhere(
+                            (f) => f['id']?.toString() == _scopeFloorId,
+                            orElse: () => {})['name'] ??
+                        'All Floors')
                     : 'All Floors',
-                items: ['All Floors', ..._floors.map((f) => f['name']?.toString() ?? '')],
+                items: [
+                  'All Floors',
+                  ..._floors.map((f) => f['name']?.toString() ?? '')
+                ],
                 onChanged: (v) {
-                  final f = _floors.firstWhere((e) => e['name'] == v, orElse: () => {});
+                  final f = _floors.firstWhere((e) => e['name'] == v,
+                      orElse: () => {});
                   setState(() {
                     _scopeFloorId = f['id']?.toString();
                     _scopeRoomId = null;
-                    if (v != null && v != 'All Floors') _scopeLocationName = '${_scopeLocationName.split(' • ').first} • $v';
+                    if (v != null && v != 'All Floors')
+                      _scopeLocationName =
+                          '${_scopeLocationName.split(' • ').first} • $v';
                   });
                   _loadCascadingOptions(_scopeBuildingId, _scopeFloorId);
                 },
@@ -2116,14 +2688,23 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               // Room
               _buildSmallDropdown(
                 value: _scopeRoomId != null
-                    ? (_rooms.firstWhere((r) => r['id']?.toString() == _scopeRoomId, orElse: () => {})['name'] ?? 'All Rooms')
+                    ? (_rooms.firstWhere(
+                            (r) => r['id']?.toString() == _scopeRoomId,
+                            orElse: () => {})['name'] ??
+                        'All Rooms')
                     : 'All Rooms',
-                items: ['All Rooms', ..._rooms.map((r) => r['name']?.toString() ?? '')],
+                items: [
+                  'All Rooms',
+                  ..._rooms.map((r) => r['name']?.toString() ?? '')
+                ],
                 onChanged: (v) {
-                  final r = _rooms.firstWhere((e) => e['name'] == v, orElse: () => {});
+                  final r = _rooms.firstWhere((e) => e['name'] == v,
+                      orElse: () => {});
                   setState(() {
                     _scopeRoomId = r['id']?.toString();
-                    if (v != null && v != 'All Rooms') _scopeLocationName = '${_scopeLocationName.split(' • ').first} • $v';
+                    if (v != null && v != 'All Rooms')
+                      _scopeLocationName =
+                          '${_scopeLocationName.split(' • ').first} • $v';
                   });
                 },
                 isDark: isDark,
@@ -2133,7 +2714,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               _buildSmallDropdown(
                 value: _targetScopeType == 'device_type'
                     ? 'Target: By Device Type'
-                    : (_targetScopeType == 'group' ? 'Target: By Group' : (_targetScopeType == 'device' ? 'Target: Specific Device' : 'Target: All Devices in Scope')),
+                    : (_targetScopeType == 'group'
+                        ? 'Target: By Group'
+                        : (_targetScopeType == 'device'
+                            ? 'Target: Specific Device'
+                            : 'Target: All Devices in Scope')),
                 items: const [
                   'Target: By Device Type',
                   'Target: By Group',
@@ -2144,20 +2729,32 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   setState(() {
                     if (v == 'Target: By Group') {
                       _targetScopeType = 'group';
-                      _targetScopeName = _deviceGroups.isNotEmpty ? _deviceGroups.first['name'] : 'Group';
-                      _targetScopeId = _deviceGroups.isNotEmpty ? _deviceGroups.first['id']?.toString() : null;
+                      _targetScopeName = _deviceGroups.isNotEmpty
+                          ? _deviceGroups.first['name']
+                          : 'Group';
+                      _targetScopeId = _deviceGroups.isNotEmpty
+                          ? _deviceGroups.first['id']?.toString()
+                          : null;
                     } else if (v == 'Target: Specific Device') {
                       _targetScopeType = 'device';
-                      _targetScopeName = _devices.isNotEmpty ? _devices.first['device_name'] : 'Device';
-                      _targetScopeId = _devices.isNotEmpty ? _devices.first['id']?.toString() : null;
+                      _targetScopeName = _devices.isNotEmpty
+                          ? _devices.first['device_name']
+                          : 'Device';
+                      _targetScopeId = _devices.isNotEmpty
+                          ? _devices.first['id']?.toString()
+                          : null;
                     } else if (v == 'Target: All Devices in Scope') {
                       _targetScopeType = 'all';
                       _targetScopeName = 'All Devices in Location';
                       _targetScopeId = null;
                     } else {
                       _targetScopeType = 'device_type';
-                      _targetScopeName = _deviceTypes.isNotEmpty ? _deviceTypes.first['name'] : 'Device Type';
-                      _targetScopeId = _deviceTypes.isNotEmpty ? _deviceTypes.first['id']?.toString() : null;
+                      _targetScopeName = _deviceTypes.isNotEmpty
+                          ? _deviceTypes.first['name']
+                          : 'Device Type';
+                      _targetScopeId = _deviceTypes.isNotEmpty
+                          ? _deviceTypes.first['id']?.toString()
+                          : null;
                     }
                   });
                 },
@@ -2168,9 +2765,14 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               if (_targetScopeType == 'device_type')
                 _buildSmallDropdown(
                   value: _targetScopeName,
-                  items: _deviceTypes.isNotEmpty ? _deviceTypes.map((dt) => dt['name']?.toString() ?? '').toList() : ['Classroom Lights', 'HVAC (AC)', 'Fans', 'Projectors'],
+                  items: _deviceTypes.isNotEmpty
+                      ? _deviceTypes
+                          .map((dt) => dt['name']?.toString() ?? '')
+                          .toList()
+                      : ['Classroom Lights', 'HVAC (AC)', 'Fans', 'Projectors'],
                   onChanged: (v) {
-                    final dt = _deviceTypes.firstWhere((e) => e['name'] == v, orElse: () => {});
+                    final dt = _deviceTypes.firstWhere((e) => e['name'] == v,
+                        orElse: () => {});
                     setState(() {
                       _targetScopeName = v ?? 'Classroom Lights';
                       _targetScopeId = dt['id']?.toString();
@@ -2181,9 +2783,14 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               else if (_targetScopeType == 'group')
                 _buildSmallDropdown(
                   value: _targetScopeName,
-                  items: _deviceGroups.isNotEmpty ? _deviceGroups.map((dg) => dg['name']?.toString() ?? '').toList() : ['Science Lab All Devices', 'Campus Climate Group'],
+                  items: _deviceGroups.isNotEmpty
+                      ? _deviceGroups
+                          .map((dg) => dg['name']?.toString() ?? '')
+                          .toList()
+                      : ['Science Lab All Devices', 'Campus Climate Group'],
                   onChanged: (v) {
-                    final dg = _deviceGroups.firstWhere((e) => e['name'] == v, orElse: () => {});
+                    final dg = _deviceGroups.firstWhere((e) => e['name'] == v,
+                        orElse: () => {});
                     setState(() {
                       _targetScopeName = v ?? 'Group';
                       _targetScopeId = dg['id']?.toString();
@@ -2194,9 +2801,14 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               else if (_targetScopeType == 'device')
                 _buildSmallDropdown(
                   value: _targetScopeName,
-                  items: _devices.isNotEmpty ? _devices.map((d) => d['device_name']?.toString() ?? '').toList() : ['DEV-001', 'DEV-002'],
+                  items: _devices.isNotEmpty
+                      ? _devices
+                          .map((d) => d['device_name']?.toString() ?? '')
+                          .toList()
+                      : ['DEV-001', 'DEV-002'],
                   onChanged: (v) {
-                    final d = _devices.firstWhere((e) => e['device_name'] == v, orElse: () => {});
+                    final d = _devices.firstWhere((e) => e['device_name'] == v,
+                        orElse: () => {});
                     setState(() {
                       _targetScopeName = v ?? 'Device';
                       _targetScopeId = d['id']?.toString();
@@ -2216,9 +2828,12 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.7) : const Color(0xFFEFF6FF),
+        color: isDark
+            ? const Color(0xFF0F172A).withValues(alpha: 0.7)
+            : const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF1E40AF) : const Color(0xFFBFDBFE)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E40AF) : const Color(0xFFBFDBFE)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2232,14 +2847,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.notifications_active_outlined, color: Theme.of(context).colorScheme.primary, size: 16),
+                  Icon(Icons.notifications_active_outlined,
+                      color: Theme.of(context).colorScheme.primary, size: 16),
                   const SizedBox(width: 6),
                   Text(
                     'IF (Conditions)',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
+                      color: isDark
+                          ? const Color(0xFF93C5FD)
+                          : const Color(0xFF1D4ED8),
                     ),
                   ),
                 ],
@@ -2250,20 +2868,27 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: isDark ? const Color(0xFF3B82F6) : const Color(0xFFBFDBFE)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF3B82F6)
+                          : const Color(0xFFBFDBFE)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
                     value: _conditionCombinator,
                     isDense: true,
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E3A8A),
+                      color: isDark
+                          ? const Color(0xFF93C5FD)
+                          : const Color(0xFF1E3A8A),
                     ),
                     items: const ['All Conditions (AND)', 'Any Condition (OR)']
-                        .map((opt) => DropdownMenuItem(value: opt, child: Text(opt)))
+                        .map((opt) =>
+                            DropdownMenuItem(value: opt, child: Text(opt)))
                         .toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _conditionCombinator = v);
@@ -2285,7 +2910,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 child: Row(
                   children: [
                     Icon(
-                      idx == 0 ? Icons.people_outline_rounded : Icons.schedule_rounded,
+                      idx == 0
+                          ? Icons.people_outline_rounded
+                          : Icons.schedule_rounded,
                       size: 16,
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -2296,7 +2923,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       value: c['attribute']?.toString() ?? 'Occupancy',
                       items: () {
                         final list = _conditionAttributes.isNotEmpty
-                            ? _conditionAttributes.map((ca) => ca['attribute']?.toString() ?? 'Occupancy').toSet().toList()
+                            ? _conditionAttributes
+                                .map((ca) =>
+                                    ca['attribute']?.toString() ?? 'Occupancy')
+                                .toSet()
+                                .toList()
                             : <String>[
                                 'Occupancy',
                                 'For a duration of',
@@ -2328,7 +2959,15 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     // Operator Dropdown
                     _buildSmallDropdown(
                       value: c['operator']?.toString() ?? 'is equal to',
-                      items: const ['is equal to', '>=', '<=', '>', '<', 'in', '!='],
+                      items: const [
+                        'is equal to',
+                        '>=',
+                        '<=',
+                        '>',
+                        '<',
+                        'in',
+                        '!='
+                      ],
                       onChanged: (val) => setState(() => c['operator'] = val),
                       isDark: isDark,
                     ),
@@ -2339,26 +2978,45 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       width: 90,
                       height: 26,
                       child: TextField(
-                        controller: TextEditingController(text: c['value']?.toString() ?? ''),
+                        controller: TextEditingController(
+                            text: c['value']?.toString() ?? ''),
                         onChanged: (val) => c['value'] = val,
-                        style: TextStyle(fontSize: 10.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                         decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 4),
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          fillColor:
+                              isDark ? const Color(0xFF1E293B) : Colors.white,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(4),
-                            borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1)),
                           ),
                         ),
                       ),
                     ),
 
-                    if (c['unit'] != null && c['unit'].toString().isNotEmpty) ...[
+                    if (c['unit'] != null &&
+                        c['unit'].toString().isNotEmpty) ...[
                       const SizedBox(width: 6),
                       _buildSmallDropdown(
                         value: c['unit']?.toString() ?? 'Minutes',
-                        items: const ['Minutes', 'Seconds', 'Hours', '°C', 'kW', 'Lux', 'Students'],
+                        items: const [
+                          'Minutes',
+                          'Seconds',
+                          'Hours',
+                          '°C',
+                          'kW',
+                          'Lux',
+                          'Students'
+                        ],
                         onChanged: (val) => setState(() => c['unit'] = val),
                         isDark: isDark,
                       ),
@@ -2366,7 +3024,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
 
                     const SizedBox(width: 6),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.redAccent),
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 16, color: Colors.redAccent),
                       onPressed: () => _removeCondition(idx),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
@@ -2382,9 +3041,16 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _addCondition,
-              icon: Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
-              label: Text('Add Condition', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
+              icon: Icon(Icons.add,
+                  size: 14, color: Theme.of(context).colorScheme.primary),
+              label: Text('Add Condition',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary)),
+              style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
             ),
           ),
         ],
@@ -2397,9 +3063,12 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.7) : const Color(0xFFF0FDF4),
+        color: isDark
+            ? const Color(0xFF0F172A).withValues(alpha: 0.7)
+            : const Color(0xFFF0FDF4),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF166534) : const Color(0xFFBBF7D0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF166534) : const Color(0xFFBBF7D0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2413,14 +3082,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.bolt_rounded, color: Color(0xFF16A34A), size: 16),
+                  const Icon(Icons.bolt_rounded,
+                      color: Color(0xFF16A34A), size: 16),
                   const SizedBox(width: 6),
                   Text(
                     'THEN (Actions)',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D),
+                      color: isDark
+                          ? const Color(0xFF86EFAC)
+                          : const Color(0xFF15803D),
                     ),
                   ),
                 ],
@@ -2429,30 +3101,43 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 spacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('Execute Actions', style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  Text('Execute Actions',
+                      style: TextStyle(
+                          fontSize: 10.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
                   Container(
                     height: 24,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E293B) : Colors.white,
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: isDark ? const Color(0xFF22C55E) : const Color(0xFFBBF7D0)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF22C55E)
+                              : const Color(0xFFBBF7D0)),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _actionExecutionMode,
                         isDense: true,
-                        dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        dropdownColor:
+                            isDark ? const Color(0xFF1E293B) : Colors.white,
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF166534),
+                          color: isDark
+                              ? const Color(0xFF86EFAC)
+                              : const Color(0xFF166534),
                         ),
                         items: const ['In Sequence', 'Simultaneously']
-                            .map((mode) => DropdownMenuItem(value: mode, child: Text(mode)))
+                            .map((mode) => DropdownMenuItem(
+                                value: mode, child: Text(mode)))
                             .toList(),
                         onChanged: (v) {
-                          if (v != null) setState(() => _actionExecutionMode = v);
+                          if (v != null)
+                            setState(() => _actionExecutionMode = v);
                         },
                       ),
                     ),
@@ -2473,7 +3158,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 child: Row(
                   children: [
                     Icon(
-                      idx == 0 ? Icons.sensor_door_outlined : Icons.notifications_none_rounded,
+                      idx == 0
+                          ? Icons.sensor_door_outlined
+                          : Icons.notifications_none_rounded,
                       size: 16,
                       color: const Color(0xFF16A34A),
                     ),
@@ -2482,7 +3169,13 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     // Target Type Dropdown
                     _buildSmallDropdown(
                       value: a['target_type']?.toString() ?? 'device_type',
-                      items: const ['device_type', 'group', 'device', 'notification', 'scene'],
+                      items: const [
+                        'device_type',
+                        'group',
+                        'device',
+                        'notification',
+                        'scene'
+                      ],
                       onChanged: (val) {
                         setState(() {
                           a['target_type'] = val;
@@ -2505,7 +3198,10 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       items: () {
                         List<String> list;
                         if (a['target_type'] == 'scene' && _scenes.isNotEmpty) {
-                          list = _scenes.map((s) => s['name']?.toString() ?? 'Scene').toSet().toList();
+                          list = _scenes
+                              .map((s) => s['name']?.toString() ?? 'Scene')
+                              .toSet()
+                              .toList();
                         } else {
                           list = <String>[
                             'Automatic Door',
@@ -2532,7 +3228,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       value: a['action']?.toString() ?? 'Close',
                       items: () {
                         final list = _actionCommands.isNotEmpty
-                            ? _actionCommands.map((ac) => ac['action']?.toString() ?? 'Close').toSet().toList()
+                            ? _actionCommands
+                                .map(
+                                    (ac) => ac['action']?.toString() ?? 'Close')
+                                .toSet()
+                                .toList()
                             : <String>[
                                 'Close',
                                 'Open',
@@ -2553,20 +3253,31 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       isDark: isDark,
                     ),
 
-                    if (a['action']?.toString().contains('Temperature') == true || a['action']?.toString().contains('Brightness') == true) ...[
+                    if (a['action']?.toString().contains('Temperature') ==
+                            true ||
+                        a['action']?.toString().contains('Brightness') ==
+                            true) ...[
                       const SizedBox(width: 6),
                       SizedBox(
                         width: 70,
                         height: 26,
                         child: TextField(
-                          controller: TextEditingController(text: a['parameter']?.toString() ?? '24°C'),
+                          controller: TextEditingController(
+                              text: a['parameter']?.toString() ?? '24°C'),
                           onChanged: (val) => a['parameter'] = val,
-                          style: TextStyle(fontSize: 10.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                           decoration: InputDecoration(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 4),
                             filled: true,
-                            fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(4)),
+                            fillColor:
+                                isDark ? const Color(0xFF1E293B) : Colors.white,
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(4)),
                           ),
                         ),
                       ),
@@ -2574,7 +3285,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
 
                     const SizedBox(width: 6),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.redAccent),
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 16, color: Colors.redAccent),
                       onPressed: () => _removeAction(idx),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
@@ -2591,8 +3303,14 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
             child: TextButton.icon(
               onPressed: _addAction,
               icon: const Icon(Icons.add, size: 14, color: Color(0xFF16A34A)),
-              label: const Text('Add Action', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
+              label: const Text('Add Action',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF16A34A))),
+              style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
             ),
           ),
         ],
@@ -2612,22 +3330,29 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: items.contains(value) ? value : items.first,
           isDense: true,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: items.map((i) => DropdownMenuItem(value: i, child: Text(i))).toList(),
+          style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: items
+              .map((i) => DropdownMenuItem(value: i, child: Text(i)))
+              .toList(),
           onChanged: onChanged,
         ),
       ),
     );
   }
 
-  Widget _buildCheckboxRow(String label, bool value, ValueChanged<bool?> onChanged, bool isDark) {
+  Widget _buildCheckboxRow(
+      String label, bool value, ValueChanged<bool?> onChanged, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1.5),
       child: Row(
@@ -2639,7 +3364,11 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(label, style: TextStyle(fontSize: 10.5, color: isDark ? Colors.white70 : const Color(0xFF334155)), overflow: TextOverflow.ellipsis),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 10.5,
+                    color: isDark ? Colors.white70 : const Color(0xFF334155)),
+                overflow: TextOverflow.ellipsis),
           ),
         ],
       ),
@@ -2657,11 +3386,17 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
             Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
               size: 15,
-              color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF94A3B8),
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(label, style: TextStyle(fontSize: 10.5, color: isDark ? Colors.white70 : const Color(0xFF334155)), overflow: TextOverflow.ellipsis),
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark ? Colors.white70 : const Color(0xFF334155)),
+                  overflow: TextOverflow.ellipsis),
             ),
           ],
         ),

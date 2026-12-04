@@ -12,7 +12,8 @@ class AttendanceInsightsTab extends ConsumerStatefulWidget {
   const AttendanceInsightsTab({super.key});
 
   @override
-  ConsumerState<AttendanceInsightsTab> createState() => _AttendanceInsightsTabState();
+  ConsumerState<AttendanceInsightsTab> createState() =>
+      _AttendanceInsightsTabState();
 }
 
 class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
@@ -60,7 +61,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       role: _selectedRole,
       classId: _selectedClassId,
       sectionId: _selectedSectionId,
-      department: (_selectedDepartment == 'All Departments' || _selectedDepartment == 'ALL')
+      department: (_selectedDepartment == 'All Departments' ||
+              _selectedDepartment == 'ALL')
           ? null
           : _selectedDepartment,
     );
@@ -69,7 +71,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   void _resetFilters() {
     final now = DateTime.now();
     setState(() {
-      _selectedDateRange = DateTimeRange(start: now.subtract(const Duration(days: 30)), end: now);
+      _selectedDateRange = DateTimeRange(
+          start: now.subtract(const Duration(days: 30)), end: now);
       _selectedViewBy = 'Overall';
       _selectedRole = null;
       _selectedClassId = null;
@@ -116,7 +119,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   // Main Analytics Content Area (Left ~72%)
                   Expanded(
                     flex: 72,
-                    child: _buildMainInsightsContent(context, isDark, ins, state, isStacked: false),
+                    child: _buildMainInsightsContent(
+                        context, isDark, ins, state,
+                        isStacked: false),
                   ),
                   const SizedBox(width: 20),
                   // Dedicated Right Filters & Breakdowns Panel (~28%)
@@ -132,14 +137,18 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 children: [
                   _buildRightFiltersCard(context, isDark, state),
                   const SizedBox(height: 20),
-                  _buildMainInsightsContent(context, isDark, ins, state, isStacked: false),
+                  _buildMainInsightsContent(context, isDark, ins, state,
+                      isStacked: false),
                   const SizedBox(height: 20),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: _buildDayOfWeekCard(context, isDark, ins)),
+                      Expanded(
+                          child: _buildDayOfWeekCard(context, isDark, ins)),
                       const SizedBox(width: 16),
-                      Expanded(child: _buildDepartmentStaffCard(context, isDark, ins)),
+                      Expanded(
+                          child:
+                              _buildDepartmentStaffCard(context, isDark, ins)),
                     ],
                   ),
                 ],
@@ -151,7 +160,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 children: [
                   _buildMobileFilterTrigger(context, isDark),
                   const SizedBox(height: 16),
-                  _buildMainInsightsContent(context, isDark, ins, state, isStacked: true),
+                  _buildMainInsightsContent(context, isDark, ins, state,
+                      isStacked: true),
                   const SizedBox(height: 16),
                   _buildDayOfWeekCard(context, isDark, ins),
                   const SizedBox(height: 16),
@@ -168,8 +178,10 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   // HEADER BAR & TITLE
   // ==========================================================================
 
-  Widget _buildHeaderBar(BuildContext context, bool isDark, AttendanceState state) {
-    final sDate = _selectedDateRange?.start ?? DateTime.now().subtract(const Duration(days: 30));
+  Widget _buildHeaderBar(
+      BuildContext context, bool isDark, AttendanceState state) {
+    final sDate = _selectedDateRange?.start ??
+        DateTime.now().subtract(const Duration(days: 30));
     final eDate = _selectedDateRange?.end ?? DateTime.now();
     final dateRangeFormatted =
         '${DateFormat('dd MMM yyyy').format(sDate)} - ${DateFormat('dd MMM yyyy').format(eDate)}';
@@ -179,7 +191,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -201,10 +214,14 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.analytics_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                child: Icon(Icons.analytics_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
               Column(
@@ -225,7 +242,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -237,34 +256,49 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             children: [
               if (state.insightsIsLoading)
                 Padding(
-                  padding: EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.only(right: 12),
                   child: SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
               OutlinedButton.icon(
-                onPressed: () => ref.read(attendanceProvider.notifier).fetchInsights(),
+                onPressed: () =>
+                    ref.read(attendanceProvider.notifier).fetchInsights(),
                 icon: const Icon(Icons.refresh_rounded, size: 15),
-                label: const Text('Refresh', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                label: const Text('Refresh',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  foregroundColor:
+                      isDark ? Colors.white : const Color(0xFF0F172A),
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: () => _handleExportCsv(context),
                 icon: const Icon(Icons.file_download_outlined, size: 15),
-                label: const Text('Export CSV', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                label: const Text('Export CSV',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   elevation: 0,
                 ),
               ),
@@ -294,7 +328,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
         const SizedBox(height: 20),
 
         // 2. Middle Row: Attendance Trend Chart & Distribution Donut
-        _buildMiddleChartsRow(context, isDark, ins, state, isStacked: isStacked),
+        _buildMiddleChartsRow(context, isDark, ins, state,
+            isStacked: isStacked),
         const SizedBox(height: 20),
 
         // 3. Lower Row: Top Classes (left) & Top Absentees (right)
@@ -306,9 +341,12 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 50, child: _buildTopClassesCard(context, isDark, ins)),
+              Expanded(
+                  flex: 50, child: _buildTopClassesCard(context, isDark, ins)),
               const SizedBox(width: 20),
-              Expanded(flex: 50, child: _buildTopAbsenteesCard(context, isDark, ins)),
+              Expanded(
+                  flex: 50,
+                  child: _buildTopAbsenteesCard(context, isDark, ins)),
             ],
           ),
         const SizedBox(height: 20),
@@ -323,7 +361,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   // 5 TOP KPI CARDS WITH SPARKLINES (100% MATHEMATICAL PRECISION)
   // ==========================================================================
 
-  Widget _buildKpiSummaryRow(BuildContext context, bool isDark, AttendanceInsightsModel ins) {
+  Widget _buildKpiSummaryRow(
+      BuildContext context, bool isDark, AttendanceInsightsModel ins) {
     final kpis = ins.kpis;
     final overall = (kpis['overall'] as Map<String, dynamic>?) ?? {};
     final present = (kpis['present'] as Map<String, dynamic>?) ?? {};
@@ -333,7 +372,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
 
     final overallVal = (overall['value'] as num?)?.toDouble() ?? 0.0;
     final overallDelta = (overall['delta_pct'] as num?)?.toDouble() ?? 0.0;
-    final overallIsPos = (overall['is_positive'] as bool?) ?? (overallDelta >= 0);
+    final overallIsPos =
+        (overall['is_positive'] as bool?) ?? (overallDelta >= 0);
 
     final presVal = (present['value'] as num?)?.toInt() ?? 0;
     final presDelta = (present['delta_count'] as num?)?.toInt() ?? 0;
@@ -350,13 +390,16 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isSmall = constraints.maxWidth < 650;
-        final cardWidth = isSmall ? (constraints.maxWidth - 8) / 2 : (constraints.maxWidth - 32) / 5;
+        final cardWidth = isSmall
+            ? (constraints.maxWidth - 8) / 2
+            : (constraints.maxWidth - 32) / 5;
 
         final items = [
           _KpiCardData(
             title: 'Overall Attendance',
             value: '${overallVal.toStringAsFixed(2)}%',
-            deltaText: '${overallDelta >= 0 ? '+' : ''}${overallDelta.toStringAsFixed(2)}% vs prior period',
+            deltaText:
+                '${overallDelta >= 0 ? '+' : ''}${overallDelta.toStringAsFixed(2)}% vs prior period',
             isPositive: overallIsPos,
             color: Theme.of(context).colorScheme.primary,
             sparklinePoints: _parseSparkline(overall['sparkline']),
@@ -422,7 +465,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -480,9 +524,13 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
           Row(
             children: [
               Icon(
-                data.isPositive ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                data.isPositive
+                    ? Icons.trending_up_rounded
+                    : Icons.trending_down_rounded,
                 size: 13,
-                color: data.isPositive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                color: data.isPositive
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFEF4444),
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -491,7 +539,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: data.isPositive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    color: data.isPositive
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFEF4444),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -555,7 +605,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -584,11 +635,14 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   ),
                   const SizedBox(width: 6),
                   Tooltip(
-                    message: 'Aggregate attendance percentage performance over time.',
+                    message:
+                        'Aggregate attendance percentage performance over time.',
                     child: Icon(
                       Icons.info_outline_rounded,
                       size: 15,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                     ),
                   ),
                 ],
@@ -598,21 +652,27 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   _buildGranularitySegment(
                     'Daily',
                     granularity == 'daily',
-                    () => ref.read(attendanceProvider.notifier).setInsightsGranularity('daily'),
+                    () => ref
+                        .read(attendanceProvider.notifier)
+                        .setInsightsGranularity('daily'),
                     isDark,
                   ),
                   const SizedBox(width: 4),
                   _buildGranularitySegment(
                     'Weekly',
                     granularity == 'weekly',
-                    () => ref.read(attendanceProvider.notifier).setInsightsGranularity('weekly'),
+                    () => ref
+                        .read(attendanceProvider.notifier)
+                        .setInsightsGranularity('weekly'),
                     isDark,
                   ),
                   const SizedBox(width: 4),
                   _buildGranularitySegment(
                     'Monthly',
                     granularity == 'monthly',
-                    () => ref.read(attendanceProvider.notifier).setInsightsGranularity('monthly'),
+                    () => ref
+                        .read(attendanceProvider.notifier)
+                        .setInsightsGranularity('monthly'),
                     isDark,
                   ),
                 ],
@@ -629,7 +689,11 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 ? Center(
                     child: Text(
                       'No trend data available for selected range',
-                      style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
                     ),
                   )
                 : CustomPaint(
@@ -645,7 +709,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     );
   }
 
-  Widget _buildGranularitySegment(String label, bool isSelected, VoidCallback onTap, bool isDark) {
+  Widget _buildGranularitySegment(
+      String label, bool isSelected, VoidCallback onTap, bool isDark) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
@@ -694,7 +759,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -739,7 +805,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       Text(
@@ -747,7 +814,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8),
                         ),
                       ),
                     ],
@@ -761,16 +830,21 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
           // Compact Legend Grid
           Column(
             children: [
-              _buildLegendRow('Present', '$presCnt ($presPct%)', const Color(0xFF10B981), isDark),
+              _buildLegendRow('Present', '$presCnt ($presPct%)',
+                  const Color(0xFF10B981), isDark),
               const SizedBox(height: 4),
-              _buildLegendRow('Late', '$lateCnt ($latePct%)', const Color(0xFFF59E0B), isDark),
+              _buildLegendRow('Late', '$lateCnt ($latePct%)',
+                  const Color(0xFFF59E0B), isDark),
               const SizedBox(height: 4),
-              _buildLegendRow('Half Day', '$halfCnt ($halfPct%)', const Color(0xFF3B82F6), isDark),
+              _buildLegendRow('Half Day', '$halfCnt ($halfPct%)',
+                  const Color(0xFF3B82F6), isDark),
               const SizedBox(height: 4),
-              _buildLegendRow('Absent', '$absCnt ($absPct%)', const Color(0xFFEF4444), isDark),
+              _buildLegendRow('Absent', '$absCnt ($absPct%)',
+                  const Color(0xFFEF4444), isDark),
               if (leaveCnt > 0) ...[
                 const SizedBox(height: 4),
-                _buildLegendRow('On Leave', '$leaveCnt ($leavePct%)', const Color(0xFF8B5CF6), isDark),
+                _buildLegendRow('On Leave', '$leaveCnt ($leavePct%)',
+                    const Color(0xFF8B5CF6), isDark),
               ],
             ],
           ),
@@ -796,7 +870,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ],
@@ -817,7 +892,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   // TOP CLASSES (BY ATTENDANCE %) TABLE CARD
   // ==========================================================================
 
-  Widget _buildTopClassesCard(BuildContext context, bool isDark, AttendanceInsightsModel ins) {
+  Widget _buildTopClassesCard(
+      BuildContext context, bool isDark, AttendanceInsightsModel ins) {
     final topClasses = ins.topClasses;
 
     return Container(
@@ -825,7 +901,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -851,7 +928,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               ),
               if (topClasses.isNotEmpty)
                 TextButton(
-                  onPressed: () => _openAllClassesModal(context, topClasses, isDark),
+                  onPressed: () =>
+                      _openAllClassesModal(context, topClasses, isDark),
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(50, 24),
@@ -859,7 +937,10 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   ),
                   child: Text(
                     'View All (${topClasses.length})',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
             ],
@@ -872,20 +953,31 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               _buildTableHeaderCell('Rank', flex: 1, isDark: isDark),
               _buildTableHeaderCell('Class', flex: 3, isDark: isDark),
               _buildTableHeaderCell('Attendance %', flex: 3, isDark: isDark),
-              _buildTableHeaderCell('Present', flex: 2, isDark: isDark, alignRight: true),
-              _buildTableHeaderCell('Absent', flex: 2, isDark: isDark, alignRight: true),
-              _buildTableHeaderCell('Late', flex: 2, isDark: isDark, alignRight: true),
+              _buildTableHeaderCell('Present',
+                  flex: 2, isDark: isDark, alignRight: true),
+              _buildTableHeaderCell('Absent',
+                  flex: 2, isDark: isDark, alignRight: true),
+              _buildTableHeaderCell('Late',
+                  flex: 2, isDark: isDark, alignRight: true),
             ],
           ),
           const SizedBox(height: 8),
-          Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
 
           // Table Rows
           if (topClasses.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
-                child: Text('No class records available', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+                child: Text('No class records available',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8))),
               ),
             )
           else
@@ -893,7 +985,11 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: math.min(topClasses.length, 5),
-              separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
+              separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC)),
               itemBuilder: (context, idx) {
                 final cl = topClasses[idx];
                 final rank = cl['rank'] ?? (idx + 1);
@@ -908,7 +1004,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 final isWarning = pct < 75.0;
                 final color = isGood
                     ? const Color(0xFF10B981)
-                    : (isWarning ? const Color(0xFFEF4444) : const Color(0xFFF59E0B));
+                    : (isWarning
+                        ? const Color(0xFFEF4444)
+                        : const Color(0xFFF59E0B));
 
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
@@ -922,7 +1020,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ),
@@ -934,7 +1034,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -949,15 +1050,22 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                             Flexible(
                               child: Text(
                                 '${pct.toStringAsFixed(1)}%',
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color),
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: color),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             const SizedBox(width: 3),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 3, vertical: 1),
                               decoration: BoxDecoration(
-                                color: (delta >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withValues(alpha: 0.12),
+                                color: (delta >= 0
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFFEF4444))
+                                    .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(3),
                               ),
                               child: Text(
@@ -965,7 +1073,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                                 style: TextStyle(
                                   fontSize: 8.0,
                                   fontWeight: FontWeight.w800,
-                                  color: delta >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                  color: delta >= 0
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444),
                                 ),
                               ),
                             ),
@@ -975,17 +1085,32 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                       // Present Count
                       Expanded(
                         flex: 2,
-                        child: Text('$pres', textAlign: TextAlign.right, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                        child: Text('$pres',
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.w600)),
                       ),
                       // Absent Count
                       Expanded(
                         flex: 2,
-                        child: Text('$abs', textAlign: TextAlign.right, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: abs > 0 ? const Color(0xFFEF4444) : null)),
+                        child: Text('$abs',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    abs > 0 ? const Color(0xFFEF4444) : null)),
                       ),
                       // Late Count
                       Expanded(
                         flex: 2,
-                        child: Text('$late', textAlign: TextAlign.right, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: late > 0 ? const Color(0xFFF59E0B) : null)),
+                        child: Text('$late',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    late > 0 ? const Color(0xFFF59E0B) : null)),
                       ),
                     ],
                   ),
@@ -1001,7 +1126,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   // TOP ABSENTEES (CHRONIC WATCHLIST) TABLE CARD
   // ==========================================================================
 
-  Widget _buildTopAbsenteesCard(BuildContext context, bool isDark, AttendanceInsightsModel ins) {
+  Widget _buildTopAbsenteesCard(
+      BuildContext context, bool isDark, AttendanceInsightsModel ins) {
     final absentees = ins.topAbsentees;
 
     return Container(
@@ -1009,7 +1135,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1035,7 +1162,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               ),
               if (absentees.isNotEmpty)
                 TextButton(
-                  onPressed: () => _openAllAbsenteesModal(context, absentees, isDark),
+                  onPressed: () =>
+                      _openAllAbsenteesModal(context, absentees, isDark),
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(50, 24),
@@ -1043,7 +1171,10 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   ),
                   child: Text(
                     'View All (${absentees.length})',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
             ],
@@ -1056,19 +1187,29 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               _buildTableHeaderCell('Rank', flex: 1, isDark: isDark),
               _buildTableHeaderCell('Name', flex: 4, isDark: isDark),
               _buildTableHeaderCell('Class / Dept', flex: 3, isDark: isDark),
-              _buildTableHeaderCell('Absent Days', flex: 2, isDark: isDark, alignRight: true),
-              _buildTableHeaderCell('Attendance %', flex: 3, isDark: isDark, alignRight: true),
+              _buildTableHeaderCell('Absent Days',
+                  flex: 2, isDark: isDark, alignRight: true),
+              _buildTableHeaderCell('Attendance %',
+                  flex: 3, isDark: isDark, alignRight: true),
             ],
           ),
           const SizedBox(height: 8),
-          Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
 
           // Table Rows
           if (absentees.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
-                child: Text('No absenteeism risks detected', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+                child: Text('No absenteeism risks detected',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8))),
               ),
             )
           else
@@ -1076,7 +1217,11 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: math.min(absentees.length, 5),
-              separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
+              separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC)),
               itemBuilder: (context, idx) {
                 final st = absentees[idx];
                 final rank = st['rank'] ?? (idx + 1);
@@ -1084,17 +1229,26 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 final className = st['class_name']?.toString() ?? 'Class';
                 final absentDays = st['absent_days'] ?? 0;
                 final pct = (st['attendance_pct'] as num?)?.toDouble() ?? 0.0;
-                final studentId = st['student_id']?.toString() ?? st['person_id']?.toString() ?? '';
+                final studentId = st['student_id']?.toString() ??
+                    st['person_id']?.toString() ??
+                    '';
 
                 return InkWell(
-                  onTap: () => _openStudentProfileDrawer(context, studentId, name, isDark),
+                  onTap: () => _openStudentProfileDrawer(
+                      context, studentId, name, isDark),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
                         Expanded(
                           flex: 1,
-                          child: Text('$rank', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          child: Text('$rank',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                         ),
                         Expanded(
                           flex: 4,
@@ -1102,17 +1256,26 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                             children: [
                               CircleAvatar(
                                 radius: 12,
-                                backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                                backgroundColor: const Color(0xFFEF4444)
+                                    .withValues(alpha: 0.15),
                                 child: Text(
                                   name.isNotEmpty ? name[0] : 'S',
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFEF4444)),
+                                  style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFEF4444)),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   name,
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -1122,18 +1285,32 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                         ),
                         Expanded(
                           flex: 3,
-                          child: Text(className, style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          child: Text(className,
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                         ),
                         Expanded(
                           flex: 2,
-                          child: Text('$absentDays', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                          child: Text('$absentDays',
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFEF4444))),
                         ),
                         Expanded(
                           flex: 3,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text('${pct.toStringAsFixed(2)}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFEF4444))),
+                              Text('${pct.toStringAsFixed(2)}%',
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFEF4444))),
                               const SizedBox(height: 2),
                               SizedBox(
                                 width: 50,
@@ -1142,8 +1319,11 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                                   child: LinearProgressIndicator(
                                     value: (pct / 100.0).clamp(0.0, 1.0),
                                     minHeight: 3,
-                                    backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                    valueColor: const AlwaysStoppedAnimation(Color(0xFFEF4444)),
+                                    backgroundColor: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0),
+                                    valueColor: const AlwaysStoppedAnimation(
+                                        Color(0xFFEF4444)),
                                   ),
                                 ),
                               ),
@@ -1161,7 +1341,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     );
   }
 
-  Widget _buildTableHeaderCell(String title, {required int flex, required bool isDark, bool alignRight = false}) {
+  Widget _buildTableHeaderCell(String title,
+      {required int flex, required bool isDark, bool alignRight = false}) {
     return Expanded(
       flex: flex,
       child: Text(
@@ -1180,7 +1361,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   // INSIGHTS ALERTS & RISK NOTIFICATIONS
   // ==========================================================================
 
-  Widget _buildInsightsAlertsSection(BuildContext context, bool isDark, AttendanceInsightsModel ins) {
+  Widget _buildInsightsAlertsSection(
+      BuildContext context, bool isDark, AttendanceInsightsModel ins) {
     final alerts = ins.insightsAlerts;
 
     return Column(
@@ -1202,15 +1384,22 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
             ),
-            child: const Text('All class and staff attendance parameters are performing within benchmark limits.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            child: const Text(
+                'All class and staff attendance parameters are performing within benchmark limits.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           )
         else
           LayoutBuilder(
             builder: (context, constraints) {
               final isTwoCol = constraints.maxWidth >= 700;
-              final width = isTwoCol ? (constraints.maxWidth - 12) / 2 : constraints.maxWidth;
+              final width = isTwoCol
+                  ? (constraints.maxWidth - 12) / 2
+                  : constraints.maxWidth;
 
               return Wrap(
                 spacing: 12,
@@ -1221,7 +1410,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   final msg = a['message']?.toString() ?? '';
 
                   Color color = const Color(0xFF3B82F6);
-                  Color bgColor = const Color(0xFF3B82F6).withValues(alpha: 0.08);
+                  Color bgColor =
+                      const Color(0xFF3B82F6).withValues(alpha: 0.08);
                   IconData icon = Icons.info_outline_rounded;
 
                   if (type == 'WARNING') {
@@ -1248,7 +1438,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                         children: [
                           Container(
                             padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(8)),
+                            decoration: BoxDecoration(
+                                color: bgColor,
+                                borderRadius: BorderRadius.circular(8)),
                             child: Icon(icon, color: color, size: 18),
                           ),
                           const SizedBox(width: 12),
@@ -1258,12 +1450,22 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                               children: [
                                 Text(
                                   title,
-                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
                                   msg,
-                                  style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), height: 1.35),
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                      height: 1.35),
                                 ),
                               ],
                             ),
@@ -1302,7 +1504,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     );
   }
 
-  Widget _buildRightFiltersCard(BuildContext context, bool isDark, AttendanceState state) {
+  Widget _buildRightFiltersCard(
+      BuildContext context, bool isDark, AttendanceState state) {
     final dateStr = _selectedDateRange == null
         ? 'Select Date Range'
         : '${DateFormat('dd MMM yyyy').format(_selectedDateRange!.start)} - ${DateFormat('dd MMM yyyy').format(_selectedDateRange!.end)}';
@@ -1312,7 +1515,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1345,7 +1549,10 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 ),
                 child: const Text(
                   'Reset',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF64748B)),
                 ),
               ),
             ],
@@ -1362,17 +1569,26 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.calendar_today_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.calendar_today_outlined,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       dateStr,
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1448,10 +1664,13 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
-              child: const Text('Apply Filters', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              child: const Text('Apply Filters',
+                  style:
+                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -1461,10 +1680,12 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
 
   Widget _buildViewByDropdown(AttendanceState state, bool isDark) {
     final roles = state.insightsAvailableRoles;
-    final currentValue = _selectedRole != null ? 'ROLE:$_selectedRole' : _selectedViewBy;
+    final currentValue =
+        _selectedRole != null ? 'ROLE:$_selectedRole' : _selectedViewBy;
 
     final items = <DropdownMenuItem<String>>[
-      const DropdownMenuItem(value: 'Overall', child: Text('Overall (School-wide)')),
+      const DropdownMenuItem(
+          value: 'Overall', child: Text('Overall (School-wide)')),
       const DropdownMenuItem(value: 'Students', child: Text('Students')),
       const DropdownMenuItem(value: 'Staff', child: Text('Staff (All Roles)')),
       ...roles.map((r) {
@@ -1472,7 +1693,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
         final display = r['display_name']?.toString() ?? code;
         return DropdownMenuItem(
           value: 'ROLE:$code',
-          child: Text('Role: $display', maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text('Role: $display',
+              maxLines: 1, overflow: TextOverflow.ellipsis),
         );
       }),
     ];
@@ -1481,15 +1703,21 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
-          value: items.any((it) => it.value == currentValue) ? currentValue : 'Overall',
+          value: items.any((it) => it.value == currentValue)
+              ? currentValue
+              : 'Overall',
           isExpanded: true,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
           dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
           items: items,
           onChanged: (v) {
@@ -1519,11 +1747,15 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     final deptNames = <String>{};
     for (final d in state.insightsAvailableDepartments) {
       final name = d['name']?.toString() ?? d['label']?.toString();
-      if (name != null && name.isNotEmpty && name != 'All Departments' && name != 'ALL') {
+      if (name != null &&
+          name.isNotEmpty &&
+          name != 'All Departments' &&
+          name != 'ALL') {
         deptNames.add(name);
       }
     }
-    final lookupDepts = AcademicLookupHelper.instance.getCachedLookup('DEPARTMENT');
+    final lookupDepts =
+        AcademicLookupHelper.instance.getCachedLookup('DEPARTMENT');
     for (final it in lookupDepts) {
       if (it.label.isNotEmpty && it.label != 'ALL') deptNames.add(it.label);
     }
@@ -1533,9 +1765,12 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     final sorted = deptNames.toList()..sort();
 
     final items = <DropdownMenuItem<String>>[
-      const DropdownMenuItem(value: 'All Departments', child: Text('All Departments')),
+      const DropdownMenuItem(
+          value: 'All Departments', child: Text('All Departments')),
       ...sorted.map((name) {
-        return DropdownMenuItem(value: name, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis));
+        return DropdownMenuItem(
+            value: name,
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis));
       }),
     ];
 
@@ -1543,24 +1778,32 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
-          value: items.any((it) => it.value == _selectedDepartment) ? _selectedDepartment : 'All Departments',
+          value: items.any((it) => it.value == _selectedDepartment)
+              ? _selectedDepartment
+              : 'All Departments',
           isExpanded: true,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
           dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
           items: items,
-          onChanged: (v) => setState(() => _selectedDepartment = v ?? 'All Departments'),
+          onChanged: (v) =>
+              setState(() => _selectedDepartment = v ?? 'All Departments'),
         ),
       ),
     );
   }
 
-  Widget _buildDayOfWeekCard(BuildContext context, bool isDark, AttendanceInsightsModel ins) {
+  Widget _buildDayOfWeekCard(
+      BuildContext context, bool isDark, AttendanceInsightsModel ins) {
     final dowList = ins.dayOfWeek;
 
     return Container(
@@ -1568,7 +1811,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1608,7 +1852,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     );
   }
 
-  Widget _buildDepartmentStaffCard(BuildContext context, bool isDark, AttendanceInsightsModel ins) {
+  Widget _buildDepartmentStaffCard(
+      BuildContext context, bool isDark, AttendanceInsightsModel ins) {
     final deptStats = ins.departmentStats;
 
     return Container(
@@ -1616,7 +1861,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1638,12 +1884,16 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             ),
           ),
           const SizedBox(height: 14),
-
           if (deptStats.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Center(
-                child: Text('No staff attendance recorded in this period', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+                child: Text('No staff attendance recorded in this period',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8))),
               ),
             )
           else
@@ -1659,8 +1909,20 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(name, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569))),
-                        Text('${pct.toStringAsFixed(2)}%', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                        Text(name,
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF475569))),
+                        Text('${pct.toStringAsFixed(2)}%',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A))),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -1669,15 +1931,17 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                       child: LinearProgressIndicator(
                         value: (pct / 100.0).clamp(0.0, 1.0),
                         minHeight: 5,
-                        backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
+                        backgroundColor: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                        valueColor: AlwaysStoppedAnimation(
+                            Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ],
                 ),
               );
             }),
-
           const SizedBox(height: 12),
           InkWell(
             onTap: () {
@@ -1688,10 +1952,14 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               children: [
                 Text(
                   'View Staff Attendance',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
-                SizedBox(width: 4),
-                Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 4),
+                Icon(Icons.arrow_forward_rounded,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
               ],
             ),
           ),
@@ -1721,19 +1989,29 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String?>.fromMenuItems(
-          value: classes.any((c) => c.id == _selectedClassId) ? _selectedClassId : null,
+          value: classes.any((c) => c.id == _selectedClassId)
+              ? _selectedClassId
+              : null,
           isExpanded: true,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
           dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('All Classes')),
-            ...classes.map((c) => DropdownMenuItem<String?>(value: c.id, child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis))),
+            const DropdownMenuItem<String?>(
+                value: null, child: Text('All Classes')),
+            ...classes.map((c) => DropdownMenuItem<String?>(
+                value: c.id,
+                child: Text(c.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis))),
           ],
           onChanged: (v) {
             setState(() {
@@ -1749,7 +2027,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   Widget _buildSectionDropdown(AttendanceState state, bool isDark) {
     List<dynamic> sections = [];
     if (_selectedClassId != null) {
-      final matchedClass = state.availableClasses.where((c) => c.id == _selectedClassId).firstOrNull;
+      final matchedClass = state.availableClasses
+          .where((c) => c.id == _selectedClassId)
+          .firstOrNull;
       sections = matchedClass?.sections ?? [];
     }
 
@@ -1757,22 +2037,30 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String?>.fromMenuItems(
-          value: sections.any((s) => s.id.toString() == _selectedSectionId) ? _selectedSectionId : null,
+          value: sections.any((s) => s.id.toString() == _selectedSectionId)
+              ? _selectedSectionId
+              : null,
           isExpanded: true,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
           dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('All Sections')),
+            const DropdownMenuItem<String?>(
+                value: null, child: Text('All Sections')),
             ...sections.map((s) => DropdownMenuItem<String?>(
-              value: s.id.toString(),
-              child: Text(s.name.toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-            )),
+                  value: s.id.toString(),
+                  child: Text(s.name.toString(),
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                )),
           ],
           onChanged: (v) => setState(() => _selectedSectionId = v),
         ),
@@ -1794,11 +2082,15 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
-            SizedBox(width: 8),
+            Icon(Icons.tune_rounded,
+                color: Theme.of(context).colorScheme.primary, size: 18),
+            const SizedBox(width: 8),
             Text(
               'Filter Analytics & Date Range',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -1819,7 +2111,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               primary: Theme.of(context).colorScheme.primary,
               onPrimary: Colors.white,
               surface: Colors.white,
-              onSurface: Color(0xFF0F172A),
+              onSurface: const Color(0xFF0F172A),
             ),
           ),
           child: child!,
@@ -1836,23 +2128,27 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   // DRILL-DOWN MODALS & DRAWERS
   // ==========================================================================
 
-  void _openStudentProfileDrawer(BuildContext context, String studentId, String studentName, bool isDark) {
+  void _openStudentProfileDrawer(
+      BuildContext context, String studentId, String studentName, bool isDark) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _StudentInsightsDrawer(studentId: studentId, studentName: studentName, isDark: isDark),
+      builder: (ctx) => _StudentInsightsDrawer(
+          studentId: studentId, studentName: studentName, isDark: isDark),
     );
   }
 
-  void _openAllClassesModal(BuildContext context, List<Map<String, dynamic>> classes, bool isDark) {
+  void _openAllClassesModal(
+      BuildContext context, List<Map<String, dynamic>> classes, bool isDark) {
     showDialog(
       context: context,
       builder: (ctx) => _AllClassesModal(classes: classes, isDark: isDark),
     );
   }
 
-  void _openAllAbsenteesModal(BuildContext context, List<Map<String, dynamic>> absentees, bool isDark) {
+  void _openAllAbsenteesModal(
+      BuildContext context, List<Map<String, dynamic>> absentees, bool isDark) {
     showDialog(
       context: context,
       builder: (ctx) => _AllAbsenteesModal(
@@ -1872,7 +2168,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       context: context,
       isScrollControlled: true,
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
@@ -1891,8 +2188,16 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, size: 20)),
+                        Text('Filters',
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A))),
+                        IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close, size: 20)),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -1908,14 +2213,15 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   }
 
   Future<void> _handleExportCsv(BuildContext context) async {
-    final sDate = _selectedDateRange?.start ?? DateTime.now().subtract(const Duration(days: 30));
+    final sDate = _selectedDateRange?.start ??
+        DateTime.now().subtract(const Duration(days: 30));
     final eDate = _selectedDateRange?.end ?? DateTime.now();
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Generating attendance insights CSV export...'),
+        content: const Text('Generating attendance insights CSV export...'),
         backgroundColor: Theme.of(context).colorScheme.primary,
-        duration: Duration(seconds: 2),
+        duration: const Duration(seconds: 2),
       ),
     );
 
@@ -1933,7 +2239,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       viewBy: viewByCode,
       classId: _selectedClassId,
       sectionId: _selectedSectionId,
-      department: _selectedDepartment == 'All Departments' ? null : _selectedDepartment,
+      department:
+          _selectedDepartment == 'All Departments' ? null : _selectedDepartment,
     );
 
     if (csvData != null && context.mounted) {
@@ -1953,9 +2260,14 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-          SizedBox(height: 16),
-          Text('Aggregating analytics across classes and departments...', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+          CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 16),
+          const Text('Aggregating analytics across classes and departments...',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF64748B))),
         ],
       ),
     );
@@ -1967,18 +2279,26 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       alignment: Alignment.center,
       child: Column(
         children: [
-          const Icon(Icons.pie_chart_outline_rounded, size: 48, color: Color(0xFF94A3B8)),
+          const Icon(Icons.pie_chart_outline_rounded,
+              size: 48, color: Color(0xFF94A3B8)),
           const SizedBox(height: 12),
           Text(
             'No attendance analytics available for selected criteria',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF0F172A)),
           ),
           const SizedBox(height: 6),
-          const Text('Try adjusting the date range or selecting "All Classes" to see school metrics.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+          const Text(
+              'Try adjusting the date range or selecting "All Classes" to see school metrics.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _resetFilters,
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white),
             child: const Text('Reset to 30-Day Default'),
           ),
         ],
@@ -2037,12 +2357,16 @@ class _SparklinePainter extends CustomPainter {
 
     for (int i = 0; i < dataPoints.length; i++) {
       final x = i * stepX;
-      final y = size.height - ((dataPoints[i] - minVal) / range) * (size.height - 4) - 2;
+      final y = size.height -
+          ((dataPoints[i] - minVal) / range) * (size.height - 4) -
+          2;
       if (i == 0) {
         path.moveTo(x, y);
       } else {
         final prevX = (i - 1) * stepX;
-        final prevY = size.height - ((dataPoints[i - 1] - minVal) / range) * (size.height - 4) - 2;
+        final prevY = size.height -
+            ((dataPoints[i - 1] - minVal) / range) * (size.height - 4) -
+            2;
         final ctrlX = (prevX + x) / 2;
         path.cubicTo(ctrlX, prevY, ctrlX, y, x, y);
       }
@@ -2098,7 +2422,8 @@ class _AttendanceTrendChartPainter extends CustomPainter {
       canvas.drawLine(Offset(chartLeft, y), Offset(chartRight, y), gridPaint);
 
       final textSpan = TextSpan(text: '${p * 25}%', style: textStyle);
-      final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr)..layout();
+      final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr)
+        ..layout();
       tp.paint(canvas, Offset(chartLeft - tp.width - 6, y - tp.height / 2));
     }
 
@@ -2125,10 +2450,14 @@ class _AttendanceTrendChartPainter extends CustomPainter {
         fillPath.cubicTo(ctrlX, prevY, ctrlX, y, x, y);
       }
 
-      if (data.length <= 15 || i % ((data.length / 8).ceil()) == 0 || i == data.length - 1) {
+      if (data.length <= 15 ||
+          i % ((data.length / 8).ceil()) == 0 ||
+          i == data.length - 1) {
         final label = data[i]['label']?.toString() ?? '';
         final lblSpan = TextSpan(text: label, style: textStyle);
-        final lblTp = TextPainter(text: lblSpan, textDirection: TextDirection.ltr)..layout();
+        final lblTp =
+            TextPainter(text: lblSpan, textDirection: TextDirection.ltr)
+              ..layout();
         lblTp.paint(canvas, Offset(x - lblTp.width / 2, chartBottom + 6));
       }
     }
@@ -2145,7 +2474,8 @@ class _AttendanceTrendChartPainter extends CustomPainter {
       ],
     );
     final fillPaint = Paint()
-      ..shader = gradient.createShader(Rect.fromLTRB(chartLeft, chartTop, chartRight, chartBottom));
+      ..shader = gradient.createShader(
+          Rect.fromLTRB(chartLeft, chartTop, chartRight, chartBottom));
     canvas.drawPath(fillPath, fillPaint);
 
     final linePaint = Paint()
@@ -2170,7 +2500,8 @@ class _AttendanceTrendChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _AttendanceTrendChartPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _AttendanceTrendChartPainter oldDelegate) =>
+      true;
 }
 
 class _DonutDistributionPainter extends CustomPainter {
@@ -2273,7 +2604,8 @@ class _DayOfWeekBarPainter extends CustomPainter {
       final pct = (d['attendance_pct'] as num?)?.toDouble() ?? 0.0;
 
       final x = chartLeft + i * stepX + (stepX - barWidth) / 2;
-      final barHeight = ((pct / 100.0) * (chartBottom - 16)).clamp(0.0, chartBottom - 16);
+      final barHeight =
+          ((pct / 100.0) * (chartBottom - 16)).clamp(0.0, chartBottom - 16);
       final y = chartBottom - barHeight;
 
       if (barHeight > 0) {
@@ -2284,8 +2616,12 @@ class _DayOfWeekBarPainter extends CustomPainter {
         canvas.drawRRect(rrect, barPaint);
       }
 
-      final tp = TextPainter(text: TextSpan(text: abbr, style: textStyle), textDirection: TextDirection.ltr)..layout();
-      tp.paint(canvas, Offset(x + barWidth / 2 - tp.width / 2, chartBottom + 4));
+      final tp = TextPainter(
+          text: TextSpan(text: abbr, style: textStyle),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      tp.paint(
+          canvas, Offset(x + barWidth / 2 - tp.width / 2, chartBottom + 4));
 
       final valTp = TextPainter(
         text: TextSpan(
@@ -2298,7 +2634,8 @@ class _DayOfWeekBarPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      valTp.paint(canvas, Offset(x + barWidth / 2 - valTp.width / 2, math.max(0, y - 12)));
+      valTp.paint(canvas,
+          Offset(x + barWidth / 2 - valTp.width / 2, math.max(0, y - 12)));
     }
   }
 
@@ -2322,10 +2659,12 @@ class _StudentInsightsDrawer extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<_StudentInsightsDrawer> createState() => _StudentInsightsDrawerState();
+  ConsumerState<_StudentInsightsDrawer> createState() =>
+      _StudentInsightsDrawerState();
 }
 
-class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> {
+class _StudentInsightsDrawerState
+    extends ConsumerState<_StudentInsightsDrawer> {
   bool _isLoading = true;
   Map<String, dynamic>? _data;
   int _historyPage = 1;
@@ -2340,7 +2679,9 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
   Future<void> _loadProfile() async {
     setState(() => _isLoading = true);
     try {
-      final res = await ref.read(attendanceApiServiceProvider).getStudentInsightsProfile(widget.studentId);
+      final res = await ref
+          .read(attendanceApiServiceProvider)
+          .getStudentInsightsProfile(widget.studentId);
       if (mounted) {
         setState(() {
           _data = res;
@@ -2356,12 +2697,18 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
   Widget build(BuildContext context) {
     final profile = (_data?['profile'] as Map<String, dynamic>?) ?? {};
     final stats = (_data?['stats'] as Map<String, dynamic>?) ?? {};
-    final heatmap = (_data?['heatmap'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
-    final history = (_data?['history'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
+    final heatmap =
+        (_data?['heatmap'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
+            [];
+    final history =
+        (_data?['history'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ??
+            [];
 
     final name = profile['full_name']?.toString() ?? widget.studentName;
     final role = profile['role']?.toString() ?? 'student';
-    final classOrDept = profile['class_name']?.toString() ?? profile['department']?.toString() ?? 'Class';
+    final classOrDept = profile['class_name']?.toString() ??
+        profile['department']?.toString() ??
+        'Class';
     final section = profile['section_name']?.toString() ?? '';
     final admission = profile['admission_number']?.toString() ?? '';
 
@@ -2373,10 +2720,13 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
     final halfDays = stats['half_days'] ?? 0;
     final leaveDays = stats['leave_days'] ?? 0;
 
-    final totalHistoryPages = math.max(1, (history.length / _historyPageSize).ceil());
+    final totalHistoryPages =
+        math.max(1, (history.length / _historyPageSize).ceil());
     final startIdx = (_historyPage - 1) * _historyPageSize;
     final endIdx = math.min(startIdx + _historyPageSize, history.length);
-    final pagedHistory = (startIdx < history.length) ? history.sublist(startIdx, endIdx) : <Map<String, dynamic>>[];
+    final pagedHistory = (startIdx < history.length)
+        ? history.sublist(startIdx, endIdx)
+        : <Map<String, dynamic>>[];
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.90,
@@ -2396,10 +2746,16 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.15),
                       child: Text(
                         name.isNotEmpty ? name[0] : 'U',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary, fontSize: 16),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontSize: 16),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -2413,19 +2769,29 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: widget.isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 role.toUpperCase(),
-                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
+                                style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ],
@@ -2433,13 +2799,19 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                         const SizedBox(height: 2),
                         Text(
                           '$classOrDept${section.isNotEmpty ? " • Section $section" : ""}${admission.isNotEmpty ? " • ADM: $admission" : ""}',
-                          style: TextStyle(fontSize: 11, color: widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: widget.isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   ],
                 ),
-                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+                IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close)),
               ],
             ),
           ),
@@ -2447,7 +2819,9 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
 
           Expanded(
             child: _isLoading
-                ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
+                ? Center(
+                    child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.primary))
                 : SingleChildScrollView(
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -2458,13 +2832,24 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            _buildStatTile('Attendance', '${attPct.toStringAsFixed(1)}%', attPct >= 85 ? const Color(0xFF10B981) : const Color(0xFFEF4444)),
-                            _buildStatTile('Present', '${presentDays}d', const Color(0xFF10B981)),
-                            _buildStatTile('Absent', '${absentDays}d', const Color(0xFFEF4444)),
-                            _buildStatTile('Late', '${lateDays}d', const Color(0xFFF59E0B)),
-                            _buildStatTile('Half Day', '${halfDays}d', const Color(0xFF3B82F6)),
-                            _buildStatTile('Leave', '${leaveDays}d', const Color(0xFF8B5CF6)),
-                            _buildStatTile('Marked', '${totalDays}d', const Color(0xFF64748B)),
+                            _buildStatTile(
+                                'Attendance',
+                                '${attPct.toStringAsFixed(1)}%',
+                                attPct >= 85
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444)),
+                            _buildStatTile('Present', '${presentDays}d',
+                                const Color(0xFF10B981)),
+                            _buildStatTile('Absent', '${absentDays}d',
+                                const Color(0xFFEF4444)),
+                            _buildStatTile('Late', '${lateDays}d',
+                                const Color(0xFFF59E0B)),
+                            _buildStatTile('Half Day', '${halfDays}d',
+                                const Color(0xFF3B82F6)),
+                            _buildStatTile('Leave', '${leaveDays}d',
+                                const Color(0xFF8B5CF6)),
+                            _buildStatTile('Marked', '${totalDays}d',
+                                const Color(0xFF64748B)),
                           ],
                         ),
                         const SizedBox(height: 24),
@@ -2475,11 +2860,20 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                           children: [
                             Text(
                               'Attendance Calendar Heatmap (Last 30 Days)',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: widget.isDark ? Colors.white : const Color(0xFF0F172A)),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: widget.isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
                             ),
                             Text(
                               '${heatmap.length} Days Recorded',
-                              style: TextStyle(fontSize: 11, color: widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: widget.isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ],
                         ),
@@ -2496,24 +2890,40 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                           children: [
                             Text(
                               'Attendance History Log (${history.length} Entries)',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: widget.isDark ? Colors.white : const Color(0xFF0F172A)),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: widget.isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
                             ),
                             if (totalHistoryPages > 1)
                               Row(
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.chevron_left, size: 18),
-                                    onPressed: _historyPage > 1 ? () => setState(() => _historyPage--) : null,
+                                    icon: const Icon(Icons.chevron_left,
+                                        size: 18),
+                                    onPressed: _historyPage > 1
+                                        ? () => setState(() => _historyPage--)
+                                        : null,
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
                                   ),
                                   Text(
                                     ' $_historyPage of $totalHistoryPages ',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: widget.isDark ? Colors.white : const Color(0xFF0F172A)),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: widget.isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A)),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.chevron_right, size: 18),
-                                    onPressed: _historyPage < totalHistoryPages ? () => setState(() => _historyPage++) : null,
+                                    icon: const Icon(Icons.chevron_right,
+                                        size: 18),
+                                    onPressed: _historyPage < totalHistoryPages
+                                        ? () => setState(() => _historyPage++)
+                                        : null,
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
                                   ),
@@ -2526,63 +2936,103 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 20),
                             child: Center(
-                              child: Text('No historical logs found for this user.', style: TextStyle(fontSize: 12, color: widget.isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+                              child: Text(
+                                  'No historical logs found for this user.',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: widget.isDark
+                                          ? const Color(0xFF64748B)
+                                          : const Color(0xFF94A3B8))),
                             ),
                           )
                         else
                           Container(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                  color: widget.isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             child: ListView.separated(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: pagedHistory.length,
-                              separatorBuilder: (_, __) => Divider(height: 1, color: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                              separatorBuilder: (_, __) => Divider(
+                                  height: 1,
+                                  color: widget.isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFF1F5F9)),
                               itemBuilder: (context, i) {
                                 final log = pagedHistory[i];
-                                final date = log['attendance_date']?.toString() ?? '';
-                                final st = log['status']?.toString().toUpperCase() ?? 'PRESENT';
-                                final remarks = log['remarks']?.toString() ?? '';
-                                final updatedBy = log['updated_by_name']?.toString() ?? 'System';
-                                final isLocked = (log['locked'] as bool?) ?? false;
+                                final date =
+                                    log['attendance_date']?.toString() ?? '';
+                                final st =
+                                    log['status']?.toString().toUpperCase() ??
+                                        'PRESENT';
+                                final remarks =
+                                    log['remarks']?.toString() ?? '';
+                                final updatedBy =
+                                    log['updated_by_name']?.toString() ??
+                                        'System';
+                                final isLocked =
+                                    (log['locked'] as bool?) ?? false;
 
                                 Color badgeColor = const Color(0xFF10B981);
-                                if (st == 'ABSENT') badgeColor = const Color(0xFFEF4444);
-                                if (st == 'LATE') badgeColor = const Color(0xFFF59E0B);
-                                if (st == 'HALF_DAY') badgeColor = const Color(0xFF3B82F6);
-                                if (st == 'ON_LEAVE' || st == 'WORK_FROM_HOME') badgeColor = const Color(0xFF8B5CF6);
+                                if (st == 'ABSENT')
+                                  badgeColor = const Color(0xFFEF4444);
+                                if (st == 'LATE')
+                                  badgeColor = const Color(0xFFF59E0B);
+                                if (st == 'HALF_DAY')
+                                  badgeColor = const Color(0xFF3B82F6);
+                                if (st == 'ON_LEAVE' || st == 'WORK_FROM_HOME')
+                                  badgeColor = const Color(0xFF8B5CF6);
 
                                 return ListTile(
                                   dense: true,
                                   title: Row(
                                     children: [
                                       Text(
-                                        date.isNotEmpty ? DateFormat('EEE, dd MMM yyyy').format(DateTime.parse(date)) : '',
-                                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                                        date.isNotEmpty
+                                            ? DateFormat('EEE, dd MMM yyyy')
+                                                .format(DateTime.parse(date))
+                                            : '',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12),
                                       ),
                                       const SizedBox(width: 8),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 1.5),
                                         decoration: BoxDecoration(
-                                          color: badgeColor.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(4),
+                                          color: badgeColor.withValues(
+                                              alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
                                         ),
                                         child: Text(
                                           st.replaceAll('_', ' '),
-                                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: badgeColor),
+                                          style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: badgeColor),
                                         ),
                                       ),
                                       if (isLocked) ...[
                                         const SizedBox(width: 6),
-                                        const Icon(Icons.lock_rounded, size: 12, color: Color(0xFF94A3B8)),
+                                        const Icon(Icons.lock_rounded,
+                                            size: 12, color: Color(0xFF94A3B8)),
                                       ],
                                     ],
                                   ),
                                   subtitle: Text(
                                     '${remarks.isNotEmpty ? "$remarks • " : ""}Recorded by $updatedBy',
-                                    style: TextStyle(fontSize: 10.5, color: widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: widget.isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B)),
                                   ),
                                 );
                               },
@@ -2601,16 +3051,26 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+        color:
+            widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: widget.isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: widget.isDark
+                ? const Color(0xFF334155)
+                : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 10,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 3),
-          Text(val, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: col)),
+          Text(val,
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w800, color: col)),
         ],
       ),
     );
@@ -2618,7 +3078,12 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
 
   Widget _buildHeatmapGrid(List<Map<String, dynamic>> heatmap) {
     if (heatmap.isEmpty) {
-      return Text('No calendar records available', style: TextStyle(fontSize: 11, color: widget.isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)));
+      return Text('No calendar records available',
+          style: TextStyle(
+              fontSize: 11,
+              color: widget.isDark
+                  ? const Color(0xFF64748B)
+                  : const Color(0xFF94A3B8)));
     }
 
     return Wrap(
@@ -2634,7 +3099,8 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
         if (st == 'LATE') color = const Color(0xFFF59E0B);
         if (st == 'HALF_DAY') color = const Color(0xFF3B82F6);
         if (st == 'ABSENT') color = const Color(0xFFEF4444);
-        if (st == 'ON_LEAVE' || st == 'WORK_FROM_HOME') color = const Color(0xFF8B5CF6);
+        if (st == 'ON_LEAVE' || st == 'WORK_FROM_HOME')
+          color = const Color(0xFF8B5CF6);
 
         return Tooltip(
           message: '$date: ${st.replaceAll('_', ' ')}',
@@ -2651,7 +3117,9 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w800,
-                color: (st == 'NOT_MARKED') ? (widget.isDark ? Colors.white70 : Colors.black87) : Colors.white,
+                color: (st == 'NOT_MARKED')
+                    ? (widget.isDark ? Colors.white70 : Colors.black87)
+                    : Colors.white,
               ),
             ),
           ),
@@ -2670,7 +3138,8 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
         _buildLegendItem('Half Day', const Color(0xFF3B82F6)),
         _buildLegendItem('Absent', const Color(0xFFEF4444)),
         _buildLegendItem('On Leave', const Color(0xFF8B5CF6)),
-        _buildLegendItem('Not Marked', const Color(0xFF64748B).withValues(alpha: 0.3)),
+        _buildLegendItem(
+            'Not Marked', const Color(0xFF64748B).withValues(alpha: 0.3)),
       ],
     );
   }
@@ -2679,9 +3148,17 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 10, color: widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+        Text(label,
+            style: TextStyle(
+                fontSize: 10,
+                color: widget.isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B))),
       ],
     );
   }
@@ -2739,7 +3216,9 @@ class _AllClassesModalState extends State<_AllClassesModal> {
     if (_page > totalPages) _page = totalPages;
     final startIdx = (_page - 1) * _pageSize;
     final endIdx = math.min(startIdx + _pageSize, filtered.length);
-    final paged = (startIdx < filtered.length) ? filtered.sublist(startIdx, endIdx) : <Map<String, dynamic>>[];
+    final paged = (startIdx < filtered.length)
+        ? filtered.sublist(startIdx, endIdx)
+        : <Map<String, dynamic>>[];
 
     return Dialog(
       backgroundColor: widget.isDark ? const Color(0xFF0F172A) : Colors.white,
@@ -2759,10 +3238,13 @@ class _AllClassesModalState extends State<_AllClassesModal> {
                     fontFamily: AppFonts.heading,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                    color:
+                        widget.isDark ? Colors.white : const Color(0xFF0F172A),
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+                IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close)),
               ],
             ),
             const SizedBox(height: 12),
@@ -2780,20 +3262,32 @@ class _AllClassesModalState extends State<_AllClassesModal> {
                       hintText: 'Search classes...',
                       prefixIcon: const Icon(Icons.search, size: 18),
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 AppSearchableDropdown<String>.fromMenuItems(
-                  value: const ['ATT_DESC', 'ATT_ASC', 'STUDENTS_DESC', 'NAME_ASC'].contains(_sortBy) ? _sortBy : 'ATT_DESC',
+                  value: const [
+                    'ATT_DESC',
+                    'ATT_ASC',
+                    'STUDENTS_DESC',
+                    'NAME_ASC'
+                  ].contains(_sortBy)
+                      ? _sortBy
+                      : 'ATT_DESC',
                   underline: const SizedBox(),
                   items: const [
-                    DropdownMenuItem(value: 'ATT_DESC', child: Text('Highest %')),
+                    DropdownMenuItem(
+                        value: 'ATT_DESC', child: Text('Highest %')),
                     DropdownMenuItem(value: 'ATT_ASC', child: Text('Lowest %')),
-                    DropdownMenuItem(value: 'STUDENTS_DESC', child: Text('Most Students')),
-                    DropdownMenuItem(value: 'NAME_ASC', child: Text('Name (A-Z)')),
+                    DropdownMenuItem(
+                        value: 'STUDENTS_DESC', child: Text('Most Students')),
+                    DropdownMenuItem(
+                        value: 'NAME_ASC', child: Text('Name (A-Z)')),
                   ],
                   onChanged: (v) => setState(() => _sortBy = v ?? 'ATT_DESC'),
                 ),
@@ -2805,36 +3299,72 @@ class _AllClassesModalState extends State<_AllClassesModal> {
             // Class List
             Expanded(
               child: paged.isEmpty
-                  ? Center(child: Text('No classes match search query', style: TextStyle(color: widget.isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))))
+                  ? Center(
+                      child: Text('No classes match search query',
+                          style: TextStyle(
+                              color: widget.isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8))))
                   : ListView.separated(
                       itemCount: paged.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                      separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: widget.isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF1F5F9)),
                       itemBuilder: (ctx, i) {
                         final cl = paged[i];
                         final name = cl['class_name']?.toString() ?? 'Class';
-                        final pct = (cl['attendance_pct'] as num?)?.toDouble() ?? 0.0;
+                        final pct =
+                            (cl['attendance_pct'] as num?)?.toDouble() ?? 0.0;
                         final students = cl['total_students'] ?? 0;
                         final pres = cl['present'] ?? 0;
                         final abs = cl['absent'] ?? 0;
                         final late = cl['late'] ?? 0;
-                        final delta = (cl['trend_delta'] as num?)?.toDouble() ?? 0.0;
+                        final delta =
+                            (cl['trend_delta'] as num?)?.toDouble() ?? 0.0;
 
                         return ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                            child: Text('${startIdx + i + 1}', style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary, fontSize: 12)),
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15),
+                            child: Text('${startIdx + i + 1}',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    fontSize: 12)),
                           ),
-                          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                          title: Text(name,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 13.5)),
                           subtitle: Text(
                             '$students Students • $pres Present • $abs Absent • $late Late',
-                            style: TextStyle(fontSize: 11, color: widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: widget.isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text('${pct.toStringAsFixed(1)}%', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF10B981))),
-                              Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)}%', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: delta >= 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444))),
+                              Text('${pct.toStringAsFixed(1)}%',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: Color(0xFF10B981))),
+                              Text(
+                                  '${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)}%',
+                                  style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: delta >= 0
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFFEF4444))),
                             ],
                           ),
                         );
@@ -2850,9 +3380,13 @@ class _AllClassesModalState extends State<_AllClassesModal> {
               children: [
                 Row(
                   children: [
-                    const Text('Rows: ', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                    const Text('Rows: ',
+                        style: TextStyle(
+                            fontSize: 11.5, color: Color(0xFF64748B))),
                     AppSearchableDropdown<int>.fromMenuItems(
-                      value: const [10, 25, 50].contains(_pageSize) ? _pageSize : 10,
+                      value: const [10, 25, 50].contains(_pageSize)
+                          ? _pageSize
+                          : 10,
                       underline: const SizedBox(),
                       items: const [
                         DropdownMenuItem(value: 10, child: Text('10')),
@@ -2868,15 +3402,21 @@ class _AllClassesModalState extends State<_AllClassesModal> {
                 ),
                 Row(
                   children: [
-                    Text('Page $_page of $totalPages (${filtered.length} total)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    Text(
+                        'Page $_page of $totalPages (${filtered.length} total)',
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w600)),
                     const SizedBox(width: 8),
                     IconButton(
                       icon: const Icon(Icons.chevron_left, size: 18),
-                      onPressed: _page > 1 ? () => setState(() => _page--) : null,
+                      onPressed:
+                          _page > 1 ? () => setState(() => _page--) : null,
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right, size: 18),
-                      onPressed: _page < totalPages ? () => setState(() => _page++) : null,
+                      onPressed: _page < totalPages
+                          ? () => setState(() => _page++)
+                          : null,
                     ),
                   ],
                 ),
@@ -2949,7 +3489,9 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
     if (_page > totalPages) _page = totalPages;
     final startIdx = (_page - 1) * _pageSize;
     final endIdx = math.min(startIdx + _pageSize, filtered.length);
-    final paged = (startIdx < filtered.length) ? filtered.sublist(startIdx, endIdx) : <Map<String, dynamic>>[];
+    final paged = (startIdx < filtered.length)
+        ? filtered.sublist(startIdx, endIdx)
+        : <Map<String, dynamic>>[];
 
     return Dialog(
       backgroundColor: widget.isDark ? const Color(0xFF0F172A) : Colors.white,
@@ -2969,10 +3511,13 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
                     fontFamily: AppFonts.heading,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                    color:
+                        widget.isDark ? Colors.white : const Color(0xFF0F172A),
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+                IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close)),
               ],
             ),
             const SizedBox(height: 12),
@@ -2990,22 +3535,36 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
                       hintText: 'Search student, staff or class...',
                       prefixIcon: const Icon(Icons.search, size: 18),
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 AppSearchableDropdown<String>.fromMenuItems(
-                  value: const ['ABSENT_DESC', 'ATT_ASC', 'CONSEC_DESC', 'NAME_ASC'].contains(_sortBy) ? _sortBy : 'ABSENT_DESC',
+                  value: const [
+                    'ABSENT_DESC',
+                    'ATT_ASC',
+                    'CONSEC_DESC',
+                    'NAME_ASC'
+                  ].contains(_sortBy)
+                      ? _sortBy
+                      : 'ABSENT_DESC',
                   underline: const SizedBox(),
                   items: const [
-                    DropdownMenuItem(value: 'ABSENT_DESC', child: Text('Most Absences')),
+                    DropdownMenuItem(
+                        value: 'ABSENT_DESC', child: Text('Most Absences')),
                     DropdownMenuItem(value: 'ATT_ASC', child: Text('Lowest %')),
-                    DropdownMenuItem(value: 'CONSEC_DESC', child: Text('Consecutive Absences')),
-                    DropdownMenuItem(value: 'NAME_ASC', child: Text('Name (A-Z)')),
+                    DropdownMenuItem(
+                        value: 'CONSEC_DESC',
+                        child: Text('Consecutive Absences')),
+                    DropdownMenuItem(
+                        value: 'NAME_ASC', child: Text('Name (A-Z)')),
                   ],
-                  onChanged: (v) => setState(() => _sortBy = v ?? 'ABSENT_DESC'),
+                  onChanged: (v) =>
+                      setState(() => _sortBy = v ?? 'ABSENT_DESC'),
                 ),
               ],
             ),
@@ -3015,10 +3574,19 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
             // Absentee List
             Expanded(
               child: paged.isEmpty
-                  ? Center(child: Text('No absentees match search query', style: TextStyle(color: widget.isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))))
+                  ? Center(
+                      child: Text('No absentees match search query',
+                          style: TextStyle(
+                              color: widget.isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8))))
                   : ListView.separated(
                       itemCount: paged.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                      separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: widget.isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF1F5F9)),
                       itemBuilder: (ctx, i) {
                         final st = paged[i];
                         final name = st['name']?.toString() ?? 'Person';
@@ -3026,39 +3594,65 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
                         final role = st['role']?.toString() ?? 'student';
                         final abs = st['absent_days'] ?? 0;
                         final consec = st['consecutive_absences'] ?? abs;
-                        final pct = (st['attendance_pct'] as num?)?.toDouble() ?? 0.0;
-                        final id = st['student_id']?.toString() ?? st['person_id']?.toString() ?? '';
+                        final pct =
+                            (st['attendance_pct'] as num?)?.toDouble() ?? 0.0;
+                        final id = st['student_id']?.toString() ??
+                            st['person_id']?.toString() ??
+                            '';
 
                         return ListTile(
                           onTap: () => widget.onSelectStudent(id, name),
                           leading: CircleAvatar(
-                            backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.15),
-                            child: Text(name.isNotEmpty ? name[0] : 'S', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFEF4444))),
+                            backgroundColor:
+                                const Color(0xFFEF4444).withValues(alpha: 0.15),
+                            child: Text(name.isNotEmpty ? name[0] : 'S',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFEF4444))),
                           ),
                           title: Row(
                             children: [
-                              Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                              Text(name,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13)),
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   role.toUpperCase(),
-                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                                  style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                 ),
                               ),
                             ],
                           ),
                           subtitle: Text(
                             '$cName • $abs Days Absent • $consec Consecutive',
-                            style: TextStyle(fontSize: 11, color: widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: widget.isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                           trailing: Text(
                             '${pct.toStringAsFixed(1)}%',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFFEF4444)),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: Color(0xFFEF4444)),
                           ),
                         );
                       },
@@ -3073,9 +3667,13 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
               children: [
                 Row(
                   children: [
-                    const Text('Rows: ', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                    const Text('Rows: ',
+                        style: TextStyle(
+                            fontSize: 11.5, color: Color(0xFF64748B))),
                     AppSearchableDropdown<int>.fromMenuItems(
-                      value: const [10, 25, 50].contains(_pageSize) ? _pageSize : 10,
+                      value: const [10, 25, 50].contains(_pageSize)
+                          ? _pageSize
+                          : 10,
                       underline: const SizedBox(),
                       items: const [
                         DropdownMenuItem(value: 10, child: Text('10')),
@@ -3091,15 +3689,21 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
                 ),
                 Row(
                   children: [
-                    Text('Page $_page of $totalPages (${filtered.length} total)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    Text(
+                        'Page $_page of $totalPages (${filtered.length} total)',
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w600)),
                     const SizedBox(width: 8),
                     IconButton(
                       icon: const Icon(Icons.chevron_left, size: 18),
-                      onPressed: _page > 1 ? () => setState(() => _page--) : null,
+                      onPressed:
+                          _page > 1 ? () => setState(() => _page--) : null,
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right, size: 18),
-                      onPressed: _page < totalPages ? () => setState(() => _page++) : null,
+                      onPressed: _page < totalPages
+                          ? () => setState(() => _page++)
+                          : null,
                     ),
                   ],
                 ),

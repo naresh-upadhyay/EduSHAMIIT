@@ -26,7 +26,8 @@ class TrainingDetailDrawer extends StatefulWidget {
   State<TrainingDetailDrawer> createState() => _TrainingDetailDrawerState();
 }
 
-class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with SingleTickerProviderStateMixin {
+class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
+    with SingleTickerProviderStateMixin {
   final ApiService _api = ApiService();
   late TabController _tabController;
 
@@ -91,30 +92,39 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
   Future<void> _fetchDetails() async {
     setState(() => _isLoading = true);
     try {
-      final res = await _api.get('/training/programs/${widget.programId}', useCache: false);
+      final res = await _api.get('/training/programs/${widget.programId}',
+          useCache: false);
       if (res['success'] == true) {
         _programData = res['data'] as Map<String, dynamic>;
         _sessions = (_programData?['sessions'] as List<dynamic>?) ?? [];
         _materials = (_programData?['materials'] as List<dynamic>?) ?? [];
       }
 
-      final partRes = await _api.get('/training/programs/${widget.programId}/participants', useCache: false);
+      final partRes = await _api.get(
+          '/training/programs/${widget.programId}/participants',
+          useCache: false);
       if (partRes['success'] == true) {
         _participants = (partRes['data'] as List<dynamic>?) ?? [];
       }
 
-      final certRes = await _api.get('/training/certificates?program_id=${widget.programId}', useCache: false);
+      final certRes = await _api.get(
+          '/training/certificates?program_id=${widget.programId}',
+          useCache: false);
       if (certRes['success'] == true) {
         _certificates = (certRes['data'] as List<dynamic>?) ?? [];
       }
 
-      final fbRes = await _api.get('/training/programs/${widget.programId}/feedback', useCache: false);
+      final fbRes = await _api.get(
+          '/training/programs/${widget.programId}/feedback',
+          useCache: false);
       if (fbRes['success'] == true && fbRes['data'] is Map) {
         _feedbackStats = fbRes['data'] as Map<String, dynamic>;
         _feedbackList = (_feedbackStats['reviews'] as List<dynamic>?) ?? [];
       }
 
-      final actRes = await _api.get('/training/programs/${widget.programId}/activity', useCache: false);
+      final actRes = await _api.get(
+          '/training/programs/${widget.programId}/activity',
+          useCache: false);
       if (actRes['success'] == true && actRes['data'] is List) {
         _activityLogs = actRes['data'] as List<dynamic>;
       }
@@ -129,7 +139,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
   // =========================================================================
   Future<void> _changeProgramStatus(String newStatus) async {
     try {
-      final res = await _api.patch('/training/programs/${widget.programId}/status', {
+      final res =
+          await _api.patch('/training/programs/${widget.programId}/status', {
         'status': newStatus,
       });
 
@@ -153,7 +164,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating status: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error updating status: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -164,7 +177,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
   // =========================================================================
   Future<void> _removeParticipant(String enrollmentId) async {
     try {
-      final res = await _api.delete('/training/programs/${widget.programId}/participants/$enrollmentId');
+      final res = await _api.delete(
+          '/training/programs/${widget.programId}/participants/$enrollmentId');
       if (res['success'] == true) {
         _fetchDetails();
         widget.onProgramUpdated();
@@ -185,20 +199,25 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
         widget.onProgramUpdated();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Certificate issued successfully!'), backgroundColor: Color(0xFF10B981)),
+            const SnackBar(
+                content: Text('Certificate issued successfully!'),
+                backgroundColor: Color(0xFF10B981)),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error issuing certificate: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error issuing certificate: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
   }
 
-  Future<void> _generateCertificatesForSelected(List<String> employeeIds) async {
+  Future<void> _generateCertificatesForSelected(
+      List<String> employeeIds) async {
     if (employeeIds.isEmpty) return;
     setState(() => _isGeneratingCertificates = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -220,7 +239,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text(issued > 0 ? 'Issued $issued completion certificates!' : 'No certificates issued.'),
+            content: Text(issued > 0
+                ? 'Issued $issued completion certificates!'
+                : 'No certificates issued.'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -228,7 +249,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
     } catch (e) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Error generating certificates: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error generating certificates: $e'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -237,19 +260,29 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
   }
 
   Future<void> _generateAllCertificates() async {
-    final eligible = _participants.where((p) {
-      final stat = (p['status'] ?? '').toString().toUpperCase();
-      final aStat = (p['assessment_status'] ?? '').toString().toUpperCase();
-      final score = p['assessment_score'];
-      final hasCert = _certificates.any((c) =>
-          c['employee_id'] == p['employee_id'] && (c['status'] ?? '').toString().toUpperCase() == 'VALID');
-      return (stat == 'COMPLETED' || aStat == 'PASSED' || (score != null && (score as num) >= 70)) && !hasCert;
-    }).map((p) => p['employee_id'].toString()).toList();
+    final eligible = _participants
+        .where((p) {
+          final stat = (p['status'] ?? '').toString().toUpperCase();
+          final aStat = (p['assessment_status'] ?? '').toString().toUpperCase();
+          final score = p['assessment_score'];
+          final hasCert = _certificates.any((c) =>
+              c['employee_id'] == p['employee_id'] &&
+              (c['status'] ?? '').toString().toUpperCase() == 'VALID');
+          return (stat == 'COMPLETED' ||
+                  aStat == 'PASSED' ||
+                  (score != null && (score as num) >= 70)) &&
+              !hasCert;
+        })
+        .map((p) => p['employee_id'].toString())
+        .toList();
 
     if (eligible.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No new eligible participants found for certificates.'), backgroundColor: Colors.orange),
+          const SnackBar(
+              content:
+                  Text('No new eligible participants found for certificates.'),
+              backgroundColor: Colors.orange),
         );
       }
       return;
@@ -277,7 +310,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
         builder: (context, setDlgState) {
           String formatBytes(int bytes) {
             if (bytes < 1024) return '$bytes B';
-            if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+            if (bytes < 1024 * 1024)
+              return '${(bytes / 1024).toStringAsFixed(1)} KB';
             return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
           }
 
@@ -287,13 +321,19 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.upload_file_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                  child: Icon(Icons.upload_file_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
-                const Text('Add Course Material', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const Text('Add Course Material',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ],
             ),
             content: SizedBox(
@@ -314,28 +354,52 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         children: [
                           Expanded(
                             child: InkWell(
-                              onTap: isUploading ? null : () => setDlgState(() => isFileUploadMode = true),
+                              onTap: isUploading
+                                  ? null
+                                  : () => setDlgState(
+                                      () => isFileUploadMode = true),
                               borderRadius: BorderRadius.circular(6),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: isFileUploadMode ? Colors.white : Colors.transparent,
+                                  color: isFileUploadMode
+                                      ? Colors.white
+                                      : Colors.transparent,
                                   borderRadius: BorderRadius.circular(6),
                                   boxShadow: isFileUploadMode
-                                      ? [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 4, offset: const Offset(0, 2))]
+                                      ? [
+                                          BoxShadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.06),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 2))
+                                        ]
                                       : null,
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.folder_open_rounded, size: 16, color: isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade600),
+                                    Icon(Icons.folder_open_rounded,
+                                        size: 16,
+                                        color: isFileUploadMode
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Colors.grey.shade600),
                                     const SizedBox(width: 6),
                                     Text(
                                       'Upload from Computer',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontWeight: isFileUploadMode ? FontWeight.bold : FontWeight.normal,
-                                        color: isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade700,
+                                        fontWeight: isFileUploadMode
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
+                                        color: isFileUploadMode
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Colors.grey.shade700,
                                       ),
                                     ),
                                   ],
@@ -346,28 +410,52 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           const SizedBox(width: 4),
                           Expanded(
                             child: InkWell(
-                              onTap: isUploading ? null : () => setDlgState(() => isFileUploadMode = false),
+                              onTap: isUploading
+                                  ? null
+                                  : () => setDlgState(
+                                      () => isFileUploadMode = false),
                               borderRadius: BorderRadius.circular(6),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: !isFileUploadMode ? Colors.white : Colors.transparent,
+                                  color: !isFileUploadMode
+                                      ? Colors.white
+                                      : Colors.transparent,
                                   borderRadius: BorderRadius.circular(6),
                                   boxShadow: !isFileUploadMode
-                                      ? [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 4, offset: const Offset(0, 2))]
+                                      ? [
+                                          BoxShadow(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.06),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 2))
+                                        ]
                                       : null,
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.link_rounded, size: 16, color: !isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade600),
+                                    Icon(Icons.link_rounded,
+                                        size: 16,
+                                        color: !isFileUploadMode
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Colors.grey.shade600),
                                     const SizedBox(width: 6),
                                     Text(
                                       'External Link / URL',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        fontWeight: !isFileUploadMode ? FontWeight.bold : FontWeight.normal,
-                                        color: !isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade700,
+                                        fontWeight: !isFileUploadMode
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
+                                        color: !isFileUploadMode
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Colors.grey.shade700,
                                       ),
                                     ),
                                   ],
@@ -387,7 +475,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           onTap: isUploading
                               ? null
                               : () async {
-                                  final result = await FilePicker.platform.pickFiles(
+                                  final result =
+                                      await FilePicker.platform.pickFiles(
                                     type: FileType.custom,
                                     allowedExtensions: [
                                       'pdf',
@@ -406,7 +495,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                     ],
                                     withData: true,
                                   );
-                                  if (result != null && result.files.isNotEmpty) {
+                                  if (result != null &&
+                                      result.files.isNotEmpty) {
                                     final file = result.files.first;
                                     setDlgState(() {
                                       selectedFileBytes = file.bytes;
@@ -414,20 +504,28 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                       selectedFileSizeBytes = file.size;
                                       if (titleCtrl.text.trim().isEmpty) {
                                         final rawName = file.name.contains('.')
-                                            ? file.name.substring(0, file.name.lastIndexOf('.'))
+                                            ? file.name.substring(
+                                                0, file.name.lastIndexOf('.'))
                                             : file.name;
-                                        titleCtrl.text = rawName.replaceAll('_', ' ').replaceAll('-', ' ');
+                                        titleCtrl.text = rawName
+                                            .replaceAll('_', ' ')
+                                            .replaceAll('-', ' ');
                                       }
-                                      final ext = (file.extension ?? '').toLowerCase();
+                                      final ext =
+                                          (file.extension ?? '').toLowerCase();
                                       if (['pdf'].contains(ext)) {
                                         matType = 'PDF';
-                                      } else if (['doc', 'docx', 'txt', 'rtf'].contains(ext)) {
+                                      } else if (['doc', 'docx', 'txt', 'rtf']
+                                          .contains(ext)) {
                                         matType = 'Document';
-                                      } else if (['ppt', 'pptx'].contains(ext)) {
+                                      } else if (['ppt', 'pptx']
+                                          .contains(ext)) {
                                         matType = 'Slides';
-                                      } else if (['xls', 'xlsx', 'csv'].contains(ext)) {
+                                      } else if (['xls', 'xlsx', 'csv']
+                                          .contains(ext)) {
                                         matType = 'Spreadsheet';
-                                      } else if (['mp4', 'mov', 'avi'].contains(ext)) {
+                                      } else if (['mp4', 'mov', 'avi']
+                                          .contains(ext)) {
                                         matType = 'Video';
                                       }
                                     });
@@ -436,24 +534,43 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 24, horizontal: 16),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.04),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.04),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), width: 1.5),
+                              border: Border.all(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.4),
+                                  width: 1.5),
                             ),
                             child: Column(
                               children: [
-                                Icon(Icons.cloud_upload_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
+                                Icon(Icons.cloud_upload_outlined,
+                                    size: 36,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                                 const SizedBox(height: 8),
                                 Text(
                                   'Choose a document from your computer',
-                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.primary),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
                                   'PDF, Word, Slides, Excel, Video (Up to 50 MB)',
-                                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey.shade600),
                                 ),
                               ],
                             ),
@@ -463,13 +580,17 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.08),
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                            border: Border.all(
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.3)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 24),
+                              const Icon(Icons.check_circle_rounded,
+                                  color: Color(0xFF10B981), size: 24),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
@@ -477,20 +598,25 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                   children: [
                                     Text(
                                       selectedFileName ?? 'Selected File',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
                                       formatBytes(selectedFileSizeBytes ?? 0),
-                                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey.shade600),
                                     ),
                                   ],
                                 ),
                               ),
                               if (!isUploading)
                                 IconButton(
-                                  icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                                  icon: const Icon(Icons.close_rounded,
+                                      size: 18, color: Colors.grey),
                                   tooltip: 'Remove selected file',
                                   onPressed: () {
                                     setDlgState(() {
@@ -511,7 +637,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         enabled: !isUploading,
                         decoration: const InputDecoration(
                           labelText: 'Document URL or Cloud Link *',
-                          hintText: 'https://drive.google.com/... or https://...',
+                          hintText:
+                              'https://drive.google.com/... or https://...',
                           prefixIcon: Icon(Icons.link, size: 18),
                           border: OutlineInputBorder(),
                         ),
@@ -536,10 +663,20 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         labelText: 'Type *',
                         border: OutlineInputBorder(),
                       ),
-                      items: ['PDF', 'Document', 'Slides', 'Spreadsheet', 'Video', 'Link']
-                          .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                      items: [
+                        'PDF',
+                        'Document',
+                        'Slides',
+                        'Spreadsheet',
+                        'Video',
+                        'Link'
+                      ]
+                          .map(
+                              (t) => DropdownMenuItem(value: t, child: Text(t)))
                           .toList(),
-                      onChanged: isUploading ? null : (v) => setDlgState(() => matType = v ?? 'PDF'),
+                      onChanged: isUploading
+                          ? null
+                          : (v) => setDlgState(() => matType = v ?? 'PDF'),
                     ),
 
                     if (isUploading) ...[
@@ -547,9 +684,16 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                          SizedBox(width: 10),
-                          Text('Uploading material to server...', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                          const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          const SizedBox(width: 10),
+                          Text('Uploading material to server...',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                         ],
                       ),
                     ],
@@ -569,7 +713,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         final title = titleCtrl.text.trim();
                         if (title.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Please provide a material title.'), backgroundColor: Colors.orange),
+                            const SnackBar(
+                                content:
+                                    Text('Please provide a material title.'),
+                                backgroundColor: Colors.orange),
                           );
                           return;
                         }
@@ -580,20 +727,28 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         if (isFileUploadMode) {
                           if (selectedFileBytes == null) {
                             messenger.showSnackBar(
-                              const SnackBar(content: Text('Please select a file from your computer.'), backgroundColor: Colors.orange),
+                              const SnackBar(
+                                  content: Text(
+                                      'Please select a file from your computer.'),
+                                  backgroundColor: Colors.orange),
                             );
                             return;
                           }
 
                           setDlgState(() => isUploading = true);
                           try {
-                            final uri = Uri.parse('${AppConfig.apiBaseUrl}/training/programs/${widget.programId}/materials/upload');
+                            final uri = Uri.parse(
+                                '${AppConfig.apiBaseUrl}/training/programs/${widget.programId}/materials/upload');
                             final req = http.MultipartRequest('POST', uri);
                             final prefs = await SharedPreferences.getInstance();
-                            final token = prefs.getString('auth_token') ?? prefs.getString('token');
-                            final schoolId = prefs.getString('school_id') ?? prefs.getString('current_school_id');
-                            if (token != null && token.isNotEmpty) req.headers['Authorization'] = 'Bearer $token';
-                            if (schoolId != null && schoolId.isNotEmpty) req.headers['X-School-Id'] = schoolId;
+                            final token = prefs.getString('auth_token') ??
+                                prefs.getString('token');
+                            final schoolId = prefs.getString('school_id') ??
+                                prefs.getString('current_school_id');
+                            if (token != null && token.isNotEmpty)
+                              req.headers['Authorization'] = 'Bearer $token';
+                            if (schoolId != null && schoolId.isNotEmpty)
+                              req.headers['X-School-Id'] = schoolId;
 
                             req.fields['title'] = title;
                             req.fields['material_type'] = matType;
@@ -604,44 +759,57 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             ));
 
                             final streamed = await req.send();
-                            final resp = await http.Response.fromStream(streamed);
+                            final resp =
+                                await http.Response.fromStream(streamed);
 
-                            if (resp.statusCode >= 200 && resp.statusCode < 300) {
+                            if (resp.statusCode >= 200 &&
+                                resp.statusCode < 300) {
                               nav.pop();
                               _fetchDetails();
                               widget.onProgramUpdated();
                               messenger.showSnackBar(
                                 SnackBar(
-                                  content: Text('Uploaded "$title" successfully!'),
+                                  content:
+                                      Text('Uploaded "$title" successfully!'),
                                   backgroundColor: const Color(0xFF10B981),
                                 ),
                               );
                             } else {
-                              throw Exception('Upload failed (${resp.statusCode}): ${resp.body}');
+                              throw Exception(
+                                  'Upload failed (${resp.statusCode}): ${resp.body}');
                             }
                           } catch (e) {
                             setDlgState(() => isUploading = false);
                             messenger.showSnackBar(
-                              SnackBar(content: Text('Upload failed: $e'), backgroundColor: Colors.red),
+                              SnackBar(
+                                  content: Text('Upload failed: $e'),
+                                  backgroundColor: Colors.red),
                             );
                           }
                         } else {
                           final link = linkCtrl.text.trim();
                           if (link.isEmpty) {
                             messenger.showSnackBar(
-                              const SnackBar(content: Text('Please provide an external link/URL.'), backgroundColor: Colors.orange),
+                              const SnackBar(
+                                  content: Text(
+                                      'Please provide an external link/URL.'),
+                                  backgroundColor: Colors.orange),
                             );
                             return;
                           }
 
                           setDlgState(() => isUploading = true);
                           try {
-                            await _api.post('/training/programs/${widget.programId}/materials', {
-                              'title': title,
-                              'material_type': matType,
-                              'external_link': link,
-                              'file_size_display': matType == 'Video' ? 'Cloud Video' : 'External Link',
-                            });
+                            await _api.post(
+                                '/training/programs/${widget.programId}/materials',
+                                {
+                                  'title': title,
+                                  'material_type': matType,
+                                  'external_link': link,
+                                  'file_size_display': matType == 'Video'
+                                      ? 'Cloud Video'
+                                      : 'External Link',
+                                });
                             nav.pop();
                             _fetchDetails();
                             widget.onProgramUpdated();
@@ -654,15 +822,23 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           } catch (e) {
                             setDlgState(() => isUploading = false);
                             messenger.showSnackBar(
-                              SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                              SnackBar(
+                                  content: Text('Error: $e'),
+                                  backgroundColor: Colors.red),
                             );
                           }
                         }
                       },
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary),
                 child: isUploading
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Save Material', style: TextStyle(color: Colors.white)),
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Save Material',
+                        style: TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -680,7 +856,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
 
     if (link.isEmpty) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('No download link or file available for this material.'), backgroundColor: Colors.orange),
+        const SnackBar(
+            content:
+                Text('No download link or file available for this material.'),
+            backgroundColor: Colors.orange),
       );
       return;
     }
@@ -693,7 +872,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         } else {
           messenger.showSnackBar(
-            SnackBar(content: Text('Opening link: $link'), backgroundColor: Theme.of(context).colorScheme.primary),
+            SnackBar(
+                content: Text('Opening link: $link'),
+                backgroundColor: Theme.of(context).colorScheme.primary),
           );
         }
       } else {
@@ -704,22 +885,35 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
 
         final prefs = await SharedPreferences.getInstance();
         final token = prefs.getString('auth_token') ?? prefs.getString('token');
-        final schoolId = prefs.getString('school_id') ?? prefs.getString('current_school_id');
+        final schoolId = prefs.getString('school_id') ??
+            prefs.getString('current_school_id');
         final headers = <String, String>{};
-        if (token != null && token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
-        if (schoolId != null && schoolId.isNotEmpty) headers['X-School-Id'] = schoolId;
+        if (token != null && token.isNotEmpty)
+          headers['Authorization'] = 'Bearer $token';
+        if (schoolId != null && schoolId.isNotEmpty)
+          headers['X-School-Id'] = schoolId;
 
         messenger.showSnackBar(
-          SnackBar(content: Text('Downloading "$title"...'), duration: const Duration(seconds: 1)),
+          SnackBar(
+              content: Text('Downloading "$title"...'),
+              duration: const Duration(seconds: 1)),
         );
 
         final res = await http.get(Uri.parse(downloadUrl), headers: headers);
         if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-          final ext = type == 'PDF' ? 'pdf' : (type == 'Video' ? 'mp4' : (type == 'Slides' ? 'pptx' : (type == 'Spreadsheet' ? 'xlsx' : 'bin')));
+          final ext = type == 'PDF'
+              ? 'pdf'
+              : (type == 'Video'
+                  ? 'mp4'
+                  : (type == 'Slides'
+                      ? 'pptx'
+                      : (type == 'Spreadsheet' ? 'xlsx' : 'bin')));
           final fileName = title.contains('.') ? title : '$title.$ext';
           downloadBytes(res.bodyBytes, fileName);
           messenger.showSnackBar(
-            SnackBar(content: Text('Downloaded "$fileName" successfully!'), backgroundColor: const Color(0xFF10B981)),
+            SnackBar(
+                content: Text('Downloaded "$fileName" successfully!'),
+                backgroundColor: const Color(0xFF10B981)),
           );
         } else {
           throw Exception('Server returned status ${res.statusCode}');
@@ -727,14 +921,17 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
       }
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Failed to download material: $e'), backgroundColor: Colors.red),
+        SnackBar(
+            content: Text('Failed to download material: $e'),
+            backgroundColor: Colors.red),
       );
     }
   }
 
   Future<void> _deleteMaterial(String matId) async {
     try {
-      await _api.delete('/training/programs/${widget.programId}/materials/$matId');
+      await _api
+          .delete('/training/programs/${widget.programId}/materials/$matId');
       _fetchDetails();
       widget.onProgramUpdated();
     } catch (_) {}
@@ -748,11 +945,16 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
   void _openRecordScoreDialog(Map<String, dynamic> participant) {
     final enrId = participant['enrollment_id'].toString();
     final name = participant['employee_name'] ?? 'Staff Member';
-    final passingScore = (_programData?['passing_score'] as num?)?.toDouble() ?? 70.0;
-    final initialScore = (participant['assessment_score'] as num?)?.toDouble() ?? passingScore;
+    final passingScore =
+        (_programData?['passing_score'] as num?)?.toDouble() ?? 70.0;
+    final initialScore =
+        (participant['assessment_score'] as num?)?.toDouble() ?? passingScore;
     final scoreCtrl = TextEditingController(text: '${initialScore.round()}');
     final remarksCtrl = TextEditingController();
-    String outcome = (participant['assessment_status'] ?? (initialScore >= passingScore ? 'PASSED' : 'FAILED')).toString().toUpperCase();
+    String outcome = (participant['assessment_status'] ??
+            (initialScore >= passingScore ? 'PASSED' : 'FAILED'))
+        .toString()
+        .toUpperCase();
     if (!['PASSED', 'FAILED', 'PENDING'].contains(outcome)) outcome = 'PASSED';
 
     showDialog(
@@ -778,12 +980,20 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSel ? col.withValues(alpha: 0.15) : Colors.transparent,
+                            color: isSel
+                                ? col.withValues(alpha: 0.15)
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isSel ? col : Colors.grey.shade300, width: isSel ? 2 : 1),
+                            border: Border.all(
+                                color: isSel ? col : Colors.grey.shade300,
+                                width: isSel ? 2 : 1),
                           ),
                           alignment: Alignment.center,
-                          child: Text(opt, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: isSel ? col : null)),
+                          child: Text(opt,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  color: isSel ? col : null)),
                         ),
                       ),
                     ),
@@ -813,41 +1023,58 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               TextField(
                 controller: remarksCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Evaluator Remarks', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    labelText: 'Evaluator Remarks',
+                    border: OutlineInputBorder()),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
-                final score = double.tryParse(scoreCtrl.text.trim()) ?? passingScore;
+                final score =
+                    double.tryParse(scoreCtrl.text.trim()) ?? passingScore;
                 final messenger = ScaffoldMessenger.of(context);
                 final nav = Navigator.of(ctx);
                 try {
-                  final res = await _api.post('/training/programs/${widget.programId}/participants/$enrId/assessment', {
-                    'score': score,
-                    'status': outcome,
-                    'remarks': remarksCtrl.text.trim().isEmpty ? null : remarksCtrl.text.trim(),
-                  });
+                  final res = await _api.post(
+                      '/training/programs/${widget.programId}/participants/$enrId/assessment',
+                      {
+                        'score': score,
+                        'status': outcome,
+                        'remarks': remarksCtrl.text.trim().isEmpty
+                            ? null
+                            : remarksCtrl.text.trim(),
+                      });
                   if (res['success'] == true) {
                     nav.pop();
                     _fetchDetails();
                     widget.onProgramUpdated();
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Assessment recorded for $name ($outcome: ${score.round()}%)!'), backgroundColor: const Color(0xFF10B981)),
+                      SnackBar(
+                          content: Text(
+                              'Assessment recorded for $name ($outcome: ${score.round()}%)!'),
+                          backgroundColor: const Color(0xFF10B981)),
                     );
                   } else {
-                    throw Exception(res['message'] ?? 'Failed to record assessment');
+                    throw Exception(
+                        res['message'] ?? 'Failed to record assessment');
                   }
                 } catch (e) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Error saving score: $e'), backgroundColor: Colors.red),
+                    SnackBar(
+                        content: Text('Error saving score: $e'),
+                        backgroundColor: Colors.red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-              child: const Text('Save Score', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
+              child: const Text('Save Score',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -857,7 +1084,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
 
   void _openConfigureAssessmentDialog() {
     String selectedType = _programData?['assessment_type'] ?? 'Quiz';
-    final scoreCtrl = TextEditingController(text: '${(_programData?['passing_score'] ?? 70).round()}');
+    final scoreCtrl = TextEditingController(
+        text: '${(_programData?['passing_score'] ?? 70).round()}');
 
     showDialog(
       context: context,
@@ -868,11 +1096,27 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             mainAxisSize: MainAxisSize.min,
             children: [
               AppSearchableDropdownFormField<String>.fromMenuItems(
-                initialValue: ['Quiz', 'Exam', 'Practical Evaluation', 'Project', 'Assignment', 'None'].contains(selectedType)
+                initialValue: [
+                  'Quiz',
+                  'Exam',
+                  'Practical Evaluation',
+                  'Project',
+                  'Assignment',
+                  'None'
+                ].contains(selectedType)
                     ? selectedType
                     : 'Quiz',
-                decoration: const InputDecoration(labelText: 'Assessment Type *', border: OutlineInputBorder()),
-                items: ['Quiz', 'Exam', 'Practical Evaluation', 'Project', 'Assignment', 'None']
+                decoration: const InputDecoration(
+                    labelText: 'Assessment Type *',
+                    border: OutlineInputBorder()),
+                items: [
+                  'Quiz',
+                  'Exam',
+                  'Practical Evaluation',
+                  'Project',
+                  'Assignment',
+                  'None'
+                ]
                     .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                     .toList(),
                 onChanged: (v) => setDlgState(() => selectedType = v ?? 'Quiz'),
@@ -891,7 +1135,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 final score = double.tryParse(scoreCtrl.text.trim()) ?? 70.0;
@@ -906,16 +1152,22 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   _fetchDetails();
                   widget.onProgramUpdated();
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Assessment settings updated!'), backgroundColor: Color(0xFF10B981)),
+                    const SnackBar(
+                        content: Text('Assessment settings updated!'),
+                        backgroundColor: Color(0xFF10B981)),
                   );
                 } catch (e) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                    SnackBar(
+                        content: Text('Error: $e'),
+                        backgroundColor: Colors.red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-              child: const Text('Save Settings', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
+              child: const Text('Save Settings',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -925,9 +1177,11 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
 
   void _openBulkEvaluateDialog() {
     String bulkStatus = 'PASSED';
-    final passingScore = (_programData?['passing_score'] as num?)?.toDouble() ?? 70.0;
+    final passingScore =
+        (_programData?['passing_score'] as num?)?.toDouble() ?? 70.0;
     final scoreCtrl = TextEditingController(text: '${passingScore.round()}');
-    final remarksCtrl = TextEditingController(text: 'Completed program assessment requirements.');
+    final remarksCtrl = TextEditingController(
+        text: 'Completed program assessment requirements.');
 
     showDialog(
       context: context,
@@ -958,12 +1212,20 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSel ? col.withValues(alpha: 0.15) : Colors.transparent,
+                            color: isSel
+                                ? col.withValues(alpha: 0.15)
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isSel ? col : Colors.grey.shade300, width: isSel ? 2 : 1),
+                            border: Border.all(
+                                color: isSel ? col : Colors.grey.shade300,
+                                width: isSel ? 2 : 1),
                           ),
                           alignment: Alignment.center,
-                          child: Text(opt, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: isSel ? col : null)),
+                          child: Text(opt,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  color: isSel ? col : null)),
                         ),
                       ),
                     ),
@@ -991,35 +1253,45 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
-                final score = double.tryParse(scoreCtrl.text.trim()) ?? passingScore;
+                final score =
+                    double.tryParse(scoreCtrl.text.trim()) ?? passingScore;
                 final messenger = ScaffoldMessenger.of(context);
                 final nav = Navigator.of(ctx);
                 try {
-                  await _api.post('/training/programs/${widget.programId}/assessment/bulk', {
-                    'status': bulkStatus,
-                    'score': score,
-                    'remarks': remarksCtrl.text.trim(),
-                  });
+                  await _api.post(
+                      '/training/programs/${widget.programId}/assessment/bulk',
+                      {
+                        'status': bulkStatus,
+                        'score': score,
+                        'remarks': remarksCtrl.text.trim(),
+                      });
                   nav.pop();
                   _fetchDetails();
                   widget.onProgramUpdated();
                   messenger.showSnackBar(
                     SnackBar(
-                      content: Text('Bulk evaluated all participants as $bulkStatus ($score%)!'),
+                      content: Text(
+                          'Bulk evaluated all participants as $bulkStatus ($score%)!'),
                       backgroundColor: const Color(0xFF10B981),
                     ),
                   );
                 } catch (e) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                    SnackBar(
+                        content: Text('Error: $e'),
+                        backgroundColor: Colors.red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-              child: const Text('Apply to All', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
+              child: const Text('Apply to All',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -1037,17 +1309,23 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
     final messenger = ScaffoldMessenger.of(context);
 
     messenger.showSnackBar(
-      SnackBar(content: Text('Generating official certificate PDF for $empName...'), duration: const Duration(seconds: 1)),
+      SnackBar(
+          content: Text('Generating official certificate PDF for $empName...'),
+          duration: const Duration(seconds: 1)),
     );
 
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/training/certificates/$cid/pdf');
+      final uri =
+          Uri.parse('${AppConfig.apiBaseUrl}/training/certificates/$cid/pdf');
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token') ?? prefs.getString('token');
-      final schoolId = prefs.getString('school_id') ?? prefs.getString('current_school_id');
+      final schoolId =
+          prefs.getString('school_id') ?? prefs.getString('current_school_id');
       final headers = <String, String>{};
-      if (token != null && token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
-      if (schoolId != null && schoolId.isNotEmpty) headers['X-School-Id'] = schoolId;
+      if (token != null && token.isNotEmpty)
+        headers['Authorization'] = 'Bearer $token';
+      if (schoolId != null && schoolId.isNotEmpty)
+        headers['X-School-Id'] = schoolId;
 
       final res = await http.get(uri, headers: headers);
       if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
@@ -1055,14 +1333,18 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
         final fileName = 'Certificate_${certNo}_$safeName.pdf';
         downloadBytes(res.bodyBytes, fileName, mimeType: 'application/pdf');
         messenger.showSnackBar(
-          SnackBar(content: Text('Downloaded certificate PDF: $fileName!'), backgroundColor: const Color(0xFF10B981)),
+          SnackBar(
+              content: Text('Downloaded certificate PDF: $fileName!'),
+              backgroundColor: const Color(0xFF10B981)),
         );
       } else {
         throw Exception('Server returned status ${res.statusCode}');
       }
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Error downloading certificate: $e'), backgroundColor: Colors.red),
+        SnackBar(
+            content: Text('Error downloading certificate: $e'),
+            backgroundColor: Colors.red),
       );
     }
   }
@@ -1091,22 +1373,48 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             children: [
               Text(
                 'EDUSHAMIIT INTERNATIONAL SCHOOL',
-                style: TextStyle(letterSpacing: 2, fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                style: TextStyle(
+                    letterSpacing: 2,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(height: 6),
               const Text(
                 'CERTIFICATE OF COMPLETION',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E1B4B), letterSpacing: 1),
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E1B4B),
+                    letterSpacing: 1),
               ),
               const SizedBox(height: 12),
-              const Text('This is proudly presented to', style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12, color: Colors.grey)),
+              const Text('This is proudly presented to',
+                  style: TextStyle(
+                      fontStyle: FontStyle.italic,
+                      fontSize: 12,
+                      color: Colors.grey)),
               const SizedBox(height: 8),
-              Text(empName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
-              const Divider(color: Color(0xFFD97706), thickness: 1, indent: 40, endIndent: 40),
+              Text(empName,
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary)),
+              const Divider(
+                  color: Color(0xFFD97706),
+                  thickness: 1,
+                  indent: 40,
+                  endIndent: 40),
               const SizedBox(height: 6),
-              const Text('for successfully completing all coursework and evaluations for:', textAlign: TextAlign.center, style: TextStyle(fontSize: 11)),
+              const Text(
+                  'for successfully completing all coursework and evaluations for:',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11)),
               const SizedBox(height: 4),
-              Text('"$progTitle"', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              Text('"$progTitle"',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1114,19 +1422,32 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Cert ID: $certNo', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
-                      Text('Issued: $issueDate', style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                      Text('Validity: $expiryDate', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      Text('Cert ID: $certNo',
+                          style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey)),
+                      Text('Issued: $issueDate',
+                          style: const TextStyle(
+                              fontSize: 10, color: Colors.grey)),
+                      Text('Validity: $expiryDate',
+                          style: const TextStyle(
+                              fontSize: 10, color: Colors.grey)),
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF3C7),
                       border: Border.all(color: const Color(0xFFD97706)),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Text('★ VERIFIED OFFICIAL ★', style: TextStyle(color: Color(0xFFB45309), fontSize: 9, fontWeight: FontWeight.bold)),
+                    child: const Text('★ VERIFIED OFFICIAL ★',
+                        style: TextStyle(
+                            color: Color(0xFFB45309),
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -1134,29 +1455,36 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
           ElevatedButton.icon(
             onPressed: () {
               Navigator.pop(ctx);
               _downloadCertificatePdf(c);
             },
             icon: const Icon(Icons.download_rounded, size: 16),
-            label: const Text('Download Official PDF', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            label: const Text('Download Official PDF',
+                style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
     );
   }
 
-  Future<void> _revokeCertificate(String cid, String certNo, String empName) async {
+  Future<void> _revokeCertificate(
+      String cid, String certNo, String empName) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Revoke Certificate?'),
-        content: Text('Are you sure you want to revoke certificate $certNo issued to $empName?'),
+        content: Text(
+            'Are you sure you want to revoke certificate $certNo issued to $empName?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -1173,11 +1501,15 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
         _fetchDetails();
         widget.onProgramUpdated();
         messenger.showSnackBar(
-          SnackBar(content: Text('Certificate $certNo revoked!'), backgroundColor: Colors.orange),
+          SnackBar(
+              content: Text('Certificate $certNo revoked!'),
+              backgroundColor: Colors.orange),
         );
       } catch (e) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Error revoking certificate: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error revoking certificate: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -1212,18 +1544,24 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   if (_participants.isNotEmpty && !isCustomName) ...[
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: selectedParticipantName,
-                      decoration: const InputDecoration(labelText: 'Reviewer (Enrolled Participant) *', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(
+                          labelText: 'Reviewer (Enrolled Participant) *',
+                          border: OutlineInputBorder()),
                       items: _participants.map<DropdownMenuItem<String>>((p) {
-                        final n = (p['employee_name'] ?? 'Staff Member').toString();
+                        final n =
+                            (p['employee_name'] ?? 'Staff Member').toString();
                         return DropdownMenuItem(value: n, child: Text(n));
                       }).toList(),
-                      onChanged: (v) => setDlgState(() => selectedParticipantName = v ?? selectedParticipantName),
+                      onChanged: (v) => setDlgState(() =>
+                          selectedParticipantName =
+                              v ?? selectedParticipantName),
                     ),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: () => setDlgState(() => isCustomName = true),
-                        child: const Text('Or enter custom name', style: TextStyle(fontSize: 11)),
+                        child: const Text('Or enter custom name',
+                            style: TextStyle(fontSize: 11)),
                       ),
                     ),
                   ] else ...[
@@ -1239,41 +1577,63 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
-                          onPressed: () => setDlgState(() => isCustomName = false),
-                          child: const Text('Choose from enrolled participants', style: TextStyle(fontSize: 11)),
+                          onPressed: () =>
+                              setDlgState(() => isCustomName = false),
+                          child: const Text('Choose from enrolled participants',
+                              style: TextStyle(fontSize: 11)),
                         ),
                       ),
                   ],
                   const SizedBox(height: 10),
-                  const Text('Overall Program Rating:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  const Text('Overall Program Rating:',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   Row(
                     children: List.generate(5, (idx) {
                       final star = idx + 1;
                       return IconButton(
-                        icon: Icon(star <= rating ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFF59E0B)),
+                        icon: Icon(
+                            star <= rating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: const Color(0xFFF59E0B)),
                         onPressed: () => setDlgState(() => rating = star),
                       );
                     }),
                   ),
                   const SizedBox(height: 8),
-                  const Text('Trainer Effectiveness:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  const Text('Trainer Effectiveness:',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   Row(
                     children: List.generate(5, (idx) {
                       final star = idx + 1;
                       return IconButton(
-                        icon: Icon(star <= trainerRating ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFF59E0B)),
-                        onPressed: () => setDlgState(() => trainerRating = star),
+                        icon: Icon(
+                            star <= trainerRating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: const Color(0xFFF59E0B)),
+                        onPressed: () =>
+                            setDlgState(() => trainerRating = star),
                       );
                     }),
                   ),
                   const SizedBox(height: 8),
-                  const Text('Course Content Quality:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  const Text('Course Content Quality:',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   Row(
                     children: List.generate(5, (idx) {
                       final star = idx + 1;
                       return IconButton(
-                        icon: Icon(star <= contentRating ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFF59E0B)),
-                        onPressed: () => setDlgState(() => contentRating = star),
+                        icon: Icon(
+                            star <= contentRating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: const Color(0xFFF59E0B)),
+                        onPressed: () =>
+                            setDlgState(() => contentRating = star),
                       );
                     }),
                   ),
@@ -1283,7 +1643,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     maxLines: 3,
                     decoration: const InputDecoration(
                       labelText: 'Comments / Review *',
-                      hintText: 'Share key takeaways, course highlights, and feedback...',
+                      hintText:
+                          'Share key takeaways, course highlights, and feedback...',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -1292,23 +1653,30 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 final empName = isCustomName || _participants.isEmpty
-                    ? (customNameCtrl.text.trim().isNotEmpty ? customNameCtrl.text.trim() : 'Staff Member')
+                    ? (customNameCtrl.text.trim().isNotEmpty
+                        ? customNameCtrl.text.trim()
+                        : 'Staff Member')
                     : selectedParticipantName;
                 final text = textCtrl.text.trim();
                 final messenger = ScaffoldMessenger.of(context);
                 final nav = Navigator.of(ctx);
 
                 try {
-                  final res = await _api.post('/training/programs/${widget.programId}/feedback', {
+                  final res = await _api
+                      .post('/training/programs/${widget.programId}/feedback', {
                     'program_id': widget.programId,
                     'rating': rating,
                     'trainer_rating': trainerRating,
                     'content_rating': contentRating,
-                    'feedback_text': text.isNotEmpty ? text : 'Great training session with actionable insights.',
+                    'feedback_text': text.isNotEmpty
+                        ? text
+                        : 'Great training session with actionable insights.',
                     'employee_name': empName,
                   });
 
@@ -1323,16 +1691,21 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       ),
                     );
                   } else {
-                    throw Exception(res['message'] ?? 'Failed to submit feedback');
+                    throw Exception(
+                        res['message'] ?? 'Failed to submit feedback');
                   }
                 } catch (e) {
                   messenger.showSnackBar(
-                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                    SnackBar(
+                        content: Text('Error: $e'),
+                        backgroundColor: Colors.red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-              child: const Text('Submit Review', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
+              child: const Text('Submit Review',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -1379,7 +1752,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
 
                       // Tabs Bar
                       Container(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         child: TabBar(
                           controller: _tabController,
                           isScrollable: true,
@@ -1425,12 +1800,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
     final code = _programData?['program_code'] ?? 'TRN';
     final cat = _programData?['category_name'] ?? 'Professional Development';
     final isMandatory = _programData?['is_mandatory'] ?? false;
-    final stat = (_programData?['status'] ?? 'UPCOMING').toString().toUpperCase();
+    final stat =
+        (_programData?['status'] ?? 'UPCOMING').toString().toUpperCase();
 
     Color statColor = const Color(0xFF4F46E5);
     if (stat == 'COMPLETED') statColor = const Color(0xFF10B981);
     if (stat == 'IN_PROGRESS') statColor = const Color(0xFF0284C7);
-    if (stat == 'UPCOMING' || stat == 'SCHEDULED') statColor = const Color(0xFFF59E0B);
+    if (stat == 'UPCOMING' || stat == 'SCHEDULED')
+      statColor = const Color(0xFFF59E0B);
     if (stat == 'CANCELLED' || stat == 'ARCHIVED') statColor = Colors.grey;
 
     return Padding(
@@ -1444,10 +1821,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.school_outlined, color: Theme.of(context).colorScheme.primary, size: 28),
+                  child: Icon(Icons.school_outlined,
+                      color: Theme.of(context).colorScheme.primary, size: 28),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -1463,7 +1844,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'Outfit',
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1477,9 +1860,12 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             itemBuilder: (_) => _availableStatuses.map((s) {
                               Color c = const Color(0xFF4F46E5);
                               if (s == 'COMPLETED') c = const Color(0xFF10B981);
-                              if (s == 'IN_PROGRESS') c = const Color(0xFF0284C7);
-                              if (s == 'UPCOMING' || s == 'SCHEDULED') c = const Color(0xFFF59E0B);
-                              if (s == 'CANCELLED' || s == 'ARCHIVED') c = Colors.grey;
+                              if (s == 'IN_PROGRESS')
+                                c = const Color(0xFF0284C7);
+                              if (s == 'UPCOMING' || s == 'SCHEDULED')
+                                c = const Color(0xFFF59E0B);
+                              if (s == 'CANCELLED' || s == 'ARCHIVED')
+                                c = Colors.grey;
 
                               return PopupMenuItem(
                                 value: s,
@@ -1488,37 +1874,48 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                     Container(
                                       width: 8,
                                       height: 8,
-                                      decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                                      decoration: BoxDecoration(
+                                          color: c, shape: BoxShape.circle),
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
                                       s.replaceAll('_', ' '),
-                                      style: TextStyle(fontWeight: s == stat ? FontWeight.bold : FontWeight.normal),
+                                      style: TextStyle(
+                                          fontWeight: s == stat
+                                              ? FontWeight.bold
+                                              : FontWeight.normal),
                                     ),
                                     if (s == stat) ...[
                                       const Spacer(),
-                                      const Icon(Icons.check, size: 16, color: Color(0xFF10B981)),
+                                      const Icon(Icons.check,
+                                          size: 16, color: Color(0xFF10B981)),
                                     ],
                                   ],
                                 ),
                               );
                             }).toList(),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: statColor.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: statColor.withValues(alpha: 0.4)),
+                                border: Border.all(
+                                    color: statColor.withValues(alpha: 0.4)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
                                     stat.replaceAll('_', ' '),
-                                    style: TextStyle(color: statColor, fontWeight: FontWeight.bold, fontSize: 11),
+                                    style: TextStyle(
+                                        color: statColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11),
                                   ),
                                   const SizedBox(width: 4),
-                                  Icon(Icons.arrow_drop_down, size: 16, color: statColor),
+                                  Icon(Icons.arrow_drop_down,
+                                      size: 16, color: statColor),
                                 ],
                               ),
                             ),
@@ -1528,18 +1925,32 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Text(code, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary)),
-                          const Text(' • ', style: TextStyle(color: Colors.grey)),
-                          Text(cat, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                          Text(code,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
+                          const Text(' • ',
+                              style: TextStyle(color: Colors.grey)),
+                          Text(cat,
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey.shade600)),
                           if (isMandatory) ...[
-                            const Text(' • ', style: TextStyle(color: Colors.grey)),
+                            const Text(' • ',
+                                style: TextStyle(color: Colors.grey)),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1),
                               decoration: BoxDecoration(
                                 color: Colors.red.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(4),
                               ),
-                              child: const Text('MANDATORY', style: TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.bold)),
+                              child: const Text('MANDATORY',
+                                  style: TextStyle(
+                                      color: Colors.red,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold)),
                             ),
                           ],
                         ],
@@ -1588,16 +1999,22 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.published_with_changes_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.published_with_changes_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
-                    Text('Current Status: $stat', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    Text('Current Status: $stat',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
                   ],
                 ),
                 Wrap(
@@ -1607,26 +2024,44 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       ElevatedButton.icon(
                         onPressed: () => _changeProgramStatus('UPCOMING'),
                         icon: const Icon(Icons.send_rounded, size: 14),
-                        label: const Text('Publish Program', style: TextStyle(fontSize: 11)),
-                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white, padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
+                        label: const Text('Publish Program',
+                            style: TextStyle(fontSize: 11)),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6)),
                       ),
                     if (stat == 'UPCOMING' || stat == 'SCHEDULED')
                       ElevatedButton.icon(
                         onPressed: () => _changeProgramStatus('IN_PROGRESS'),
                         icon: const Icon(Icons.play_arrow_rounded, size: 14),
-                        label: const Text('Start Training', style: TextStyle(fontSize: 11)),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
+                        label: const Text('Start Training',
+                            style: TextStyle(fontSize: 11)),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0284C7),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6)),
                       ),
                     if (stat == 'IN_PROGRESS')
                       ElevatedButton.icon(
                         onPressed: () => _changeProgramStatus('COMPLETED'),
                         icon: const Icon(Icons.check_circle_outline, size: 14),
-                        label: const Text('Complete Training', style: TextStyle(fontSize: 11)),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
+                        label: const Text('Complete Training',
+                            style: TextStyle(fontSize: 11)),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6)),
                       ),
                     OutlinedButton(
-                      onPressed: () => _changeProgramStatus(stat == 'ARCHIVED' ? 'UPCOMING' : 'ARCHIVED'),
-                      child: Text(stat == 'ARCHIVED' ? 'Unarchive' : 'Archive', style: const TextStyle(fontSize: 11)),
+                      onPressed: () => _changeProgramStatus(
+                          stat == 'ARCHIVED' ? 'UPCOMING' : 'ARCHIVED'),
+                      child: Text(stat == 'ARCHIVED' ? 'Unarchive' : 'Archive',
+                          style: const TextStyle(fontSize: 11)),
                     ),
                   ],
                 ),
@@ -1641,14 +2076,24 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Course Overview & Syllabus', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const Text('Course Overview & Syllabus',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 const SizedBox(height: 6),
-                Text(desc, style: TextStyle(fontSize: 13, height: 1.5, color: isDark ? Colors.white70 : const Color(0xFF334155))),
+                Text(desc,
+                    style: TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF334155))),
               ],
             ),
           ),
@@ -1657,13 +2102,25 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Key Metrics Grid
           Row(
             children: [
-              _buildOverviewCard('Enrolled Staff', '$enrolled', Icons.people_outline, Theme.of(context).colorScheme.primary, isDark),
+              _buildOverviewCard(
+                  'Enrolled Staff',
+                  '$enrolled',
+                  Icons.people_outline,
+                  Theme.of(context).colorScheme.primary,
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Completed', '$completed', Icons.task_alt_outlined, const Color(0xFF10B981), isDark),
+              _buildOverviewCard('Completed', '$completed',
+                  Icons.task_alt_outlined, const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Completion Rate', '$completionRate%', Icons.trending_up, const Color(0xFF0284C7), isDark),
+              _buildOverviewCard('Completion Rate', '$completionRate%',
+                  Icons.trending_up, const Color(0xFF0284C7), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Training Budget', '₹$budget', Icons.account_balance_wallet_outlined, const Color(0xFFF59E0B), isDark),
+              _buildOverviewCard(
+                  'Training Budget',
+                  '₹$budget',
+                  Icons.account_balance_wallet_outlined,
+                  const Color(0xFFF59E0B),
+                  isDark),
             ],
           ),
           const SizedBox(height: 20),
@@ -1674,16 +2131,22 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               children: [
                 _buildDetailRow('Trainer / Instructor', trainer),
                 _buildDetailRow('Provider Agency', provider),
                 _buildDetailRow('Mode & Location', '$mode ($location)'),
-                _buildDetailRow('Duration & Capacity', '$duration • Max $capacity Seats'),
-                _buildDetailRow('Assessment Method', p['assessment_type'] ?? 'Quiz'),
-                _buildDetailRow('Certificate Validity', '${p['certificate_validity_type'] ?? 'Permanent'} (${p['certificate_validity_months'] ?? 12} Months)'),
+                _buildDetailRow(
+                    'Duration & Capacity', '$duration • Max $capacity Seats'),
+                _buildDetailRow(
+                    'Assessment Method', p['assessment_type'] ?? 'Quiz'),
+                _buildDetailRow('Certificate Validity',
+                    '${p['certificate_validity_type'] ?? 'Permanent'} (${p['certificate_validity_months'] ?? 12} Months)'),
               ],
             ),
           ),
@@ -1692,14 +2155,17 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
     );
   }
 
-  Widget _buildOverviewCard(String label, String value, IconData icon, Color color, bool isDark) {
+  Widget _buildOverviewCard(
+      String label, String value, IconData icon, Color color, bool isDark) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1711,7 +2177,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 Expanded(
                   child: Text(
                     label,
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                        fontWeight: FontWeight.w500),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1724,7 +2193,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              child: Text(value,
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -1738,8 +2209,11 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-          Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(label,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+          Text(value,
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -1769,10 +2243,13 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     hintText: 'Search participants...',
                     prefixIcon: const Icon(Icons.search, size: 18),
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  onChanged: (v) => setState(() => _participantSearch = v.trim()),
+                  onChanged: (v) =>
+                      setState(() => _participantSearch = v.trim()),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1792,7 +2269,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 },
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Assign Employees'),
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -1802,7 +2281,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
         // List
         Expanded(
           child: filtered.isEmpty
-              ? const Center(child: Text('No employees assigned to this training yet.'))
+              ? const Center(
+                  child: Text('No employees assigned to this training yet.'))
               : ListView.separated(
                   itemCount: filtered.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
@@ -1813,54 +2293,88 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     final name = p['employee_name'] ?? 'Staff Member';
                     final code = p['employee_code'] ?? 'Emp--';
                     final dept = p['department'] ?? 'Academics';
-                    final stat = (p['status'] ?? 'ASSIGNED').toString().toUpperCase();
+                    final stat =
+                        (p['status'] ?? 'ASSIGNED').toString().toUpperCase();
                     final progress = (p['progress_percentage'] ?? 0).toDouble();
                     final certStatus = p['certificate_status'] ?? 'NOT_ISSUED';
                     final score = p['assessment_score'];
 
                     return ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                        child: Text(name.isNotEmpty ? name[0] : 'E', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
+                        child: Text(name.isNotEmpty ? name[0] : 'E',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold)),
                       ),
                       title: Row(
                         children: [
-                          Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          Text(name,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 13)),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: stat == 'COMPLETED' ? Color(0xFF10B981).withValues(alpha: 0.1) : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                              color: stat == 'COMPLETED'
+                                  ? const Color(0xFF10B981)
+                                      .withValues(alpha: 0.1)
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Text(stat, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: stat == 'COMPLETED' ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary)),
+                            child: Text(stat,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: stat == 'COMPLETED'
+                                        ? const Color(0xFF10B981)
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .primary)),
                           ),
                         ],
                       ),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('$code • $dept • Score: ${score != null ? '$score%' : 'Pending'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                          Text(
+                              '$code • $dept • Score: ${score != null ? '$score%' : 'Pending'}',
+                              style: TextStyle(
+                                  fontSize: 11, color: Colors.grey.shade600)),
                           const SizedBox(height: 4),
-                          LinearProgressIndicator(value: progress / 100, minHeight: 4, color: Theme.of(context).colorScheme.primary),
+                          LinearProgressIndicator(
+                              value: progress / 100,
+                              minHeight: 4,
+                              color: Theme.of(context).colorScheme.primary),
                         ],
                       ),
                       trailing: Wrap(
                         spacing: 4,
                         children: [
                           IconButton(
-                            icon: Icon(Icons.grading_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
+                            icon: Icon(Icons.grading_rounded,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary),
                             tooltip: 'Record Assessment Score',
                             onPressed: () => _openRecordScoreDialog(p),
                           ),
                           if (certStatus != 'ISSUED')
                             IconButton(
-                              icon: const Icon(Icons.workspace_premium_outlined, size: 20, color: Color(0xFF10B981)),
+                              icon: const Icon(Icons.workspace_premium_outlined,
+                                  size: 20, color: Color(0xFF10B981)),
                               tooltip: 'Issue Certificate',
                               onPressed: () => _issueCertificate(empId),
                             ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 20, color: Colors.red),
                             tooltip: 'Remove Participant',
                             onPressed: () => _removeParticipant(eid),
                           ),
@@ -1885,7 +2399,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${_sessions.length} Scheduled Sessions', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('${_sessions.length} Scheduled Sessions',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               ElevatedButton.icon(
                 onPressed: () {
                   showDialog(
@@ -1902,13 +2417,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 },
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add Session'),
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white),
               ),
             ],
           ),
         ),
         const Divider(height: 1),
-
         Expanded(
           child: _sessions.isEmpty
               ? const Center(child: Text('No sessions scheduled yet.'))
@@ -1921,27 +2437,42 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     final sid = s['id'].toString();
                     final title = s['session_title'] ?? 'Session';
                     final date = s['session_date'] ?? '';
-                    final time = '${s['start_time'] ?? ''} - ${s['end_time'] ?? ''}';
+                    final time =
+                        '${s['start_time'] ?? ''} - ${s['end_time'] ?? ''}';
                     final trainer = s['trainer_name'] ?? 'Trainer Lead';
                     final mode = s['mode'] ?? 'Offline';
 
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.event_note_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                          Icon(Icons.event_note_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 24),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                Text('$date • $time • Mode: $mode • Trainer: $trainer', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                Text(title,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13)),
+                                Text(
+                                    '$date • $time • Mode: $mode • Trainer: $trainer',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey.shade600)),
                               ],
                             ),
                           ),
@@ -1961,8 +2492,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                 ),
                               );
                             },
-                            icon: const Icon(Icons.how_to_reg_outlined, size: 14),
-                            label: const Text('Attendance', style: TextStyle(fontSize: 12)),
+                            icon:
+                                const Icon(Icons.how_to_reg_outlined, size: 14),
+                            label: const Text('Attendance',
+                                style: TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),
@@ -1985,25 +2518,28 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${_materials.length} Course Materials', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('${_materials.length} Course Materials',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               ElevatedButton.icon(
                 onPressed: _openAddMaterialDialog,
                 icon: const Icon(Icons.upload_file, size: 16),
                 label: const Text('Add Material'),
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white),
               ),
             ],
           ),
         ),
         const Divider(height: 1),
-
         Expanded(
           child: _materials.isEmpty
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.folder_open_rounded, size: 48, color: Colors.grey.shade400),
+                      Icon(Icons.folder_open_rounded,
+                          size: 48, color: Colors.grey.shade400),
                       const SizedBox(height: 12),
                       const Text('No course materials uploaded yet.'),
                       const SizedBox(height: 12),
@@ -2011,7 +2547,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         onPressed: _openAddMaterialDialog,
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Upload Handout or Syllabus'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            foregroundColor: Colors.white),
                       ),
                     ],
                   ),
@@ -2043,9 +2582,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     return Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       child: Row(
                         children: [
@@ -2055,8 +2599,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                Text('$type • $size', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                Text(title,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13)),
+                                Text('$type • $size',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey.shade600)),
                               ],
                             ),
                           ),
@@ -2066,7 +2616,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             onPressed: () => _downloadOrOpenMaterial(m),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 18, color: Colors.red),
                             tooltip: 'Delete Material',
                             onPressed: () => _deleteMaterial(mid),
                           ),
@@ -2084,13 +2635,19 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
   // TAB 5: ATTENDANCE
   // =========================================================================
   Widget _buildAttendanceTab(bool isDark) {
-    final attSummary = _programData?['attendance_summary'] as Map<String, dynamic>?;
+    final attSummary =
+        _programData?['attendance_summary'] as Map<String, dynamic>?;
     final bool hasRecords = attSummary?['has_records'] == true;
     final num compRate = (attSummary?['compliance_rate'] as num?) ?? 0;
     final num absRate = (attSummary?['absence_rate'] as num?) ?? 0;
-    final int presentCount = (attSummary?['present_count'] as num?)?.toInt() ?? 0;
-    final String complianceRateStr = hasRecords ? '${compRate.toStringAsFixed(compRate.truncateToDouble() == compRate ? 0 : 1)}%' : '0%';
-    final String absenceRateStr = hasRecords ? '${absRate.toStringAsFixed(absRate.truncateToDouble() == absRate ? 0 : 1)}%' : '0%';
+    final int presentCount =
+        (attSummary?['present_count'] as num?)?.toInt() ?? 0;
+    final String complianceRateStr = hasRecords
+        ? '${compRate.toStringAsFixed(compRate.truncateToDouble() == compRate ? 0 : 1)}%'
+        : '0%';
+    final String absenceRateStr = hasRecords
+        ? '${absRate.toStringAsFixed(absRate.truncateToDouble() == absRate ? 0 : 1)}%'
+        : '0%';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -2100,30 +2657,41 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Attendance Summary Cards
           Row(
             children: [
-              _buildOverviewCard('Total Sessions', '${_sessions.length}', Icons.event_available_rounded, Theme.of(context).colorScheme.primary, isDark),
+              _buildOverviewCard(
+                  'Total Sessions',
+                  '${_sessions.length}',
+                  Icons.event_available_rounded,
+                  Theme.of(context).colorScheme.primary,
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Attendance Compliance', complianceRateStr, Icons.check_circle_outline, const Color(0xFF10B981), isDark),
+              _buildOverviewCard('Attendance Compliance', complianceRateStr,
+                  Icons.check_circle_outline, const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Present Count', '$presentCount', Icons.people_alt_outlined, const Color(0xFF0284C7), isDark),
+              _buildOverviewCard('Present Count', '$presentCount',
+                  Icons.people_alt_outlined, const Color(0xFF0284C7), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Absence Rate', absenceRateStr, Icons.person_off_outlined, const Color(0xFFF59E0B), isDark),
+              _buildOverviewCard('Absence Rate', absenceRateStr,
+                  Icons.person_off_outlined, const Color(0xFFF59E0B), isDark),
             ],
           ),
           const SizedBox(height: 20),
 
           // Session-by-Session Roster Table
-          const Text('Session Attendance Records', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const Text('Session Attendance Records',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           const SizedBox(height: 10),
 
           if (_sessions.isEmpty)
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
               ),
               alignment: Alignment.center,
-              child: const Text('No sessions scheduled yet. Please schedule a session first to track attendance.'),
+              child: const Text(
+                  'No sessions scheduled yet. Please schedule a session first to track attendance.'),
             )
           else
             ..._sessions.map((s) {
@@ -2132,21 +2700,31 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               final date = s['session_date'] ?? '';
               final time = '${s['start_time'] ?? ''} - ${s['end_time'] ?? ''}';
               final bool isMarked = s['attendance_marked'] == true;
-              final String statusDisplay = s['attendance_display_status'] ?? (isMarked ? 'Marked' : 'Pending');
+              final String statusDisplay = s['attendance_display_status'] ??
+                  (isMarked ? 'Marked' : 'Pending');
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   children: [
                     Icon(
-                      isMarked ? Icons.check_circle_outline : Icons.pending_actions_rounded,
-                      color: isMarked ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                      isMarked
+                          ? Icons.check_circle_outline
+                          : Icons.pending_actions_rounded,
+                      color: isMarked
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFF59E0B),
                       size: 24,
                     ),
                     const SizedBox(width: 14),
@@ -2154,17 +2732,27 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          Text(title,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 13)),
                           const SizedBox(height: 4),
                           Wrap(
                             crossAxisAlignment: WrapCrossAlignment.center,
                             spacing: 8,
                             children: [
-                              Text('Date: $date • Time: $time', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                              Text('Date: $date • Time: $time',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey.shade600)),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: isMarked ? const Color(0xFF10B981).withValues(alpha: 0.12) : const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                                  color: isMarked
+                                      ? const Color(0xFF10B981)
+                                          .withValues(alpha: 0.12)
+                                      : const Color(0xFFF59E0B)
+                                          .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
@@ -2172,7 +2760,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: isMarked ? const Color(0xFF059669) : const Color(0xFFD97706),
+                                    color: isMarked
+                                        ? const Color(0xFF059669)
+                                        : const Color(0xFFD97706),
                                   ),
                                 ),
                               ),
@@ -2197,9 +2787,16 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           ),
                         );
                       },
-                      icon: Icon(isMarked ? Icons.edit : Icons.fact_check_outlined, size: 14),
-                      label: Text(isMarked ? 'Edit Attendance' : 'Record Attendance', style: const TextStyle(fontSize: 12)),
-                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                      icon: Icon(
+                          isMarked ? Icons.edit : Icons.fact_check_outlined,
+                          size: 14),
+                      label: Text(
+                          isMarked ? 'Edit Attendance' : 'Record Attendance',
+                          style: const TextStyle(fontSize: 12)),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          foregroundColor: Colors.white),
                     ),
                   ],
                 ),
@@ -2218,13 +2815,22 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
         ? double.tryParse(_programData!['passing_score'].toString()) ?? 70.0
         : 70.0;
     final assessmentType = _programData?['assessment_type'] ?? 'Quiz';
-    final passedCount = _participants.where((p) => p['assessment_status'] == 'PASSED').length;
-    final failedCount = _participants.where((p) => p['assessment_status'] == 'FAILED').length;
+    final passedCount =
+        _participants.where((p) => p['assessment_status'] == 'PASSED').length;
+    final failedCount =
+        _participants.where((p) => p['assessment_status'] == 'FAILED').length;
     final pendingCount = _participants.length - passedCount - failedCount;
 
-    final scoredParticipants = _participants.where((p) => p['assessment_score'] != null).toList();
+    final scoredParticipants =
+        _participants.where((p) => p['assessment_score'] != null).toList();
     final avgScore = scoredParticipants.isNotEmpty
-        ? scoredParticipants.fold<double>(0.0, (sum, p) => sum + (double.tryParse(p['assessment_score'].toString()) ?? 0.0)) / scoredParticipants.length
+        ? scoredParticipants.fold<double>(
+                0.0,
+                (sum, p) =>
+                    sum +
+                    (double.tryParse(p['assessment_score'].toString()) ??
+                        0.0)) /
+            scoredParticipants.length
         : 0.0;
 
     return SingleChildScrollView(
@@ -2240,11 +2846,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Assessment & Evaluation', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    const Text('Assessment & Evaluation',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 16)),
                     const SizedBox(height: 2),
                     Text(
                       'Evaluation Mode: $assessmentType • Passing: >= ${passingScore.toStringAsFixed(0)}%',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2259,16 +2868,19 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   OutlinedButton.icon(
                     onPressed: _openConfigureAssessmentDialog,
                     icon: const Icon(Icons.settings_outlined, size: 15),
-                    label: const Text('Configure Criteria', style: TextStyle(fontSize: 12)),
+                    label: const Text('Configure Criteria',
+                        style: TextStyle(fontSize: 12)),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Theme.of(context).colorScheme.primary,
-                      side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                      side: BorderSide(
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                   ElevatedButton.icon(
                     onPressed: _openBulkEvaluateDialog,
                     icon: const Icon(Icons.fact_check_outlined, size: 15),
-                    label: const Text('Bulk Evaluate', style: TextStyle(fontSize: 12)),
+                    label: const Text('Bulk Evaluate',
+                        style: TextStyle(fontSize: 12)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
@@ -2283,21 +2895,39 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Assessment Header Metric Cards: 2 Rows of 3 for spacious layout
           Row(
             children: [
-              _buildOverviewCard('Assessment Type', assessmentType, Icons.assignment_outlined, Theme.of(context).colorScheme.primary, isDark),
+              _buildOverviewCard(
+                  'Assessment Type',
+                  assessmentType,
+                  Icons.assignment_outlined,
+                  Theme.of(context).colorScheme.primary,
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Passing Threshold', '>= ${passingScore.toStringAsFixed(0)}%', Icons.verified_outlined, const Color(0xFF10B981), isDark),
+              _buildOverviewCard(
+                  'Passing Threshold',
+                  '>= ${passingScore.toStringAsFixed(0)}%',
+                  Icons.verified_outlined,
+                  const Color(0xFF10B981),
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Average Score', '${avgScore.toStringAsFixed(1)}%', Icons.speed_rounded, Theme.of(context).colorScheme.primary, isDark),
+              _buildOverviewCard(
+                  'Average Score',
+                  '${avgScore.toStringAsFixed(1)}%',
+                  Icons.speed_rounded,
+                  Theme.of(context).colorScheme.primary,
+                  isDark),
             ],
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              _buildOverviewCard('Passed Staff', '$passedCount', Icons.task_alt, const Color(0xFF10B981), isDark),
+              _buildOverviewCard('Passed Staff', '$passedCount', Icons.task_alt,
+                  const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Failed Staff', '$failedCount', Icons.cancel_outlined, Colors.red, isDark),
+              _buildOverviewCard('Failed Staff', '$failedCount',
+                  Icons.cancel_outlined, Colors.red, isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Pending Evaluation', '$pendingCount', Icons.hourglass_top_rounded, const Color(0xFFF59E0B), isDark),
+              _buildOverviewCard('Pending Evaluation', '$pendingCount',
+                  Icons.hourglass_top_rounded, const Color(0xFFF59E0B), isDark),
             ],
           ),
           const SizedBox(height: 24),
@@ -2306,8 +2936,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Participant Assessment Roster', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              Text('${_participants.length} Assigned Staff', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+              const Text('Participant Assessment Roster',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              Text('${_participants.length} Assigned Staff',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
             ],
           ),
           const SizedBox(height: 12),
@@ -2317,17 +2949,25 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               padding: const EdgeInsets.all(32),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 children: [
-                  Icon(Icons.people_outline_rounded, size: 40, color: Colors.grey.shade400),
+                  Icon(Icons.people_outline_rounded,
+                      size: 40, color: Colors.grey.shade400),
                   const SizedBox(height: 8),
-                  const Text('No participants assigned to evaluate.', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text('No participants assigned to evaluate.',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  Text('Assign staff members to this course to record scores.', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                  Text('Assign staff members to this course to record scores.',
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade500)),
                 ],
               ),
             )
@@ -2342,7 +2982,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 final name = p['employee_name'] ?? 'Staff Member';
                 final code = p['employee_code'] ?? 'Emp--';
                 final dept = p['department'] ?? 'Academics';
-                final stat = (p['assessment_status'] ?? 'PENDING').toString().toUpperCase();
+                final stat = (p['assessment_status'] ?? 'PENDING')
+                    .toString()
+                    .toUpperCase();
                 final score = p['assessment_score'];
 
                 Color outcomeColor = const Color(0xFF10B981);
@@ -2355,40 +2997,58 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     children: [
                       CircleAvatar(
                         radius: 18,
-                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                        child: Text(name.isNotEmpty ? name[0] : 'E', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
+                        child: Text(name.isNotEmpty ? name[0] : 'E',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                            Text('$code • $dept', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                            Text(name,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 13)),
+                            Text('$code • $dept',
+                                style: TextStyle(
+                                    fontSize: 11, color: Colors.grey.shade600)),
                           ],
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: outcomeColor.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: outcomeColor.withValues(alpha: 0.3)),
+                          border: Border.all(
+                              color: outcomeColor.withValues(alpha: 0.3)),
                         ),
                         child: Text(
                           '$stat ${score != null ? '($score%)' : ''}',
-                          style: TextStyle(color: outcomeColor, fontWeight: FontWeight.bold, fontSize: 11),
+                          style: TextStyle(
+                              color: outcomeColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11),
                         ),
                       ),
                       const SizedBox(width: 12),
                       ElevatedButton.icon(
                         onPressed: () => _openRecordScoreDialog(p),
                         icon: const Icon(Icons.edit, size: 14),
-                        label: const Text('Record Score', style: TextStyle(fontSize: 11)),
+                        label: const Text('Record Score',
+                            style: TextStyle(fontSize: 11)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                         ),
                       ),
                     ],
@@ -2405,8 +3065,13 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
   // TAB 7: CERTIFICATES
   // =========================================================================
   Widget _buildCertificatesTab(bool isDark) {
-    final validCount = _certificates.where((c) => (c['status'] ?? '').toString().toUpperCase() == 'VALID').length;
-    final revokedCount = _certificates.where((c) => ['EXPIRED', 'REVOKED'].contains((c['status'] ?? '').toString().toUpperCase())).length;
+    final validCount = _certificates
+        .where((c) => (c['status'] ?? '').toString().toUpperCase() == 'VALID')
+        .length;
+    final revokedCount = _certificates
+        .where((c) => ['EXPIRED', 'REVOKED']
+            .contains((c['status'] ?? '').toString().toUpperCase()))
+        .length;
 
     // Eligible participants: completed coursework OR passed assessment, and don't already have a valid certificate
     final eligibleParticipants = _participants.where((p) {
@@ -2414,12 +3079,18 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
       final aStat = (p['assessment_status'] ?? '').toString().toUpperCase();
       final score = p['assessment_score'];
       final hasCert = _certificates.any((c) =>
-          c['employee_id'] == p['employee_id'] && (c['status'] ?? '').toString().toUpperCase() == 'VALID');
-      return (stat == 'COMPLETED' || aStat == 'PASSED' || (score != null && (score as num) >= 70)) && !hasCert;
+          c['employee_id'] == p['employee_id'] &&
+          (c['status'] ?? '').toString().toUpperCase() == 'VALID');
+      return (stat == 'COMPLETED' ||
+              aStat == 'PASSED' ||
+              (score != null && (score as num) >= 70)) &&
+          !hasCert;
     }).toList();
 
-    final allEligibleIds = eligibleParticipants.map((p) => p['employee_id'].toString()).toSet();
-    final bool allSelected = eligibleParticipants.isNotEmpty && _selectedEligibleEmpIds.containsAll(allEligibleIds);
+    final allEligibleIds =
+        eligibleParticipants.map((p) => p['employee_id'].toString()).toSet();
+    final bool allSelected = eligibleParticipants.isNotEmpty &&
+        _selectedEligibleEmpIds.containsAll(allEligibleIds);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -2429,13 +3100,25 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Certificate Metric Cards
           Row(
             children: [
-              _buildOverviewCard('Total Issued', '${_certificates.length}', Icons.workspace_premium_rounded, Theme.of(context).colorScheme.primary, isDark),
+              _buildOverviewCard(
+                  'Total Issued',
+                  '${_certificates.length}',
+                  Icons.workspace_premium_rounded,
+                  Theme.of(context).colorScheme.primary,
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Valid Certificates', '$validCount', Icons.verified_rounded, const Color(0xFF10B981), isDark),
+              _buildOverviewCard('Valid Certificates', '$validCount',
+                  Icons.verified_rounded, const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Eligible to Issue', '${eligibleParticipants.length}', Icons.auto_awesome, Theme.of(context).colorScheme.primary, isDark),
+              _buildOverviewCard(
+                  'Eligible to Issue',
+                  '${eligibleParticipants.length}',
+                  Icons.auto_awesome,
+                  Theme.of(context).colorScheme.primary,
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Revoked / Expired', '$revokedCount', Icons.history_edu_rounded, const Color(0xFFF59E0B), isDark),
+              _buildOverviewCard('Revoked / Expired', '$revokedCount',
+                  Icons.history_edu_rounded, const Color(0xFFF59E0B), isDark),
             ],
           ),
           const SizedBox(height: 24),
@@ -2448,7 +3131,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2462,18 +3148,22 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.auto_awesome, size: 18, color: Theme.of(context).colorScheme.primary),
+                              Icon(Icons.auto_awesome,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.primary),
                               const SizedBox(width: 8),
                               Text(
                                 'Eligible for Certification (${eligibleParticipants.length})',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Select single or multiple eligible staff members to generate official completion certificates.',
-                            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                            style: TextStyle(
+                                fontSize: 11, color: Colors.grey.shade600),
                           ),
                         ],
                       ),
@@ -2490,25 +3180,44 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                 if (allSelected) {
                                   _selectedEligibleEmpIds.clear();
                                 } else {
-                                  _selectedEligibleEmpIds.addAll(allEligibleIds);
+                                  _selectedEligibleEmpIds
+                                      .addAll(allEligibleIds);
                                 }
                               });
                             },
-                            icon: Icon(allSelected ? Icons.deselect_rounded : Icons.select_all_rounded, size: 15),
-                            label: Text(allSelected ? 'Deselect All' : 'Select All (${eligibleParticipants.length})', style: const TextStyle(fontSize: 11)),
+                            icon: Icon(
+                                allSelected
+                                    ? Icons.deselect_rounded
+                                    : Icons.select_all_rounded,
+                                size: 15),
+                            label: Text(
+                                allSelected
+                                    ? 'Deselect All'
+                                    : 'Select All (${eligibleParticipants.length})',
+                                style: const TextStyle(fontSize: 11)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Theme.of(context).colorScheme.primary,
-                              side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              side: BorderSide(
+                                  color: Theme.of(context).colorScheme.primary),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
                             ),
                           ),
                           ElevatedButton.icon(
-                            onPressed: (_selectedEligibleEmpIds.isEmpty || _isGeneratingCertificates)
+                            onPressed: (_selectedEligibleEmpIds.isEmpty ||
+                                    _isGeneratingCertificates)
                                 ? null
-                                : () => _generateCertificatesForSelected(_selectedEligibleEmpIds.toList()),
+                                : () => _generateCertificatesForSelected(
+                                    _selectedEligibleEmpIds.toList()),
                             icon: _isGeneratingCertificates
-                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                : const Icon(Icons.workspace_premium_rounded, size: 15),
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.workspace_premium_rounded,
+                                    size: 15),
                             label: Text(
                               _selectedEligibleEmpIds.isEmpty
                                   ? 'Generate Selected (0)'
@@ -2518,7 +3227,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF10B981),
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                             ),
                           ),
                         ],
@@ -2526,7 +3236,6 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   ],
                 ),
                 const SizedBox(height: 12),
-
                 if (eligibleParticipants.isEmpty)
                   Container(
                     width: double.infinity,
@@ -2534,18 +3243,23 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF0F172A) : Colors.white,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline, color: Color(0xFF0284C7), size: 20),
+                        const Icon(Icons.info_outline,
+                            color: Color(0xFF0284C7), size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             _participants.isEmpty
                                 ? 'No participants assigned to this training program yet.'
                                 : 'All completed and passing participants currently have valid certificates issued.',
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey.shade600),
                           ),
                         ),
                       ],
@@ -2565,16 +3279,23 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       final dept = p['department'] ?? 'Academics';
                       final stat = (p['status'] ?? '').toString().toUpperCase();
                       final score = p['assessment_score'];
-                      final isSelected = _selectedEligibleEmpIds.contains(empId);
+                      final isSelected =
+                          _selectedEligibleEmpIds.contains(empId);
 
-                      String reasonText = stat == 'COMPLETED' ? 'Course Completed' : 'Assessment Passed';
+                      String reasonText = stat == 'COMPLETED'
+                          ? 'Course Completed'
+                          : 'Assessment Passed';
                       if (score != null) reasonText = '$reasonText ($score%)';
 
                       return Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 8, horizontal: 8),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.05)
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: isDark ? 0.15 : 0.05)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -2582,7 +3303,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           children: [
                             Checkbox(
                               value: isSelected,
-                              activeColor: Theme.of(context).colorScheme.primary,
+                              activeColor:
+                                  Theme.of(context).colorScheme.primary,
                               onChanged: (val) {
                                 setState(() {
                                   if (val == true) {
@@ -2595,10 +3317,17 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             ),
                             CircleAvatar(
                               radius: 16,
-                              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.1),
                               child: Text(
                                 name.isNotEmpty ? name[0] : 'E',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -2606,32 +3335,51 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                  Text('$code • $dept', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                  Text(name,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13)),
+                                  Text('$code • $dept',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey.shade600)),
                                 ],
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                                border: Border.all(
+                                    color: const Color(0xFF10B981)
+                                        .withValues(alpha: 0.3)),
                               ),
                               child: Text(
                                 reasonText,
-                                style: const TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.bold, fontSize: 11),
+                                style: const TextStyle(
+                                    color: Color(0xFF059669),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11),
                               ),
                             ),
                             const SizedBox(width: 12),
                             ElevatedButton.icon(
-                              onPressed: _isGeneratingCertificates ? null : () => _issueCertificate(empId),
-                              icon: const Icon(Icons.workspace_premium_rounded, size: 14),
-                              label: const Text('Issue Certificate', style: TextStyle(fontSize: 11)),
+                              onPressed: _isGeneratingCertificates
+                                  ? null
+                                  : () => _issueCertificate(empId),
+                              icon: const Icon(Icons.workspace_premium_rounded,
+                                  size: 14),
+                              label: const Text('Issue Certificate',
+                                  style: TextStyle(fontSize: 11)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.primary,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
                               ),
                             ),
                           ],
@@ -2652,14 +3400,20 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             children: [
               Text(
                 'Issued & Verified Certificates (${_certificates.length})',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
               if (eligibleParticipants.isNotEmpty)
                 ElevatedButton.icon(
-                  onPressed: _isGeneratingCertificates ? null : _generateAllCertificates,
+                  onPressed: _isGeneratingCertificates
+                      ? null
+                      : _generateAllCertificates,
                   icon: const Icon(Icons.auto_awesome, size: 15),
-                  label: Text('Generate All (${eligibleParticipants.length})', style: const TextStyle(fontSize: 11)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
+                  label: Text('Generate All (${eligibleParticipants.length})',
+                      style: const TextStyle(fontSize: 11)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white),
                 ),
             ],
           ),
@@ -2670,17 +3424,28 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               padding: const EdgeInsets.all(32),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 children: [
-                  Icon(Icons.workspace_premium_outlined, size: 48, color: Colors.grey.shade400),
+                  Icon(Icons.workspace_premium_outlined,
+                      size: 48, color: Colors.grey.shade400),
                   const SizedBox(height: 12),
-                  const Text('No certificates issued for this training program yet.', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text(
+                      'No certificates issued for this training program yet.',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
-                  Text('Use the eligible staff list above to generate certificates for individual or multiple staff members.', style: TextStyle(fontSize: 12, color: Colors.grey.shade500), textAlign: TextAlign.center),
+                  Text(
+                      'Use the eligible staff list above to generate certificates for individual or multiple staff members.',
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                      textAlign: TextAlign.center),
                 ],
               ),
             )
@@ -2702,20 +3467,29 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 return Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: (isValid ? const Color(0xFF10B981) : Colors.red).withValues(alpha: 0.1),
+                          color:
+                              (isValid ? const Color(0xFF10B981) : Colors.red)
+                                  .withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          isValid ? Icons.workspace_premium_rounded : Icons.block_outlined,
+                          isValid
+                              ? Icons.workspace_premium_rounded
+                              : Icons.block_outlined,
                           color: isValid ? const Color(0xFF10B981) : Colors.red,
                           size: 24,
                         ),
@@ -2727,18 +3501,30 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           children: [
                             Row(
                               children: [
-                                Text(certNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
+                                Text(certNo,
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary)),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 1),
                                   decoration: BoxDecoration(
-                                    color: (isValid ? const Color(0xFF10B981) : Colors.red).withValues(alpha: 0.1),
+                                    color: (isValid
+                                            ? const Color(0xFF10B981)
+                                            : Colors.red)
+                                        .withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     stat,
                                     style: TextStyle(
-                                      color: isValid ? const Color(0xFF10B981) : Colors.red,
+                                      color: isValid
+                                          ? const Color(0xFF10B981)
+                                          : Colors.red,
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -2747,8 +3533,13 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                               ],
                             ),
                             const SizedBox(height: 2),
-                            Text('Issued to: $empName', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                            Text('Issue Date: $issueDate • Validity: $expiryDate', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                            Text('Issued to: $empName',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600, fontSize: 12)),
+                            Text(
+                                'Issue Date: $issueDate • Validity: $expiryDate',
+                                style: TextStyle(
+                                    fontSize: 11, color: Colors.grey.shade600)),
                           ],
                         ),
                       ),
@@ -2756,29 +3547,38 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         spacing: 6,
                         children: [
                           OutlinedButton.icon(
-                            icon: const Icon(Icons.visibility_outlined, size: 14),
-                            label: const Text('Preview', style: TextStyle(fontSize: 11)),
+                            icon:
+                                const Icon(Icons.visibility_outlined, size: 14),
+                            label: const Text('Preview',
+                                style: TextStyle(fontSize: 11)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Theme.of(context).colorScheme.primary,
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 6),
                             ),
                             onPressed: () => _previewCertificateDialog(c),
                           ),
                           ElevatedButton.icon(
                             icon: const Icon(Icons.download_rounded, size: 14),
-                            label: const Text('PDF', style: TextStyle(fontSize: 11)),
+                            label: const Text('PDF',
+                                style: TextStyle(fontSize: 11)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
                             ),
                             onPressed: () => _downloadCertificatePdf(c),
                           ),
                           if (isValid)
                             IconButton(
-                              icon: const Icon(Icons.block_outlined, size: 18, color: Colors.red),
+                              icon: const Icon(Icons.block_outlined,
+                                  size: 18, color: Colors.red),
                               tooltip: 'Revoke Certificate',
-                              onPressed: () => _revokeCertificate(c['id'].toString(), certNo, empName),
+                              onPressed: () => _revokeCertificate(
+                                  c['id'].toString(), certNo, empName),
                             ),
                         ],
                       ),
@@ -2800,15 +3600,18 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
         ? double.tryParse(_feedbackStats['avg_rating'].toString()) ?? 0.0
         : 0.0;
     final avgTrainer = (_feedbackStats['avg_trainer_rating'] != null)
-        ? double.tryParse(_feedbackStats['avg_trainer_rating'].toString()) ?? 0.0
+        ? double.tryParse(_feedbackStats['avg_trainer_rating'].toString()) ??
+            0.0
         : 0.0;
     final avgContent = (_feedbackStats['avg_content_rating'] != null)
-        ? double.tryParse(_feedbackStats['avg_content_rating'].toString()) ?? 0.0
+        ? double.tryParse(_feedbackStats['avg_content_rating'].toString()) ??
+            0.0
         : 0.0;
     final totalReviews = _feedbackList.length;
 
     // Star counts distribution
-    final starCounts = (_feedbackStats['star_counts'] as Map<String, dynamic>?) ?? {};
+    final starCounts =
+        (_feedbackStats['star_counts'] as Map<String, dynamic>?) ?? {};
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -2818,13 +3621,33 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Feedback Top Stats
           Row(
             children: [
-              _buildOverviewCard('Average Rating', '${avgRating.toStringAsFixed(1)} ★', Icons.star_rounded, const Color(0xFFF59E0B), isDark),
+              _buildOverviewCard(
+                  'Average Rating',
+                  '${avgRating.toStringAsFixed(1)} ★',
+                  Icons.star_rounded,
+                  const Color(0xFFF59E0B),
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Trainer Effectiveness', '${avgTrainer.toStringAsFixed(1)} ★', Icons.person_search_rounded, const Color(0xFF10B981), isDark),
+              _buildOverviewCard(
+                  'Trainer Effectiveness',
+                  '${avgTrainer.toStringAsFixed(1)} ★',
+                  Icons.person_search_rounded,
+                  const Color(0xFF10B981),
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Content Quality', '${avgContent.toStringAsFixed(1)} ★', Icons.menu_book_rounded, const Color(0xFF0284C7), isDark),
+              _buildOverviewCard(
+                  'Content Quality',
+                  '${avgContent.toStringAsFixed(1)} ★',
+                  Icons.menu_book_rounded,
+                  const Color(0xFF0284C7),
+                  isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Total Reviews', '$totalReviews', Icons.reviews_outlined, Theme.of(context).colorScheme.primary, isDark),
+              _buildOverviewCard(
+                  'Total Reviews',
+                  '$totalReviews',
+                  Icons.reviews_outlined,
+                  Theme.of(context).colorScheme.primary,
+                  isDark),
             ],
           ),
           const SizedBox(height: 20),
@@ -2834,17 +3657,25 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Rating Distribution', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const Text('Rating Distribution',
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 10),
                   ...[5, 4, 3, 2, 1].map((stars) {
-                    final count = int.tryParse(starCounts['$stars']?.toString() ?? '0') ?? 0;
+                    final count =
+                        int.tryParse(starCounts['$stars']?.toString() ?? '0') ??
+                            0;
                     final pct = totalReviews > 0 ? count / totalReviews : 0.0;
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -2852,7 +3683,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         children: [
                           SizedBox(
                             width: 40,
-                            child: Text('$stars ★', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            child: Text('$stars ★',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.bold)),
                           ),
                           Expanded(
                             child: ClipRRect(
@@ -2860,15 +3693,21 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                               child: LinearProgressIndicator(
                                 value: pct,
                                 minHeight: 8,
-                                backgroundColor: isDark ? const Color(0xFF334155) : Colors.grey.shade200,
-                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
+                                backgroundColor: isDark
+                                    ? const Color(0xFF334155)
+                                    : Colors.grey.shade200,
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                    Color(0xFFF59E0B)),
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           SizedBox(
                             width: 30,
-                            child: Text('$count', style: TextStyle(fontSize: 12, color: Colors.grey.shade600), textAlign: TextAlign.right),
+                            child: Text('$count',
+                                style: TextStyle(
+                                    fontSize: 12, color: Colors.grey.shade600),
+                                textAlign: TextAlign.right),
                           ),
                         ],
                       ),
@@ -2884,12 +3723,15 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Participant Reviews & Testimonials', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const Text('Participant Reviews & Testimonials',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               ElevatedButton.icon(
                 onPressed: _openSubmitFeedbackDialog,
                 icon: const Icon(Icons.rate_review_outlined, size: 16),
                 label: const Text('Submit Feedback'),
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -2899,24 +3741,34 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             Container(
               padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               alignment: Alignment.center,
               child: Column(
                 children: [
-                  Icon(Icons.rate_review_outlined, size: 40, color: Colors.grey.shade400),
+                  Icon(Icons.rate_review_outlined,
+                      size: 40, color: Colors.grey.shade400),
                   const SizedBox(height: 8),
-                  const Text('No feedback recorded yet.', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const Text('No feedback recorded yet.',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  Text('Submit reviews to evaluate trainer and course quality.', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                  Text('Submit reviews to evaluate trainer and course quality.',
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade500)),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
                     onPressed: _openSubmitFeedbackDialog,
                     icon: const Icon(Icons.star_outline_rounded, size: 16),
                     label: const Text('Add Participant Review'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -2925,18 +3777,26 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             ..._feedbackList.map((f) {
               final name = f['employee_name'] ?? 'Faculty Member';
               final rating = int.tryParse(f['rating']?.toString() ?? '5') ?? 5;
-              final tRating = int.tryParse(f['trainer_rating']?.toString() ?? '5') ?? 5;
-              final cRating = int.tryParse(f['content_rating']?.toString() ?? '5') ?? 5;
-              final text = f['feedback_text'] ?? 'Insightful and practical session!';
+              final tRating =
+                  int.tryParse(f['trainer_rating']?.toString() ?? '5') ?? 5;
+              final cRating =
+                  int.tryParse(f['content_rating']?.toString() ?? '5') ?? 5;
+              final text =
+                  f['feedback_text'] ?? 'Insightful and practical session!';
               final date = f['created_at'] ?? 'Recently';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2944,11 +3804,15 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        Text(name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13)),
                         Row(
                           children: List.generate(5, (idx) {
                             return Icon(
-                              idx < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                              idx < rating
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
                               size: 16,
                               color: const Color(0xFFF59E0B),
                             );
@@ -2957,14 +3821,25 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text(text, style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF334155))),
+                    Text(text,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF334155))),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 12,
                       children: [
-                        Text('Trainer: $tRating/5 ★', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
-                        Text('Content: $cRating/5 ★', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
-                        Text('$date', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+                        Text('Trainer: $tRating/5 ★',
+                            style: TextStyle(
+                                fontSize: 10, color: Colors.grey.shade600)),
+                        Text('Content: $cRating/5 ★',
+                            style: TextStyle(
+                                fontSize: 10, color: Colors.grey.shade600)),
+                        Text('$date',
+                            style: TextStyle(
+                                fontSize: 10, color: Colors.grey.shade500)),
                       ],
                     ),
                   ],
@@ -2985,7 +3860,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.history_toggle_off_rounded, size: 48, color: Colors.grey.shade400),
+                Icon(Icons.history_toggle_off_rounded,
+                    size: 48, color: Colors.grey.shade400),
                 const SizedBox(height: 12),
                 const Text('No logged activities for this course yet.'),
               ],
@@ -2997,7 +3873,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (ctx, i) {
               final a = _activityLogs[i];
-              final action = (a['action'] ?? 'ACTIVITY').toString().toUpperCase();
+              final action =
+                  (a['action'] ?? 'ACTIVITY').toString().toUpperCase();
               final summary = a['summary'] ?? 'Training operation recorded';
               final performer = a['performer_name'] ?? 'System';
               final time = a['created_at'] ?? 'Recently';
@@ -3005,9 +3882,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               return Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3015,10 +3897,15 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                      child: Icon(Icons.bolt_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 18),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -3029,20 +3916,37 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: Text(action.replaceAll('_', ' '), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 10)),
+                                child: Text(action.replaceAll('_', ' '),
+                                    style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 10)),
                               ),
-                              Text('$time', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+                              Text('$time',
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey.shade500)),
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text(summary, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                          Text(summary,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 12)),
                           const SizedBox(height: 2),
-                          Text('By: $performer', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+                          Text('By: $performer',
+                              style: TextStyle(
+                                  fontSize: 10, color: Colors.grey.shade500)),
                         ],
                       ),
                     ),

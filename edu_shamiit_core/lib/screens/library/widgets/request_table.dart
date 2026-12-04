@@ -126,9 +126,8 @@ class RequestTable extends ConsumerWidget {
               'Try changing search filters or create a new library request.',
               style: TextStyle(
                   fontSize: 13,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : Colors.grey.shade500),
+                  color:
+                      isDark ? const Color(0xFF94A3B8) : Colors.grey.shade500),
             ),
           ],
         ),
@@ -146,7 +145,8 @@ class RequestTable extends ConsumerWidget {
               color: isDark ? const Color(0xFF1E1B4B) : const Color(0xFFEEF2FF),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isDark ? const Color(0xFF312E81) : const Color(0xFFC7D2FE),
+                color:
+                    isDark ? const Color(0xFF312E81) : const Color(0xFFC7D2FE),
               ),
             ),
             child: Wrap(
@@ -158,7 +158,8 @@ class RequestTable extends ConsumerWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.checklist_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       '${state.selectedIds.length} request(s) selected',
@@ -178,20 +179,28 @@ class RequestTable extends ConsumerWidget {
                       onPressed: state.isProcessing
                           ? null
                           : () async {
-                              final res = await notifier.performBulkAction(action: 'ACTIVATE');
+                              final res = await notifier.performBulkAction(
+                                  action: 'ACTIVATE');
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(res['message']?.toString() ?? 'Selected requests accepted.')),
+                                  SnackBar(
+                                      content: Text(
+                                          res['message']?.toString() ??
+                                              'Selected requests accepted.')),
                                 );
                               }
                             },
-                      icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
-                      label: const Text('Accept Selected', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      icon: const Icon(Icons.check_circle_outline_rounded,
+                          size: 16),
+                      label: const Text('Accept Selected',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF059669),
                         foregroundColor: Colors.white,
                         elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                       ),
                     ),
                     OutlinedButton.icon(
@@ -204,12 +213,20 @@ class RequestTable extends ConsumerWidget {
                               );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(res['message']?.toString() ?? 'Selected requests rejected.')),
+                                  SnackBar(
+                                      content: Text(
+                                          res['message']?.toString() ??
+                                              'Selected requests rejected.')),
                                 );
                               }
                             },
-                      icon: const Icon(Icons.cancel_outlined, size: 16, color: Color(0xFFDC2626)),
-                      label: const Text('Reject Selected', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFFDC2626))),
+                      icon: const Icon(Icons.cancel_outlined,
+                          size: 16, color: Color(0xFFDC2626)),
+                      label: const Text('Reject Selected',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFDC2626))),
                     ),
                     TextButton(
                       onPressed: () => notifier.toggleSelectAll(false),
@@ -254,8 +271,7 @@ class RequestTable extends ConsumerWidget {
         Divider(
             height: 1,
             thickness: 1,
-            color:
-                isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
 
         // Enterprise Table Pagination Footer
         _buildPaginationFooter(context, state, notifier, isDark),
@@ -263,8 +279,8 @@ class RequestTable extends ConsumerWidget {
     );
   }
 
-  Widget _buildTableHeader(
-      RequestState state, RequestNotifier notifier, bool isDark, bool isLibraryAdmin) {
+  Widget _buildTableHeader(RequestState state, RequestNotifier notifier,
+      bool isDark, bool isLibraryAdmin) {
     final allSelected = state.items.isNotEmpty &&
         state.items.every((item) => state.selectedIds.contains(item.id));
     final headerStyle = TextStyle(
@@ -290,21 +306,45 @@ class RequestTable extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
           ],
-          Expanded(flex: 12, child: _buildSortHeaderCell('Request ID', 'request_number', state, notifier, isDark)),
+          Expanded(
+              flex: 12,
+              child: _buildSortHeaderCell(
+                  'Request ID', 'request_number', state, notifier, isDark)),
           const SizedBox(width: 10),
-          Expanded(flex: 22, child: _buildSortHeaderCell('Title / Item', 'title', state, notifier, isDark)),
+          Expanded(
+              flex: 22,
+              child: _buildSortHeaderCell(
+                  'Title / Item', 'title', state, notifier, isDark)),
           const SizedBox(width: 10),
-          Expanded(flex: 12, child: _buildSortHeaderCell('Request Type', 'request_type', state, notifier, isDark)),
+          Expanded(
+              flex: 12,
+              child: _buildSortHeaderCell(
+                  'Request Type', 'request_type', state, notifier, isDark)),
           const SizedBox(width: 10),
-          Expanded(flex: 18, child: _buildSortHeaderCell('Requested By', 'requester_name', state, notifier, isDark)),
+          Expanded(
+              flex: 18,
+              child: _buildSortHeaderCell(
+                  'Requested By', 'requester_name', state, notifier, isDark)),
           const SizedBox(width: 10),
-          Expanded(flex: 10, child: _buildSortHeaderCell('Priority', 'priority', state, notifier, isDark)),
+          Expanded(
+              flex: 10,
+              child: _buildSortHeaderCell(
+                  'Priority', 'priority', state, notifier, isDark)),
           const SizedBox(width: 10),
-          Expanded(flex: 11, child: _buildSortHeaderCell('Status', 'status', state, notifier, isDark)),
+          Expanded(
+              flex: 11,
+              child: _buildSortHeaderCell(
+                  'Status', 'status', state, notifier, isDark)),
           const SizedBox(width: 10),
-          Expanded(flex: 14, child: _buildSortHeaderCell('Date Requested', 'created_at', state, notifier, isDark)),
+          Expanded(
+              flex: 14,
+              child: _buildSortHeaderCell(
+                  'Date Requested', 'created_at', state, notifier, isDark)),
           const SizedBox(width: 10),
-          Expanded(flex: 14, child: _buildSortHeaderCell('Last Updated', 'updated_at', state, notifier, isDark)),
+          Expanded(
+              flex: 14,
+              child: _buildSortHeaderCell(
+                  'Last Updated', 'updated_at', state, notifier, isDark)),
           const SizedBox(width: 10),
           SizedBox(
             width: 145,
@@ -340,7 +380,9 @@ class RequestTable extends ConsumerWidget {
                 fontWeight: FontWeight.w600,
                 color: isCurrent
                     ? const Color(0xFF2563EB)
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF475569)),
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -349,10 +391,13 @@ class RequestTable extends ConsumerWidget {
           const SizedBox(width: 3),
           Icon(
             isCurrent
-                ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isCurrent ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+            color:
+                isCurrent ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -369,22 +414,28 @@ class RequestTable extends ConsumerWidget {
     bool isDark,
   ) {
     final dateFormat = DateFormat('dd MMM yyyy hh:mm a');
-    final isPendingWithoutAction = item.status == 'NEW' || item.status == 'PENDING';
+    final isPendingWithoutAction =
+        item.status == 'NEW' || item.status == 'PENDING';
     final isCreator = currentUserId != null &&
         item.requesterId != null &&
         currentUserId.trim().isNotEmpty &&
-        item.requesterId!.trim().toLowerCase() == currentUserId.trim().toLowerCase();
+        item.requesterId!.trim().toLowerCase() ==
+            currentUserId.trim().toLowerCase();
     final canDelete = isPendingWithoutAction && isCreator;
     final isSelected = ref.watch(requestProvider).selectedIds.contains(item.id);
 
     return Container(
       decoration: BoxDecoration(
         color: isSelected
-            ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.05)
+            ? Theme.of(context)
+                .colorScheme
+                .primary
+                .withValues(alpha: isDark ? 0.14 : 0.05)
             : (isDark ? const Color(0xFF131B2E) : Colors.white),
         border: Border(
           bottom: BorderSide(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
         ),
       ),
       child: Material(
@@ -432,7 +483,8 @@ class RequestTable extends ConsumerWidget {
                           fontFamily: 'monospace',
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -686,16 +738,24 @@ class RequestTable extends ConsumerWidget {
                             notifier.openRequestDetail(item.id);
                             onViewRequest?.call(item.id);
                           } else if (val == 'activate') {
-                            await notifier.transitionStatus(requestId: item.id, toStatus: 'ACTIVE');
+                            await notifier.transitionStatus(
+                                requestId: item.id, toStatus: 'ACTIVE');
                           } else if (val == 'resolve') {
-                            await notifier.transitionStatus(requestId: item.id, toStatus: 'RESOLVED', comment: 'Resource ready for pickup');
+                            await notifier.transitionStatus(
+                                requestId: item.id,
+                                toStatus: 'RESOLVED',
+                                comment: 'Resource ready for pickup');
                           } else if (val == 'reject') {
                             showDialog(
                               context: context,
-                              builder: (ctx) => ProcessRequestDialog(request: item, initialAction: 'REJECT'),
+                              builder: (ctx) => ProcessRequestDialog(
+                                  request: item, initialAction: 'REJECT'),
                             );
                           } else if (val == 'cancel') {
-                            await notifier.transitionStatus(requestId: item.id, toStatus: 'CANCELED', reason: 'Canceled by staff');
+                            await notifier.transitionStatus(
+                                requestId: item.id,
+                                toStatus: 'CANCELED',
+                                reason: 'Canceled by staff');
                           } else if (val == 'delete') {
                             _confirmDeleteRequest(context, item, notifier);
                           }
@@ -705,20 +765,28 @@ class RequestTable extends ConsumerWidget {
                             value: 'view',
                             child: Row(
                               children: [
-                                Icon(Icons.visibility_rounded, size: 16, color: Color(0xFF475569)),
+                                Icon(Icons.visibility_rounded,
+                                    size: 16, color: Color(0xFF475569)),
                                 SizedBox(width: 8),
-                                Text('View Details', style: TextStyle(fontSize: 13)),
+                                Text('View Details',
+                                    style: TextStyle(fontSize: 13)),
                               ],
                             ),
                           ),
-                          if (item.status == 'NEW' || item.status == 'PENDING') ...[
+                          if (item.status == 'NEW' ||
+                              item.status == 'PENDING') ...[
                             PopupMenuItem(
                               value: 'activate',
                               child: Row(
                                 children: [
-                                  Icon(Icons.play_arrow_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                                  SizedBox(width: 8),
-                                  Text('Mark Active', style: TextStyle(fontSize: 13)),
+                                  Icon(Icons.play_arrow_rounded,
+                                      size: 16,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                  const SizedBox(width: 8),
+                                  const Text('Mark Active',
+                                      style: TextStyle(fontSize: 13)),
                                 ],
                               ),
                             ),
@@ -727,33 +795,45 @@ class RequestTable extends ConsumerWidget {
                                 value: 'delete',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                                    Icon(Icons.delete_outline_rounded,
+                                        size: 16, color: Color(0xFFEF4444)),
                                     SizedBox(width: 8),
-                                    Text('Delete Request', style: TextStyle(fontSize: 13, color: Color(0xFFEF4444))),
+                                    Text('Delete Request',
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            color: Color(0xFFEF4444))),
                                   ],
                                 ),
                               ),
                           ],
-
-                          if (item.status == 'ACTIVE' || item.status == 'IN_PROGRESS')
+                          if (item.status == 'ACTIVE' ||
+                              item.status == 'IN_PROGRESS')
                             const PopupMenuItem(
                               value: 'resolve',
                               child: Row(
                                 children: [
-                                  Icon(Icons.check_circle_outline_rounded, size: 16, color: Color(0xFF10B981)),
+                                  Icon(Icons.check_circle_outline_rounded,
+                                      size: 16, color: Color(0xFF10B981)),
                                   SizedBox(width: 8),
-                                  Text('Mark Resolved', style: TextStyle(fontSize: 13)),
+                                  Text('Mark Resolved',
+                                      style: TextStyle(fontSize: 13)),
                                 ],
                               ),
                             ),
-                          if (item.status != 'COMPLETED' && item.status != 'REJECTED' && item.status != 'CANCELED') ...[
+                          if (item.status != 'COMPLETED' &&
+                              item.status != 'REJECTED' &&
+                              item.status != 'CANCELED') ...[
                             const PopupMenuItem(
                               value: 'reject',
                               child: Row(
                                 children: [
-                                  Icon(Icons.block_rounded, size: 16, color: Color(0xFFEF4444)),
+                                  Icon(Icons.block_rounded,
+                                      size: 16, color: Color(0xFFEF4444)),
                                   SizedBox(width: 8),
-                                  Text('Reject Request', style: TextStyle(fontSize: 13, color: Color(0xFFEF4444))),
+                                  Text('Reject Request',
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          color: Color(0xFFEF4444))),
                                 ],
                               ),
                             ),
@@ -761,9 +841,11 @@ class RequestTable extends ConsumerWidget {
                               value: 'cancel',
                               child: Row(
                                 children: [
-                                  Icon(Icons.cancel_outlined, size: 16, color: Color(0xFF64748B)),
+                                  Icon(Icons.cancel_outlined,
+                                      size: 16, color: Color(0xFF64748B)),
                                   SizedBox(width: 8),
-                                  Text('Cancel Request', style: TextStyle(fontSize: 13)),
+                                  Text('Cancel Request',
+                                      style: TextStyle(fontSize: 13)),
                                 ],
                               ),
                             ),
@@ -774,7 +856,6 @@ class RequestTable extends ConsumerWidget {
                   ],
                 ),
               ),
-
             ],
           ),
         ),
@@ -851,8 +932,7 @@ class RequestTable extends ConsumerWidget {
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-            color:
-                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Text(
         type,
@@ -899,11 +979,9 @@ class RequestTable extends ConsumerWidget {
             : const Color(0xFFFDE68A);
         break;
       default:
-        textColor =
-            isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+        textColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
         bg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-        border =
-            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+        border = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     }
 
     return Container(
@@ -933,8 +1011,7 @@ class RequestTable extends ConsumerWidget {
     switch (status.toUpperCase()) {
       case 'NEW':
       case 'PENDING':
-        textColor =
-            isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+        textColor = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
         bg = isDark
             ? const Color(0xFF2563EB).withValues(alpha: 0.16)
             : const Color(0xFFEFF6FF);
@@ -944,8 +1021,7 @@ class RequestTable extends ConsumerWidget {
         label = 'New';
         break;
       case 'ACTIVE':
-        textColor =
-            isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5);
+        textColor = isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5);
         bg = isDark
             ? const Color(0xFF4F46E5).withValues(alpha: 0.16)
             : const Color(0xFFEEF2FF);
@@ -955,8 +1031,7 @@ class RequestTable extends ConsumerWidget {
         label = 'Active';
         break;
       case 'IN_PROGRESS':
-        textColor =
-            isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
+        textColor = isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
         bg = isDark
             ? const Color(0xFF7C3AED).withValues(alpha: 0.16)
             : const Color(0xFFF5F3FF);
@@ -997,19 +1072,15 @@ class RequestTable extends ConsumerWidget {
         break;
       case 'CANCELED':
       case 'CANCELLED':
-        textColor =
-            isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        textColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
         bg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
-        border =
-            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+        border = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
         label = 'Cancelled';
         break;
       default:
-        textColor =
-            isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+        textColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
         bg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-        border =
-            isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+        border = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     }
 
     return Container(
@@ -1085,8 +1156,7 @@ class RequestTable extends ConsumerWidget {
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
         border: Border(
           top: BorderSide(
-              color:
-                  isDark ? const Color(0xFF1E293B) : Colors.grey.shade200),
+              color: isDark ? const Color(0xFF1E293B) : Colors.grey.shade200),
         ),
       ),
       child: Wrap(
@@ -1122,8 +1192,8 @@ class RequestTable extends ConsumerWidget {
                 items: [10, 25, 50, 100].map((e) {
                   return DropdownMenuItem<int>(
                     value: e,
-                    child:
-                        Text(e.toString(), style: const TextStyle(fontSize: 12)),
+                    child: Text(e.toString(),
+                        style: const TextStyle(fontSize: 12)),
                   );
                 }).toList(),
                 onChanged: (val) {
@@ -1192,12 +1262,16 @@ class RequestTable extends ConsumerWidget {
                 color: const Color(0xFFFEE2E2),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 22),
+              child: const Icon(Icons.delete_outline_rounded,
+                  color: Color(0xFFEF4444), size: 22),
             ),
             const SizedBox(width: 12),
             const Text(
               'Delete Request',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+              style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A)),
             ),
           ],
         ),
@@ -1207,7 +1281,8 @@ class RequestTable extends ConsumerWidget {
           children: [
             const Text(
               'Are you sure you want to delete this library request? This action cannot be undone.',
-              style: TextStyle(fontSize: 13.5, color: Color(0xFF475569), height: 1.4),
+              style: TextStyle(
+                  fontSize: 13.5, color: Color(0xFF475569), height: 1.4),
             ),
             const SizedBox(height: 12),
             Container(
@@ -1219,7 +1294,8 @@ class RequestTable extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.bookmark_border_rounded, size: 18, color: Color(0xFF64748B)),
+                  const Icon(Icons.bookmark_border_rounded,
+                      size: 18, color: Color(0xFF64748B)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -1227,11 +1303,17 @@ class RequestTable extends ConsumerWidget {
                       children: [
                         Text(
                           item.requestNumber,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8)),
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF94A3B8)),
                         ),
                         Text(
                           item.title,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                          style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1E293B)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1243,11 +1325,14 @@ class RequestTable extends ConsumerWidget {
             ),
           ],
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        actionsPadding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+            child: const Text('Cancel',
+                style: TextStyle(
+                    color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1255,10 +1340,12 @@ class RequestTable extends ConsumerWidget {
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: const Text('Delete',
+                style: TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -1270,7 +1357,8 @@ class RequestTable extends ConsumerWidget {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Request ${item.requestNumber} deleted successfully.'),
+              content:
+                  Text('Request ${item.requestNumber} deleted successfully.'),
               backgroundColor: const Color(0xFF10B981),
               behavior: SnackBarBehavior.floating,
             ),
@@ -1278,10 +1366,18 @@ class RequestTable extends ConsumerWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          final errorText = e.toString().replaceAll(RegExp(r'^(ApiException:|Exception:|\s*Api)+', caseSensitive: false), '').trim();
+          final errorText = e
+              .toString()
+              .replaceAll(
+                  RegExp(r'^(ApiException:|Exception:|\s*Api)+',
+                      caseSensitive: false),
+                  '')
+              .trim();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(errorText.isNotEmpty ? errorText : 'Failed to delete request.'),
+              content: Text(errorText.isNotEmpty
+                  ? errorText
+                  : 'Failed to delete request.'),
               backgroundColor: const Color(0xFFEF4444),
               behavior: SnackBarBehavior.floating,
             ),
@@ -1291,4 +1387,3 @@ class RequestTable extends ConsumerWidget {
     }
   }
 }
-

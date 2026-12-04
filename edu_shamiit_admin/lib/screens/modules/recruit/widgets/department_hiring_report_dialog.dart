@@ -16,42 +16,50 @@ class DepartmentHiringReportDialog extends StatefulWidget {
   });
 
   @override
-  State<DepartmentHiringReportDialog> createState() => _DepartmentHiringReportDialogState();
+  State<DepartmentHiringReportDialog> createState() =>
+      _DepartmentHiringReportDialogState();
 }
 
-class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDialog> {
+class _DepartmentHiringReportDialogState
+    extends State<DepartmentHiringReportDialog> {
   String _searchQuery = '';
 
   IconData _getDepartmentIcon(String dept) {
     final lower = dept.toLowerCase();
-    if (lower.contains('teach') || lower.contains('faculty')) return Icons.school_rounded;
+    if (lower.contains('teach') || lower.contains('faculty'))
+      return Icons.school_rounded;
     if (lower.contains('admin')) return Icons.admin_panel_settings_rounded;
-    if (lower.contains('it') || lower.contains('tech')) return Icons.computer_rounded;
-    if (lower.contains('transport') || lower.contains('driver')) return Icons.directions_bus_rounded;
+    if (lower.contains('it') || lower.contains('tech'))
+      return Icons.computer_rounded;
+    if (lower.contains('transport') || lower.contains('driver'))
+      return Icons.directions_bus_rounded;
     if (lower.contains('academic')) return Icons.menu_book_rounded;
     if (lower.contains('math')) return Icons.calculate_rounded;
     if (lower.contains('science')) return Icons.biotech_rounded;
-    if (lower.contains('finance') || lower.contains('account')) return Icons.account_balance_wallet_rounded;
-    if (lower.contains('hr') || lower.contains('recruit')) return Icons.people_alt_rounded;
+    if (lower.contains('finance') || lower.contains('account'))
+      return Icons.account_balance_wallet_rounded;
+    if (lower.contains('hr') || lower.contains('recruit'))
+      return Icons.people_alt_rounded;
     return Icons.business_rounded;
   }
 
   Color _getDepartmentColor(int index) {
     final colors = [
       Theme.of(context).colorScheme.primary,
-      Color(0xFF8B5CF6),
-      Color(0xFF0284C7),
-      Color(0xFFF59E0B),
-      Color(0xFF10B981),
-      Color(0xFFEC4899),
-      Color(0xFF64748B),
+      const Color(0xFF8B5CF6),
+      const Color(0xFF0284C7),
+      const Color(0xFFF59E0B),
+      const Color(0xFF10B981),
+      const Color(0xFFEC4899),
+      const Color(0xFF64748B),
     ];
     return colors[index % colors.length];
   }
 
   void _exportCSV(List<Map<String, dynamic>> rows) {
     final buffer = StringBuffer();
-    buffer.writeln('Department,Target Vacancies,Hired,Active Applicants,Hiring Share (%),Fulfillment Rate (%),Status');
+    buffer.writeln(
+        'Department,Target Vacancies,Hired,Active Applicants,Hiring Share (%),Fulfillment Rate (%),Status');
 
     for (final r in rows) {
       final dept = (r['name'] ?? '').replaceAll('"', '""');
@@ -59,18 +67,22 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
       final hired = r['hired'] ?? 0;
       final applicants = r['applicants'] ?? 0;
       final share = (r['share_pct'] as double? ?? 0.0).toStringAsFixed(1);
-      final fulfillment = (r['fulfillment_pct'] as double? ?? 0.0).toStringAsFixed(1);
+      final fulfillment =
+          (r['fulfillment_pct'] as double? ?? 0.0).toStringAsFixed(1);
       final status = r['status'] ?? 'In Progress';
 
-      buffer.writeln('"$dept",$vacancies,$hired,$applicants,$share%,$fulfillment%,"$status"');
+      buffer.writeln(
+          '"$dept",$vacancies,$hired,$applicants,$share%,$fulfillment%,"$status"');
     }
 
-    final filename = 'department_hiring_report_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
+    final filename =
+        'department_hiring_report_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
     downloadFile(buffer.toString(), filename);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Department Hiring Report exported successfully ($filename).'),
+        content:
+            Text('Department Hiring Report exported successfully ($filename).'),
         backgroundColor: const Color(0xFF10B981),
       ),
     );
@@ -90,7 +102,8 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
       final d = (j['department'] ?? 'Other').toString();
       final vac = ((j['vacancies'] ?? 0) as num).toInt();
       final appCount = ((j['total_applicants'] ?? 0) as num).toInt();
-      final hired = ((j['filled_vacancies'] ?? j['hired_count'] ?? 0) as num).toInt();
+      final hired =
+          ((j['filled_vacancies'] ?? j['hired_count'] ?? 0) as num).toInt();
 
       deptVacancies[d] = (deptVacancies[d] ?? 0) + vac;
       deptApplicants[d] = (deptApplicants[d] ?? 0) + appCount;
@@ -113,7 +126,9 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
     for (final deptName in allDeptNames) {
       // Find matching item in analytics
       final analyticsMatch = widget.departmentHiring.firstWhere(
-        (element) => element['department']?.toString().toLowerCase() == deptName.toLowerCase(),
+        (element) =>
+            element['department']?.toString().toLowerCase() ==
+            deptName.toLowerCase(),
         orElse: () => null,
       );
 
@@ -121,7 +136,8 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
           ? ((analyticsMatch['count'] ?? 0) as num).toInt()
           : (deptHiredFromJobs[deptName] ?? 0);
 
-      final vacancies = deptVacancies[deptName] ?? (hiredCount > 0 ? hiredCount + 2 : 2);
+      final vacancies =
+          deptVacancies[deptName] ?? (hiredCount > 0 ? hiredCount + 2 : 2);
       final applicants = deptApplicants[deptName] ?? (hiredCount * 3);
 
       totalHiredAll += hiredCount;
@@ -141,7 +157,8 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
       final hired = d['hired'] as int;
       final vac = d['vacancies'] as int;
       final share = totalHiredAll > 0 ? (hired / totalHiredAll) * 100.0 : 0.0;
-      final fulfillment = vac > 0 ? ((hired / vac) * 100.0).clamp(0.0, 100.0) : 100.0;
+      final fulfillment =
+          vac > 0 ? ((hired / vac) * 100.0).clamp(0.0, 100.0) : 100.0;
 
       String status = 'In Progress';
       if (hired >= vac && vac > 0) {
@@ -189,10 +206,15 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.corporate_fare_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                        child: Icon(Icons.corporate_fare_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -204,7 +226,9 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -212,7 +236,9 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                               'Breakdown of talent acquisition, vacancies, fulfillment and hiring share across all school departments.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                           ],
@@ -230,9 +256,12 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.primary,
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        textStyle: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -304,25 +333,39 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                   child: SizedBox(
                     height: 38,
                     child: TextField(
-                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                      onChanged: (val) =>
+                          setState(() => _searchQuery = val.trim()),
                       decoration: InputDecoration(
                         hintText: 'Search department...',
-                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                        hintStyle: const TextStyle(
+                            fontSize: 12, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            size: 18, color: Color(0xFF94A3B8)),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                        fillColor: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0, horizontal: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5),
                         ),
                       ),
                     ),
@@ -331,7 +374,12 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                 const SizedBox(width: 16),
                 Text(
                   'Showing ${filteredDepts.length} of ${deptList.length} departments',
-                  style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                      fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -341,19 +389,75 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Row(
                 children: [
-                  Expanded(flex: 28, child: Text('Department', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 12, child: Text('Vacancies', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 12, child: Text('Hired', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 14, child: Text('Applicants', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 14, child: Text('Hiring Share', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 20, child: Text('Fulfillment', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 14, child: Text('Status', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 16, child: Text('Action', textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 28,
+                      child: Text('Department',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 12,
+                      child: Text('Vacancies',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 12,
+                      child: Text('Hired',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 14,
+                      child: Text('Applicants',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 14,
+                      child: Text('Hiring Share',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 20,
+                      child: Text('Fulfillment',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 14,
+                      child: Text('Status',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 16,
+                      child: Text('Action',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
                 ],
               ),
             ),
@@ -366,15 +470,18 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.search_off_rounded, size: 40, color: Colors.grey.shade400),
+                          Icon(Icons.search_off_rounded,
+                              size: 40, color: Colors.grey.shade400),
                           const SizedBox(height: 8),
-                          Text('No departments found matching "$_searchQuery"', style: const TextStyle(color: Color(0xFF64748B))),
+                          Text('No departments found matching "$_searchQuery"',
+                              style: const TextStyle(color: Color(0xFF64748B))),
                         ],
                       ),
                     )
                   : ListView.separated(
                       itemCount: filteredDepts.length,
-                      separatorBuilder: (ctx, i) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      separatorBuilder: (ctx, i) =>
+                          const Divider(height: 1, color: Color(0xFFE2E8F0)),
                       itemBuilder: (ctx, idx) {
                         final d = filteredDepts[idx];
                         final name = d['name'] as String;
@@ -400,7 +507,8 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                         }
 
                         return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
                           child: Row(
                             children: [
                               // Department Name + Icon
@@ -414,7 +522,8 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                         color: deptColor.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: Icon(_getDepartmentIcon(name), size: 16, color: deptColor),
+                                      child: Icon(_getDepartmentIcon(name),
+                                          size: 16, color: deptColor),
                                     ),
                                     const SizedBox(width: 10),
                                     Expanded(
@@ -423,7 +532,9 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF1E293B),
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -438,7 +549,12 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                 child: Text(
                                   '$vac',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF334155)),
                                 ),
                               ),
 
@@ -448,7 +564,10 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                 child: Text(
                                   '$hired',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF10B981)),
                                 ),
                               ),
 
@@ -458,7 +577,11 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                 child: Text(
                                   '$applicants',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
                                 ),
                               ),
 
@@ -468,7 +591,12 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                 child: Text(
                                   '${share.toStringAsFixed(1)}%',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? const Color(0xFFCBD5E1)
+                                          : const Color(0xFF475569)),
                                 ),
                               ),
 
@@ -476,22 +604,32 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                               Expanded(
                                 flex: 20,
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 8),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
                                         '${fulfillment.toStringAsFixed(1)}%',
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: deptColor),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: deptColor),
                                       ),
                                       const SizedBox(height: 3),
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(3),
                                         child: LinearProgressIndicator(
-                                          value: (fulfillment / 100.0).clamp(0.0, 1.0),
-                                          backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                          valueColor: AlwaysStoppedAnimation<Color>(deptColor),
+                                          value: (fulfillment / 100.0)
+                                              .clamp(0.0, 1.0),
+                                          backgroundColor: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFE2E8F0),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                  deptColor),
                                           minHeight: 5,
                                         ),
                                       ),
@@ -505,14 +643,18 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                 flex: 14,
                                 child: Center(
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: statusBg,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
                                       status,
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: statusColor),
                                     ),
                                   ),
                                 ),
@@ -533,16 +675,22 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                           stage: 'All',
                                           initialDepartment: name,
                                           candidateCount: applicants,
-                                          onDataChanged: widget.onDataChanged ?? () {},
+                                          onDataChanged:
+                                              widget.onDataChanged ?? () {},
                                         ),
                                       );
                                     },
                                     style: TextButton.styleFrom(
-                                      foregroundColor: Theme.of(context).colorScheme.primary,
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      foregroundColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
                                       minimumSize: const Size(0, 28),
                                     ),
-                                    child: const Text('Candidates →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    child: const Text('Candidates →',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
                                   ),
                                 ),
                               ),
@@ -571,7 +719,8 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
@@ -589,11 +738,23 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500)),
                 const SizedBox(height: 2),
-                Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                Text(value,
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
                 const SizedBox(height: 1),
-                Text(subtext, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)), overflow: TextOverflow.ellipsis),
+                Text(subtext,
+                    style:
+                        const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

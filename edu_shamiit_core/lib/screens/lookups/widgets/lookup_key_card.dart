@@ -84,7 +84,9 @@ class LookupKeyCard extends ConsumerWidget {
         margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF312E81).withValues(alpha: 0.3) : const Color(0xFFEEF2FF))
+              ? (isDark
+                  ? const Color(0xFF312E81).withValues(alpha: 0.3)
+                  : const Color(0xFFEEF2FF))
               : (isDark ? const Color(0xFF1E293B) : Colors.white),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
@@ -96,7 +98,10 @@ class LookupKeyCard extends ConsumerWidget {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.08),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   )
@@ -135,7 +140,8 @@ class LookupKeyCard extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -145,11 +151,14 @@ class LookupKeyCard extends ConsumerWidget {
 
                       // Status Badge
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: lookupKey.isActive
                               ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                              : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                              : (isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -159,7 +168,9 @@ class LookupKeyCard extends ConsumerWidget {
                             fontWeight: FontWeight.w700,
                             color: lookupKey.isActive
                                 ? const Color(0xFF10B981)
-                                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                         ),
                       ),
@@ -174,7 +185,9 @@ class LookupKeyCard extends ConsumerWidget {
                         'Code: ',
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8),
                         ),
                       ),
                       Flexible(
@@ -184,7 +197,9 @@ class LookupKeyCard extends ConsumerWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             fontFamily: 'monospace',
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF475569),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -192,17 +207,20 @@ class LookupKeyCard extends ConsumerWidget {
                       ),
                       InkWell(
                         onTap: () {
-                          Clipboard.setData(ClipboardData(text: lookupKey.keyCode));
+                          Clipboard.setData(
+                              ClipboardData(text: lookupKey.keyCode));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Copied ${lookupKey.keyCode} to clipboard'),
+                              content: Text(
+                                  'Copied ${lookupKey.keyCode} to clipboard'),
                               duration: const Duration(seconds: 1),
                             ),
                           );
                         },
                         child: const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Icon(Icons.copy_rounded, size: 12, color: Color(0xFF94A3B8)),
+                          child: Icon(Icons.copy_rounded,
+                              size: 12, color: Color(0xFF94A3B8)),
                         ),
                       ),
                     ],
@@ -233,17 +251,25 @@ class LookupKeyCard extends ConsumerWidget {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                     const SizedBox(width: 4),
                     // Owner Indicator Tag
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: lookupKey.isOwner
-                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
-                            : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12)
+                            : (isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(3),
                       ),
                       child: Text(
@@ -253,7 +279,9 @@ class LookupKeyCard extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                           color: lookupKey.isOwner
                               ? Theme.of(context).colorScheme.primary
-                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              : (isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       ),
                     ),
@@ -267,14 +295,16 @@ class LookupKeyCard extends ConsumerWidget {
               icon: Icon(
                 Icons.more_vert_rounded,
                 size: 16,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               padding: EdgeInsets.zero,
               onSelected: (val) async {
                 if (val == 'edit') {
                   showDialog(
                     context: context,
-                    builder: (ctx) => CreateEditLookupKeyDialog(lookupKey: lookupKey),
+                    builder: (ctx) =>
+                        CreateEditLookupKeyDialog(lookupKey: lookupKey),
                   );
                 } else if (val == 'add_value') {
                   showDialog(
@@ -283,11 +313,14 @@ class LookupKeyCard extends ConsumerWidget {
                   );
                 } else if (val == 'toggle_status') {
                   final newStatus = lookupKey.isActive ? 'INACTIVE' : 'ACTIVE';
-                  await ref.read(lookupProvider.notifier).updateLookupKey(lookupKey.id, {'status': newStatus});
+                  await ref
+                      .read(lookupProvider.notifier)
+                      .updateLookupKey(lookupKey.id, {'status': newStatus});
                 } else if (val == 'delete') {
                   showDialog(
                     context: context,
-                    builder: (ctx) => DeleteLookupConfirmationDialog(lookupKey: lookupKey),
+                    builder: (ctx) =>
+                        DeleteLookupConfirmationDialog(lookupKey: lookupKey),
                   );
                 }
               },
@@ -297,9 +330,11 @@ class LookupKeyCard extends ConsumerWidget {
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 8),
-                        Text('Edit Key', style: TextStyle(fontSize: 12)),
+                        Icon(Icons.edit_outlined,
+                            size: 15,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 8),
+                        const Text('Edit Key', style: TextStyle(fontSize: 12)),
                       ],
                     ),
                   ),
@@ -307,7 +342,8 @@ class LookupKeyCard extends ConsumerWidget {
                     value: 'add_value',
                     child: Row(
                       children: [
-                        Icon(Icons.add_circle_outline_rounded, size: 15, color: Color(0xFF10B981)),
+                        Icon(Icons.add_circle_outline_rounded,
+                            size: 15, color: Color(0xFF10B981)),
                         SizedBox(width: 8),
                         Text('Add Value', style: TextStyle(fontSize: 12)),
                       ],
@@ -318,12 +354,18 @@ class LookupKeyCard extends ConsumerWidget {
                     child: Row(
                       children: [
                         Icon(
-                          lookupKey.isActive ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded,
+                          lookupKey.isActive
+                              ? Icons.pause_circle_outline_rounded
+                              : Icons.play_circle_outline_rounded,
                           size: 15,
                           color: const Color(0xFFF59E0B),
                         ),
                         const SizedBox(width: 8),
-                        Text(lookupKey.isActive ? 'Deactivate Key' : 'Activate Key', style: const TextStyle(fontSize: 12)),
+                        Text(
+                            lookupKey.isActive
+                                ? 'Deactivate Key'
+                                : 'Activate Key',
+                            style: const TextStyle(fontSize: 12)),
                       ],
                     ),
                   ),
@@ -332,9 +374,11 @@ class LookupKeyCard extends ConsumerWidget {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete_outline_rounded, size: 15, color: Colors.red),
+                        Icon(Icons.delete_outline_rounded,
+                            size: 15, color: Colors.red),
                         SizedBox(width: 8),
-                        Text('Delete Key', style: TextStyle(fontSize: 12, color: Colors.red)),
+                        Text('Delete Key',
+                            style: TextStyle(fontSize: 12, color: Colors.red)),
                       ],
                     ),
                   ),
@@ -343,9 +387,12 @@ class LookupKeyCard extends ConsumerWidget {
                     enabled: false,
                     child: Row(
                       children: [
-                        Icon(Icons.lock_outline_rounded, size: 15, color: Color(0xFF94A3B8)),
+                        Icon(Icons.lock_outline_rounded,
+                            size: 15, color: Color(0xFF94A3B8)),
                         SizedBox(width: 8),
-                        Text('View Only (Non-Owner)', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                        Text('View Only (Non-Owner)',
+                            style: TextStyle(
+                                fontSize: 12, color: Color(0xFF94A3B8))),
                       ],
                     ),
                   ),

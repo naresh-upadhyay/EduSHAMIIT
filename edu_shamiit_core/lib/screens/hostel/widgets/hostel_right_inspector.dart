@@ -62,7 +62,9 @@ class HostelRightInspector extends ConsumerWidget {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
@@ -73,7 +75,9 @@ class HostelRightInspector extends ConsumerWidget {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: Center(
           child: Padding(
@@ -81,7 +85,11 @@ class HostelRightInspector extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.info_outline, size: 36, color: isDark ? const Color(0xFF64748B) : const Color(0xFFCBD5E1)),
+                Icon(Icons.info_outline,
+                    size: 36,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFFCBD5E1)),
                 const SizedBox(height: 10),
                 Text(
                   'Select a Room',
@@ -97,7 +105,9 @@ class HostelRightInspector extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -111,7 +121,8 @@ class HostelRightInspector extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,19 +150,27 @@ class HostelRightInspector extends ConsumerWidget {
                       ),
                     );
                   },
-                  icon: Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+                  icon: Icon(Icons.edit_outlined,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
                   label: Text(
                     'Edit',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   ),
                 ),
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // 2. Scrollable Body
           Expanded(
@@ -183,7 +202,8 @@ class HostelRightInspector extends ConsumerWidget {
                                   height: 140,
                                   width: double.infinity,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (ctx, err, stack) => _buildFallbackPhoto(isDark),
+                                  errorBuilder: (ctx, err, stack) =>
+                                      _buildFallbackPhoto(isDark),
                                 )
                               : _buildFallbackPhoto(isDark),
                         ),
@@ -203,7 +223,8 @@ class HostelRightInspector extends ConsumerWidget {
                             );
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.75),
                               borderRadius: BorderRadius.circular(6),
@@ -211,11 +232,17 @@ class HostelRightInspector extends ConsumerWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.photo_camera_outlined, size: 12, color: Colors.white),
+                                const Icon(Icons.photo_camera_outlined,
+                                    size: 12, color: Colors.white),
                                 const SizedBox(width: 4),
                                 Text(
-                                  detail.photos.isNotEmpty ? '${detail.photos.length} Photos' : 'Add Photo',
-                                  style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w500),
+                                  detail.photos.isNotEmpty
+                                      ? '${detail.photos.length} Photos'
+                                      : 'Add Photo',
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w500),
                                 ),
                               ],
                             ),
@@ -237,12 +264,14 @@ class HostelRightInspector extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       // Status Badge
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2.5),
                         decoration: BoxDecoration(
                           color: _statusBgColor(detail.status),
                           borderRadius: BorderRadius.circular(10),
@@ -258,21 +287,35 @@ class HostelRightInspector extends ConsumerWidget {
                       ),
                       // Room Type Badge
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2.5),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFEF3C7),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           detail.roomType.toLowerCase().contains('room') ||
-                                  detail.roomType.toLowerCase().contains('toilet') ||
-                                  detail.roomType.toLowerCase().contains('office') ||
-                                  detail.roomType.toLowerCase().contains('bay') ||
-                                  detail.roomType.toLowerCase().contains('hall') ||
-                                  detail.roomType.toLowerCase().contains('laundry')
+                                  detail.roomType
+                                      .toLowerCase()
+                                      .contains('toilet') ||
+                                  detail.roomType
+                                      .toLowerCase()
+                                      .contains('office') ||
+                                  detail.roomType
+                                      .toLowerCase()
+                                      .contains('bay') ||
+                                  detail.roomType
+                                      .toLowerCase()
+                                      .contains('hall') ||
+                                  detail.roomType
+                                      .toLowerCase()
+                                      .contains('laundry')
                               ? detail.roomType
                               : '${detail.roomType} Room',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFB45309)),
                         ),
                       ),
                     ],
@@ -294,25 +337,55 @@ class HostelRightInspector extends ConsumerWidget {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildDetailRow(Icons.apartment_outlined, 'Hostel', detail.hostelName.isNotEmpty ? detail.hostelName : detail.buildingName, isDark),
-                          _buildDetailRow(Icons.layers_outlined, 'Floor', detail.floorName, isDark),
-                          _buildDetailRow(Icons.meeting_room_outlined, 'Room Type', detail.roomType, isDark),
+                          _buildDetailRow(
+                              Icons.apartment_outlined,
+                              'Hostel',
+                              detail.hostelName.isNotEmpty
+                                  ? detail.hostelName
+                                  : detail.buildingName,
+                              isDark),
+                          _buildDetailRow(Icons.layers_outlined, 'Floor',
+                              detail.floorName, isDark),
+                          _buildDetailRow(Icons.meeting_room_outlined,
+                              'Room Type', detail.roomType, isDark),
                           if (!isNonResidential) ...[
-                            _buildDetailRow(Icons.hotel_outlined, 'Capacity', '${detail.capacity} Beds', isDark),
-                            _buildDetailRow(Icons.people_outline, 'Current Occupancy', '${detail.currentOccupancy} / ${detail.capacity}', isDark),
-                            _buildDetailRow(Icons.currency_rupee_rounded, 'Monthly Fee', '₹${detail.monthlyFee.toStringAsFixed(0)}', isDark),
+                            _buildDetailRow(Icons.hotel_outlined, 'Capacity',
+                                '${detail.capacity} Beds', isDark),
+                            _buildDetailRow(
+                                Icons.people_outline,
+                                'Current Occupancy',
+                                '${detail.currentOccupancy} / ${detail.capacity}',
+                                isDark),
+                            _buildDetailRow(
+                                Icons.currency_rupee_rounded,
+                                'Monthly Fee',
+                                '₹${detail.monthlyFee.toStringAsFixed(0)}',
+                                isDark),
                           ] else ...[
-                            _buildDetailRow(Icons.cleaning_services_outlined, 'Facility Class', 'Utility & Common Area', isDark),
-                            _buildDetailRow(Icons.verified_outlined, 'Sanitation Status', detail.status, isDark),
+                            _buildDetailRow(
+                                Icons.cleaning_services_outlined,
+                                'Facility Class',
+                                'Utility & Common Area',
+                                isDark),
+                            _buildDetailRow(Icons.verified_outlined,
+                                'Sanitation Status', detail.status, isDark),
                           ],
-                          _buildDetailRow(Icons.aspect_ratio_outlined, 'Room Size', '${detail.roomSizeSqm.toStringAsFixed(0)} sq.m', isDark),
+                          _buildDetailRow(
+                              Icons.aspect_ratio_outlined,
+                              'Room Size',
+                              '${detail.roomSizeSqm.toStringAsFixed(0)} sq.m',
+                              isDark),
                         ],
                       );
                     },
                   ),
 
                   const SizedBox(height: 16),
-                  Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  Divider(
+                      height: 1,
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                   const SizedBox(height: 12),
 
                   // Secondary Tabs: Facilities | Students (3) | Maintenance | History
@@ -331,13 +404,30 @@ class HostelRightInspector extends ConsumerWidget {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            _buildTabItem(0, 'Facilities (${detail.facilities.length})', state.inspectorTab == 0, notifier, isDark),
+                            _buildTabItem(
+                                0,
+                                'Facilities (${detail.facilities.length})',
+                                state.inspectorTab == 0,
+                                notifier,
+                                isDark),
                             if (!isNonResidential)
-                              _buildTabItem(1, 'Beds (${detail.beds.length})', state.inspectorTab == 1, notifier, isDark),
+                              _buildTabItem(1, 'Beds (${detail.beds.length})',
+                                  state.inspectorTab == 1, notifier, isDark),
                             if (!isNonResidential)
-                              _buildTabItem(2, 'Students (${detail.students.length})', state.inspectorTab == 2, notifier, isDark),
-                            _buildTabItem(3, 'Maintenance (${detail.maintenance.length})', state.inspectorTab == 3, notifier, isDark),
-                            _buildTabItem(4, 'History', state.inspectorTab == 4, notifier, isDark),
+                              _buildTabItem(
+                                  2,
+                                  'Students (${detail.students.length})',
+                                  state.inspectorTab == 2,
+                                  notifier,
+                                  isDark),
+                            _buildTabItem(
+                                3,
+                                'Maintenance (${detail.maintenance.length})',
+                                state.inspectorTab == 3,
+                                notifier,
+                                isDark),
+                            _buildTabItem(4, 'History', state.inspectorTab == 4,
+                                notifier, isDark),
                           ],
                         ),
                       );
@@ -356,7 +446,8 @@ class HostelRightInspector extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF1E293B),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF1E293B),
                           ),
                         ),
                         InkWell(
@@ -371,20 +462,25 @@ class HostelRightInspector extends ConsumerWidget {
                             );
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
-                                SizedBox(width: 3),
+                                Icon(Icons.add,
+                                    size: 14,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 3),
                                 Text(
                                   'Add Facility',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -406,7 +502,10 @@ class HostelRightInspector extends ConsumerWidget {
                       const Center(
                         child: Padding(
                           padding: EdgeInsets.all(20),
-                          child: Text('No students currently allocated to this room.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                          child: Text(
+                              'No students currently allocated to this room.',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF94A3B8))),
                         ),
                       )
                     else
@@ -420,9 +519,14 @@ class HostelRightInspector extends ConsumerWidget {
                           return Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             child: Row(
                               children: [
@@ -430,49 +534,72 @@ class HostelRightInspector extends ConsumerWidget {
                                   radius: 16,
                                   backgroundColor: const Color(0xFFDBEAFE),
                                   child: Text(
-                                    stu.fullName.isNotEmpty ? stu.fullName[0].toUpperCase() : 'S',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D4ED8)),
+                                    stu.fullName.isNotEmpty
+                                        ? stu.fullName[0].toUpperCase()
+                                        : 'S',
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF1D4ED8)),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         stu.fullName,
                                         style: TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                       ),
                                       Text(
                                         'Bed: ${stu.bedCode} • Fee: ${stu.feeStatus}',
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B)),
                                       ),
                                     ],
                                   ),
                                 ),
                                 PopupMenuButton<String>(
-                                  icon: const Icon(Icons.more_vert, size: 16, color: Color(0xFF94A3B8)),
+                                  icon: const Icon(Icons.more_vert,
+                                      size: 16, color: Color(0xFF94A3B8)),
                                   padding: EdgeInsets.zero,
                                   onSelected: (action) {
                                     if (action == 'checkout') {
                                       showDialog(
                                         context: context,
                                         builder: (ctx) => AlertDialog(
-                                          title: const Text('Confirm Check-Out'),
-                                          content: Text('Are you sure you want to check out ${stu.fullName}?'),
+                                          title:
+                                              const Text('Confirm Check-Out'),
+                                          content: Text(
+                                              'Are you sure you want to check out ${stu.fullName}?'),
                                           actions: [
-                                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx),
+                                                child: const Text('Cancel')),
                                             ElevatedButton(
                                               onPressed: () async {
                                                 Navigator.pop(ctx);
-                                                final res = await ref.read(hostelProvider.notifier).service.checkOutStudent(stu.allocationId);
+                                                final res = await ref
+                                                    .read(
+                                                        hostelProvider.notifier)
+                                                    .service
+                                                    .checkOutStudent(
+                                                        stu.allocationId);
                                                 if (res['success'] == true) {
-                                                  notifier.showSuccess('Student checked out successfully');
-                                                  notifier.fetchRoomDetail(detail.id);
+                                                  notifier.showSuccess(
+                                                      'Student checked out successfully');
+                                                  notifier.fetchRoomDetail(
+                                                      detail.id);
                                                   notifier.fetchRooms();
                                                 }
                                               },
@@ -484,7 +611,8 @@ class HostelRightInspector extends ConsumerWidget {
                                     } else if (action == 'transfer') {
                                       showDialog(
                                         context: context,
-                                        builder: (ctx) => TransferHostelStudentDialog(
+                                        builder: (ctx) =>
+                                            TransferHostelStudentDialog(
                                           student: stu.toRosterItem(
                                             hostelId: detail.buildingId,
                                             buildingName: detail.buildingName,
@@ -497,8 +625,16 @@ class HostelRightInspector extends ConsumerWidget {
                                     }
                                   },
                                   itemBuilder: (ctx) => [
-                                    const PopupMenuItem(value: 'transfer', child: Text('Transfer Room / Bed', style: TextStyle(fontSize: 12))),
-                                    const PopupMenuItem(value: 'checkout', child: Text('Check Out', style: TextStyle(fontSize: 12, color: Colors.red))),
+                                    const PopupMenuItem(
+                                        value: 'transfer',
+                                        child: Text('Transfer Room / Bed',
+                                            style: TextStyle(fontSize: 12))),
+                                    const PopupMenuItem(
+                                        value: 'checkout',
+                                        child: Text('Check Out',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.red))),
                                   ],
                                 ),
                               ],
@@ -512,7 +648,10 @@ class HostelRightInspector extends ConsumerWidget {
                       const Center(
                         child: Padding(
                           padding: EdgeInsets.all(20),
-                          child: Text('No active maintenance tickets for this room.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                          child: Text(
+                              'No active maintenance tickets for this room.',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF94A3B8))),
                         ),
                       )
                     else
@@ -534,36 +673,68 @@ class HostelRightInspector extends ConsumerWidget {
                               child: Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                  color: isDark
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF8FAFC),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                  border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFE2E8F0)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(mt.ticketNumber, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+                                        Text(mt.ticketNumber,
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary)),
                                         Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
                                                 color: const Color(0xFFFFEDD5),
-                                                borderRadius: BorderRadius.circular(4),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
-                                              child: Text(mt.status, style: const TextStyle(fontSize: 10, color: Color(0xFFEA580C), fontWeight: FontWeight.w600)),
+                                              child: Text(mt.status,
+                                                  style: const TextStyle(
+                                                      fontSize: 10,
+                                                      color: Color(0xFFEA580C),
+                                                      fontWeight:
+                                                          FontWeight.w600)),
                                             ),
                                             const SizedBox(width: 4),
-                                            Icon(Icons.arrow_forward_ios_rounded, size: 10, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                            Icon(
+                                                Icons.arrow_forward_ios_rounded,
+                                                size: 10,
+                                                color: isDark
+                                                    ? const Color(0xFF64748B)
+                                                    : const Color(0xFF94A3B8)),
                                           ],
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(mt.title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF1E293B))),
+                                    Text(mt.title,
+                                        style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF1E293B))),
                                   ],
                                 ),
                               ),
@@ -577,7 +748,9 @@ class HostelRightInspector extends ConsumerWidget {
                       const Center(
                         child: Padding(
                           padding: EdgeInsets.all(20),
-                          child: Text('No historical events recorded.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                          child: Text('No historical events recorded.',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF94A3B8))),
                         ),
                       )
                     else
@@ -591,15 +764,21 @@ class HostelRightInspector extends ConsumerWidget {
                           return Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Row(
                                       children: [
@@ -607,21 +786,32 @@ class HostelRightInspector extends ConsumerWidget {
                                           width: 7,
                                           height: 7,
                                           decoration: BoxDecoration(
-                                            color: Theme.of(context).colorScheme.primary,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           ev.eventType.replaceAll('_', ' '),
-                                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                         ),
                                       ],
                                     ),
                                     if (ev.createdAt != null)
                                       Text(
-                                        ev.createdAt!.length > 10 ? ev.createdAt!.substring(0, 10) : ev.createdAt!,
-                                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
+                                        ev.createdAt!.length > 10
+                                            ? ev.createdAt!.substring(0, 10)
+                                            : ev.createdAt!,
+                                        style: const TextStyle(
+                                            fontSize: 10.5,
+                                            color: Color(0xFF94A3B8)),
                                       ),
                                   ],
                                 ),
@@ -629,18 +819,31 @@ class HostelRightInspector extends ConsumerWidget {
                                   const SizedBox(height: 3),
                                   Text(
                                     ev.studentName,
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A)),
                                   ),
                                 ],
-                                if (ev.reason != null && ev.reason!.isNotEmpty) ...[
+                                if (ev.reason != null &&
+                                    ev.reason!.isNotEmpty) ...[
                                   const SizedBox(height: 2),
-                                  Text(ev.reason!, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                  Text(ev.reason!,
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF64748B))),
                                 ],
-                                if (ev.performedBy != null && ev.performedBy!.isNotEmpty) ...[
+                                if (ev.performedBy != null &&
+                                    ev.performedBy!.isNotEmpty) ...[
                                   const SizedBox(height: 2),
                                   Text(
                                     'Logged by: ${ev.performedBy!}',
-                                    style: const TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Color(0xFF94A3B8)),
+                                    style: const TextStyle(
+                                        fontSize: 10,
+                                        fontStyle: FontStyle.italic,
+                                        color: Color(0xFF94A3B8)),
                                   ),
                                 ],
                               ],
@@ -678,25 +881,39 @@ class HostelRightInspector extends ConsumerWidget {
                                     ),
                                   );
                                 },
-                                icon: const Icon(Icons.add, size: 15, color: Colors.white),
-                                label: const Text('Add Facility / Asset', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                                icon: const Icon(Icons.add,
+                                    size: 15, color: Colors.white),
+                                label: const Text('Add Facility / Asset',
+                                    style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white)),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Theme.of(context).colorScheme.primary,
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.primary,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 10),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             OutlinedButton.icon(
                               onPressed: () {
-                                notifier.selectTab(6); // Switch to Complaints tab
+                                notifier
+                                    .selectTab(6); // Switch to Complaints tab
                               },
-                              icon: const Icon(Icons.build_circle_outlined, size: 14, color: Color(0xFF475569)),
-                              label: const Text('Report Issue', style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                              icon: const Icon(Icons.build_circle_outlined,
+                                  size: 14, color: Color(0xFF475569)),
+                              label: const Text('Report Issue',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Color(0xFF475569))),
                               style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 10),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                             ),
                           ],
@@ -716,12 +933,20 @@ class HostelRightInspector extends ConsumerWidget {
                                   ),
                                 );
                               },
-                              icon: const Icon(Icons.person_add_alt_1, size: 15, color: Colors.white),
-                              label: const Text('Assign Student', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                              icon: const Icon(Icons.person_add_alt_1,
+                                  size: 15, color: Colors.white),
+                              label: const Text('Assign Student',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.primary,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                             ),
                           ),
@@ -730,14 +955,20 @@ class HostelRightInspector extends ConsumerWidget {
                             onPressed: () {
                               showDialog(
                                 context: context,
-                                builder: (ctx) => AddEditBedDialog(roomId: detail.id),
+                                builder: (ctx) =>
+                                    AddEditBedDialog(roomId: detail.id),
                               );
                             },
-                            icon: const Icon(Icons.hotel_outlined, size: 14, color: Color(0xFF475569)),
-                            label: const Text('Add Bed', style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                            icon: const Icon(Icons.hotel_outlined,
+                                size: 14, color: Color(0xFF475569)),
+                            label: const Text('Add Bed',
+                                style: TextStyle(
+                                    fontSize: 12, color: Color(0xFF475569))),
                             style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                           ),
                         ],
@@ -759,12 +990,14 @@ class HostelRightInspector extends ConsumerWidget {
       width: double.infinity,
       color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
       child: const Center(
-        child: Icon(Icons.apartment_rounded, size: 48, color: Color(0xFF94A3B8)),
+        child:
+            Icon(Icons.apartment_rounded, size: 48, color: Color(0xFF94A3B8)),
       ),
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value, bool isDark) {
+  Widget _buildDetailRow(
+      IconData icon, String label, String value, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -778,7 +1011,8 @@ class HostelRightInspector extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ),
@@ -797,7 +1031,8 @@ class HostelRightInspector extends ConsumerWidget {
     );
   }
 
-  Widget _buildTabItem(int index, String title, bool isSelected, HostelNotifier notifier, bool isDark) {
+  Widget _buildTabItem(int index, String title, bool isSelected,
+      HostelNotifier notifier, bool isDark) {
     return InkWell(
       onTap: () => notifier.setInspectorTab(index),
       child: Container(
@@ -815,14 +1050,16 @@ class HostelRightInspector extends ConsumerWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+            color:
+                isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFacilitiesGrid(BuildContext context, HostelRoomDetail detail, bool isDark) {
+  Widget _buildFacilitiesGrid(
+      BuildContext context, HostelRoomDetail detail, bool isDark) {
     final items = detail.facilities;
     if (items.isEmpty) {
       return Container(
@@ -831,18 +1068,24 @@ class HostelRightInspector extends ConsumerWidget {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: Column(
           children: [
-            Icon(Icons.inventory_2_outlined, size: 36, color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8)),
+            Icon(Icons.inventory_2_outlined,
+                size: 36,
+                color:
+                    isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8)),
             const SizedBox(height: 8),
             Text(
               'No facilities recorded for this room.',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
             const SizedBox(height: 10),
@@ -861,8 +1104,10 @@ class HostelRightInspector extends ConsumerWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                textStyle: const TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -884,9 +1129,12 @@ class HostelRightInspector extends ConsumerWidget {
         final eq = items[index];
         final condLower = (eq.condition).toLowerCase();
         final isAvailable = condLower == 'good' || condLower == 'working';
-        final isUnderRepair = condLower == 'under repair' || condLower == 'under_repair' || condLower == 'faulty';
+        final isUnderRepair = condLower == 'under repair' ||
+            condLower == 'under_repair' ||
+            condLower == 'faulty';
 
-        final labelText = eq.quantity > 1 ? '${eq.name} (${eq.quantity})' : eq.name;
+        final labelText =
+            eq.quantity > 1 ? '${eq.name} (${eq.quantity})' : eq.name;
 
         return InkWell(
           borderRadius: BorderRadius.circular(6),
@@ -905,7 +1153,10 @@ class HostelRightInspector extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Row(
               children: [
@@ -923,11 +1174,14 @@ class HostelRightInspector extends ConsumerWidget {
                 ),
                 const SizedBox(width: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
                     color: isAvailable
                         ? const Color(0xFFDCFCE7)
-                        : (isUnderRepair ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2)),
+                        : (isUnderRepair
+                            ? const Color(0xFFFEF3C7)
+                            : const Color(0xFFFEE2E2)),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -937,7 +1191,9 @@ class HostelRightInspector extends ConsumerWidget {
                       fontWeight: FontWeight.w600,
                       color: isAvailable
                           ? const Color(0xFF15803D)
-                          : (isUnderRepair ? const Color(0xFFB45309) : const Color(0xFFEF4444)),
+                          : (isUnderRepair
+                              ? const Color(0xFFB45309)
+                              : const Color(0xFFEF4444)),
                     ),
                   ),
                 ),
@@ -949,7 +1205,8 @@ class HostelRightInspector extends ConsumerWidget {
     );
   }
 
-  Widget _buildBedsList(BuildContext context, HostelRoomDetail detail, HostelNotifier notifier, bool isDark) {
+  Widget _buildBedsList(BuildContext context, HostelRoomDetail detail,
+      HostelNotifier notifier, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -980,8 +1237,9 @@ class HostelRightInspector extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 3),
+                    Icon(Icons.add,
+                        size: 14, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 3),
                     Text(
                       'Add Bed',
                       style: TextStyle(
@@ -1001,7 +1259,8 @@ class HostelRightInspector extends ConsumerWidget {
           const Center(
             child: Padding(
               padding: EdgeInsets.all(20),
-              child: Text('No beds recorded for this room.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+              child: Text('No beds recorded for this room.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
             ),
           )
         else
@@ -1016,9 +1275,14 @@ class HostelRightInspector extends ConsumerWidget {
               return Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   children: [
@@ -1026,13 +1290,17 @@ class HostelRightInspector extends ConsumerWidget {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: isOccupied ? const Color(0xFFFEF2F2) : const Color(0xFFEFF6FF),
+                        color: isOccupied
+                            ? const Color(0xFFFEF2F2)
+                            : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(
                         Icons.single_bed_rounded,
                         size: 18,
-                        color: isOccupied ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary,
+                        color: isOccupied
+                            ? const Color(0xFFDC2626)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -1047,12 +1315,15 @@ class HostelRightInspector extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: _statusBgColor(bed.status),
                                   borderRadius: BorderRadius.circular(4),
@@ -1073,25 +1344,31 @@ class HostelRightInspector extends ConsumerWidget {
                             isOccupied && bed.occupant != null
                                 ? 'Occupant: ${bed.occupant!['full_name'] ?? 'Resident'}'
                                 : 'Type: ${bed.bedType} • Condition: ${bed.condition}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFEF4444)),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: Color(0xFFEF4444)),
                       tooltip: 'Delete Bed',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                      constraints:
+                          const BoxConstraints(minWidth: 28, minHeight: 28),
                       onPressed: () {
                         if (isOccupied) {
                           showDialog(
                             context: context,
                             builder: (ctx) => AlertDialog(
                               title: const Text('Cannot Delete Occupied Bed'),
-                              content: Text('Bed ${bed.bedNumberOrCode} is currently occupied. Please checkout or transfer the resident before deleting this bed.'),
+                              content: Text(
+                                  'Bed ${bed.bedNumberOrCode} is currently occupied. Please checkout or transfer the resident before deleting this bed.'),
                               actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: const Text('OK')),
                               ],
                             ),
                           );
@@ -1100,16 +1377,21 @@ class HostelRightInspector extends ConsumerWidget {
                             context: context,
                             builder: (ctx) => AlertDialog(
                               title: const Text('Confirm Bed Deletion'),
-                              content: Text('Are you sure you want to delete Bed ${bed.bedNumberOrCode}? Room capacity will be reduced accordingly.'),
+                              content: Text(
+                                  'Are you sure you want to delete Bed ${bed.bedNumberOrCode}? Room capacity will be reduced accordingly.'),
                               actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: const Text('Cancel')),
                                 ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFDC2626)),
                                   onPressed: () async {
                                     Navigator.pop(ctx);
                                     await notifier.deleteBed(bed.id, detail.id);
                                   },
-                                  child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                  child: const Text('Delete',
+                                      style: TextStyle(color: Colors.white)),
                                 ),
                               ],
                             ),

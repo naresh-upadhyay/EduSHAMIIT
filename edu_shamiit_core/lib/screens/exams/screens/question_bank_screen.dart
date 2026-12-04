@@ -38,7 +38,8 @@ class QuestionBankScreen extends ConsumerStatefulWidget {
 
 class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
   final ExamsApiService _apiService = ExamsApiService.instance;
-  final QuestionBankLookupHelper _lookupHelper = QuestionBankLookupHelper.instance;
+  final QuestionBankLookupHelper _lookupHelper =
+      QuestionBankLookupHelper.instance;
 
   // Search & Filter State
   final TextEditingController _searchController = TextEditingController();
@@ -146,7 +147,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       }
 
       final pagedResult = await _apiService.getQuestionBankPaged(
-        search: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+        search: _searchController.text.trim().isEmpty
+            ? null
+            : _searchController.text.trim(),
         className: _selectedClass == 'All' ? null : _selectedClass,
         subject: _selectedSubject == 'All' ? null : _selectedSubject,
         chapter: _selectedChapter == 'All' ? null : _selectedChapter,
@@ -159,8 +162,12 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       );
 
       final list = pagedResult['questions'] as List<QuestionBankItem>? ?? [];
-      final total = (pagedResult['total'] as int?) ?? (pagedResult['total_count'] as int?) ?? list.length;
-      final pages = (pagedResult['totalPages'] as int?) ?? (pagedResult['total_pages'] as int?) ?? ((total + _pageSize - 1) ~/ (_pageSize > 0 ? _pageSize : 1));
+      final total = (pagedResult['total'] as int?) ??
+          (pagedResult['total_count'] as int?) ??
+          list.length;
+      final pages = (pagedResult['totalPages'] as int?) ??
+          (pagedResult['total_pages'] as int?) ??
+          ((total + _pageSize - 1) ~/ (_pageSize > 0 ? _pageSize : 1));
       final kpis = pagedResult['kpis'] as Map<String, dynamic>? ?? {};
 
       if (mounted) {
@@ -218,12 +225,17 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Delete Selected Questions'),
-          content: Text('Delete ${ids.length} selected question(s)? This cannot be undone.'),
+          content: Text(
+              'Delete ${ids.length} selected question(s)? This cannot be undone.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                  foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -279,7 +291,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       body: SafeArea(
         child: Column(
           children: [
@@ -290,14 +303,16 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             Expanded(
               child: _isLoading && _questions.isEmpty
                   ? Center(
-                      child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+                      child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.primary),
                     )
                   : RefreshIndicator(
                       onRefresh: _fetchQuestions,
                       color: Theme.of(context).colorScheme.primary,
                       child: SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -318,7 +333,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                               builder: (context, constraints) {
                                 if (constraints.maxWidth >= 1024) {
                                   return Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Expanded(
                                         flex: 66,
@@ -415,7 +431,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
           // Right: Action Buttons (Import, Export, + Add Question)
           OutlinedButton.icon(
-            icon: Icon(Icons.file_upload_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+            icon: Icon(Icons.file_upload_outlined,
+                size: 16, color: Theme.of(context).colorScheme.primary),
             label: Text(
               'Import Questions',
               style: _font(
@@ -427,7 +444,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               side: const BorderSide(color: Color(0xFFCBD5E1)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
             ),
             onPressed: () => _showImportDialog(),
@@ -435,7 +453,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           const SizedBox(width: 10),
 
           OutlinedButton.icon(
-            icon: Icon(Icons.file_download_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+            icon: Icon(Icons.file_download_outlined,
+                size: 16, color: Theme.of(context).colorScheme.primary),
             label: Text(
               'Export',
               style: _font(
@@ -447,7 +466,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               side: const BorderSide(color: Color(0xFFCBD5E1)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
             ),
             onPressed: () => _showExportDialog(),
@@ -460,7 +480,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
               side: BorderSide(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -474,7 +495,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   _duplicateQuestion(_activePreviewItem!);
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Please select a question to duplicate')),
+                    const SnackBar(
+                        content: Text('Please select a question to duplicate')),
                   );
                 }
               }
@@ -484,7 +506,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 value: 'new',
                 child: Row(
                   children: [
-                    Icon(Icons.add_circle_outline, size: 18, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.add_circle_outline,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
                     Text(
                       'Create New Question',
@@ -497,7 +520,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 value: 'import',
                 child: Row(
                   children: [
-                    const Icon(Icons.upload_file_outlined, size: 18, color: Color(0xFF059669)),
+                    const Icon(Icons.upload_file_outlined,
+                        size: 18, color: Color(0xFF059669)),
                     const SizedBox(width: 10),
                     Text(
                       'Import from Spreadsheet',
@@ -510,7 +534,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 value: 'duplicate',
                 child: Row(
                   children: [
-                    const Icon(Icons.copy_outlined, size: 18, color: Color(0xFFD97706)),
+                    const Icon(Icons.copy_outlined,
+                        size: 18, color: Color(0xFFD97706)),
                     const SizedBox(width: 10),
                     Text(
                       'Duplicate Selected Question',
@@ -527,7 +552,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 borderRadius: BorderRadius.circular(8),
                 boxShadow: [
                   BoxShadow(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.25),
                     offset: const Offset(0, 3),
                     blurRadius: 6,
                   ),
@@ -547,7 +575,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
+                  const Icon(Icons.arrow_drop_down,
+                      color: Colors.white, size: 18),
                 ],
               ),
             ),
@@ -727,7 +756,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                         style: _font(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -926,10 +956,13 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             child: Container(
               height: 38,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1),
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -962,7 +995,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   ),
                   if (_searchController.text.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.clear, size: 16, color: Color(0xFF94A3B8)),
+                      icon: const Icon(Icons.clear,
+                          size: 16, color: Color(0xFF94A3B8)),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: () {
@@ -1068,7 +1102,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               backgroundColor: Theme.of(context).colorScheme.primary,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () {
               setState(() => _currentPage = 1);
@@ -1079,7 +1114,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
           // Action Button: Reset
           OutlinedButton.icon(
-            icon: const Icon(Icons.refresh_rounded, size: 16, color: Color(0xFF64748B)),
+            icon: const Icon(Icons.refresh_rounded,
+                size: 16, color: Color(0xFF64748B)),
             label: Text(
               'Reset',
               style: _font(
@@ -1091,7 +1127,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             style: OutlinedButton.styleFrom(
               side: const BorderSide(color: Color(0xFFCBD5E1)),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
             ),
             onPressed: _resetFilters,
@@ -1122,14 +1159,17 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: items.contains(value) ? value : items.first,
           isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF64748B)),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded,
+              size: 18, color: Color(0xFF64748B)),
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           style: _font(
             fontSize: 13,
             color: isDark ? Colors.white : const Color(0xFF0F172A),
           ),
           items: items.map((item) {
-            final display = item == 'All' ? 'All ${prefixLabel.replaceAll(':', '')}s' : item;
+            final display = item == 'All'
+                ? 'All ${prefixLabel.replaceAll(':', '')}s'
+                : item;
             return DropdownMenuItem<String>(
               value: item,
               child: Text(
@@ -1180,7 +1220,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 ),
                 border: Border(
                   bottom: BorderSide(
-                    color: isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.3) : const Color(0xFFBFDBFE),
+                    color: isDark
+                        ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+                        : const Color(0xFFBFDBFE),
                   ),
                 ),
               ),
@@ -1199,42 +1241,63 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   ),
                   TextButton.icon(
                     onPressed: () => _performBulkAction('BULK_APPROVE'),
-                    icon: const Icon(Icons.check_circle_outline, size: 15, color: Color(0xFF16A34A)),
-                    label: const Text('Approve Selected', style: TextStyle(fontSize: 12, color: Color(0xFF16A34A))),
+                    icon: const Icon(Icons.check_circle_outline,
+                        size: 15, color: Color(0xFF16A34A)),
+                    label: const Text('Approve Selected',
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFF16A34A))),
                   ),
                   TextButton.icon(
                     onPressed: () => _performBulkAction('BULK_DRAFT'),
-                    icon: const Icon(Icons.edit_note, size: 15, color: Color(0xFFD97706)),
-                    label: const Text('Move to Draft', style: TextStyle(fontSize: 12, color: Color(0xFFD97706))),
+                    icon: const Icon(Icons.edit_note,
+                        size: 15, color: Color(0xFFD97706)),
+                    label: const Text('Move to Draft',
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFFD97706))),
                   ),
                   PopupMenuButton<String>(
                     tooltip: 'Set Difficulty',
-                    onSelected: (diff) => _performBulkAction('BULK_CHANGE_DIFFICULTY', difficulty: diff),
+                    onSelected: (diff) => _performBulkAction(
+                        'BULK_CHANGE_DIFFICULTY',
+                        difficulty: diff),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'easy', child: Text('Easy')),
                       PopupMenuItem(value: 'medium', child: Text('Medium')),
                       PopupMenuItem(value: 'hard', child: Text('Hard')),
                     ],
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 6),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.tune, size: 15, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 4),
-                          Text('Set Difficulty', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500)),
-                          Icon(Icons.arrow_drop_down, size: 16, color: Theme.of(context).colorScheme.primary),
+                          Icon(Icons.tune,
+                              size: 15,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 4),
+                          Text('Set Difficulty',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w500)),
+                          Icon(Icons.arrow_drop_down,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                         ],
                       ),
                     ),
                   ),
                   TextButton.icon(
                     onPressed: () => _performBulkAction('BULK_DELETE'),
-                    icon: const Icon(Icons.delete_outline, size: 15, color: Color(0xFFDC2626)),
-                    label: const Text('Delete Selected', style: TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                    icon: const Icon(Icons.delete_outline,
+                        size: 15, color: Color(0xFFDC2626)),
+                    label: const Text('Delete Selected',
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
                   ),
                   TextButton(
-                    onPressed: () => setState(() => _selectedQuestionIds.clear()),
+                    onPressed: () =>
+                        setState(() => _selectedQuestionIds.clear()),
                     child: const Text('Clear', style: TextStyle(fontSize: 12)),
                   ),
                 ],
@@ -1253,7 +1316,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   : BorderRadius.zero,
               border: Border(
                 bottom: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
             ),
@@ -1269,7 +1334,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     onChanged: (val) {
                       setState(() {
                         if (val == true) {
-                          _selectedQuestionIds.addAll(_questions.map((q) => q.id));
+                          _selectedQuestionIds
+                              .addAll(_questions.map((q) => q.id));
                         } else {
                           _selectedQuestionIds.clear();
                         }
@@ -1280,21 +1346,40 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 const SizedBox(width: 6),
                 _buildHeaderCell('#', width: 34),
                 const SizedBox(width: 6),
-                Expanded(flex: 30, child: _buildSortableHeaderCell('Question', 'question_text')),
+                Expanded(
+                    flex: 30,
+                    child:
+                        _buildSortableHeaderCell('Question', 'question_text')),
                 const SizedBox(width: 8),
-                SizedBox(width: 64, child: _buildSortableHeaderCell('Type', 'question_type')),
+                SizedBox(
+                    width: 64,
+                    child: _buildSortableHeaderCell('Type', 'question_type')),
                 const SizedBox(width: 8),
-                SizedBox(width: 68, child: _buildSortableHeaderCell('Class', 'class_name')),
+                SizedBox(
+                    width: 68,
+                    child: _buildSortableHeaderCell('Class', 'class_name')),
                 const SizedBox(width: 8),
-                SizedBox(width: 88, child: _buildSortableHeaderCell('Subject', 'subject')),
+                SizedBox(
+                    width: 88,
+                    child: _buildSortableHeaderCell('Subject', 'subject')),
                 const SizedBox(width: 8),
-                SizedBox(width: 90, child: _buildSortableHeaderCell('Chapter', 'chapter')),
+                SizedBox(
+                    width: 90,
+                    child: _buildSortableHeaderCell('Chapter', 'chapter')),
                 const SizedBox(width: 8),
-                SizedBox(width: 68, child: _buildSortableHeaderCell('Difficulty', 'difficulty')),
+                SizedBox(
+                    width: 68,
+                    child:
+                        _buildSortableHeaderCell('Difficulty', 'difficulty')),
                 const SizedBox(width: 8),
-                SizedBox(width: 44, child: _buildSortableHeaderCell('Marks', 'marks')),
+                SizedBox(
+                    width: 44,
+                    child: _buildSortableHeaderCell('Marks', 'marks')),
                 const SizedBox(width: 8),
-                SizedBox(width: 84, child: _buildHeaderCell('Actions', align: TextAlign.center)),
+                SizedBox(
+                    width: 84,
+                    child:
+                        _buildHeaderCell('Actions', align: TextAlign.center)),
               ],
             ),
           ),
@@ -1305,7 +1390,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               padding: const EdgeInsets.symmetric(vertical: 48),
               child: Column(
                 children: [
-                  const Icon(Icons.search_off_rounded, size: 48, color: Color(0xFF94A3B8)),
+                  const Icon(Icons.search_off_rounded,
+                      size: 48, color: Color(0xFF94A3B8)),
                   const SizedBox(height: 12),
                   Text(
                     'No questions found matching your filter criteria.',
@@ -1314,7 +1400,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: _resetFilters,
-                    child: Text('Reset Filters', style: _font(color: Theme.of(context).colorScheme.primary)),
+                    child: Text('Reset Filters',
+                        style: _font(
+                            color: Theme.of(context).colorScheme.primary)),
                   ),
                 ],
               ),
@@ -1327,7 +1415,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               separatorBuilder: (ctx, i) => Divider(
                 height: 1,
                 thickness: 1,
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
               ),
               itemBuilder: (ctx, index) {
                 final q = _questions[index];
@@ -1342,11 +1431,14 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     });
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     color: isActive
-                        ? const Color(0xFFEFF6FF).withValues(alpha: isDark ? 0.2 : 0.6)
+                        ? const Color(0xFFEFF6FF)
+                            .withValues(alpha: isDark ? 0.2 : 0.6)
                         : isSelected
-                            ? const Color(0xFFF1F5F9).withValues(alpha: isDark ? 0.1 : 0.4)
+                            ? const Color(0xFFF1F5F9)
+                                .withValues(alpha: isDark ? 0.1 : 0.4)
                             : Colors.transparent,
                     child: Row(
                       children: [
@@ -1355,7 +1447,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           child: Checkbox(
                             value: isSelected,
                             activeColor: Theme.of(context).colorScheme.primary,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
                             onChanged: (val) {
                               setState(() {
                                 if (val == true) {
@@ -1368,7 +1461,6 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-
                         SizedBox(
                           width: 34,
                           child: Text(
@@ -1376,12 +1468,13 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                             style: _font(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white70 : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                         ),
                         const SizedBox(width: 6),
-
                         Expanded(
                           flex: 30,
                           child: Text(
@@ -1391,18 +1484,18 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                             style: _font(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white : const Color(0xFF1E293B),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF1E293B),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-
                         SizedBox(
                           width: 64,
                           child: _buildTypeBadge(q.questionType),
                         ),
                         const SizedBox(width: 8),
-
                         SizedBox(
                           width: 68,
                           child: Text(
@@ -1415,7 +1508,6 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-
                         SizedBox(
                           width: 88,
                           child: Text(
@@ -1424,12 +1516,13 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                             style: _font(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white70 : const Color(0xFF334155),
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF334155),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-
                         SizedBox(
                           width: 90,
                           child: Text(
@@ -1442,13 +1535,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-
                         SizedBox(
                           width: 68,
                           child: _buildDifficultyBadge(q.difficulty),
                         ),
                         const SizedBox(width: 8),
-
                         SizedBox(
                           width: 44,
                           child: Text(
@@ -1457,30 +1548,38 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                             style: _font(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-
                         SizedBox(
                           width: 84,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               InkWell(
-                                onTap: () => setState(() => _activePreviewItem = q),
+                                onTap: () =>
+                                    setState(() => _activePreviewItem = q),
                                 child: Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.visibility_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(Icons.visibility_outlined,
+                                      size: 17,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                 ),
                               ),
                               const SizedBox(width: 2),
                               InkWell(
-                                onTap: () => _showAddEditQuestionDialog(question: q),
+                                onTap: () =>
+                                    _showAddEditQuestionDialog(question: q),
                                 child: const Padding(
                                   padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.edit_outlined, size: 17, color: Color(0xFF64748B)),
+                                  child: Icon(Icons.edit_outlined,
+                                      size: 17, color: Color(0xFF64748B)),
                                 ),
                               ),
                               const SizedBox(width: 2),
@@ -1488,7 +1587,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                                 onTap: () => _confirmDeleteQuestion(q),
                                 child: const Padding(
                                   padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFDC2626)),
+                                  child: Icon(Icons.delete_outline_rounded,
+                                      size: 17, color: Color(0xFFDC2626)),
                                 ),
                               ),
                             ],
@@ -1508,7 +1608,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     );
   }
 
-  Widget _buildHeaderCell(String text, {double? width, TextAlign align = TextAlign.left}) {
+  Widget _buildHeaderCell(String text,
+      {double? width, TextAlign align = TextAlign.left}) {
     return Text(
       text,
       textAlign: align,
@@ -1521,7 +1622,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     );
   }
 
-  Widget _buildSortableHeaderCell(String text, String sortKey, {TextAlign align = TextAlign.left}) {
+  Widget _buildSortableHeaderCell(String text, String sortKey,
+      {TextAlign align = TextAlign.left}) {
     final isActive = _sortBy == sortKey;
     return InkWell(
       onTap: () => _toggleSort(sortKey),
@@ -1537,7 +1639,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               style: _font(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                color: isActive
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF64748B),
                 letterSpacing: 0.2,
               ),
             ),
@@ -1545,10 +1649,14 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           const SizedBox(width: 2),
           Icon(
             isActive
-                ? (_sortOrder == 'asc' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                ? (_sortOrder == 'asc'
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+            color: isActive
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -1565,7 +1673,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       bg = const Color(0xFFEEF2FF);
       text = Theme.of(context).colorScheme.primary;
       label = 'Multi-Select';
-    } else if (t.contains('mcq') || t.contains('single') || t.contains('choice')) {
+    } else if (t.contains('mcq') ||
+        t.contains('single') ||
+        t.contains('choice')) {
       bg = const Color(0xFFEFF6FF);
       text = Theme.of(context).colorScheme.primary;
       label = 'MCQ';
@@ -1608,7 +1718,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     } else {
       bg = const Color(0xFFF1F5F9);
       text = const Color(0xFF475569);
-      label = rawType.length > 9 ? '${rawType.substring(0, 8)}…' : (rawType.isEmpty ? 'Question' : rawType);
+      label = rawType.length > 9
+          ? '${rawType.substring(0, 8)}…'
+          : (rawType.isEmpty ? 'Question' : rawType);
     }
 
     return Container(
@@ -1664,7 +1776,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
   }
 
   Widget _buildPaginationBar(bool isDark) {
-    final startIdx = _questions.isEmpty ? 0 : (_currentPage - 1) * _pageSize + 1;
+    final startIdx =
+        _questions.isEmpty ? 0 : (_currentPage - 1) * _pageSize + 1;
     final endIdx = ((_currentPage - 1) * _pageSize + _questions.length);
 
     // Build smart page numbers list
@@ -1734,7 +1847,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 if (p == null) ...[
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('...', style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.bold)),
+                    child: Text('...',
+                        style: TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontWeight: FontWeight.bold)),
                   ),
                 ] else ...[
                   _buildPageNumberButton(p),
@@ -1760,7 +1876,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 'Rows per page:',
                 style: _font(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1770,24 +1888,35 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<int>.fromMenuItems(
                     value: _pageSize,
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
                     style: _font(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
-                    icon: Icon(Icons.arrow_drop_down, size: 18, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    icon: Icon(Icons.arrow_drop_down,
+                        size: 18,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                     items: [10, 25, 50, 100].map((s) {
                       return DropdownMenuItem(
                         value: s,
                         child: Text(
                           '$s',
-                          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                         ),
                       );
                     }).toList(),
@@ -1823,10 +1952,14 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         height: 28,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isCurrent
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFFE2E8F0),
+            color: isCurrent
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFFE2E8F0),
           ),
         ),
         child: Text(
@@ -1862,7 +1995,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,
-            color: isEnabled ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+            color:
+                isEnabled ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
           ),
         ),
       ),
@@ -1944,7 +2078,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     builder: (context) {
                       final firstAtt = item.attachments.first;
                       String? imgUrl;
-                      if (firstAtt is String && (firstAtt.startsWith('http') || firstAtt.startsWith('data:image'))) {
+                      if (firstAtt is String &&
+                          (firstAtt.startsWith('http') ||
+                              firstAtt.startsWith('data:image'))) {
                         imgUrl = firstAtt;
                       } else if (firstAtt is Map && firstAtt['url'] != null) {
                         imgUrl = firstAtt['url'].toString();
@@ -1954,9 +2090,14 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                            color: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1)),
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(6),
@@ -1965,7 +2106,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                               height: 150,
                               width: double.infinity,
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
                             ),
                           ),
                         );
@@ -1993,14 +2135,18 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     children: List.generate(item.options.length, (i) {
                       final optLetter = String.fromCharCode(65 + i);
                       final optText = item.options[i];
-                      final isMulti = item.questionType.toLowerCase().contains('multi');
-                      final isCorrect = item.correctAnswer.toUpperCase().contains(optLetter) ||
+                      final isMulti =
+                          item.questionType.toLowerCase().contains('multi');
+                      final isCorrect = item.correctAnswer
+                              .toUpperCase()
+                              .contains(optLetter) ||
                           item.correctAnswer.trim() == optText.trim() ||
                           (item.correctAnswer == '$i');
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: isCorrect
                               ? const Color(0xFFEFF6FF)
@@ -2020,10 +2166,16 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           children: [
                             Icon(
                               isMulti
-                                  ? (isCorrect ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded)
-                                  : (isCorrect ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded),
+                                  ? (isCorrect
+                                      ? Icons.check_box_rounded
+                                      : Icons.check_box_outline_blank_rounded)
+                                  : (isCorrect
+                                      ? Icons.radio_button_checked_rounded
+                                      : Icons.radio_button_off_rounded),
                               size: 16,
-                              color: isCorrect ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+                              color: isCorrect
+                                  ? Theme.of(context).colorScheme.primary
+                                  : const Color(0xFF94A3B8),
                             ),
                             const SizedBox(width: 10),
                             Text(
@@ -2031,7 +2183,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                               style: _font(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: isCorrect ? Theme.of(context).colorScheme.primary : Color(0xFF334155),
+                                color: isCorrect
+                                    ? Theme.of(context).colorScheme.primary
+                                    : const Color(0xFF334155),
                               ),
                             ),
                             Expanded(
@@ -2039,39 +2193,59 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                                 _formatMathFormula(optText),
                                 style: _font(
                                   fontSize: 13,
-                                  fontWeight: isCorrect ? FontWeight.w600 : FontWeight.w400,
-                                  color: isCorrect ? const Color(0xFF1E293B) : const Color(0xFF475569),
+                                  fontWeight: isCorrect
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: isCorrect
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFF475569),
                                 ),
                               ),
                             ),
                             if (isCorrect)
-                              const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF10B981)),
+                              const Icon(Icons.check_circle_rounded,
+                                  size: 16, color: Color(0xFF10B981)),
                           ],
                         ),
                       );
                     }),
                   )
-                else if (item.correctAnswer.isNotEmpty && !item.questionType.toLowerCase().contains('long') && !item.questionType.toLowerCase().contains('short'))
+                else if (item.correctAnswer.isNotEmpty &&
+                    !item.questionType.toLowerCase().contains('long') &&
+                    !item.questionType.toLowerCase().contains('short'))
                   Container(
                     margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                        Icon(Icons.check_circle_rounded,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                         Text(
                           'Correct Answer: ',
-                          style: _font(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF1E40AF)),
+                          style: _font(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF1E40AF)),
                         ),
                         Expanded(
                           child: Text(
                             item.correctAnswer,
-                            style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF1E293B)),
+                            style: _font(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1E293B)),
                           ),
                         ),
                       ],
@@ -2091,7 +2265,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.check_circle_outline, size: 15, color: Color(0xFF059669)),
+                            const Icon(Icons.check_circle_outline,
+                                size: 15, color: Color(0xFF059669)),
                             const SizedBox(width: 6),
                             Text(
                               'Model Answer / Derivation:',
@@ -2106,13 +2281,17 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                         const SizedBox(height: 6),
                         Text(
                           _formatMathFormula(item.modelAnswer!),
-                          style: _font(fontSize: 13, color: const Color(0xFF1E293B), height: 1.4),
+                          style: _font(
+                              fontSize: 13,
+                              color: const Color(0xFF1E293B),
+                              height: 1.4),
                         ),
                       ],
                     ),
                   ),
 
-                if (item.explanation != null && item.explanation!.isNotEmpty) ...[
+                if (item.explanation != null &&
+                    item.explanation!.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -2124,12 +2303,14 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.lightbulb_outline, size: 16, color: Color(0xFF16A34A)),
+                        const Icon(Icons.lightbulb_outline,
+                            size: 16, color: Color(0xFF16A34A)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Explanation: ${item.explanation}',
-                            style: _font(fontSize: 12, color: const Color(0xFF166534)),
+                            style: _font(
+                                fontSize: 12, color: const Color(0xFF166534)),
                           ),
                         ),
                       ],
@@ -2160,16 +2341,28 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                _buildDetailRow(Icons.school_outlined, 'Class', item.className, isDark: isDark),
+                _buildDetailRow(Icons.school_outlined, 'Class', item.className,
+                    isDark: isDark),
                 const SizedBox(height: 8),
-                _buildDetailRow(Icons.menu_book_outlined, 'Subject', item.subjectName, isDark: isDark),
+                _buildDetailRow(
+                    Icons.menu_book_outlined, 'Subject', item.subjectName,
+                    isDark: isDark),
                 const SizedBox(height: 8),
-                _buildDetailRow(Icons.bookmark_border_rounded, 'Chapter', (item.chapter != null && item.chapter!.isNotEmpty) ? item.chapter! : 'General', isDark: isDark),
+                _buildDetailRow(
+                    Icons.bookmark_border_rounded,
+                    'Chapter',
+                    (item.chapter != null && item.chapter!.isNotEmpty)
+                        ? item.chapter!
+                        : 'General',
+                    isDark: isDark),
                 const SizedBox(height: 8),
-                _buildDetailRow(Icons.analytics_outlined, 'Difficulty', item.difficulty, isDark: isDark),
+                _buildDetailRow(
+                    Icons.analytics_outlined, 'Difficulty', item.difficulty,
+                    isDark: isDark),
                 const SizedBox(height: 8),
-                _buildDetailRow(Icons.military_tech_outlined, 'Marks', '${item.marks} Mark${item.marks > 1 ? 's' : ''}', isDark: isDark),
+                _buildDetailRow(Icons.military_tech_outlined, 'Marks',
+                    '${item.marks} Mark${item.marks > 1 ? 's' : ''}',
+                    isDark: isDark),
               ],
             ),
           ),
@@ -2194,38 +2387,64 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+                        icon: Icon(Icons.edit_outlined,
+                            size: 15,
+                            color: Theme.of(context).colorScheme.primary),
                         label: Text(
                           'Edit Question',
-                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                          style: _font(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.5) : const Color(0xFFBFDBFE)),
+                          side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF3B82F6)
+                                      .withValues(alpha: 0.5)
+                                  : const Color(0xFFBFDBFE)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          backgroundColor: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          backgroundColor: isDark
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.15)
+                              : const Color(0xFFEFF6FF),
                         ),
-                        onPressed: () => _showAddEditQuestionDialog(question: item),
+                        onPressed: () =>
+                            _showAddEditQuestionDialog(question: item),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFDC2626)),
+                        icon: const Icon(Icons.delete_outline_rounded,
+                            size: 15, color: Color(0xFFDC2626)),
                         label: Text(
                           'Delete Question',
-                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFFDC2626)),
+                          style: _font(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFDC2626)),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.5) : const Color(0xFFFECACA)),
+                          side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFFEF4444)
+                                      .withValues(alpha: 0.5)
+                                  : const Color(0xFFFECACA)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          backgroundColor: isDark ? const Color(0xFFDC2626).withValues(alpha: 0.15) : const Color(0xFFFEF2F2),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          backgroundColor: isDark
+                              ? const Color(0xFFDC2626).withValues(alpha: 0.15)
+                              : const Color(0xFFFEF2F2),
                         ),
                         onPressed: () => _confirmDeleteQuestion(item),
                       ),
@@ -2233,21 +2452,30 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: Icon(Icons.add, size: 15, color: Theme.of(context).colorScheme.primary),
+                        icon: Icon(Icons.add,
+                            size: 15,
+                            color: Theme.of(context).colorScheme.primary),
                         label: Text(
                           'Add to Paper',
-                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                          style: _font(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                          backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                          side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
+                          backgroundColor:
+                              isDark ? const Color(0xFF0F172A) : Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                         onPressed: () => _showAddToPaperDialog(item),
                       ),
@@ -2255,16 +2483,30 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: Icon(Icons.copy_outlined, size: 15, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                        icon: Icon(Icons.copy_outlined,
+                            size: 15,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF475569)),
                         label: Text(
                           'Duplicate',
-                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF475569)),
+                          style: _font(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFE2E8F0)
+                                  : const Color(0xFF475569)),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                          backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                          side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
+                          backgroundColor:
+                              isDark ? const Color(0xFF0F172A) : Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                         onPressed: () => _duplicateQuestion(item),
                       ),
@@ -2279,19 +2521,29 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value, {bool isDark = false}) {
+  Widget _buildDetailRow(IconData icon, String label, String value,
+      {bool isDark = false}) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+        Icon(icon,
+            size: 16,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
         const SizedBox(width: 8),
         SizedBox(
           width: 70,
           child: Text(
             label,
-            style: _font(fontSize: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: _font(
+                fontSize: 13,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
         ),
-        Text(': ', style: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+        Text(': ',
+            style: TextStyle(
+                color: isDark
+                    ? const Color(0xFF64748B)
+                    : const Color(0xFF94A3B8))),
         Expanded(
           child: Text(
             value.isNotEmpty ? value : '-',
@@ -2360,22 +2612,31 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            side: BorderSide(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.file_download_outlined, color: Theme.of(context).colorScheme.primary),
+                child: Icon(Icons.file_download_outlined,
+                    color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(width: 12),
               Text(
                 'Export Question Bank',
-                style: _font(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                style: _font(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
               ),
             ],
           ),
@@ -2385,32 +2646,62 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             children: [
               Text(
                 'Select export file format to download your question repository:',
-                style: _font(fontSize: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                style: _font(
+                    fontSize: 13,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               const SizedBox(height: 16),
               ListTile(
-                leading: const Icon(Icons.table_chart_outlined, color: Color(0xFF10B981)),
-                title: Text('Excel Spreadsheet (.xlsx / CSV)', style: _font(fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                subtitle: Text('Complete tabular questions, options, difficulty and tags', style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontSize: 12)),
-                tileColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                leading: const Icon(Icons.table_chart_outlined,
+                    color: Color(0xFF10B981)),
+                title: Text('Excel Spreadsheet (.xlsx / CSV)',
+                    style: _font(
+                        fontWeight: FontWeight.w600,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
+                subtitle: Text(
+                    'Complete tabular questions, options, difficulty and tags',
+                    style: TextStyle(
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                        fontSize: 12)),
+                tileColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))),
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Downloading question bank template / export...')),
+                    const SnackBar(
+                        content: Text(
+                            'Downloading question bank template / export...')),
                   );
                   try {
-                    final bytes = await _apiService.exportQuestionBankFile(type: 'all');
-                    await getDownloadHelper().downloadBytes(bytes, 'question_bank_export.csv');
+                    final bytes =
+                        await _apiService.exportQuestionBankFile(type: 'all');
+                    await getDownloadHelper()
+                        .downloadBytes(bytes, 'question_bank_export.csv');
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Question bank exported successfully!'), backgroundColor: Color(0xFF10B981)),
+                        const SnackBar(
+                            content:
+                                Text('Question bank exported successfully!'),
+                            backgroundColor: Color(0xFF10B981)),
                       );
                     }
                   } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Export failed: $e'), backgroundColor: Colors.red),
+                        SnackBar(
+                            content: Text('Export failed: $e'),
+                            backgroundColor: Colors.red),
                       );
                     }
                   }
@@ -2418,28 +2709,53 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               ),
               const SizedBox(height: 10),
               ListTile(
-                leading: const Icon(Icons.picture_as_pdf_outlined, color: Color(0xFFE11D48)),
-                title: Text('Printable Question Paper (PDF / CSV)', style: _font(fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                subtitle: Text('Formatted examination question repository file', style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontSize: 12)),
-                tileColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                leading: const Icon(Icons.picture_as_pdf_outlined,
+                    color: Color(0xFFE11D48)),
+                title: Text('Printable Question Paper (PDF / CSV)',
+                    style: _font(
+                        fontWeight: FontWeight.w600,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
+                subtitle: Text('Formatted examination question repository file',
+                    style: TextStyle(
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                        fontSize: 12)),
+                tileColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))),
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Generating printable question set export...')),
+                    const SnackBar(
+                        content: Text(
+                            'Generating printable question set export...')),
                   );
                   try {
-                    final bytes = await _apiService.exportQuestionBankFile(type: 'all');
-                    await getDownloadHelper().downloadBytes(bytes, 'question_bank_questions.csv');
+                    final bytes =
+                        await _apiService.exportQuestionBankFile(type: 'all');
+                    await getDownloadHelper()
+                        .downloadBytes(bytes, 'question_bank_questions.csv');
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Question bank export downloaded successfully!'), backgroundColor: Color(0xFF10B981)),
+                        const SnackBar(
+                            content: Text(
+                                'Question bank export downloaded successfully!'),
+                            backgroundColor: Color(0xFF10B981)),
                       );
                     }
                   } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Export failed: $e'), backgroundColor: Colors.red),
+                        SnackBar(
+                            content: Text('Export failed: $e'),
+                            backgroundColor: Colors.red),
                       );
                     }
                   }
@@ -2450,7 +2766,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: _font(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+              child: Text('Cancel',
+                  style: _font(
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
             ),
           ],
         );
@@ -2483,20 +2803,32 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               surfaceTintColor: Colors.transparent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               title: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.assignment_add, color: Theme.of(context).colorScheme.primary),
+                    child: Icon(Icons.assignment_add,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
-                  Text('Add Question to Examination Paper', style: _font(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                  Text('Add Question to Examination Paper',
+                      style: _font(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A))),
                 ],
               ),
               content: Column(
@@ -2507,7 +2839,12 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     'Selected Question: ${question.questionText}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A)),
+                    style: _font(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? const Color(0xFFF1F5F9)
+                            : const Color(0xFF0F172A)),
                   ),
                   const SizedBox(height: 14),
                   if (exams.isEmpty)
@@ -2519,7 +2856,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                       ),
                       child: Text(
                         'No active scheduled exams found. Create an exam in Exams module first.',
-                        style: _font(fontSize: 12, color: const Color(0xFF92400E)),
+                        style:
+                            _font(fontSize: 12, color: const Color(0xFF92400E)),
                       ),
                     )
                   else
@@ -2529,26 +2867,52 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                         for (final e in exams) {
                           examMap[e.id] = e;
                         }
-                        final examValue = (selectedExamId != null && examMap.containsKey(selectedExamId))
+                        final examValue = (selectedExamId != null &&
+                                examMap.containsKey(selectedExamId))
                             ? selectedExamId
                             : (examMap.isNotEmpty ? examMap.keys.first : null);
 
-                        return AppSearchableDropdownFormField<String>.fromMenuItems(
+                        return AppSearchableDropdownFormField<
+                            String>.fromMenuItems(
                           initialValue: examValue,
-                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                          dropdownColor:
+                              isDark ? const Color(0xFF1E293B) : Colors.white,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              fontSize: 13),
                           decoration: InputDecoration(
                             filled: true,
-                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            fillColor: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
                             labelText: 'Select Examination',
-                            labelStyle: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                            labelStyle: TextStyle(
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0))),
+                            enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0))),
                           ),
                           items: examMap.values.map((e) {
                             return DropdownMenuItem<String>(
                               value: e.id,
-                              child: Text('${e.title} (${e.subject})', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                              child: Text('${e.title} (${e.subject})',
+                                  style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A))),
                             );
                           }).toList(),
                           onChanged: (val) {
@@ -2562,13 +2926,18 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text('Cancel', style: _font(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  child: Text('Cancel',
+                      style: _font(
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: selectedExamId == null
                       ? null
@@ -2591,7 +2960,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Question successfully added to examination paper!'),
+                                  content: Text(
+                                      'Question successfully added to examination paper!'),
                                   backgroundColor: Color(0xFF16A34A),
                                 ),
                               );
@@ -2599,12 +2969,15 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           } catch (e) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Failed to add to paper: $e'), backgroundColor: Colors.red),
+                                SnackBar(
+                                    content: Text('Failed to add to paper: $e'),
+                                    backgroundColor: Colors.red),
                               );
                             }
                           }
                         },
-                  child: const Text('Add to Paper', style: TextStyle(color: Colors.white)),
+                  child: const Text('Add to Paper',
+                      style: TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -2633,7 +3006,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to duplicate question: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Failed to duplicate question: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -2649,29 +3024,43 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            side: BorderSide(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           title: Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 24),
+              const Icon(Icons.warning_amber_rounded,
+                  color: Color(0xFFDC2626), size: 24),
               const SizedBox(width: 8),
-              Text('Delete Question', style: _font(fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+              Text('Delete Question',
+                  style: _font(
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A))),
             ],
           ),
           content: Text(
             'Are you sure you want to delete this question? This question will be archived.',
-            style: _font(fontSize: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+            style: _font(
+                fontSize: 13,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: _font(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+              child: Text('Cancel',
+                  style: _font(
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDC2626),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () async {
                 Navigator.of(ctx).pop();
@@ -2679,19 +3068,23 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   await _apiService.deleteQuestionFromBank(question.id);
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Question deleted successfully!')),
+                      const SnackBar(
+                          content: Text('Question deleted successfully!')),
                     );
                   }
                   _fetchQuestions();
                 } catch (e) {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to delete question: $e'), backgroundColor: Colors.red),
+                      SnackBar(
+                          content: Text('Failed to delete question: $e'),
+                          backgroundColor: Colors.red),
                     );
                   }
                 }
               },
-              child: const Text('Delete', style: TextStyle(color: Colors.white)),
+              child:
+                  const Text('Delete', style: TextStyle(color: Colors.white)),
             ),
           ],
         );
@@ -2830,7 +3223,10 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
   String get _normType {
     final t = (_selectedType ?? 'mcq').toLowerCase().trim();
     if (t == 'multi_select' || t.contains('multi')) return 'multi_select';
-    if (t == 'true_false' || t.contains('true') || t.contains('false') || t == 'boolean') return 'true_false';
+    if (t == 'true_false' ||
+        t.contains('true') ||
+        t.contains('false') ||
+        t == 'boolean') return 'true_false';
     if (t.startsWith('fill') || t.contains('blank')) return 'fill_blanks';
     if (t.contains('match')) return 'match_following';
     if (t.contains('assert') || t.contains('reason')) return 'assertion_reason';
@@ -2838,8 +3234,10 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
     if (t.contains('numer')) return 'numerical';
     if (t.contains('case') || t.contains('passage')) return 'case_study';
     if (t.contains('short')) return 'short_answer';
-    if (t.contains('long') || t.contains('essay') || t.contains('descriptive')) return 'long_answer';
-    if (t.contains('practical') || t.contains('oral') || t.contains('activity')) return 'practical';
+    if (t.contains('long') || t.contains('essay') || t.contains('descriptive'))
+      return 'long_answer';
+    if (t.contains('practical') || t.contains('oral') || t.contains('activity'))
+      return 'practical';
     return 'mcq';
   }
 
@@ -2867,8 +3265,12 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         final fileName = file.name;
 
         if (bytes != null) {
-          final ext = fileName.contains('.') ? fileName.split('.').last.toLowerCase() : 'png';
-          final mime = (ext == 'jpg' || ext == 'jpeg') ? 'image/jpeg' : (ext == 'svg' ? 'image/svg+xml' : 'image/png');
+          final ext = fileName.contains('.')
+              ? fileName.split('.').last.toLowerCase()
+              : 'png';
+          final mime = (ext == 'jpg' || ext == 'jpeg')
+              ? 'image/jpeg'
+              : (ext == 'svg' ? 'image/svg+xml' : 'image/png');
           final dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
 
           String? serverUrl;
@@ -2904,17 +3306,27 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
     final q = widget.question;
 
     _titleController = TextEditingController(text: q?.title ?? '');
-    _questionTextController = TextEditingController(text: q?.questionText ?? '');
+    _questionTextController =
+        TextEditingController(text: q?.questionText ?? '');
     _topicController = TextEditingController(text: q?.topic ?? '');
     _marksController = TextEditingController(text: '${q?.marks ?? 1}');
-    _negativeMarksController = TextEditingController(text: '${q?.negativeMarks ?? 0.0}');
+    _negativeMarksController =
+        TextEditingController(text: '${q?.negativeMarks ?? 0.0}');
     _explanationController = TextEditingController(text: q?.explanation ?? '');
     _modelAnswerController = TextEditingController(text: q?.modelAnswer ?? '');
     _codeController = TextEditingController(text: q?.questionCode ?? '');
 
-    _selectedClass = q?.className ?? widget.initialClass ?? (widget.classes.isNotEmpty ? widget.classes.first : 'Class 10');
-    _selectedSubject = q?.subjectName ?? widget.initialSubject ?? (widget.subjects.isNotEmpty ? widget.subjects.first.name : 'Mathematics');
-    _selectedChapter = q?.chapter ?? widget.initialChapter ?? (widget.chapters.isNotEmpty ? widget.chapters.first : 'General');
+    _selectedClass = q?.className ??
+        widget.initialClass ??
+        (widget.classes.isNotEmpty ? widget.classes.first : 'Class 10');
+    _selectedSubject = q?.subjectName ??
+        widget.initialSubject ??
+        (widget.subjects.isNotEmpty
+            ? widget.subjects.first.name
+            : 'Mathematics');
+    _selectedChapter = q?.chapter ??
+        widget.initialChapter ??
+        (widget.chapters.isNotEmpty ? widget.chapters.first : 'General');
     _selectedType = q?.questionType.toLowerCase() ?? 'mcq';
     _selectedDifficulty = q?.difficulty ?? 'Medium';
     _selectedStatus = q?.status ?? 'approved';
@@ -2922,7 +3334,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
     _selectedLanguage = q?.languageCode ?? 'en';
 
     if (q != null && q.options.isNotEmpty) {
-      _optionControllers = q.options.map((opt) => TextEditingController(text: opt)).toList();
+      _optionControllers =
+          q.options.map((opt) => TextEditingController(text: opt)).toList();
       _correctAnswer = q.correctAnswer;
     } else {
       _optionControllers = [
@@ -2936,7 +3349,10 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
 
     // Multi-Select answers parsing
     if (q != null && q.correctAnswer.isNotEmpty) {
-      final parts = q.correctAnswer.split(RegExp(r'[,;\s]+')).map((e) => e.trim().toUpperCase()).where((e) => e.isNotEmpty);
+      final parts = q.correctAnswer
+          .split(RegExp(r'[,;\s]+'))
+          .map((e) => e.trim().toUpperCase())
+          .where((e) => e.isNotEmpty);
       for (final p in parts) {
         if (p.length == 1 && p.codeUnitAt(0) >= 65 && p.codeUnitAt(0) <= 90) {
           _multiCorrectAnswers.add(p);
@@ -2963,10 +3379,16 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
 
     // Fill in Blanks
     if (q != null && q.options.isNotEmpty) {
-      _blankControllers = q.options.map((opt) => TextEditingController(text: opt)).toList();
+      _blankControllers =
+          q.options.map((opt) => TextEditingController(text: opt)).toList();
     } else {
       _blankControllers = [
-        TextEditingController(text: (q != null && q.correctAnswer.isNotEmpty && !q.correctAnswer.contains(' ')) ? q.correctAnswer : '')
+        TextEditingController(
+            text: (q != null &&
+                    q.correctAnswer.isNotEmpty &&
+                    !q.correctAnswer.contains(' '))
+                ? q.correctAnswer
+                : '')
       ];
     }
 
@@ -3009,7 +3431,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       ];
     }
     if (q != null && q.correctAnswer.isNotEmpty) {
-      final pairMatches = RegExp(r'([1-9])-([A-Z])').allMatches(q.correctAnswer.toUpperCase());
+      final pairMatches =
+          RegExp(r'([1-9])-([A-Z])').allMatches(q.correctAnswer.toUpperCase());
       for (final m in pairMatches) {
         final rowIdx = (int.tryParse(m.group(1)!) ?? 1) - 1;
         final rightLetter = m.group(2)!;
@@ -3025,18 +3448,27 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
     // Assertion and Reason
     _assertionController = TextEditingController();
     _reasonController = TextEditingController();
-    _arCorrect = (q != null && q.correctAnswer.length == 1 && 'ABCD'.contains(q.correctAnswer.toUpperCase()))
+    _arCorrect = (q != null &&
+            q.correctAnswer.length == 1 &&
+            'ABCD'.contains(q.correctAnswer.toUpperCase()))
         ? q.correctAnswer.toUpperCase()
         : 'A';
     if (q != null && q.questionText.isNotEmpty) {
-      final aMatch = RegExp(r'Assertion\s*\([A-Za-z]\)\s*:\s*(.*?)(?=\n\s*Reason|$)', dotAll: true).firstMatch(q.questionText);
-      final rMatch = RegExp(r'Reason\s*\([A-Za-z]\)\s*:\s*(.*)', dotAll: true).firstMatch(q.questionText);
-      if (aMatch != null) _assertionController.text = aMatch.group(1)?.trim() ?? '';
-      if (rMatch != null) _reasonController.text = rMatch.group(1)?.trim() ?? '';
+      final aMatch = RegExp(
+              r'Assertion\s*\([A-Za-z]\)\s*:\s*(.*?)(?=\n\s*Reason|$)',
+              dotAll: true)
+          .firstMatch(q.questionText);
+      final rMatch = RegExp(r'Reason\s*\([A-Za-z]\)\s*:\s*(.*)', dotAll: true)
+          .firstMatch(q.questionText);
+      if (aMatch != null)
+        _assertionController.text = aMatch.group(1)?.trim() ?? '';
+      if (rMatch != null)
+        _reasonController.text = rMatch.group(1)?.trim() ?? '';
     }
 
     // Numerical
-    _numericValueController = TextEditingController(text: q?.correctAnswer ?? '');
+    _numericValueController =
+        TextEditingController(text: q?.correctAnswer ?? '');
     _numericUnitController = TextEditingController();
     _numericToleranceController = TextEditingController(text: '± 0.1');
 
@@ -3086,7 +3518,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
     _questionTextController.value = TextEditingValue(
       text: newText,
       selection: TextSelection.collapsed(
-        offset: (selection.start < 0 ? text.length : selection.start) + symbol.length,
+        offset: (selection.start < 0 ? text.length : selection.start) +
+            symbol.length,
       ),
     );
   }
@@ -3127,16 +3560,30 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               .map((c) => c.text.trim())
               .where((s) => s.isNotEmpty)
               .toList();
-          finalCorrectAnswer = optionsList.isNotEmpty ? optionsList.first : (_blankControllers.isNotEmpty ? _blankControllers.first.text.trim() : '');
+          finalCorrectAnswer = optionsList.isNotEmpty
+              ? optionsList.first
+              : (_blankControllers.isNotEmpty
+                  ? _blankControllers.first.text.trim()
+                  : '');
           break;
 
         case 'match_following':
-          final premises = _matchPremiseControllers.asMap().entries.map((e) => '${e.key + 1}. ${e.value.text.trim()}').toList();
-          final responses = _matchResponseControllers.asMap().entries.map((e) => '${String.fromCharCode(65 + e.key)}. ${e.value.text.trim()}').toList();
+          final premises = _matchPremiseControllers
+              .asMap()
+              .entries
+              .map((e) => '${e.key + 1}. ${e.value.text.trim()}')
+              .toList();
+          final responses = _matchResponseControllers
+              .asMap()
+              .entries
+              .map((e) =>
+                  '${String.fromCharCode(65 + e.key)}. ${e.value.text.trim()}')
+              .toList();
           optionsList = [...premises, ...responses];
           _updateMatchCorrectAnswer();
           finalCorrectAnswer = _correctAnswer;
-          rubricData['pairs'] = _matchPairs.map((k, v) => MapEntry('${k + 1}', v));
+          rubricData['pairs'] =
+              _matchPairs.map((k, v) => MapEntry('${k + 1}', v));
           break;
 
         case 'assertion_reason':
@@ -3167,7 +3614,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         case 'numerical':
           optionsList = null;
           finalCorrectAnswer = _numericValueController.text.trim() +
-              (_numericUnitController.text.trim().isNotEmpty ? ' ${_numericUnitController.text.trim()}' : '');
+              (_numericUnitController.text.trim().isNotEmpty
+                  ? ' ${_numericUnitController.text.trim()}'
+                  : '');
           rubricData['expected_value'] = _numericValueController.text.trim();
           rubricData['unit'] = _numericUnitController.text.trim();
           rubricData['tolerance'] = _numericToleranceController.text.trim();
@@ -3208,14 +3657,17 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         'correct_answer': finalCorrectAnswer,
         'rubric': rubricData,
         'attachments': attachmentsList,
-        'question_code': _codeController.text.trim().isNotEmpty ? _codeController.text.trim() : null,
+        'question_code': _codeController.text.trim().isNotEmpty
+            ? _codeController.text.trim()
+            : null,
       };
 
       final QuestionBankItem savedQuestion;
       if (widget.question == null) {
         savedQuestion = await _apiService.addQuestionToBank(payload);
       } else {
-        savedQuestion = await _apiService.updateQuestionInBank(widget.question!.id, payload);
+        savedQuestion = await _apiService.updateQuestionInBank(
+            widget.question!.id, payload);
       }
 
       widget.onQuestionSaved?.call(savedQuestion);
@@ -3224,7 +3676,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         Navigator.of(context).pop(savedQuestion);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(widget.question == null ? 'Question created successfully!' : 'Question updated!'),
+            content: Text(widget.question == null
+                ? 'Question created successfully!'
+                : 'Question updated!'),
             backgroundColor: const Color(0xFF16A34A),
           ),
         );
@@ -3233,32 +3687,41 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       if (mounted) {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save question: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Failed to save question: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
   }
 
-  InputDecoration _editorInputDeco(String label, {String? hintText, bool isDark = false, bool alignLabel = false}) {
+  InputDecoration _editorInputDeco(String label,
+      {String? hintText, bool isDark = false, bool alignLabel = false}) {
     return InputDecoration(
       labelText: label,
-      labelStyle: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontSize: 13),
+      labelStyle: TextStyle(
+          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          fontSize: 13),
       hintText: hintText,
-      hintStyle: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8), fontSize: 13),
+      hintStyle: TextStyle(
+          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+          fontSize: 13),
       filled: true,
       fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       alignLabelWithHint: alignLabel,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        borderSide: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        borderSide: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(8)),
+        borderRadius: const BorderRadius.all(Radius.circular(8)),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
       ),
     );
@@ -3271,7 +3734,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
     return Dialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        side: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -3285,16 +3749,21 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             children: [
               // Dialog Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(16),
                     topRight: Radius.circular(16),
                   ),
                   border: Border(
                     bottom: BorderSide(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                 ),
@@ -3303,10 +3772,15 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(Icons.drive_file_rename_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                      child: Icon(Icons.drive_file_rename_outline_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -3314,18 +3788,33 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.question == null ? 'Create Question' : 'Edit Question (${widget.question!.questionCode})',
-                            style: _font(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                            widget.question == null
+                                ? 'Create Question'
+                                : 'Edit Question (${widget.question!.questionCode})',
+                            style: _font(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)),
                           ),
                           Text(
                             'Configure question statement, mathematical equations, rubric, and options.',
-                            style: _font(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            style: _font(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close, size: 20, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      icon: Icon(Icons.close,
+                          size: 20,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -3334,21 +3823,29 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
 
               // Step Tabs
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   border: Border(
-                    bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    bottom: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                 ),
                 child: Row(
                   children: [
-                    _buildStepButton(0, '1. Basic Info', Icons.info_outline, isDark),
+                    _buildStepButton(
+                        0, '1. Basic Info', Icons.info_outline, isDark),
                     const SizedBox(width: 8),
-                    _buildStepButton(1, '2. Question & Math', Icons.calculate_outlined, isDark),
+                    _buildStepButton(1, '2. Question & Math',
+                        Icons.calculate_outlined, isDark),
                     const SizedBox(width: 8),
-                    _buildStepButton(2, '3. Options & Rubric', Icons.grading_outlined, isDark),
+                    _buildStepButton(2, '3. Options & Rubric',
+                        Icons.grading_outlined, isDark),
                     const SizedBox(width: 8),
-                    _buildStepButton(3, '4. Tags & Workflow', Icons.tune_outlined, isDark),
+                    _buildStepButton(
+                        3, '4. Tags & Workflow', Icons.tune_outlined, isDark),
                   ],
                 ),
               ),
@@ -3371,16 +3868,21 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
 
               // Dialog Footer
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: const BorderRadius.only(
                     bottomLeft: Radius.circular(16),
                     bottomRight: Radius.circular(16),
                   ),
                   border: Border(
                     top: BorderSide(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                 ),
@@ -3389,18 +3891,30 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text('Cancel', style: _font(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                      child: Text('Cancel',
+                          style: _font(
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B))),
                     ),
                     Row(
                       children: [
                         if (_selectedTabIndex > 0)
                           OutlinedButton(
-                            onPressed: () => setState(() => _selectedTabIndex--),
+                            onPressed: () =>
+                                setState(() => _selectedTabIndex--),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                              side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              foregroundColor: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                              side: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                             child: const Text('Back'),
                           ),
@@ -3408,26 +3922,41 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                         if (_selectedTabIndex < 3)
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
-                            onPressed: () => setState(() => _selectedTabIndex++),
-                            child: const Text('Next Step', style: TextStyle(color: Colors.white)),
+                            onPressed: () =>
+                                setState(() => _selectedTabIndex++),
+                            child: const Text('Next Step',
+                                style: TextStyle(color: Colors.white)),
                           )
                         else
                           ElevatedButton.icon(
                             icon: _isSaving
-                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                : const Icon(Icons.check, size: 18, color: Colors.white),
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.check,
+                                    size: 18, color: Colors.white),
                             label: Text(
                               _isSaving ? 'Saving...' : 'Save Question',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                             onPressed: _isSaving ? null : _saveQuestion,
                           ),
@@ -3451,22 +3980,36 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 15, color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
+            Icon(icon,
+                size: 15,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B))),
             const SizedBox(width: 6),
             Text(
               label,
               style: _font(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
             ),
           ],
@@ -3478,28 +4021,58 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
   // Step 1: Basic Info
   Widget _buildBasicInfoTab(bool isDark) {
     // 1. Class List deduplication & fallback
-    final classList = widget.classes.map((c) => c.trim()).where((c) => c.isNotEmpty).toSet().toList();
+    final classList = widget.classes
+        .map((c) => c.trim())
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .toList();
     if (classList.isEmpty) {
-      classList.addAll(['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12']);
+      classList.addAll([
+        'Class 6',
+        'Class 7',
+        'Class 8',
+        'Class 9',
+        'Class 10',
+        'Class 11',
+        'Class 12'
+      ]);
     }
-    if (_selectedClass != null && _selectedClass!.isNotEmpty && !classList.contains(_selectedClass)) {
+    if (_selectedClass != null &&
+        _selectedClass!.isNotEmpty &&
+        !classList.contains(_selectedClass)) {
       classList.insert(0, _selectedClass!);
     }
-    final classValue = (_selectedClass != null && classList.contains(_selectedClass))
-        ? _selectedClass
-        : classList.first;
+    final classValue =
+        (_selectedClass != null && classList.contains(_selectedClass))
+            ? _selectedClass
+            : classList.first;
 
     // 2. Subject List deduplication & fallback (solves duplicate "Mathematics" assertion error)
-    final subjectList = widget.subjects.map((s) => s.name.trim()).where((n) => n.isNotEmpty).toSet().toList();
+    final subjectList = widget.subjects
+        .map((s) => s.name.trim())
+        .where((n) => n.isNotEmpty)
+        .toSet()
+        .toList();
     if (subjectList.isEmpty) {
-      subjectList.addAll(['Mathematics', 'Science', 'English', 'Social Science', 'Physics', 'Chemistry', 'Biology']);
+      subjectList.addAll([
+        'Mathematics',
+        'Science',
+        'English',
+        'Social Science',
+        'Physics',
+        'Chemistry',
+        'Biology'
+      ]);
     }
-    if (_selectedSubject != null && _selectedSubject!.isNotEmpty && !subjectList.contains(_selectedSubject)) {
+    if (_selectedSubject != null &&
+        _selectedSubject!.isNotEmpty &&
+        !subjectList.contains(_selectedSubject)) {
       subjectList.insert(0, _selectedSubject!);
     }
-    final subjectValue = (_selectedSubject != null && subjectList.contains(_selectedSubject))
-        ? _selectedSubject
-        : subjectList.first;
+    final subjectValue =
+        (_selectedSubject != null && subjectList.contains(_selectedSubject))
+            ? _selectedSubject
+            : subjectList.first;
 
     // 3. Question Type map deduplication & fallback
     final typeMap = <String, String>{};
@@ -3516,24 +4089,34 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       typeMap['true_false'] = 'True / False';
       typeMap['fill_blank'] = 'Fill in the Blank';
     }
-    if (_selectedType != null && _selectedType!.isNotEmpty && !typeMap.containsKey(_selectedType)) {
+    if (_selectedType != null &&
+        _selectedType!.isNotEmpty &&
+        !typeMap.containsKey(_selectedType)) {
       typeMap[_selectedType!] = _selectedType!.toUpperCase();
     }
-    final typeValue = (_selectedType != null && typeMap.containsKey(_selectedType))
-        ? _selectedType
-        : typeMap.keys.first;
+    final typeValue =
+        (_selectedType != null && typeMap.containsKey(_selectedType))
+            ? _selectedType
+            : typeMap.keys.first;
 
     // 4. Difficulty List deduplication & fallback
-    final diffList = widget.lookupDifficulties.map((d) => d.name.trim()).where((n) => n.isNotEmpty).toSet().toList();
+    final diffList = widget.lookupDifficulties
+        .map((d) => d.name.trim())
+        .where((n) => n.isNotEmpty)
+        .toSet()
+        .toList();
     if (diffList.isEmpty) {
       diffList.addAll(['Easy', 'Medium', 'Hard']);
     }
-    if (_selectedDifficulty != null && _selectedDifficulty!.isNotEmpty && !diffList.contains(_selectedDifficulty)) {
+    if (_selectedDifficulty != null &&
+        _selectedDifficulty!.isNotEmpty &&
+        !diffList.contains(_selectedDifficulty)) {
       diffList.insert(0, _selectedDifficulty!);
     }
-    final diffValue = (_selectedDifficulty != null && diffList.contains(_selectedDifficulty))
-        ? _selectedDifficulty
-        : diffList.first;
+    final diffValue =
+        (_selectedDifficulty != null && diffList.contains(_selectedDifficulty))
+            ? _selectedDifficulty
+            : diffList.first;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3544,9 +4127,19 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               child: AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: classValue,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
                 decoration: _editorInputDeco('Class *', isDark: isDark),
-                items: classList.map((c) => DropdownMenuItem(value: c, child: Text(c, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))))).toList(),
+                items: classList
+                    .map((c) => DropdownMenuItem(
+                        value: c,
+                        child: Text(c,
+                            style: TextStyle(
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)))))
+                    .toList(),
                 onChanged: (val) => setState(() => _selectedClass = val),
               ),
             ),
@@ -3555,22 +4148,33 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               child: AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: subjectValue,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
                 decoration: _editorInputDeco('Subject *', isDark: isDark),
-                items: subjectList.map((s) => DropdownMenuItem(value: s, child: Text(s, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))))).toList(),
+                items: subjectList
+                    .map((s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s,
+                            style: TextStyle(
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)))))
+                    .toList(),
                 onChanged: (val) => setState(() => _selectedSubject = val),
               ),
             ),
           ],
         ),
         const SizedBox(height: 14),
-
         Row(
           children: [
             Expanded(
               child: TextFormField(
                 initialValue: _selectedChapter,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
                 decoration: _editorInputDeco('Chapter *', isDark: isDark),
                 onChanged: (v) => _selectedChapter = v,
               ),
@@ -3579,26 +4183,34 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             Expanded(
               child: TextFormField(
                 controller: _topicController,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Topic / Sub-topic (Optional)', isDark: isDark),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration: _editorInputDeco('Topic / Sub-topic (Optional)',
+                    isDark: isDark),
               ),
             ),
           ],
         ),
         const SizedBox(height: 14),
-
         Row(
           children: [
             Expanded(
               child: AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: typeValue,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
                 decoration: _editorInputDeco('Question Type *', isDark: isDark),
                 items: typeMap.entries.map((t) {
                   return DropdownMenuItem(
                     value: t.key,
-                    child: Text(t.value, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    child: Text(t.value,
+                        style: TextStyle(
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                   );
                 }).toList(),
                 onChanged: (val) {
@@ -3617,7 +4229,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                     } else if (_normType == 'match_following') {
                       _updateMatchCorrectAnswer();
                     } else if (_normType == 'mcq') {
-                      if (_correctAnswer.isEmpty || _correctAnswer.contains(',')) {
+                      if (_correctAnswer.isEmpty ||
+                          _correctAnswer.contains(',')) {
                         _correctAnswer = 'A';
                       }
                     }
@@ -3630,12 +4243,19 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               child: AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: diffValue,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Difficulty Level *', isDark: isDark),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration:
+                    _editorInputDeco('Difficulty Level *', isDark: isDark),
                 items: diffList.map((d) {
                   return DropdownMenuItem(
                     value: d,
-                    child: Text(d, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                    child: Text(d,
+                        style: TextStyle(
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                   );
                 }).toList(),
                 onChanged: (val) => setState(() => _selectedDifficulty = val),
@@ -3644,14 +4264,15 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           ],
         ),
         const SizedBox(height: 14),
-
         Row(
           children: [
             Expanded(
               child: TextFormField(
                 controller: _marksController,
                 keyboardType: TextInputType.number,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
                 decoration: _editorInputDeco('Marks *', isDark: isDark),
                 validator: (v) => v == null || v.isEmpty ? 'Required' : null,
               ),
@@ -3660,9 +4281,13 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             Expanded(
               child: TextFormField(
                 controller: _negativeMarksController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Negative Marks (e.g. 0.25)', isDark: isDark),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration: _editorInputDeco('Negative Marks (e.g. 0.25)',
+                    isDark: isDark),
               ),
             ),
           ],
@@ -3673,7 +4298,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
 
   // Diagram Image Upload Component with Live Preview & File Picker
   Widget _buildDiagramImageUploadSection(bool isDark) {
-    final hasImage = (_diagramImageBytes != null) || (_diagramImageUrl != null && _diagramImageUrl!.isNotEmpty);
+    final hasImage = (_diagramImageBytes != null) ||
+        (_diagramImageUrl != null && _diagramImageUrl!.isNotEmpty);
 
     return Container(
       margin: const EdgeInsets.only(top: 14),
@@ -3696,10 +4322,14 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+                child: Icon(Icons.image_outlined,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -3707,12 +4337,22 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _normType == 'diagram' ? 'Diagram / Image Illustration *' : 'Attach Diagram / Figure (Optional)',
-                      style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      _normType == 'diagram'
+                          ? 'Diagram / Image Illustration *'
+                          : 'Attach Diagram / Figure (Optional)',
+                      style: _font(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                     ),
                     Text(
                       'Upload diagram image or paste an image URL for this question.',
-                      style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: _font(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ],
                 ),
@@ -3721,38 +4361,50 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
             ],
           ),
           const SizedBox(height: 12),
-
           if (!hasImage) ...[
             InkWell(
               onTap: _isUploadingImage ? null : _pickDiagramImage,
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: Column(
                   children: [
-                    Icon(Icons.cloud_upload_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.cloud_upload_outlined,
+                        size: 36, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 8),
                     Text(
                       'Click to Choose Diagram Image from Device',
-                      style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                      style: _font(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'PNG, JPG, JPEG, WEBP or SVG (Max 10 MB)',
-                      style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: _font(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ],
                 ),
@@ -3764,20 +4416,40 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 Expanded(
                   child: TextFormField(
                     initialValue: _diagramImageUrl ?? '',
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 13),
                     decoration: InputDecoration(
-                      hintText: 'Or paste image URL (e.g. https://.../diagram.png)',
-                      hintStyle: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8), fontSize: 12),
+                      hintText:
+                          'Or paste image URL (e.g. https://.../diagram.png)',
+                      hintStyle: TextStyle(
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8),
+                          fontSize: 12),
                       isDense: true,
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
                     ),
                     onChanged: (val) {
                       setState(() {
-                        _diagramImageUrl = val.trim().isNotEmpty ? val.trim() : null;
+                        _diagramImageUrl =
+                            val.trim().isNotEmpty ? val.trim() : null;
                       });
                     },
                   ),
@@ -3790,7 +4462,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3811,7 +4487,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                               errorBuilder: (_, __, ___) => Container(
                                 height: 100,
                                 alignment: Alignment.center,
-                                child: Text('Image preview unavailable', style: _font(fontSize: 12, color: Colors.grey)),
+                                child: Text('Image preview unavailable',
+                                    style: _font(
+                                        fontSize: 12, color: Colors.grey)),
                               ),
                             ),
                     ),
@@ -3822,11 +4500,15 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 16),
+                          const Icon(Icons.check_circle_rounded,
+                              color: Color(0xFF16A34A), size: 16),
                           const SizedBox(width: 6),
                           Text(
                             _diagramImageName ?? 'Diagram attached',
-                            style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF16A34A)),
+                            style: _font(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF16A34A)),
                           ),
                         ],
                       ),
@@ -3835,14 +4517,18 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                           TextButton.icon(
                             icon: const Icon(Icons.refresh, size: 14),
                             label: const Text('Replace'),
-                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                            style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact),
                             onPressed: _pickDiagramImage,
                           ),
                           const SizedBox(width: 4),
                           TextButton.icon(
-                            icon: const Icon(Icons.delete_outline, size: 14, color: Colors.red),
-                            label: const Text('Remove', style: TextStyle(color: Colors.red)),
-                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 14, color: Colors.red),
+                            label: const Text('Remove',
+                                style: TextStyle(color: Colors.red)),
+                            style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact),
                             onPressed: () {
                               setState(() {
                                 _diagramImageUrl = null;
@@ -3871,7 +4557,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       children: [
         TextFormField(
           controller: _titleController,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Question Title / Header (Optional)',
             hintText: 'e.g. Area of Circle Calculation Theorem',
@@ -3882,14 +4570,36 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
 
         Text(
           'Insert Math / Scientific Notation:',
-          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          style: _font(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
         ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            'x²', 'x³', 'xⁿ', 'x₁', '√', 'π', 'θ', '±', '≠', '≤', '≥', '∑', '∆', '∫', '÷', '×', '½', '¼', '°'
+            'x²',
+            'x³',
+            'xⁿ',
+            'x₁',
+            '√',
+            'π',
+            'θ',
+            '±',
+            '≠',
+            '≤',
+            '≥',
+            '∑',
+            '∆',
+            '∫',
+            '÷',
+            '×',
+            '½',
+            '¼',
+            '°'
           ].map((sym) {
             return InkWell(
               onTap: () => _insertMathSymbol(sym),
@@ -3897,11 +4607,21 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
-                child: Text(sym, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                child: Text(sym,
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
               ),
             );
           }).toList(),
@@ -3911,14 +4631,19 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         TextFormField(
           controller: _questionTextController,
           maxLines: 5,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Question Statement *',
-            hintText: 'Type question text or equations. e.g. Solve: x² - 5x + 6 = 0',
+            hintText:
+                'Type question text or equations. e.g. Solve: x² - 5x + 6 = 0',
             isDark: isDark,
             alignLabel: true,
           ),
-          validator: (v) => v == null || v.trim().isEmpty ? 'Question text is required' : null,
+          validator: (v) => v == null || v.trim().isEmpty
+              ? 'Question text is required'
+              : null,
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
@@ -3929,14 +4654,19 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFBFDBFE)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFBFDBFE)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Live Rendered Preview:',
-                style: _font(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                style: _font(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(height: 4),
               Text(
@@ -4003,11 +4733,18 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               children: [
                 Text(
                   'Multiple Choice Single Select Options',
-                  style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: _font(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 Text(
                   'Select the radio button next to the option to mark it as the single correct answer.',
-                  style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: _font(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -4024,31 +4761,40 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           ],
         ),
         const SizedBox(height: 10),
-
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
             color: const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+            border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              Icon(Icons.radio_button_checked, size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.radio_button_checked,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Selected Correct Answer: ',
-                style: _font(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF1E40AF)),
+                style: _font(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E40AF)),
               ),
               Text(
                 'Option $_correctAnswer',
-                style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF16A34A)),
+                style: _font(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF16A34A)),
               ),
             ],
           ),
         ),
-
         ...List.generate(_optionControllers.length, (i) {
           final optLetter = String.fromCharCode(65 + i);
 
@@ -4060,38 +4806,68 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   onTap: () => setState(() => _correctAnswer = optLetter),
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                     child: Icon(
                       _correctAnswer.toUpperCase() == optLetter
                           ? Icons.radio_button_checked_rounded
                           : Icons.radio_button_off_rounded,
                       color: _correctAnswer.toUpperCase() == optLetter
                           ? Theme.of(context).colorScheme.primary
-                          : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                          : (isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
                       size: 20,
                     ),
                   ),
                 ),
-                Text('$optLetter. ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                Text('$optLetter. ',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
                 Expanded(
                   child: TextFormField(
                     controller: _optionControllers[i],
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 13),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(6)), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
+                      focusedBorder: OutlineInputBorder(
+                          borderRadius:
+                              const BorderRadius.all(Radius.circular(6)),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary)),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Option cannot be empty' : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Option cannot be empty'
+                        : null,
                   ),
                 ),
                 if (_optionControllers.length > 2)
                   IconButton(
-                    icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 20),
+                    icon: const Icon(Icons.remove_circle_outline,
+                        color: Colors.red, size: 20),
                     onPressed: () {
                       setState(() {
                         _optionControllers.removeAt(i);
@@ -4104,11 +4880,12 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           );
         }),
         const SizedBox(height: 14),
-
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Explanation / Conceptual Hint (Optional)',
             isDark: isDark,
@@ -4132,11 +4909,18 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               children: [
                 Text(
                   'Multi-Select Options (Checkboxes)',
-                  style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: _font(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 Text(
                   'Check all options that represent correct answers. Multiple choices allowed.',
-                  style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: _font(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -4161,15 +4945,23 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           decoration: BoxDecoration(
             color: const Color(0xFFEEF2FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+            border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              Icon(Icons.check_circle_outline, size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.check_circle_outline,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Correct Answer(s): ',
-                style: _font(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF3730A3)),
+                style: _font(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF3730A3)),
               ),
               Expanded(
                 child: Text(
@@ -4179,7 +4971,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   style: _font(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: _multiCorrectAnswers.isEmpty ? Colors.red : const Color(0xFF16A34A),
+                    color: _multiCorrectAnswers.isEmpty
+                        ? Colors.red
+                        : const Color(0xFF16A34A),
                   ),
                 ),
               ),
@@ -4211,39 +5005,74 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   },
                   borderRadius: BorderRadius.circular(6),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                     child: Icon(
-                      isChecked ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                      color: isChecked ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
+                      isChecked
+                          ? Icons.check_box_rounded
+                          : Icons.check_box_outline_blank_rounded,
+                      color: isChecked
+                          ? Theme.of(context).colorScheme.primary
+                          : (isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
                       size: 22,
                     ),
                   ),
                 ),
-                Text('$optLetter. ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                Text('$optLetter. ',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
                 Expanded(
                   child: TextFormField(
                     controller: _optionControllers[i],
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 13),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(6)), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
+                      focusedBorder: OutlineInputBorder(
+                          borderRadius:
+                              const BorderRadius.all(Radius.circular(6)),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary)),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Option cannot be empty' : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Option cannot be empty'
+                        : null,
                   ),
                 ),
                 if (_optionControllers.length > 2)
                   IconButton(
-                    icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 20),
+                    icon: const Icon(Icons.remove_circle_outline,
+                        color: Colors.red, size: 20),
                     onPressed: () {
                       setState(() {
                         _optionControllers.removeAt(i);
                         _multiCorrectAnswers.remove(optLetter);
-                        if (_multiCorrectAnswers.isEmpty) _multiCorrectAnswers.add('A');
+                        if (_multiCorrectAnswers.isEmpty)
+                          _multiCorrectAnswers.add('A');
                         final sorted = _multiCorrectAnswers.toList()..sort();
                         _correctAnswer = sorted.join(', ');
                       });
@@ -4258,7 +5087,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Explanation / Conceptual Hint (Optional)',
             isDark: isDark,
@@ -4278,14 +5109,19 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       children: [
         Text(
           'True / False Configuration',
-          style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: _font(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
         ),
         Text(
           'Select which statement is correct for the question.',
-          style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          style: _font(
+              fontSize: 11,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
         ),
         const SizedBox(height: 14),
-
         Row(
           children: [
             Expanded(
@@ -4296,16 +5132,21 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 }),
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                   decoration: BoxDecoration(
                     color: isTrue
                         ? const Color(0xFF16A34A).withValues(alpha: 0.12)
-                        : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                        : (isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: isTrue
                           ? const Color(0xFF16A34A)
-                          : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       width: isTrue ? 2 : 1,
                     ),
                   ),
@@ -4313,7 +5154,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        isTrue ? Icons.check_circle : Icons.radio_button_unchecked,
+                        isTrue
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
                         color: isTrue ? const Color(0xFF16A34A) : Colors.grey,
                         size: 24,
                       ),
@@ -4323,7 +5166,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                         style: _font(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: isTrue ? const Color(0xFF16A34A) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                          color: isTrue
+                              ? const Color(0xFF16A34A)
+                              : (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                         ),
                       ),
                     ],
@@ -4340,16 +5187,21 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 }),
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                   decoration: BoxDecoration(
                     color: !isTrue
                         ? const Color(0xFFDC2626).withValues(alpha: 0.12)
-                        : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                        : (isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: !isTrue
                           ? const Color(0xFFDC2626)
-                          : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       width: !isTrue ? 2 : 1,
                     ),
                   ),
@@ -4367,7 +5219,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                         style: _font(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: !isTrue ? const Color(0xFFDC2626) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                          color: !isTrue
+                              ? const Color(0xFFDC2626)
+                              : (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                         ),
                       ),
                     ],
@@ -4378,11 +5234,12 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           ],
         ),
         const SizedBox(height: 16),
-
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Explanation / Conceptual Hint (Optional)',
             isDark: isDark,
@@ -4406,11 +5263,18 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               children: [
                 Text(
                   'Fill in the Blanks Configuration',
-                  style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: _font(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 Text(
                   'Define primary correct blank answer and any alternate acceptable spellings.',
-                  style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: _font(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -4427,18 +5291,22 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           ],
         ),
         const SizedBox(height: 10),
-
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
             color: const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+            border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline, size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.info_outline,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -4449,7 +5317,6 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             ],
           ),
         ),
-
         ...List.generate(_blankControllers.length, (i) {
           final isPrimary = i == 0;
           return Padding(
@@ -4464,20 +5331,32 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                     style: _font(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: isPrimary ? const Color(0xFF16A34A) : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                      color: isPrimary
+                          ? const Color(0xFF16A34A)
+                          : (isDark ? Colors.white70 : const Color(0xFF475569)),
                     ),
                   ),
                 ),
                 Expanded(
                   child: TextFormField(
                     controller: _blankControllers[i],
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 13),
                     decoration: _editorInputDeco(
-                      isPrimary ? 'Primary Correct Value *' : 'Alternate Acceptable Value',
-                      hintText: isPrimary ? 'e.g. Mitochondria' : 'e.g. mitochondrion',
+                      isPrimary
+                          ? 'Primary Correct Value *'
+                          : 'Alternate Acceptable Value',
+                      hintText: isPrimary
+                          ? 'e.g. Mitochondria'
+                          : 'e.g. mitochondrion',
                       isDark: isDark,
                     ),
-                    validator: isPrimary ? (v) => v == null || v.trim().isEmpty ? 'Primary answer is required' : null : null,
+                    validator: isPrimary
+                        ? (v) => v == null || v.trim().isEmpty
+                            ? 'Primary answer is required'
+                            : null
+                        : null,
                     onChanged: (v) {
                       if (isPrimary) {
                         setState(() => _correctAnswer = v.trim());
@@ -4487,7 +5366,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 ),
                 if (!isPrimary)
                   IconButton(
-                    icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 20),
+                    icon: const Icon(Icons.remove_circle_outline,
+                        color: Colors.red, size: 20),
                     onPressed: () {
                       setState(() {
                         _blankControllers.removeAt(i);
@@ -4499,11 +5379,12 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           );
         }),
         const SizedBox(height: 14),
-
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Explanation / Conceptual Hint (Optional)',
             isDark: isDark,
@@ -4527,11 +5408,18 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               children: [
                 Text(
                   'Match the Following Configuration',
-                  style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: _font(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 Text(
                   'Specify Column A (Left) and Column B (Right) items, then set matching pairs.',
-                  style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: _font(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -4542,8 +5430,10 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 onPressed: () {
                   setState(() {
                     final nextIdx = _matchPremiseControllers.length;
-                    _matchPremiseControllers.add(TextEditingController(text: 'Item ${nextIdx + 1}'));
-                    _matchResponseControllers.add(TextEditingController(text: 'Match ${String.fromCharCode(65 + nextIdx)}'));
+                    _matchPremiseControllers.add(
+                        TextEditingController(text: 'Item ${nextIdx + 1}'));
+                    _matchResponseControllers.add(TextEditingController(
+                        text: 'Match ${String.fromCharCode(65 + nextIdx)}'));
                     _matchPairs[nextIdx] = String.fromCharCode(65 + nextIdx);
                     _updateMatchCorrectAnswer();
                   });
@@ -4560,20 +5450,28 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           decoration: BoxDecoration(
             color: const Color(0xFFF3E8FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.3)),
+            border: Border.all(
+                color: const Color(0xFF7C3AED).withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.compare_arrows_rounded, size: 16, color: Color(0xFF7C3AED)),
+              const Icon(Icons.compare_arrows_rounded,
+                  size: 16, color: Color(0xFF7C3AED)),
               const SizedBox(width: 8),
               Text(
                 'Correct Match Sequence: ',
-                style: _font(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF5B21B6)),
+                style: _font(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF5B21B6)),
               ),
               Expanded(
                 child: Text(
                   _correctAnswer,
-                  style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF7C3AED)),
+                  style: _font(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF7C3AED)),
                 ),
               ),
             ],
@@ -4587,19 +5485,35 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             children: [
               Expanded(
                 flex: 4,
-                child: Text('Column A (Premises)', style: _font(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                child: Text('Column A (Premises)',
+                    style: _font(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF475569))),
               ),
               const SizedBox(width: 8),
               Expanded(
                 flex: 4,
-                child: Text('Column B (Responses)', style: _font(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                child: Text('Column B (Responses)',
+                    style: _font(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF475569))),
               ),
               const SizedBox(width: 8),
               SizedBox(
                 width: 100,
-                child: Text('Match With', style: _font(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                child: Text('Match With',
+                    style: _font(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF475569))),
               ),
-              if (_matchPremiseControllers.length > 2) const SizedBox(width: 36),
+              if (_matchPremiseControllers.length > 2)
+                const SizedBox(width: 36),
             ],
           ),
         ),
@@ -4617,17 +5531,31 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   flex: 4,
                   child: TextFormField(
                     controller: _matchPremiseControllers[i],
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 13),
                     decoration: InputDecoration(
                       prefixText: '$rowNum. ',
-                      prefixStyle: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      prefixStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       isDense: true,
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -4635,17 +5563,31 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   flex: 4,
                   child: TextFormField(
                     controller: _matchResponseControllers[i],
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 13),
                     decoration: InputDecoration(
                       prefixText: '$rightLetter. ',
-                      prefixStyle: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      prefixStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       isDense: true,
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                      fillColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Required' : null,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -4653,16 +5595,23 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   width: 100,
                   child: AppSearchableDropdownFormField<String>.fromMenuItems(
                     initialValue: _matchPairs[i] ?? rightLetter,
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 13),
                     decoration: InputDecoration(
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 8),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
-                    items: List.generate(_matchResponseControllers.length, (idx) {
+                    items:
+                        List.generate(_matchResponseControllers.length, (idx) {
                       final letter = String.fromCharCode(65 + idx);
-                      return DropdownMenuItem(value: letter, child: Text('-> $letter'));
+                      return DropdownMenuItem(
+                          value: letter, child: Text('-> $letter'));
                     }),
                     onChanged: (val) {
                       if (val != null) {
@@ -4676,7 +5625,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 ),
                 if (_matchPremiseControllers.length > 2)
                   IconButton(
-                    icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 20),
+                    icon: const Icon(Icons.remove_circle_outline,
+                        color: Colors.red, size: 20),
                     onPressed: () {
                       setState(() {
                         _matchPremiseControllers.removeAt(i);
@@ -4695,7 +5645,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Explanation / Conceptual Hint (Optional)',
             isDark: isDark,
@@ -4709,8 +5661,16 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
   // 3.6 Assertion & Reason Tab
   Widget _buildAssertionReasonTab(bool isDark) {
     const choices = [
-      {'code': 'A', 'text': 'Both (A) and (R) are true and (R) is the correct explanation of (A).'},
-      {'code': 'B', 'text': 'Both (A) and (R) are true but (R) is NOT the correct explanation of (A).'},
+      {
+        'code': 'A',
+        'text':
+            'Both (A) and (R) are true and (R) is the correct explanation of (A).'
+      },
+      {
+        'code': 'B',
+        'text':
+            'Both (A) and (R) are true but (R) is NOT the correct explanation of (A).'
+      },
       {'code': 'C', 'text': '(A) is true but (R) is false.'},
       {'code': 'D', 'text': '(A) is false but (R) is true.'},
     ];
@@ -4720,46 +5680,65 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       children: [
         Text(
           'Assertion and Reason Statements',
-          style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: _font(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
         ),
         Text(
           'Input Assertion (A) and Reason (R), then select the correct multiple choice evaluation.',
-          style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          style: _font(
+              fontSize: 11,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
         ),
         const SizedBox(height: 12),
-
         TextFormField(
           controller: _assertionController,
           maxLines: 2,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-          decoration: _editorInputDeco('Assertion (A) *', hintText: 'State the assertion proposition...', isDark: isDark, alignLabel: true),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
+          decoration: _editorInputDeco('Assertion (A) *',
+              hintText: 'State the assertion proposition...',
+              isDark: isDark,
+              alignLabel: true),
           onChanged: (_) {
-            if (_questionTextController.text.isEmpty || _questionTextController.text.startsWith('Assertion (A):')) {
-              _questionTextController.text = 'Assertion (A): ${_assertionController.text}\nReason (R): ${_reasonController.text}';
+            if (_questionTextController.text.isEmpty ||
+                _questionTextController.text.startsWith('Assertion (A):')) {
+              _questionTextController.text =
+                  'Assertion (A): ${_assertionController.text}\nReason (R): ${_reasonController.text}';
             }
           },
         ),
         const SizedBox(height: 10),
-
         TextFormField(
           controller: _reasonController,
           maxLines: 2,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-          decoration: _editorInputDeco('Reason (R) *', hintText: 'State the reasoning or explanation...', isDark: isDark, alignLabel: true),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
+          decoration: _editorInputDeco('Reason (R) *',
+              hintText: 'State the reasoning or explanation...',
+              isDark: isDark,
+              alignLabel: true),
           onChanged: (_) {
-            if (_questionTextController.text.isEmpty || _questionTextController.text.startsWith('Assertion (A):')) {
-              _questionTextController.text = 'Assertion (A): ${_assertionController.text}\nReason (R): ${_reasonController.text}';
+            if (_questionTextController.text.isEmpty ||
+                _questionTextController.text.startsWith('Assertion (A):')) {
+              _questionTextController.text =
+                  'Assertion (A): ${_assertionController.text}\nReason (R): ${_reasonController.text}';
             }
           },
         ),
         const SizedBox(height: 14),
-
         Text(
           'Standard Evaluation Choices (Select radio for correct answer):',
-          style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: _font(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
         ),
         const SizedBox(height: 8),
-
         ...choices.map((c) {
           final code = c['code']!;
           final isSelected = _arCorrect == code;
@@ -4776,34 +5755,56 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               decoration: BoxDecoration(
                 color: isSelected
                     ? const Color(0xFFEFF6FF)
-                    : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                    : (isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isSelected
                       ? Theme.of(context).colorScheme.primary
-                      : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      : (isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                   width: isSelected ? 1.5 : 1,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                    color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
+                    isSelected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : (isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
                     size: 18,
                   ),
                   const SizedBox(width: 10),
                   Text(
                     '$code. ',
-                    style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A))),
+                    style: _font(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : (isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
                   ),
                   Expanded(
                     child: Text(
                       c['text']!,
                       style: _font(
                         fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                        color: isSelected ? const Color(0xFF1E293B) : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
+                        color: isSelected
+                            ? const Color(0xFF1E293B)
+                            : (isDark
+                                ? Colors.white70
+                                : const Color(0xFF334155)),
                       ),
                     ),
                   ),
@@ -4813,11 +5814,12 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           );
         }),
         const SizedBox(height: 12),
-
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Explanation / Conceptual Hint (Optional)',
             isDark: isDark,
@@ -4835,13 +5837,15 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       children: [
         _buildDiagramImageUploadSection(isDark),
         const SizedBox(height: 16),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               'Student Response Mode:',
-              style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              style: _font(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
             ),
             Row(
               children: [
@@ -4857,7 +5861,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   label: const Text('Multi-Select'),
                   selected: _diagramAnswerFormat == 'multi_select',
                   onSelected: (sel) {
-                    if (sel) setState(() => _diagramAnswerFormat = 'multi_select');
+                    if (sel)
+                      setState(() => _diagramAnswerFormat = 'multi_select');
                   },
                 ),
                 const SizedBox(width: 6),
@@ -4865,7 +5870,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                   label: const Text('Descriptive'),
                   selected: _diagramAnswerFormat == 'descriptive',
                   onSelected: (sel) {
-                    if (sel) setState(() => _diagramAnswerFormat = 'descriptive');
+                    if (sel)
+                      setState(() => _diagramAnswerFormat = 'descriptive');
                   },
                 ),
               ],
@@ -4873,7 +5879,6 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           ],
         ),
         const SizedBox(height: 14),
-
         if (_diagramAnswerFormat == 'mcq')
           _buildMcqSingleSelectTab(isDark)
         else if (_diagramAnswerFormat == 'multi_select')
@@ -4891,24 +5896,35 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       children: [
         Text(
           'Numerical Problem Configuration',
-          style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: _font(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
         ),
         Text(
           'Enter the exact numeric value, measurement unit, and acceptable tolerance percentage/range.',
-          style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          style: _font(
+              fontSize: 11,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
         ),
         const SizedBox(height: 12),
-
         Row(
           children: [
             Expanded(
               flex: 4,
               child: TextFormField(
                 controller: _numericValueController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Expected Numeric Value *', hintText: 'e.g. 9.8 or 3.14', isDark: isDark),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Numeric value is required' : null,
+                keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true, signed: true),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration: _editorInputDeco('Expected Numeric Value *',
+                    hintText: 'e.g. 9.8 or 3.14', isDark: isDark),
+                validator: (v) => v == null || v.trim().isEmpty
+                    ? 'Numeric value is required'
+                    : null,
               ),
             ),
             const SizedBox(width: 10),
@@ -4916,8 +5932,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               flex: 3,
               child: TextFormField(
                 controller: _numericUnitController,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Unit (Optional)', hintText: 'e.g. m/s², cm, kg', isDark: isDark),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration: _editorInputDeco('Unit (Optional)',
+                    hintText: 'e.g. m/s², cm, kg', isDark: isDark),
               ),
             ),
             const SizedBox(width: 10),
@@ -4925,35 +5944,44 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               flex: 3,
               child: TextFormField(
                 controller: _numericToleranceController,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Tolerance', hintText: 'e.g. ± 0.1 or ± 1%', isDark: isDark),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration: _editorInputDeco('Tolerance',
+                    hintText: 'e.g. ± 0.1 or ± 1%', isDark: isDark),
               ),
             ),
           ],
         ),
         const SizedBox(height: 14),
-
         TextFormField(
           controller: _modelAnswerController,
           maxLines: 4,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Full Derivation & Calculation Steps *',
-            hintText: 'e.g. Formula: F = ma. Given m=2kg, a=4.9m/s². F = 2 * 4.9 = 9.8 N',
+            hintText:
+                'e.g. Formula: F = ma. Given m=2kg, a=4.9m/s². F = 2 * 4.9 = 9.8 N',
             isDark: isDark,
             alignLabel: true,
           ),
-          validator: (v) => v == null || v.trim().isEmpty ? 'Calculation derivation is required' : null,
+          validator: (v) => v == null || v.trim().isEmpty
+              ? 'Calculation derivation is required'
+              : null,
         ),
         const SizedBox(height: 14),
-
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Marking Rubric / Step Distribution',
-            hintText: 'e.g. Formula: 1 Mark, Calculation: 2 Marks, Final Unit: 1 Mark',
+            hintText:
+                'e.g. Formula: 1 Mark, Calculation: 2 Marks, Final Unit: 1 Mark',
             isDark: isDark,
             alignLabel: true,
           ),
@@ -4969,35 +5997,46 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       children: [
         Text(
           'Model Answer & Step-wise Marking Rubric',
-          style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: _font(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
         ),
         Text(
           'Provide the comprehensive answer, derivations, theorem proof, or rubric points.',
-          style: _font(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          style: _font(
+              fontSize: 11,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
         ),
         const SizedBox(height: 12),
-
         TextFormField(
           controller: _modelAnswerController,
           maxLines: 5,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Model Answer / Step-wise Solution *',
-            hintText: 'Provide complete derivation, solution steps, key concepts or essay points.',
+            hintText:
+                'Provide complete derivation, solution steps, key concepts or essay points.',
             isDark: isDark,
             alignLabel: true,
           ),
-          validator: (v) => v == null || v.trim().isEmpty ? 'Model answer is required' : null,
+          validator: (v) =>
+              v == null || v.trim().isEmpty ? 'Model answer is required' : null,
         ),
         const SizedBox(height: 14),
-
         TextFormField(
           controller: _explanationController,
           maxLines: 3,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 13),
           decoration: _editorInputDeco(
             'Marking Rubric / Step-wise Scoring Distribution',
-            hintText: 'e.g. Definition: 1 Mark, Key Points: 2 Marks, Diagram: 2 Marks',
+            hintText:
+                'e.g. Definition: 1 Mark, Key Points: 2 Marks, Diagram: 2 Marks',
             isDark: isDark,
             alignLabel: true,
           ),
@@ -5021,12 +6060,15 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       statusMap['draft'] = 'Draft';
       statusMap['pending_review'] = 'Pending Review';
     }
-    if (_selectedStatus != null && _selectedStatus!.isNotEmpty && !statusMap.containsKey(_selectedStatus)) {
+    if (_selectedStatus != null &&
+        _selectedStatus!.isNotEmpty &&
+        !statusMap.containsKey(_selectedStatus)) {
       statusMap[_selectedStatus!] = _selectedStatus!;
     }
-    final statusValue = (_selectedStatus != null && statusMap.containsKey(_selectedStatus))
-        ? _selectedStatus
-        : statusMap.keys.first;
+    final statusValue =
+        (_selectedStatus != null && statusMap.containsKey(_selectedStatus))
+            ? _selectedStatus
+            : statusMap.keys.first;
 
     // 2. Language Map deduplication & fallback
     final langMap = <String, String>{};
@@ -5040,12 +6082,15 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       langMap['en'] = 'English';
       langMap['hi'] = 'Hindi';
     }
-    if (_selectedLanguage != null && _selectedLanguage!.isNotEmpty && !langMap.containsKey(_selectedLanguage)) {
+    if (_selectedLanguage != null &&
+        _selectedLanguage!.isNotEmpty &&
+        !langMap.containsKey(_selectedLanguage)) {
       langMap[_selectedLanguage!] = _selectedLanguage!;
     }
-    final langValue = (_selectedLanguage != null && langMap.containsKey(_selectedLanguage))
-        ? _selectedLanguage
-        : langMap.keys.first;
+    final langValue =
+        (_selectedLanguage != null && langMap.containsKey(_selectedLanguage))
+            ? _selectedLanguage
+            : langMap.keys.first;
 
     // 3. Source Map deduplication & fallback
     final sourceMap = <String, String>{};
@@ -5060,12 +6105,15 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       sourceMap['curriculum_standard'] = 'Curriculum Standard';
       sourceMap['external_imported'] = 'External Imported';
     }
-    if (_selectedSource != null && _selectedSource!.isNotEmpty && !sourceMap.containsKey(_selectedSource)) {
+    if (_selectedSource != null &&
+        _selectedSource!.isNotEmpty &&
+        !sourceMap.containsKey(_selectedSource)) {
       sourceMap[_selectedSource!] = _selectedSource!;
     }
-    final sourceValue = (_selectedSource != null && sourceMap.containsKey(_selectedSource))
-        ? _selectedSource
-        : sourceMap.keys.first;
+    final sourceValue =
+        (_selectedSource != null && sourceMap.containsKey(_selectedSource))
+            ? _selectedSource
+            : sourceMap.keys.first;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -5076,10 +6124,19 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               child: AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: statusValue,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Moderation Status *', isDark: isDark),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration:
+                    _editorInputDeco('Moderation Status *', isDark: isDark),
                 items: statusMap.entries.map((entry) {
-                  return DropdownMenuItem(value: entry.key, child: Text(entry.value, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))));
+                  return DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A))));
                 }).toList(),
                 onChanged: (val) => setState(() => _selectedStatus = val),
               ),
@@ -5089,10 +6146,19 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               child: AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: langValue,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Instructional Language', isDark: isDark),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration:
+                    _editorInputDeco('Instructional Language', isDark: isDark),
                 items: langMap.entries.map((entry) {
-                  return DropdownMenuItem(value: entry.key, child: Text(entry.value, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))));
+                  return DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A))));
                 }).toList(),
                 onChanged: (val) => setState(() => _selectedLanguage = val),
               ),
@@ -5100,17 +6166,25 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           ],
         ),
         const SizedBox(height: 14),
-
         Row(
           children: [
             Expanded(
               child: AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: sourceValue,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                decoration: _editorInputDeco('Question Provenance / Source', isDark: isDark),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
+                decoration: _editorInputDeco('Question Provenance / Source',
+                    isDark: isDark),
                 items: sourceMap.entries.map((entry) {
-                  return DropdownMenuItem(value: entry.key, child: Text(entry.value, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))));
+                  return DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A))));
                 }).toList(),
                 onChanged: (val) => setState(() => _selectedSource = val),
               ),
@@ -5119,7 +6193,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             Expanded(
               child: TextFormField(
                 controller: _codeController,
-                style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13),
                 decoration: _editorInputDeco(
                   'Internal Reference Code',
                   hintText: 'e.g. QB-MATH-101',
@@ -5130,10 +6206,12 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           ],
         ),
         const SizedBox(height: 16),
-
         Text(
           'Pedagogical Tags (From Lookup Key Values):',
-          style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: _font(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -5144,15 +6222,30 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             return FilterChip(
               label: Text(tag.name),
               selected: isChecked,
-              backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-              selectedColor: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25) : Color(0xFFEFF6FF),
+              backgroundColor:
+                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+              selectedColor: isDark
+                  ? Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.25)
+                  : const Color(0xFFEFF6FF),
               checkmarkColor: Theme.of(context).colorScheme.primary,
               labelStyle: TextStyle(
                 fontSize: 12,
-                color: isDark ? (isChecked ? const Color(0xFF93C5FD) : const Color(0xFFCBD5E1)) : (isChecked ? const Color(0xFF1E40AF) : const Color(0xFF334155)),
+                color: isDark
+                    ? (isChecked
+                        ? const Color(0xFF93C5FD)
+                        : const Color(0xFFCBD5E1))
+                    : (isChecked
+                        ? const Color(0xFF1E40AF)
+                        : const Color(0xFF334155)),
                 fontWeight: isChecked ? FontWeight.w600 : FontWeight.w500,
               ),
-              side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              side: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
               onSelected: (val) {
                 setState(() {
                   if (val) {
@@ -5178,7 +6271,8 @@ class _QuestionImportDialog extends StatefulWidget {
   final List<TeacherSubject> subjects;
   final VoidCallback onImportSuccess;
 
-  const _QuestionImportDialog({required this.subjects, required this.onImportSuccess});
+  const _QuestionImportDialog(
+      {required this.subjects, required this.onImportSuccess});
 
   @override
   State<_QuestionImportDialog> createState() => _QuestionImportDialogState();
@@ -5263,22 +6357,28 @@ class _QuestionImportDialogState extends State<_QuestionImportDialog> {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        side: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       title: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(Icons.upload_file_outlined, color: Theme.of(context).colorScheme.primary),
+            child: Icon(Icons.upload_file_outlined,
+                color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 12),
           Text(
             'Import Questions from CSV',
-            style: _font(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            style: _font(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF0F172A)),
           ),
         ],
       ),
@@ -5290,36 +6390,76 @@ class _QuestionImportDialogState extends State<_QuestionImportDialog> {
           children: [
             Builder(
               builder: (context) {
-                final importSubjectList = widget.subjects.map((s) => s.name.trim()).where((n) => n.isNotEmpty).toSet().toList();
+                final importSubjectList = widget.subjects
+                    .map((s) => s.name.trim())
+                    .where((n) => n.isNotEmpty)
+                    .toSet()
+                    .toList();
                 if (importSubjectList.isEmpty) {
-                  importSubjectList.addAll(['Mathematics', 'Science', 'English', 'Social Science', 'Physics', 'Chemistry', 'Biology']);
+                  importSubjectList.addAll([
+                    'Mathematics',
+                    'Science',
+                    'English',
+                    'Social Science',
+                    'Physics',
+                    'Chemistry',
+                    'Biology'
+                  ]);
                 }
-                if (_selectedSubject != null && _selectedSubject!.isNotEmpty && !importSubjectList.contains(_selectedSubject)) {
+                if (_selectedSubject != null &&
+                    _selectedSubject!.isNotEmpty &&
+                    !importSubjectList.contains(_selectedSubject)) {
                   importSubjectList.insert(0, _selectedSubject!);
                 }
-                final importSubjectValue = (_selectedSubject != null && importSubjectList.contains(_selectedSubject))
+                final importSubjectValue = (_selectedSubject != null &&
+                        importSubjectList.contains(_selectedSubject))
                     ? _selectedSubject
                     : importSubjectList.first;
 
                 return AppSearchableDropdownFormField<String>.fromMenuItems(
                   initialValue: importSubjectValue,
-                  dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                  dropdownColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
+                  style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontSize: 13),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    fillColor: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     labelText: 'Target Subject',
-                    labelStyle: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                    labelStyle: TextStyle(
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0))),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0))),
                   ),
-                  items: importSubjectList.map((s) => DropdownMenuItem(value: s, child: Text(s, style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))))).toList(),
+                  items: importSubjectList
+                      .map((s) => DropdownMenuItem(
+                          value: s,
+                          child: Text(s,
+                              style: TextStyle(
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)))))
+                      .toList(),
                   onChanged: (val) => setState(() => _selectedSubject = val),
                 );
               },
             ),
             const SizedBox(height: 14),
-
             InkWell(
               onTap: _pickFile,
               borderRadius: BorderRadius.circular(10),
@@ -5327,36 +6467,51 @@ class _QuestionImportDialogState extends State<_QuestionImportDialog> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1), style: BorderStyle.solid),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
+                      style: BorderStyle.solid),
                 ),
                 child: Column(
                   children: [
-                    Icon(Icons.cloud_upload_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.cloud_upload_outlined,
+                        size: 36, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 8),
                     Text(
                       _fileName ?? 'Click to select CSV file from your device',
                       style: _font(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: _fileName != null ? (isDark ? Colors.white : const Color(0xFF0F172A)) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        color: _fileName != null
+                            ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Columns required: question_text, question_type, options, correct_answer, difficulty, marks',
                       textAlign: TextAlign.center,
-                      style: _font(fontSize: 11, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                      style: _font(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
                     ),
                   ],
                 ),
               ),
             ),
-
             if (_uploadError != null) ...[
               const SizedBox(height: 10),
-              Text(_uploadError!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+              Text(_uploadError!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12)),
             ],
           ],
         ),
@@ -5364,17 +6519,28 @@ class _QuestionImportDialogState extends State<_QuestionImportDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text('Cancel', style: _font(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          child: Text('Cancel',
+              style: _font(
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
-          onPressed: (_fileContent == null || _isUploading) ? null : _submitBulkUpload,
+          onPressed:
+              (_fileContent == null || _isUploading) ? null : _submitBulkUpload,
           child: _isUploading
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Text('Start Import', style: TextStyle(color: Colors.white)),
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white))
+              : const Text('Start Import',
+                  style: TextStyle(color: Colors.white)),
         ),
       ],
     );

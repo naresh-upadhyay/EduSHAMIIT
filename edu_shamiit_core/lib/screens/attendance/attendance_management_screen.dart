@@ -32,17 +32,20 @@ class AttendanceManagementScreen extends ConsumerStatefulWidget {
   const AttendanceManagementScreen({super.key, this.initialTab = 0});
 
   @override
-  ConsumerState<AttendanceManagementScreen> createState() => _AttendanceManagementScreenState();
+  ConsumerState<AttendanceManagementScreen> createState() =>
+      _AttendanceManagementScreenState();
 }
 
-class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagementScreen> {
+class _AttendanceManagementScreenState
+    extends ConsumerState<AttendanceManagementScreen> {
   final Map<int, Widget> _cachedTabWidgets = {};
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.initialTab != ref.read(attendanceProvider).activeTab) {
+      if (mounted &&
+          widget.initialTab != ref.read(attendanceProvider).activeTab) {
         ref.read(attendanceProvider.notifier).setTab(widget.initialTab);
       }
     });
@@ -73,16 +76,48 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
     final isDesktop = Responsive.isDesktop(context);
 
     final List<_AttendanceTabDef> availableTabs = [
-      _AttendanceTabDef(id: 0, label: 'Daily Attendance', icon: Icons.calendar_today_rounded, builder: () => const DailyAttendanceTab()),
+      _AttendanceTabDef(
+          id: 0,
+          label: 'Daily Attendance',
+          icon: Icons.calendar_today_rounded,
+          builder: () => const DailyAttendanceTab()),
       if (state.isManager)
-        _AttendanceTabDef(id: 1, label: 'Staff Attendance', icon: Icons.badge_outlined, builder: () => const StaffAttendanceTab()),
+        _AttendanceTabDef(
+            id: 1,
+            label: 'Staff Attendance',
+            icon: Icons.badge_outlined,
+            builder: () => const StaffAttendanceTab()),
       if (state.isManager)
-        _AttendanceTabDef(id: 2, label: 'Leave & Permissions', icon: Icons.beach_access_rounded, builder: () => const LeavePermissionsTab()),
-      _AttendanceTabDef(id: 6, label: 'Students Leave', icon: Icons.school_outlined, builder: () => const StudentLeaveManagementTab()),
-      _AttendanceTabDef(id: 7, label: 'Corrections', icon: Icons.rule_rounded, builder: () => const AttendanceCorrectionsTab()),
-      _AttendanceTabDef(id: 3, label: 'Bulk Operations', icon: Icons.bolt_rounded, builder: () => const BulkOperationsTab()),
-      _AttendanceTabDef(id: 4, label: 'Attendance Insights', icon: Icons.bar_chart_rounded, builder: () => const AttendanceInsightsTab()),
-      _AttendanceTabDef(id: 5, label: 'Settings', icon: Icons.settings_outlined, builder: () => const AttendanceSettingsTab()),
+        _AttendanceTabDef(
+            id: 2,
+            label: 'Leave & Permissions',
+            icon: Icons.beach_access_rounded,
+            builder: () => const LeavePermissionsTab()),
+      _AttendanceTabDef(
+          id: 6,
+          label: 'Students Leave',
+          icon: Icons.school_outlined,
+          builder: () => const StudentLeaveManagementTab()),
+      _AttendanceTabDef(
+          id: 7,
+          label: 'Corrections',
+          icon: Icons.rule_rounded,
+          builder: () => const AttendanceCorrectionsTab()),
+      _AttendanceTabDef(
+          id: 3,
+          label: 'Bulk Operations',
+          icon: Icons.bolt_rounded,
+          builder: () => const BulkOperationsTab()),
+      _AttendanceTabDef(
+          id: 4,
+          label: 'Attendance Insights',
+          icon: Icons.bar_chart_rounded,
+          builder: () => const AttendanceInsightsTab()),
+      _AttendanceTabDef(
+          id: 5,
+          label: 'Settings',
+          icon: Icons.settings_outlined,
+          builder: () => const AttendanceSettingsTab()),
     ];
 
     final activeTabDef = availableTabs.firstWhere(
@@ -92,7 +127,8 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
 
     // Listen for error and success messages
     ref.listen<AttendanceState>(attendanceProvider, (previous, next) {
-      if (next.errorMessage != null && next.errorMessage != previous?.errorMessage) {
+      if (next.errorMessage != null &&
+          next.errorMessage != previous?.errorMessage) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(next.errorMessage!),
@@ -101,7 +137,8 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
           ),
         );
       }
-      if (next.successMessage != null && next.successMessage != previous?.successMessage) {
+      if (next.successMessage != null &&
+          next.successMessage != previous?.successMessage) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(next.successMessage!),
@@ -112,7 +149,8 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
       }
     });
 
-    final scaffoldBg = isDark ? const Color(0xFF090D1A) : const Color(0xFFF8FAFC);
+    final scaffoldBg =
+        isDark ? const Color(0xFF090D1A) : const Color(0xFFF8FAFC);
 
     return Scaffold(
       backgroundColor: scaffoldBg,
@@ -157,7 +195,11 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+        border: Border(
+            bottom: BorderSide(
+                color: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFE2E8F0))),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -169,7 +211,10 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.03),
@@ -182,11 +227,14 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: Icon(Icons.chevron_left_rounded, size: 18, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                  icon: Icon(Icons.chevron_left_rounded,
+                      size: 18,
+                      color: isDark ? Colors.white70 : const Color(0xFF64748B)),
                   onPressed: () => notifier.prevDay(),
                   tooltip: 'Previous Day',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 32),
+                  constraints:
+                      const BoxConstraints(minWidth: 26, minHeight: 32),
                 ),
                 GestureDetector(
                   onTap: () async {
@@ -203,14 +251,17 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.calendar_today_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
+                        Icon(Icons.calendar_today_rounded,
+                            size: 13,
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 5),
                         Text(
                           dateStr,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                       ],
@@ -218,11 +269,14 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.chevron_right_rounded, size: 18, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                  icon: Icon(Icons.chevron_right_rounded,
+                      size: 18,
+                      color: isDark ? Colors.white70 : const Color(0xFF64748B)),
                   onPressed: () => notifier.nextDay(),
                   tooltip: 'Next Day',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 32),
+                  constraints:
+                      const BoxConstraints(minWidth: 26, minHeight: 32),
                 ),
               ],
             ),
@@ -230,74 +284,88 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
 
           // Action Button: Take Attendance
           final actionButtons = PopupMenuButton<String>(
-                tooltip: 'Take Attendance Options',
-                onSelected: (val) {
-                  if (val == 'daily') notifier.setTab(0);
-                  if (val == 'staff') notifier.setTab(1);
-                  if (val == 'bulk') notifier.setTab(3);
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'daily',
-                    child: Row(
-                      children: [
-                        Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 10),
-                        Text('Mark Daily Class Attendance', style: TextStyle(fontSize: 13)),
-                      ],
-                    ),
-                  ),
-                  if (state.isManager)
-                    PopupMenuItem(
-                      value: 'staff',
-                      child: Row(
-                        children: [
-                          Icon(Icons.badge_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 10),
-                          Text('Mark Staff Attendance', style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                  PopupMenuItem(
-                    value: 'bulk',
-                    child: Row(
-                      children: [
-                        Icon(Icons.bolt_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 10),
-                        Text('Bulk Operations', style: TextStyle(fontSize: 13)),
-                      ],
-                    ),
-                  ),
-                ],
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
+            tooltip: 'Take Attendance Options',
+            onSelected: (val) {
+              if (val == 'daily') notifier.setTab(0);
+              if (val == 'staff') notifier.setTab(1);
+              if (val == 'bulk') notifier.setTab(3);
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'daily',
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_today_rounded,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 10),
+                    const Text('Mark Daily Class Attendance',
+                        style: TextStyle(fontSize: 13)),
+                  ],
+                ),
+              ),
+              if (state.isManager)
+                PopupMenuItem(
+                  value: 'staff',
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                      if (!isCompact) ...[
-                        const SizedBox(width: 6),
-                        const Text(
-                          'Take Attendance',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
-                      ],
-                      const SizedBox(width: 4),
-                      const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                      Icon(Icons.badge_outlined,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 10),
+                      const Text('Mark Staff Attendance',
+                          style: TextStyle(fontSize: 13)),
                     ],
                   ),
                 ),
+              PopupMenuItem(
+                value: 'bulk',
+                child: Row(
+                  children: [
+                    Icon(Icons.bolt_rounded,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 10),
+                    const Text('Bulk Operations',
+                        style: TextStyle(fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: [
+                  BoxShadow(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.25),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.add_rounded, size: 16, color: Colors.white),
+                  if (!isCompact) ...[
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Take Attendance',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white),
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  const Icon(Icons.keyboard_arrow_down_rounded,
+                      size: 16, color: Colors.white70),
+                ],
+              ),
+            ),
           );
 
           if (isVeryCompact) {
@@ -323,7 +391,8 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                           fontFamily: AppFonts.heading,
                           fontWeight: FontWeight.w800,
                           fontSize: 17,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -375,7 +444,9 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                       Text(
                         'Take and manage attendance for all users and subject-wise student attendance.',
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                           fontSize: 12,
                         ),
                       ),
@@ -411,11 +482,19 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
     final lateCount = stats.lateCount;
     final onLeave = stats.onLeaveCount;
 
-    final overallPct = total > 0 ? ((present / total) * 100).toStringAsFixed(1) : (stats.overallAttendancePct > 0 ? stats.overallAttendancePct.toStringAsFixed(1) : '0.0');
-    final presentPct = total > 0 ? ((present / total) * 100).toStringAsFixed(1) : '0.0';
-    final absentPct = total > 0 ? ((absent / total) * 100).toStringAsFixed(1) : '0.0';
-    final latePct = total > 0 ? ((lateCount / total) * 100).toStringAsFixed(1) : '0.0';
-    final leavePct = total > 0 ? ((onLeave / total) * 100).toStringAsFixed(1) : '0.0';
+    final overallPct = total > 0
+        ? ((present / total) * 100).toStringAsFixed(1)
+        : (stats.overallAttendancePct > 0
+            ? stats.overallAttendancePct.toStringAsFixed(1)
+            : '0.0');
+    final presentPct =
+        total > 0 ? ((present / total) * 100).toStringAsFixed(1) : '0.0';
+    final absentPct =
+        total > 0 ? ((absent / total) * 100).toStringAsFixed(1) : '0.0';
+    final latePct =
+        total > 0 ? ((lateCount / total) * 100).toStringAsFixed(1) : '0.0';
+    final leavePct =
+        total > 0 ? ((onLeave / total) * 100).toStringAsFixed(1) : '0.0';
 
     final formatter = NumberFormat('#,###');
 
@@ -423,7 +502,8 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
       _buildMetricCard(
         title: 'Overall Attendance (Today)',
         value: '$overallPct%',
-        subtitle: 'Present: ${formatter.format(present)} / ${formatter.format(total)}',
+        subtitle:
+            'Present: ${formatter.format(present)} / ${formatter.format(total)}',
         icon: Icons.people_alt_rounded,
         iconColor: Theme.of(context).colorScheme.primary,
         iconBgColor: const Color(0xFFEEF2FF),
@@ -474,7 +554,12 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Row(
-              children: cards.map((c) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: c))).toList(),
+              children: cards
+                  .map((c) => Expanded(
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: c)))
+                  .toList(),
             ),
           );
         } else {
@@ -482,7 +567,12 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
-              children: cards.map((c) => Container(width: 210, margin: const EdgeInsets.only(right: 10), child: c)).toList(),
+              children: cards
+                  .map((c) => Container(
+                      width: 210,
+                      margin: const EdgeInsets.only(right: 10),
+                      child: c))
+                  .toList(),
             ),
           );
         }
@@ -504,7 +594,8 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -534,7 +625,9 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                 Text(
                   title,
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -556,7 +649,9 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                 Text(
                   subtitle,
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),
@@ -586,7 +681,11 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+        border: Border(
+            bottom: BorderSide(
+                color: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFE2E8F0))),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -600,14 +699,20 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
 
               return InkWell(
                 onTap: () => notifier.setTab(tab.id),
-                splashColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                splashColor: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.1),
                 highlightColor: Colors.transparent,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.transparent,
                         width: 2.5,
                       ),
                     ),
@@ -620,17 +725,22 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                         size: 16,
                         color: isSelected
                             ? Theme.of(context).colorScheme.primary
-                            : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                       const SizedBox(width: 8),
                       Text(
                         tab.label,
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
                           color: isSelected
                               ? Theme.of(context).colorScheme.primary
-                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              : (isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       ),
                     ],

@@ -15,7 +15,8 @@ Widget lcSurfaceCard(
       color: isDark ? const Color(0xFF15192B) : Colors.white,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(
-        color: borderColor ?? (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+        color:
+            borderColor ?? (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
       ),
       boxShadow: isDark
           ? null
@@ -49,7 +50,8 @@ Widget lcFormDialog(
     backgroundColor: isDark ? const Color(0xFF15192B) : Colors.white,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+      side:
+          BorderSide(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
     ),
     insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
     child: ConstrainedBox(
@@ -68,7 +70,8 @@ Widget lcFormDialog(
                 Expanded(
                   child: Text(
                     title,
-                    style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700),
+                    style: GoogleFonts.outfit(
+                        fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ),
                 IconButton(
@@ -134,7 +137,11 @@ class LcKpiStatCard extends StatelessWidget {
             color: isDark ? const Color(0xFF131B2E) : Colors.white,
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color: active ? accent : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              color: active
+                  ? accent
+                  : (isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
               width: active ? 1.5 : 1,
             ),
           ),
@@ -156,20 +163,23 @@ class LcKpiStatCard extends StatelessWidget {
                   children: [
                     Text(
                       value,
-                      style: GoogleFonts.outfit(fontSize: 19, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.outfit(
+                          fontSize: 19, fontWeight: FontWeight.bold),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       label,
-                      style: GoogleFonts.dmSans(fontSize: 11.5, color: Colors.grey),
+                      style: GoogleFonts.dmSans(
+                          fontSize: 11.5, color: Colors.grey),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (subtitle != null && subtitle!.isNotEmpty)
                       Text(
                         subtitle!,
-                        style: GoogleFonts.dmSans(fontSize: 10.5, color: accent),
+                        style:
+                            GoogleFonts.dmSans(fontSize: 10.5, color: accent),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -213,7 +223,11 @@ class LcStatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showDot) ...[
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            Container(
+                width: 6,
+                height: 6,
+                decoration:
+                    BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 5),
           ] else if (icon != null) ...[
             Icon(icon, size: 12, color: color),
@@ -248,7 +262,8 @@ class LcKpiRow extends StatelessWidget {
         return Wrap(
           spacing: 12,
           runSpacing: 12,
-          children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+          children:
+              cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
         );
       },
     );
@@ -303,9 +318,13 @@ class LcGridToolbar extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.outfit(fontSize: 17.5, fontWeight: FontWeight.bold)),
+                Text(title,
+                    style: GoogleFonts.outfit(
+                        fontSize: 17.5, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+                Text(subtitle,
+                    style:
+                        GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
               ],
             ),
             Wrap(
@@ -317,15 +336,22 @@ class LcGridToolbar extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(9),
-                      border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                      border: Border.all(
+                          color: isDark
+                              ? Colors.white12
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _modeBtn(context, 'TABLE', Icons.table_rows_rounded, viewMode == 'TABLE', onViewModeChanged!),
-                        _modeBtn(context, 'CARDS', Icons.grid_view_rounded, viewMode == 'CARDS', onViewModeChanged!),
+                        _modeBtn(context, 'TABLE', Icons.table_rows_rounded,
+                            viewMode == 'TABLE', onViewModeChanged!),
+                        _modeBtn(context, 'CARDS', Icons.grid_view_rounded,
+                            viewMode == 'CARDS', onViewModeChanged!),
                       ],
                     ),
                   ),
@@ -365,9 +391,13 @@ class LcGridToolbar extends StatelessWidget {
                         )
                       : null,
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
               ),
             ),
@@ -381,12 +411,21 @@ class LcGridToolbar extends StatelessWidget {
                     onTap: () => onFilterSelected!(entry.key),
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
-                        color: active ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF0F172A) : Color(0xFFF1F5F9)),
+                        color: active
+                            ? Theme.of(context).colorScheme.primary
+                            : (isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: active ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white12 : Color(0xFFE2E8F0)),
+                          color: active
+                              ? Theme.of(context).colorScheme.primary
+                              : (isDark
+                                  ? Colors.white12
+                                  : const Color(0xFFE2E8F0)),
                         ),
                       ),
                       child: Text(
@@ -394,7 +433,11 @@ class LcGridToolbar extends StatelessWidget {
                         style: GoogleFonts.dmSans(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: active ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                          color: active
+                              ? Colors.white
+                              : (isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF334155)),
                         ),
                       ),
                     ),
@@ -408,14 +451,17 @@ class LcGridToolbar extends StatelessWidget {
     );
   }
 
-  Widget _modeBtn(BuildContext context, String mode, IconData icon, bool active, ValueChanged<String> onChanged) {
+  Widget _modeBtn(BuildContext context, String mode, IconData icon, bool active,
+      ValueChanged<String> onChanged) {
     return InkWell(
       onTap: () => onChanged(mode),
       borderRadius: BorderRadius.circular(7),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: active
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
         ),
         child: Icon(icon, size: 16, color: active ? Colors.white : Colors.grey),
@@ -464,17 +510,24 @@ class LcEnterpriseTable extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 20),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.55) : const Color(0xFFF8FAFC),
+          color: isDark
+              ? const Color(0xFF0F172A).withValues(alpha: 0.55)
+              : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
         ),
         child: Column(
           children: [
             Icon(emptyIcon, size: 38, color: Colors.grey),
             const SizedBox(height: 10),
-            Text(emptyTitle, style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w600)),
+            Text(emptyTitle,
+                style: GoogleFonts.outfit(
+                    fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text(emptySubtitle, style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey), textAlign: TextAlign.center),
+            Text(emptySubtitle,
+                style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey),
+                textAlign: TextAlign.center),
           ],
         ),
       );
@@ -495,7 +548,9 @@ class LcEnterpriseTable extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
           ),
           clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(
@@ -537,7 +592,8 @@ class LcEnterpriseTable extends StatelessWidget {
                   style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey),
                 ),
                 const SizedBox(width: 14),
-                const Text('Rows:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                const Text('Rows:',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
                 const SizedBox(width: 6),
                 AppSearchableDropdown<int>.fromMenuItems(
                   value: [10, 25, 50].contains(pageSize) ? pageSize : 10,
@@ -545,9 +601,15 @@ class LcEnterpriseTable extends StatelessWidget {
                   dropdownWidth: 120,
                   compact: true,
                   items: const [
-                    DropdownMenuItem(value: 10, child: Text('10', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 25, child: Text('25', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 50, child: Text('50', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(
+                        value: 10,
+                        child: Text('10', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(
+                        value: 25,
+                        child: Text('25', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(
+                        value: 50,
+                        child: Text('50', style: TextStyle(fontSize: 12))),
                   ],
                   onChanged: (v) {
                     if (v != null) onPageSizeChanged(v);
@@ -560,23 +622,30 @@ class LcEnterpriseTable extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: 'Previous page',
-                  onPressed: safePage > 1 ? () => onPageChanged(safePage - 1) : null,
+                  onPressed:
+                      safePage > 1 ? () => onPageChanged(safePage - 1) : null,
                   icon: const Icon(Icons.chevron_left_rounded, size: 20),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     'Page $safePage of $totalPages',
-                    style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.dmSans(
+                        fontSize: 11.5, fontWeight: FontWeight.w600),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Next page',
-                  onPressed: safePage < totalPages ? () => onPageChanged(safePage + 1) : null,
+                  onPressed: safePage < totalPages
+                      ? () => onPageChanged(safePage + 1)
+                      : null,
                   icon: const Icon(Icons.chevron_right_rounded, size: 20),
                 ),
               ],

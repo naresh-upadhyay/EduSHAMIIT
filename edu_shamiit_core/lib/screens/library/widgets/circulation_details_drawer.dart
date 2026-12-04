@@ -25,25 +25,40 @@ class CirculationDetailsDrawer extends ConsumerWidget {
       return Container(
         width: 440,
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
-        child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+        child: Center(
+            child: CircularProgressIndicator(
+                color: Theme.of(context).colorScheme.primary)),
       );
     }
 
-    final book = data['book'] is Map ? data['book'] as Map<String, dynamic> : <String, dynamic>{};
-    final member = data['member'] is Map ? data['member'] as Map<String, dynamic> : <String, dynamic>{};
-    final copy = data['copy'] is Map ? data['copy'] as Map<String, dynamic> : <String, dynamic>{};
-    final fine = data['fine'] is Map ? data['fine'] as Map<String, dynamic> : <String, dynamic>{};
-    final timeline = data['timeline'] is List ? (data['timeline'] as List) : <dynamic>[];
+    final book = data['book'] is Map
+        ? data['book'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final member = data['member'] is Map
+        ? data['member'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final copy = data['copy'] is Map
+        ? data['copy'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final fine = data['fine'] is Map
+        ? data['fine'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final timeline =
+        data['timeline'] is List ? (data['timeline'] as List) : <dynamic>[];
 
     final status = (data['status']?.toString() ?? 'ISSUED').toUpperCase();
-    final matchedTx = state.transactions.where((t) => t.id == data['id']?.toString()).firstOrNull;
+    final matchedTx = state.transactions
+        .where((t) => t.id == data['id']?.toString())
+        .firstOrNull;
 
     return Container(
       width: 440,
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
         border: Border(
-          left: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          left: BorderSide(
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         ),
         boxShadow: [
           BoxShadow(
@@ -59,7 +74,11 @@ class CirculationDetailsDrawer extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+              border: Border(
+                  bottom: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFE2E8F0))),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -67,7 +86,8 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                 Row(
                   children: [
                     Text(
-                      data['transaction_code']?.toString() ?? 'Transaction Detail',
+                      data['transaction_code']?.toString() ??
+                          'Transaction Detail',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -100,9 +120,14 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,7 +140,8 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                               width: 48,
                               height: 68,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _buildBookPlaceholder(),
+                              errorBuilder: (_, __, ___) =>
+                                  _buildBookPlaceholder(),
                             ),
                           )
                         else
@@ -127,15 +153,36 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                             children: [
                               Text(
                                 book['title']?.toString() ?? 'Untitled Book',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A)),
                               ),
                               const SizedBox(height: 2),
-                              Text('By ${book['author'] ?? 'Unknown'}', style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                              Text('By ${book['author'] ?? 'Unknown'}',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B))),
                               const SizedBox(height: 6),
-                              Text('ISBN: ${book['isbn'] ?? 'N/A'}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                              Text('Barcode: ${copy['barcode'] ?? 'N/A'} • Accession: ${copy['accession_number'] ?? 'N/A'}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              Text('ISBN: ${book['isbn'] ?? 'N/A'}',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Color(0xFF64748B))),
+                              Text(
+                                  'Barcode: ${copy['barcode'] ?? 'N/A'} • Accession: ${copy['accession_number'] ?? 'N/A'}',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: Color(0xFF64748B))),
                               if (copy['shelf_location'] != null)
-                                Text('Location: ${copy['shelf_location']}', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                                Text('Location: ${copy['shelf_location']}',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
@@ -150,18 +197,28 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           child: Text(
-                            (member['name']?.toString().isNotEmpty ?? false) ? member['name'][0].toUpperCase() : 'M',
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
+                            (member['name']?.toString().isNotEmpty ?? false)
+                                ? member['name'][0].toUpperCase()
+                                : 'M',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -171,12 +228,25 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                             children: [
                               Text(
                                 member['name']?.toString() ?? 'Unknown Member',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A)),
                               ),
-                              Text('${member['member_code'] ?? 'N/A'} • ${member['role'] ?? 'Student'} • ${member['class'] ?? member['department'] ?? 'N/A'}',
-                                  style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                              Text(
+                                  '${member['member_code'] ?? 'N/A'} • ${member['role'] ?? 'Student'} • ${member['class'] ?? member['department'] ?? 'N/A'}',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B))),
                               if (member['phone'] != null)
-                                Text('Phone: ${member['phone']}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                Text('Phone: ${member['phone']}',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF64748B))),
                             ],
                           ),
                         ),
@@ -188,17 +258,34 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                   // Loan Timeline Details
                   _buildSectionTitle('Loan Timeline', isDark),
                   const SizedBox(height: 8),
-                  _buildDetailRow('Issue Date', _formatDate(data['issue_date']), isDark),
-                  _buildDetailRow('Due Date', _formatDate(data['due_date']), isDark),
-                  _buildDetailRow('Return Date', data['return_date'] != null ? _formatDate(data['return_date']) : '—', isDark),
-                  _buildDetailRow('Days Overdue', '${data['days_overdue'] ?? 0} days', isDark, isAlert: (data['days_overdue'] as num? ?? 0) > 0),
-                  _buildDetailRow('Renewals Used', '${data['renewals_used'] ?? 0} / ${data['max_renewals'] ?? 2}', isDark),
-                  _buildDetailRow('Issued By', data['issued_by_name']?.toString() ?? 'System / Admin', isDark),
-                  if (data['notes'] != null) _buildDetailRow('Notes', data['notes'].toString(), isDark),
+                  _buildDetailRow(
+                      'Issue Date', _formatDate(data['issue_date']), isDark),
+                  _buildDetailRow(
+                      'Due Date', _formatDate(data['due_date']), isDark),
+                  _buildDetailRow(
+                      'Return Date',
+                      data['return_date'] != null
+                          ? _formatDate(data['return_date'])
+                          : '—',
+                      isDark),
+                  _buildDetailRow('Days Overdue',
+                      '${data['days_overdue'] ?? 0} days', isDark,
+                      isAlert: (data['days_overdue'] as num? ?? 0) > 0),
+                  _buildDetailRow(
+                      'Renewals Used',
+                      '${data['renewals_used'] ?? 0} / ${data['max_renewals'] ?? 2}',
+                      isDark),
+                  _buildDetailRow(
+                      'Issued By',
+                      data['issued_by_name']?.toString() ?? 'System / Admin',
+                      isDark),
+                  if (data['notes'] != null)
+                    _buildDetailRow('Notes', data['notes'].toString(), isDark),
                   const SizedBox(height: 16),
 
                   // Fine Details
-                  if (fine['amount'] != null && (fine['amount'] as num) > 0) ...[
+                  if (fine['amount'] != null &&
+                      (fine['amount'] as num) > 0) ...[
                     _buildSectionTitle('Fine Assessment', isDark),
                     const SizedBox(height: 8),
                     Container(
@@ -206,23 +293,40 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xFFEF4444).withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color:
+                                const Color(0xFFEF4444).withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Total Fine', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                              Text('₹${(fine['amount'] as num).toStringAsFixed(2)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFEF4444))),
+                              const Text('Total Fine',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
+                              Text(
+                                  '₹${(fine['amount'] as num).toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFEF4444))),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Outstanding Amount', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                              Text('₹${(fine['outstanding_amount'] as num? ?? 0).toStringAsFixed(2)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                              const Text('Outstanding Amount',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Color(0xFF64748B))),
+                              Text(
+                                  '₹${(fine['outstanding_amount'] as num? ?? 0).toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFEF4444))),
                             ],
                           ),
                         ],
@@ -243,19 +347,27 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
-                                padding: EdgeInsets.only(top: 3),
-                                child: Icon(Icons.circle, size: 8, color: Theme.of(context).colorScheme.primary),
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Icon(Icons.circle,
+                                    size: 8,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   entry['action']?.toString() ?? 'Updated',
-                                  style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
                                 ),
                               ),
                               Text(
                                 _formatDate(entry['created_at']),
-                                style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                style: const TextStyle(
+                                    fontSize: 10, color: Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -272,7 +384,11 @@ class CirculationDetailsDrawer extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+              border: Border(
+                  top: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFE2E8F0))),
             ),
             child: Wrap(
               spacing: 10,
@@ -283,15 +399,20 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                   if (status == 'PENDING_RETURN')
                     ElevatedButton.icon(
                       icon: const Icon(Icons.keyboard_return_rounded, size: 16),
-                      label: const Text('Process Return Request', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      label: const Text('Process Return Request',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF10B981),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
-                        final matchedTx = state.transactions.where((t) => t.id == data['id']?.toString()).firstOrNull;
+                        final matchedTx = state.transactions
+                            .where((t) => t.id == data['id']?.toString())
+                            .firstOrNull;
                         showDialog(
                           context: context,
                           builder: (_) => QuickReturnDialog(
@@ -304,15 +425,20 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                   if (status == 'PENDING_RENEW')
                     ElevatedButton.icon(
                       icon: const Icon(Icons.autorenew_rounded, size: 16),
-                      label: const Text('Process Renewal Request', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      label: const Text('Process Renewal Request',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF8B5CF6),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
-                        final matchedTx = state.transactions.where((t) => t.id == data['id']?.toString()).firstOrNull;
+                        final matchedTx = state.transactions
+                            .where((t) => t.id == data['id']?.toString())
+                            .firstOrNull;
                         showDialog(
                           context: context,
                           builder: (_) => RenewBookDialog(
@@ -322,31 +448,43 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                         );
                       },
                     ),
-                  if ((status == 'PENDING' || status == 'WAITING' || status == 'REQUESTED') && matchedTx != null)
+                  if ((status == 'PENDING' ||
+                          status == 'WAITING' ||
+                          status == 'REQUESTED') &&
+                      matchedTx != null)
                     ElevatedButton.icon(
-                      icon: const Icon(Icons.assignment_turned_in_rounded, size: 16),
-                      label: const Text('Process Issue Request', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      icon: const Icon(Icons.assignment_turned_in_rounded,
+                          size: 16),
+                      label: const Text('Process Issue Request',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF10B981),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
                         showDialog(
                           context: context,
-                          builder: (_) => ProcessIssueRequestDialog(transaction: matchedTx),
+                          builder: (_) =>
+                              ProcessIssueRequestDialog(transaction: matchedTx),
                         );
                       },
                     ),
-                  if (['ISSUED', 'BORROWED', 'OVERDUE', 'RENEWED'].contains(status)) ...[
+                  if (['ISSUED', 'BORROWED', 'OVERDUE', 'RENEWED']
+                      .contains(status)) ...[
                     ElevatedButton.icon(
                       icon: const Icon(Icons.keyboard_return_rounded, size: 16),
-                      label: const Text('Return Book', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      label: const Text('Return Book',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF10B981),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
@@ -361,11 +499,14 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                     ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.autorenew_rounded, size: 16),
-                      label: const Text('Renew Loan', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      label: const Text('Renew Loan',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF8B5CF6),
                         side: const BorderSide(color: Color(0xFF8B5CF6)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
@@ -379,14 +520,18 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                       },
                     ),
                   ],
-                  if (fine['amount'] != null && (fine['outstanding_amount'] as num? ?? 0) > 0)
+                  if (fine['amount'] != null &&
+                      (fine['outstanding_amount'] as num? ?? 0) > 0)
                     ElevatedButton.icon(
                       icon: const Icon(Icons.currency_rupee_rounded, size: 16),
-                      label: const Text('Collect Fine', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      label: const Text('Collect Fine',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFEF4444),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
@@ -400,30 +545,39 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                       },
                     ),
                 ] else ...[
-                  if (['ISSUED', 'BORROWED', 'OVERDUE', 'RENEWED'].contains(status) && matchedTx != null) ...[
+                  if (['ISSUED', 'BORROWED', 'OVERDUE', 'RENEWED']
+                          .contains(status) &&
+                      matchedTx != null) ...[
                     ElevatedButton.icon(
                       icon: const Icon(Icons.autorenew_rounded, size: 16),
-                      label: const Text('Request Renewal', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      label: const Text('Request Renewal',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF8B5CF6),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
                         showDialog(
                           context: context,
-                          builder: (_) => RequestRenewDialog(transaction: matchedTx),
+                          builder: (_) =>
+                              RequestRenewDialog(transaction: matchedTx),
                         );
                       },
                     ),
                     ElevatedButton.icon(
                       icon: const Icon(Icons.keyboard_return_rounded, size: 16),
-                      label: const Text('Request Return', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      label: const Text('Request Return',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF10B981),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: () {
                         notifier.closeDrawer();
@@ -440,9 +594,12 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                 OutlinedButton(
                   onPressed: () => notifier.closeDrawer(),
                   style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: const Text('Close', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  child: const Text('Close',
+                      style: TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -464,19 +621,27 @@ class CirculationDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildDetailRow(String label, String value, bool isDark, {bool isAlert = false}) {
+  Widget _buildDetailRow(String label, String value, bool isDark,
+      {bool isAlert = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
           Text(
             value,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: isAlert ? const Color(0xFFEF4444) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+              color: isAlert
+                  ? const Color(0xFFEF4444)
+                  : (isDark ? Colors.white : const Color(0xFF0F172A)),
             ),
           ),
         ],
@@ -492,7 +657,8 @@ class CirculationDetailsDrawer extends ConsumerWidget {
         color: const Color(0xFF6366F1).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: const Icon(Icons.menu_book_rounded, color: Color(0xFF6366F1), size: 24),
+      child: const Icon(Icons.menu_book_rounded,
+          color: Color(0xFF6366F1), size: 24),
     );
   }
 
@@ -510,7 +676,12 @@ class CirculationDetailsDrawer extends ConsumerWidget {
     } else if (s == 'RENEWED') {
       bg = const Color(0xFF8B5CF6).withValues(alpha: 0.12);
       fg = const Color(0xFF8B5CF6);
-    } else if (s == 'DAMAGED' || s == 'PENDING' || s == 'WAITING' || s == 'REQUESTED' || s == 'PENDING_RENEW' || s == 'PENDING_RETURN') {
+    } else if (s == 'DAMAGED' ||
+        s == 'PENDING' ||
+        s == 'WAITING' ||
+        s == 'REQUESTED' ||
+        s == 'PENDING_RENEW' ||
+        s == 'PENDING_RETURN') {
       bg = const Color(0xFFF59E0B).withValues(alpha: 0.12);
       fg = const Color(0xFFF59E0B);
     }
@@ -527,7 +698,8 @@ class CirculationDetailsDrawer extends ConsumerWidget {
       ),
       child: Text(
         displayLabel,
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: fg),
+        style:
+            TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: fg),
       ),
     );
   }
@@ -536,6 +708,8 @@ class CirculationDetailsDrawer extends ConsumerWidget {
     if (date == null) return '—';
     if (date is DateTime) return DateFormat('dd MMM yyyy').format(date);
     final parsed = DateTime.tryParse(date.toString());
-    return parsed != null ? DateFormat('dd MMM yyyy').format(parsed) : date.toString();
+    return parsed != null
+        ? DateFormat('dd MMM yyyy').format(parsed)
+        : date.toString();
   }
 }

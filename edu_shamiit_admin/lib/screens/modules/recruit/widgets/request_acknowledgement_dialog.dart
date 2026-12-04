@@ -21,10 +21,12 @@ class RequestAcknowledgementDialog extends StatefulWidget {
   });
 
   @override
-  State<RequestAcknowledgementDialog> createState() => _RequestAcknowledgementDialogState();
+  State<RequestAcknowledgementDialog> createState() =>
+      _RequestAcknowledgementDialogState();
 }
 
-class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDialog> {
+class _RequestAcknowledgementDialogState
+    extends State<RequestAcknowledgementDialog> {
   final _formKey = GlobalKey<FormState>();
   final ApiService _api = ApiService();
 
@@ -36,7 +38,8 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
 
   String _audienceType = 'Specific Employee(s) (Search & Select)';
   final _targetValueController = TextEditingController();
-  final _messageController = TextEditingController(text: 'Please review and sign off on this institutional policy.');
+  final _messageController = TextEditingController(
+      text: 'Please review and sign off on this institutional policy.');
   DateTime _deadline = DateTime.now().add(const Duration(days: 14));
   bool _isMandatory = true;
   bool _sendInAppNotification = true;
@@ -91,10 +94,12 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
 
   Future<void> _loadRoles() async {
     try {
-      final res = await _api.get('/admin/schools/roles?status=Active', useCache: false);
+      final res =
+          await _api.get('/admin/schools/roles?status=Active', useCache: false);
       if (res['success'] == true && res['data'] != null) {
         final list = List<Map<String, dynamic>>.from(res['data'])
-            .where((r) => (r['status'] ?? 'Active').toString().toLowerCase() == 'active')
+            .where((r) =>
+                (r['status'] ?? 'Active').toString().toLowerCase() == 'active')
             .toList();
         if (mounted) {
           setState(() {
@@ -106,12 +111,16 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
   }
 
   Future<void> _loadLookups([bool forceRefresh = true]) async {
-    final depts = await HRLookupHelper.instance.getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
-    final options = await HRLookupHelper.instance.getLookupLabels('POLICY_APPLICABILITY', forceRefresh: forceRefresh);
+    final depts = await HRLookupHelper.instance
+        .getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
+    final options = await HRLookupHelper.instance
+        .getLookupLabels('POLICY_APPLICABILITY', forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _departments = depts;
-        final normalized = options.map((o) => o.toLowerCase() == 'designation' ? 'Role' : o).toSet();
+        final normalized = options
+            .map((o) => o.toLowerCase() == 'designation' ? 'Role' : o)
+            .toSet();
         final combined = <String>{
           'Specific Employee(s) (Search & Select)',
           'Entire Institute',
@@ -136,7 +145,8 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
 
   Future<void> _fetchPolicies() async {
     try {
-      final res = await _api.get('/hr/policies', query: {'page_size': 50}, useCache: true);
+      final res = await _api.get('/hr/policies',
+          query: {'page_size': 50}, useCache: true);
       if (res['success'] == true) {
         setState(() {
           _policies = res['data'] ?? [];
@@ -155,10 +165,12 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
   Future<void> _searchEmployees(String query) async {
     setState(() => _isSearchingEmployees = true);
     try {
-      final res = await _api.get('/hr/employees', query: {'search': query.trim()}, useCache: false);
+      final res = await _api.get('/hr/employees',
+          query: {'search': query.trim()}, useCache: false);
       if (res['success'] == true && mounted) {
         setState(() {
-          _employeeSearchResults = List<Map<String, dynamic>>.from(res['data'] ?? []);
+          _employeeSearchResults =
+              List<Map<String, dynamic>>.from(res['data'] ?? []);
           _isSearchingEmployees = false;
         });
       }
@@ -200,19 +212,23 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
   Future<void> _submit() async {
     if (_selectedPolicyId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a policy'), backgroundColor: Colors.red),
+        const SnackBar(
+            content: Text('Please select a policy'),
+            backgroundColor: Colors.red),
       );
       return;
     }
 
-    final isSpecificEmployee = _audienceType == 'Specific Employee(s) (Search & Select)' ||
-        _audienceType == 'Selected Users' ||
-        _audienceType == 'Individual';
+    final isSpecificEmployee =
+        _audienceType == 'Specific Employee(s) (Search & Select)' ||
+            _audienceType == 'Selected Users' ||
+            _audienceType == 'Individual';
 
     if (isSpecificEmployee && _selectedEmployees.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please search and select at least one employee to assign sign-off.'),
+          content: Text(
+              'Please search and select at least one employee to assign sign-off.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -226,8 +242,11 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
         'policy_id': _selectedPolicyId,
         'version_number': _selectedVersion,
         'audience_type': isSpecificEmployee ? 'Selected Users' : _audienceType,
-        'target_user_ids': isSpecificEmployee ? _selectedEmployees.map((e) => e['id'] as String).toList() : null,
-        'target_value': (!isSpecificEmployee && _targetValueController.text.trim().isNotEmpty)
+        'target_user_ids': isSpecificEmployee
+            ? _selectedEmployees.map((e) => e['id'] as String).toList()
+            : null,
+        'target_value': (!isSpecificEmployee &&
+                _targetValueController.text.trim().isNotEmpty)
             ? _targetValueController.text.trim()
             : null,
         'deadline': _dateFormat.format(_deadline),
@@ -243,7 +262,8 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(res['message'] ?? 'Acknowledgement requests dispatched successfully!'),
+              content: Text(res['message'] ??
+                  'Acknowledgement requests dispatched successfully!'),
               backgroundColor: Colors.green,
             ),
           );
@@ -252,7 +272,9 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error: ${e.toString()}'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -264,9 +286,10 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isSpecificEmployee = _audienceType == 'Specific Employee(s) (Search & Select)' ||
-        _audienceType == 'Selected Users' ||
-        _audienceType == 'Individual';
+    final isSpecificEmployee =
+        _audienceType == 'Specific Employee(s) (Search & Select)' ||
+            _audienceType == 'Selected Users' ||
+            _audienceType == 'Individual';
 
     final size = MediaQuery.of(context).size;
     final dialogWidth = math.min(720.0, size.width * 0.95);
@@ -294,10 +317,15 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(Icons.how_to_reg_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                          child: Icon(Icons.how_to_reg_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 22),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -309,7 +337,9 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -317,7 +347,9 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                 'Search someone and assign them to review and provide institutional sign-off.',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -337,7 +369,8 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
               // Scrollable Form Body
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: 14, bottom: 16, left: 2, right: 2),
+                  padding: const EdgeInsets.only(
+                      top: 14, bottom: 16, left: 2, right: 2),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -346,20 +379,27 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                         children: [
                           Expanded(
                             flex: 3,
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               isExpanded: true,
                               initialValue: _selectedPolicyId,
                               decoration: InputDecoration(
                                 labelText: 'Select Policy *',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                                 suffixIcon: _isLoading && _policies.isEmpty
                                     ? const Padding(
                                         padding: EdgeInsets.all(12),
-                                        child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                                        child: SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2)),
                                       )
                                     : null,
                               ),
-                              items: _policies.map<DropdownMenuItem<String>>((p) {
+                              items:
+                                  _policies.map<DropdownMenuItem<String>>((p) {
                                 return DropdownMenuItem(
                                   value: p['id'] as String,
                                   child: Text(p['title'] ?? 'Policy'),
@@ -367,10 +407,14 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                               }).toList(),
                               onChanged: (val) {
                                 if (val != null) {
-                                  final p = _policies.firstWhere((x) => x['id'] == val, orElse: () => null);
+                                  final p = _policies.firstWhere(
+                                      (x) => x['id'] == val,
+                                      orElse: () => null);
                                   setState(() {
                                     _selectedPolicyId = val;
-                                    if (p != null) _selectedVersion = p['current_version'] ?? '1.0';
+                                    if (p != null)
+                                      _selectedVersion =
+                                          p['current_version'] ?? '1.0';
                                   });
                                 }
                               },
@@ -383,7 +427,8 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                               initialValue: _selectedVersion,
                               decoration: InputDecoration(
                                 labelText: 'Version',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                               onChanged: (v) => _selectedVersion = v.trim(),
                             ),
@@ -396,20 +441,31 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                       Row(
                         children: [
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               isExpanded: true,
-                              initialValue: _audienceOptions.contains(_audienceType)
-                                  ? _audienceType
-                                  : (_audienceOptions.isNotEmpty ? _audienceOptions.first : null),
+                              initialValue:
+                                  _audienceOptions.contains(_audienceType)
+                                      ? _audienceType
+                                      : (_audienceOptions.isNotEmpty
+                                          ? _audienceOptions.first
+                                          : null),
                               decoration: InputDecoration(
                                 labelText: 'Audience / Sign-off Scope *',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
-                              items: _audienceOptions.map((a) => DropdownMenuItem(value: a, child: Text(a, overflow: TextOverflow.ellipsis))).toList(),
+                              items: _audienceOptions
+                                  .map((a) => DropdownMenuItem(
+                                      value: a,
+                                      child: Text(a,
+                                          overflow: TextOverflow.ellipsis)))
+                                  .toList(),
                               onChanged: (val) {
                                 if (val != null) {
                                   setState(() => _audienceType = val);
-                                  if ((val == 'Specific Employee(s) (Search & Select)' || val == 'Selected Users') &&
+                                  if ((val == 'Specific Employee(s) (Search & Select)' ||
+                                          val == 'Selected Users') &&
                                       _employeeSearchResults.isEmpty) {
                                     _searchEmployees('');
                                   }
@@ -420,45 +476,69 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                           if (_audienceType == 'Department') ...[
                             const SizedBox(width: 16),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 isExpanded: true,
-                                initialValue: _departments.contains(_targetValueController.text)
+                                initialValue: _departments
+                                        .contains(_targetValueController.text)
                                     ? _targetValueController.text
-                                    : (_departments.isNotEmpty ? _departments.first : null),
+                                    : (_departments.isNotEmpty
+                                        ? _departments.first
+                                        : null),
                                 decoration: InputDecoration(
                                   labelText: 'Target Department *',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                                 items: _departments.map((dept) {
-                                  return DropdownMenuItem(value: dept, child: Text(dept, overflow: TextOverflow.ellipsis));
+                                  return DropdownMenuItem(
+                                      value: dept,
+                                      child: Text(dept,
+                                          overflow: TextOverflow.ellipsis));
                                 }).toList(),
                                 onChanged: (val) {
-                                  if (val != null) setState(() => _targetValueController.text = val);
+                                  if (val != null)
+                                    setState(() =>
+                                        _targetValueController.text = val);
                                 },
                               ),
                             ),
                           ] else if (_audienceType == 'Role') ...[
                             const SizedBox(width: 16),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 isExpanded: true,
-                                initialValue: _roles.any((r) => (r['display_name'] ?? r['name']) == _targetValueController.text)
+                                initialValue: _roles.any((r) =>
+                                        (r['display_name'] ?? r['name']) ==
+                                        _targetValueController.text)
                                     ? _targetValueController.text
-                                    : (_roles.isNotEmpty ? (_roles.first['display_name'] ?? _roles.first['name']) : null),
+                                    : (_roles.isNotEmpty
+                                        ? (_roles.first['display_name'] ??
+                                            _roles.first['name'])
+                                        : null),
                                 decoration: InputDecoration(
                                   labelText: 'Target Role *',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                                 items: _roles.map((r) {
-                                  final roleName = (r['display_name'] ?? r['name'] ?? 'Staff').toString();
-                                  return DropdownMenuItem(value: roleName, child: Text(roleName));
+                                  final roleName = (r['display_name'] ??
+                                          r['name'] ??
+                                          'Staff')
+                                      .toString();
+                                  return DropdownMenuItem(
+                                      value: roleName, child: Text(roleName));
                                 }).toList(),
                                 onChanged: (val) {
-                                  if (val != null) setState(() => _targetValueController.text = val);
+                                  if (val != null)
+                                    setState(() =>
+                                        _targetValueController.text = val);
                                 },
                               ),
                             ),
-                          ] else if (!isSpecificEmployee && _audienceType != 'Entire Institute') ...[
+                          ] else if (!isSpecificEmployee &&
+                              _audienceType != 'Entire Institute') ...[
                             const SizedBox(width: 16),
                             Expanded(
                               child: TextFormField(
@@ -466,7 +546,8 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                 decoration: InputDecoration(
                                   labelText: 'Specific $_audienceType',
                                   hintText: 'e.g. Target group...',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                               ),
                             ),
@@ -482,23 +563,31 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                           controller: _employeeSearchController,
                           decoration: InputDecoration(
                             labelText: 'Search Employee / Staff to Assign *',
-                            hintText: 'Type name, email, department, or role...',
-                            prefixIcon: Icon(Icons.person_search_rounded, color: Theme.of(context).colorScheme.primary),
+                            hintText:
+                                'Type name, email, department, or role...',
+                            prefixIcon: Icon(Icons.person_search_rounded,
+                                color: Theme.of(context).colorScheme.primary),
                             suffixIcon: _isSearchingEmployees
                                 ? const Padding(
                                     padding: EdgeInsets.all(12),
-                                    child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                                    child: SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2)),
                                   )
                                 : (_employeeSearchController.text.isNotEmpty
                                     ? IconButton(
-                                        icon: const Icon(Icons.clear_rounded, size: 18),
+                                        icon: const Icon(Icons.clear_rounded,
+                                            size: 18),
                                         onPressed: () {
                                           _employeeSearchController.clear();
                                           _searchEmployees('');
                                         },
                                       )
                                     : null),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                           onChanged: _onEmployeeSearchChanged,
                         ),
@@ -510,24 +599,42 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.05),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
+                              border: Border.all(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.2)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       'Selected Signees (${_selectedEmployees.length})',
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                     ),
                                     TextButton(
-                                      onPressed: () => setState(() => _selectedEmployees.clear()),
-                                      style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(50, 20)),
-                                      child: const Text('Clear All', style: TextStyle(fontSize: 11, color: Colors.red)),
+                                      onPressed: () => setState(
+                                          () => _selectedEmployees.clear()),
+                                      style: TextButton.styleFrom(
+                                          padding: EdgeInsets.zero,
+                                          minimumSize: const Size(50, 20)),
+                                      child: const Text('Clear All',
+                                          style: TextStyle(
+                                              fontSize: 11, color: Colors.red)),
                                     ),
                                   ],
                                 ),
@@ -537,20 +644,36 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                   runSpacing: 6,
                                   children: _selectedEmployees.map((emp) {
                                     final name = emp['full_name'] ?? 'Staff';
-                                    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+                                    final initial = name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : 'U';
                                     return Chip(
                                       avatar: CircleAvatar(
-                                        backgroundColor: Theme.of(context).colorScheme.primary,
-                                        child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        child: Text(initial,
+                                            style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold)),
                                       ),
                                       label: Text(
                                         '$name (${emp['department'] ?? 'General'})',
                                         style: const TextStyle(fontSize: 12),
                                       ),
-                                      deleteIcon: const Icon(Icons.close_rounded, size: 14),
+                                      deleteIcon: const Icon(
+                                          Icons.close_rounded,
+                                          size: 14),
                                       onDeleted: () => _toggleEmployee(emp),
-                                      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                      side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                                      backgroundColor: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white,
+                                      side: BorderSide(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.3)),
                                     );
                                   }).toList(),
                                 ),
@@ -562,10 +685,15 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
 
                         // Search Results List
                         Material(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF8FAFC),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            side: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: ConstrainedBox(
@@ -575,21 +703,33 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                     child: Padding(
                                       padding: const EdgeInsets.all(16),
                                       child: Text(
-                                        _isSearchingEmployees ? 'Searching employees...' : 'No staff found matching query.',
-                                        style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                        _isSearchingEmployees
+                                            ? 'Searching employees...'
+                                            : 'No staff found matching query.',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF64748B)),
                                       ),
                                     ),
                                   )
                                 : ListView.separated(
                                     shrinkWrap: true,
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 4),
                                     itemCount: _employeeSearchResults.length,
-                                    separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                    separatorBuilder: (_, __) => Divider(
+                                        height: 1,
+                                        color: isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFE2E8F0)),
                                     itemBuilder: (context, idx) {
                                       final emp = _employeeSearchResults[idx];
-                                      final isSelected = _selectedEmployees.any((e) => e['id'] == emp['id']);
+                                      final isSelected = _selectedEmployees
+                                          .any((e) => e['id'] == emp['id']);
                                       final name = emp['full_name'] ?? 'Staff';
-                                      final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+                                      final initial = name.isNotEmpty
+                                          ? name[0].toUpperCase()
+                                          : 'U';
 
                                       return Material(
                                         color: Colors.transparent,
@@ -597,11 +737,21 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                           dense: true,
                                           leading: CircleAvatar(
                                             radius: 14,
-                                            backgroundColor: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B).withValues(alpha: 0.2),
+                                            backgroundColor: isSelected
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                : const Color(0xFF64748B)
+                                                    .withValues(alpha: 0.2),
                                             child: Text(
                                               initial,
                                               style: TextStyle(
-                                                color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                                                color: isSelected
+                                                    ? Colors.white
+                                                    : (isDark
+                                                        ? Colors.white70
+                                                        : const Color(
+                                                            0xFF334155)),
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.bold,
                                               ),
@@ -610,19 +760,30 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                           title: Text(
                                             name,
                                             style: TextStyle(
-                                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w500,
                                               fontSize: 13,
-                                              color: isSelected ? Theme.of(context).colorScheme.primary : null,
+                                              color: isSelected
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
+                                                  : null,
                                             ),
                                           ),
                                           subtitle: Text(
                                             '${emp['email']} · ${emp['department'] ?? 'General'} · ${emp['designation'] ?? emp['role'] ?? 'Staff'}',
-                                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF64748B)),
                                           ),
                                           trailing: Checkbox(
                                             value: isSelected,
-                                            activeColor: Theme.of(context).colorScheme.primary,
-                                            onChanged: (_) => _toggleEmployee(emp),
+                                            activeColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            onChanged: (_) =>
+                                                _toggleEmployee(emp),
                                           ),
                                           onTap: () => _toggleEmployee(emp),
                                         ),
@@ -640,8 +801,10 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                         child: InputDecorator(
                           decoration: InputDecoration(
                             labelText: 'Acknowledgement Deadline *',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                            suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                            suffixIcon: const Icon(Icons.calendar_today_rounded,
+                                size: 18),
                           ),
                           child: Text(_dateFormat.format(_deadline)),
                         ),
@@ -654,7 +817,8 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                         maxLines: 2,
                         decoration: InputDecoration(
                           labelText: 'Notification Message to Employees',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -669,10 +833,13 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             children: [
                               Checkbox(
                                 value: _isMandatory,
-                                activeColor: Theme.of(context).colorScheme.primary,
-                                onChanged: (v) => setState(() => _isMandatory = v ?? true),
+                                activeColor:
+                                    Theme.of(context).colorScheme.primary,
+                                onChanged: (v) =>
+                                    setState(() => _isMandatory = v ?? true),
                               ),
-                              const Text('Mandatory sign-off requirement', style: TextStyle(fontSize: 13)),
+                              const Text('Mandatory sign-off requirement',
+                                  style: TextStyle(fontSize: 13)),
                             ],
                           ),
                           Row(
@@ -680,10 +847,13 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             children: [
                               Checkbox(
                                 value: _sendInAppNotification,
-                                activeColor: Theme.of(context).colorScheme.primary,
-                                onChanged: (v) => setState(() => _sendInAppNotification = v ?? true),
+                                activeColor:
+                                    Theme.of(context).colorScheme.primary,
+                                onChanged: (v) => setState(
+                                    () => _sendInAppNotification = v ?? true),
                               ),
-                              const Text('Send in-app notification', style: TextStyle(fontSize: 13)),
+                              const Text('Send in-app notification',
+                                  style: TextStyle(fontSize: 13)),
                             ],
                           ),
                           Row(
@@ -691,10 +861,13 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             children: [
                               Checkbox(
                                 value: _sendEmail,
-                                activeColor: Theme.of(context).colorScheme.primary,
-                                onChanged: (v) => setState(() => _sendEmail = v ?? true),
+                                activeColor:
+                                    Theme.of(context).colorScheme.primary,
+                                onChanged: (v) =>
+                                    setState(() => _sendEmail = v ?? true),
                               ),
-                              const Text('Send email notification to employees', style: TextStyle(fontSize: 13)),
+                              const Text('Send email notification to employees',
+                                  style: TextStyle(fontSize: 13)),
                             ],
                           ),
                         ],
@@ -709,15 +882,21 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+                    onPressed:
+                        _isSubmitting ? null : () => Navigator.pop(context),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
                     onPressed: _isSubmitting ? null : _submit,
                     icon: _isSubmitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.send_rounded, size: 16, color: Colors.white),
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.send_rounded,
+                            size: 16, color: Colors.white),
                     label: Text(
                       _isSubmitting
                           ? 'Dispatching...'
@@ -728,8 +907,10 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],

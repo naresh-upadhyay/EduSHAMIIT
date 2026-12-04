@@ -29,7 +29,8 @@ class DeviceGroupsSubview extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<DeviceGroupsSubview> createState() => _DeviceGroupsSubviewState();
+  ConsumerState<DeviceGroupsSubview> createState() =>
+      _DeviceGroupsSubviewState();
 }
 
 class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
@@ -72,7 +73,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
           final ok = await notifier.createGroupItem(data);
           if (mounted && ok) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Device Group "${data['name']}" created successfully!')),
+              SnackBar(
+                  content: Text(
+                      'Device Group "${data['name']}" created successfully!')),
             );
           }
         },
@@ -93,7 +96,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
           final ok = await notifier.updateGroupItem(group.id, data);
           if (mounted && ok) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Device Group "${data['name']}" updated successfully!')),
+              SnackBar(
+                  content: Text(
+                      'Device Group "${data['name']}" updated successfully!')),
             );
           }
         },
@@ -110,10 +115,13 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
           'Are you sure you want to delete this device group? Member devices will not be affected.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: const Text('Delete'),
           ),
         ],
@@ -138,14 +146,18 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
         group: group,
         onExecuteCommand: (command, payload) async {
           final notifier = ref.read(deviceManagementProvider.notifier);
-          final res = await notifier.executeGroupControlCommand(group.id, command, payload);
+          final res = await notifier.executeGroupControlCommand(
+              group.id, command, payload);
           if (mounted) {
             final sent = res['sent_commands'] ?? 0;
             final failed = res['failed_devices'] ?? 0;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text('Command dispatched: $sent sent, $failed failed via MQTT.'),
-                backgroundColor: failed == 0 ? Colors.green.shade700 : Colors.orange.shade800,
+                content: Text(
+                    'Command dispatched: $sent sent, $failed failed via MQTT.'),
+                backgroundColor: failed == 0
+                    ? Colors.green.shade700
+                    : Colors.orange.shade800,
               ),
             );
           }
@@ -185,15 +197,19 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               title: Row(
                 children: [
-                  const Icon(Icons.wb_sunny_rounded, color: Color(0xFFD97706), size: 22),
+                  const Icon(Icons.wb_sunny_rounded,
+                      color: Color(0xFFD97706), size: 22),
                   const SizedBox(width: 8),
-                  Text('Set Brightness - ${group.name}', style: const TextStyle(fontSize: 16)),
+                  Text('Set Brightness - ${group.name}',
+                      style: const TextStyle(fontSize: 16)),
                 ],
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('${currentBrightness.toInt()}%', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                  Text('${currentBrightness.toInt()}%',
+                      style: const TextStyle(
+                          fontSize: 28, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   Slider(
                     value: currentBrightness,
@@ -202,23 +218,30 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                     divisions: 20,
                     activeColor: Theme.of(context).colorScheme.primary,
                     label: '${currentBrightness.toInt()}%',
-                    onChanged: (val) => setDialogState(() => currentBrightness = val),
+                    onChanged: (val) =>
+                        setDialogState(() => currentBrightness = val),
                   ),
                 ],
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
                     Navigator.of(ctx).pop();
-                    final notifier = ref.read(deviceManagementProvider.notifier);
-                    await notifier.executeGroupControlCommand(group.id, 'set_brightness', {
+                    final notifier =
+                        ref.read(deviceManagementProvider.notifier);
+                    await notifier.executeGroupControlCommand(
+                        group.id, 'set_brightness', {
                       'brightness': currentBrightness.toInt(),
                     });
                     if (mounted) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text('Brightness set to ${currentBrightness.toInt()}% for all members.')),
+                        SnackBar(
+                            content: Text(
+                                'Brightness set to ${currentBrightness.toInt()}% for all members.')),
                       );
                     }
                   },
@@ -247,7 +270,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
     final count = await notifier.importDeviceGroups();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Successfully processed import: $count groups synced.')),
+        SnackBar(
+            content:
+                Text('Successfully processed import: $count groups synced.')),
       );
     }
   }
@@ -280,7 +305,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               const SizedBox(height: 14),
 
               // 3. Sub-Tabs Bar (All Groups (128), Active (118), Inactive (10))
-              _buildSubTabsBar(state.groupsActiveSubTab, state.groupsKpis, notifier),
+              _buildSubTabsBar(
+                  state.groupsActiveSubTab, state.groupsKpis, notifier),
               const SizedBox(height: 14),
 
               // 4. Filters & Search Row (Search input, Location, Device Types, Profiles, Grid/Table view)
@@ -304,7 +330,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 600;
-        final isTablet = constraints.maxWidth >= 600 && constraints.maxWidth < 1050;
+        final isTablet =
+            constraints.maxWidth >= 600 && constraints.maxWidth < 1050;
 
         final cards = [
           _buildKpiCard(
@@ -312,7 +339,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             value: '${kpis.totalGroups}',
             subtext: null,
             icon: Icons.hub_rounded,
-            iconBg: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+            iconBg:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             iconColor: Theme.of(context).colorScheme.primary,
             isDark: isDark,
           ),
@@ -360,19 +388,28 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
         if (isMobile) {
           return Column(
             children: cards
-                .map((c) => Padding(padding: const EdgeInsets.only(bottom: 8), child: c))
+                .map((c) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8), child: c))
                 .toList(),
           );
         } else if (isTablet) {
           return Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: cards.map((c) => SizedBox(width: (constraints.maxWidth - 20) / 2, child: c)).toList(),
+            children: cards
+                .map((c) =>
+                    SizedBox(width: (constraints.maxWidth - 20) / 2, child: c))
+                .toList(),
           );
         }
 
         return Row(
-          children: cards.map((c) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: c))).toList(),
+          children: cards
+              .map((c) => Expanded(
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: c)))
+              .toList(),
         );
       },
     );
@@ -426,7 +463,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -465,7 +504,11 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // 2. SECTION HEADER & ACTION BUTTONS
   // ============================================================================
 
-  Widget _buildSectionHeader(BuildContext context, DeviceManagementNotifier notifier, DeviceManagementState state, bool isDark) {
+  Widget _buildSectionHeader(
+      BuildContext context,
+      DeviceManagementNotifier notifier,
+      DeviceManagementState state,
+      bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 650;
@@ -475,10 +518,14 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.hub_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+              child: Icon(Icons.hub_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -498,7 +545,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                     'Organize devices into logical groups for easier control, automation and scheduling.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -514,12 +563,15 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             ElevatedButton.icon(
               onPressed: _openCreateDialog,
               icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text('Create Group', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              label: const Text('Create Group',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
             ),
@@ -528,10 +580,16 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               icon: const Icon(Icons.download_rounded, size: 16),
               label: const Text('Import', style: TextStyle(fontSize: 13)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                side: BorderSide(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                foregroundColor:
+                    isDark ? Colors.white : const Color(0xFF334155),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
             OutlinedButton.icon(
@@ -539,10 +597,16 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               icon: const Icon(Icons.file_upload_outlined, size: 16),
               label: const Text('Export', style: TextStyle(fontSize: 13)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                side: BorderSide(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                foregroundColor:
+                    isDark ? Colors.white : const Color(0xFF334155),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ],
@@ -574,7 +638,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // 3. SUB-TABS BAR
   // ============================================================================
 
-  Widget _buildSubTabsBar(String activeSubTab, DeviceGroupsKpis kpis, DeviceManagementNotifier notifier) {
+  Widget _buildSubTabsBar(String activeSubTab, DeviceGroupsKpis kpis,
+      DeviceManagementNotifier notifier) {
     final tabs = [
       'All Groups (${kpis.totalGroups})',
       'Active (${kpis.activeGroups})',
@@ -594,12 +659,17 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               borderRadius: BorderRadius.circular(8),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 decoration: BoxDecoration(
-                  color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1).withValues(alpha: 0.5),
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : const Color(0xFFCBD5E1).withValues(alpha: 0.5),
                   ),
                 ),
                 child: Text(
@@ -622,7 +692,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // 4. FILTERS & SEARCH ROW
   // ============================================================================
 
-  Widget _buildFiltersRow(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildFiltersRow(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 800;
@@ -630,15 +701,18 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
         // Dynamic Options loaded from database
         final locationOptions = [
           'All Locations',
-          ...state.groupsDynamicLocations.where((l) => l.trim().isNotEmpty && l != 'All Locations'),
+          ...state.groupsDynamicLocations
+              .where((l) => l.trim().isNotEmpty && l != 'All Locations'),
         ];
         final typeOptions = [
           'All Device Types',
-          ...state.groupsDynamicTypes.where((t) => t.trim().isNotEmpty && t != 'All Device Types'),
+          ...state.groupsDynamicTypes
+              .where((t) => t.trim().isNotEmpty && t != 'All Device Types'),
         ];
         final profileOptions = [
           'All Profiles',
-          ...state.groupsDynamicProfiles.where((p) => p.trim().isNotEmpty && p != 'All Profiles'),
+          ...state.groupsDynamicProfiles
+              .where((p) => p.trim().isNotEmpty && p != 'All Profiles'),
         ];
 
         final searchField = SizedBox(
@@ -659,15 +733,22 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       },
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               isDense: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                borderSide: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                borderSide: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
             ),
           ),
@@ -683,17 +764,24 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
               ),
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<String>.fromMenuItems(
-                  value: locationOptions.contains(state.groupsFilterLocation) ? state.groupsFilterLocation : locationOptions.first,
+                  value: locationOptions.contains(state.groupsFilterLocation)
+                      ? state.groupsFilterLocation
+                      : locationOptions.first,
                   isDense: true,
                   style: TextStyle(
                     fontSize: 12.5,
                     color: isDark ? Colors.white : const Color(0xFF334155),
                   ),
-                  items: locationOptions.map((l) => DropdownMenuItem(value: l, child: Text(l))).toList(),
+                  items: locationOptions
+                      .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                      .toList(),
                   onChanged: (val) {
                     if (val != null) notifier.setGroupsFilterLocation(val);
                   },
@@ -706,17 +794,24 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
               ),
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<String>.fromMenuItems(
-                  value: typeOptions.contains(state.groupsFilterType) ? state.groupsFilterType : typeOptions.first,
+                  value: typeOptions.contains(state.groupsFilterType)
+                      ? state.groupsFilterType
+                      : typeOptions.first,
                   isDense: true,
                   style: TextStyle(
                     fontSize: 12.5,
                     color: isDark ? Colors.white : const Color(0xFF334155),
                   ),
-                  items: typeOptions.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+                  items: typeOptions
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                      .toList(),
                   onChanged: (val) {
                     if (val != null) notifier.setGroupsFilterType(val);
                   },
@@ -729,17 +824,24 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
               ),
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<String>.fromMenuItems(
-                  value: profileOptions.contains(state.groupsFilterProfile) ? state.groupsFilterProfile : profileOptions.first,
+                  value: profileOptions.contains(state.groupsFilterProfile)
+                      ? state.groupsFilterProfile
+                      : profileOptions.first,
                   isDense: true,
                   style: TextStyle(
                     fontSize: 12.5,
                     color: isDark ? Colors.white : const Color(0xFF334155),
                   ),
-                  items: profileOptions.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                  items: profileOptions
+                      .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                      .toList(),
                   onChanged: (val) {
                     if (val != null) notifier.setGroupsFilterProfile(val);
                   },
@@ -753,20 +855,26 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
                 icon: const Icon(Icons.grid_view_rounded, size: 18),
-                color: state.groupsIsGridView ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+                color: state.groupsIsGridView
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF94A3B8),
                 onPressed: () => notifier.setGroupsViewMode(true),
                 tooltip: 'Grid View',
               ),
               IconButton(
                 icon: const Icon(Icons.format_list_bulleted_rounded, size: 18),
-                color: !state.groupsIsGridView ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+                color: !state.groupsIsGridView
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF94A3B8),
                 onPressed: () => notifier.setGroupsViewMode(false),
                 tooltip: 'Table View',
               ),
@@ -816,7 +924,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // 5. MAIN CONTENT AREA (DATA TABLE / GRID + RIGHT INSPECTOR PANEL)
   // ============================================================================
 
-  Widget _buildMainArea(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark, bool isWide) {
+  Widget _buildMainArea(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark, bool isWide) {
     if (state.isGroupsLoading && state.groupsList.isEmpty) {
       return Container(
         height: 380,
@@ -874,7 +983,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // TABLE VIEW
   // ============================================================================
 
-  Widget _buildTableView(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildTableView(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final groups = state.groupsList;
     final primaryColor = Theme.of(context).colorScheme.primary;
 
@@ -882,7 +992,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
@@ -899,65 +1010,94 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             // Bulk Actions Bar for Groups
             if (_selectedGroupIds.isNotEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
                   color: primaryColor.withValues(alpha: isDark ? 0.2 : 0.08),
-                  border: Border(bottom: BorderSide(color: primaryColor.withValues(alpha: 0.2))),
+                  border: Border(
+                      bottom: BorderSide(
+                          color: primaryColor.withValues(alpha: 0.2))),
                 ),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      Icon(Icons.check_circle_outline, color: primaryColor, size: 20),
+                      Icon(Icons.check_circle_outline,
+                          color: primaryColor, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         '${_selectedGroupIds.length} of ${groups.length} groups selected',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          color: isDark ? Colors.white : const Color(0xFF1E3A8A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF1E3A8A),
                         ),
                       ),
                       const SizedBox(width: 20),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.check, size: 14, color: Color(0xFF16A34A)),
-                        label: const Text('Activate', style: TextStyle(fontSize: 12, color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+                        icon: const Icon(Icons.check,
+                            size: 14, color: Color(0xFF16A34A)),
+                        label: const Text('Activate',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF16A34A),
+                                fontWeight: FontWeight.w600)),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           side: const BorderSide(color: Color(0xFF86EFAC)),
                         ),
                         onPressed: () async {
-                          await notifier.bulkUpdateDeviceGroupsStatus(_selectedGroupIds.toList(), 'active');
+                          await notifier.bulkUpdateDeviceGroupsStatus(
+                              _selectedGroupIds.toList(), 'active');
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Activated ${_selectedGroupIds.length} group(s)')),
+                              SnackBar(
+                                  content: Text(
+                                      'Activated ${_selectedGroupIds.length} group(s)')),
                             );
                           }
                         },
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.block, size: 14, color: Color(0xFFD97706)),
-                        label: const Text('Deactivate', style: TextStyle(fontSize: 12, color: Color(0xFFD97706), fontWeight: FontWeight.w600)),
+                        icon: const Icon(Icons.block,
+                            size: 14, color: Color(0xFFD97706)),
+                        label: const Text('Deactivate',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFFD97706),
+                                fontWeight: FontWeight.w600)),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           side: const BorderSide(color: Color(0xFFFCD34D)),
                         ),
                         onPressed: () async {
-                          await notifier.bulkUpdateDeviceGroupsStatus(_selectedGroupIds.toList(), 'inactive');
+                          await notifier.bulkUpdateDeviceGroupsStatus(
+                              _selectedGroupIds.toList(), 'inactive');
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Deactivated ${_selectedGroupIds.length} group(s)')),
+                              SnackBar(
+                                  content: Text(
+                                      'Deactivated ${_selectedGroupIds.length} group(s)')),
                             );
                           }
                         },
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.delete_outline, size: 14, color: Color(0xFFDC2626)),
-                        label: const Text('Delete', style: TextStyle(fontSize: 12, color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
+                        icon: const Icon(Icons.delete_outline,
+                            size: 14, color: Color(0xFFDC2626)),
+                        label: const Text('Delete',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFFDC2626),
+                                fontWeight: FontWeight.w600)),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           side: const BorderSide(color: Color(0xFFFCA5A5)),
                         ),
                         onPressed: () async {
@@ -965,24 +1105,33 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                           final confirm = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
-                              title: const Text('Delete Selected Device Groups?'),
-                              content: Text('Are you sure you want to delete $count selected group(s)?'),
+                              title:
+                                  const Text('Delete Selected Device Groups?'),
+                              content: Text(
+                                  'Are you sure you want to delete $count selected group(s)?'),
                               actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel')),
                                 ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFDC2626)),
                                   onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                  child: const Text('Delete',
+                                      style: TextStyle(color: Colors.white)),
                                 ),
                               ],
                             ),
                           );
                           if (confirm == true) {
-                            await notifier.bulkDeleteDeviceGroups(_selectedGroupIds.toList());
+                            await notifier.bulkDeleteDeviceGroups(
+                                _selectedGroupIds.toList());
                             setState(() => _selectedGroupIds.clear());
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('$count group(s) deleted successfully')),
+                                SnackBar(
+                                    content: Text(
+                                        '$count group(s) deleted successfully')),
                               );
                             }
                           }
@@ -990,8 +1139,14 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       ),
                       const SizedBox(width: 8),
                       TextButton(
-                        onPressed: () => setState(() => _selectedGroupIds.clear()),
-                        child: Text('Deselect All', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        onPressed: () =>
+                            setState(() => _selectedGroupIds.clear()),
+                        child: Text('Deselect All',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                       ),
                     ],
                   ),
@@ -1006,12 +1161,17 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               )
             else if (groups.isEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
                 alignment: Alignment.center,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.hub_outlined, size: 54, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                    Icon(Icons.hub_outlined,
+                        size: 54,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
                     const SizedBox(height: 14),
                     Text(
                       'No device groups found',
@@ -1026,7 +1186,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       'Try adjusting your search or filters, or create a new group.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -1055,17 +1217,21 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                     horizontalMargin: 12,
                     columnSpacing: 16,
                     headingRowColor: WidgetStateProperty.all(
-                      isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                      isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC),
                     ),
                     columns: [
                       DataColumn(
                         label: Checkbox(
-                          value: groups.isNotEmpty && _selectedGroupIds.length == groups.length,
+                          value: groups.isNotEmpty &&
+                              _selectedGroupIds.length == groups.length,
                           activeColor: primaryColor,
                           onChanged: (val) {
                             setState(() {
                               if (val == true) {
-                                _selectedGroupIds.addAll(groups.map((g) => g.id));
+                                _selectedGroupIds
+                                    .addAll(groups.map((g) => g.id));
                               } else {
                                 _selectedGroupIds.clear();
                               }
@@ -1074,268 +1240,335 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                         ),
                       ),
                       DataColumn(
-                        label: _buildSortHeader('Group Name', 'name', state, primaryColor),
+                        label: _buildSortHeader(
+                            'Group Name', 'name', state, primaryColor),
                       ),
                       DataColumn(
-                        label: _buildSortHeader('Group Type', 'group_type', state, primaryColor),
+                        label: _buildSortHeader(
+                            'Group Type', 'group_type', state, primaryColor),
                       ),
                       DataColumn(
-                        label: _buildSortHeader('Location / Scope', 'location_scope', state, primaryColor),
+                        label: _buildSortHeader('Location / Scope',
+                            'location_scope', state, primaryColor),
                       ),
                       DataColumn(
-                        label: _buildSortHeader('Devices', 'devices', state, primaryColor),
+                        label: _buildSortHeader(
+                            'Devices', 'devices', state, primaryColor),
                       ),
                       DataColumn(
-                        label: _buildSortHeader('Profile', 'profile_name', state, primaryColor),
+                        label: _buildSortHeader(
+                            'Profile', 'profile_name', state, primaryColor),
                       ),
                       DataColumn(
-                        label: _buildSortHeader('Status', 'status', state, primaryColor),
+                        label: _buildSortHeader(
+                            'Status', 'status', state, primaryColor),
                       ),
-                      const DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))),
+                      const DataColumn(
+                          label: Text('Actions',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5))),
                     ],
-                  rows: groups.map((g) {
-                    final isSelected = state.selectedGroupId == g.id;
-                    final isChecked = _selectedGroupIds.contains(g.id);
-                    final typeColor = _getGroupTypeColor(g.groupType);
+                    rows: groups.map((g) {
+                      final isSelected = state.selectedGroupId == g.id;
+                      final isChecked = _selectedGroupIds.contains(g.id);
+                      final typeColor = _getGroupTypeColor(g.groupType);
 
-                    return DataRow(
-                      selected: isSelected,
-                      color: WidgetStateProperty.resolveWith((states) {
-                        if (isSelected) {
-                          return primaryColor.withValues(alpha: isDark ? 0.25 : 0.08);
-                        }
-                        return null;
-                      }),
-                      onSelectChanged: (_) => notifier.selectDeviceGroup(g.id),
-                  cells: [
-                    // Checkbox
-                    DataCell(
-                      Checkbox(
-                        value: isChecked,
-                        onChanged: (val) {
-                          setState(() {
-                            if (val == true) {
-                              _selectedGroupIds.add(g.id);
-                            } else {
-                              _selectedGroupIds.remove(g.id);
-                            }
-                          });
-                        },
-                      ),
-                    ),
-                    // Group Name + Icon + Subtext
-                    DataCell(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: typeColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Icon(_getGroupTypeIcon(g.groupType), color: typeColor, size: 18),
-                          ),
-                          const SizedBox(width: 10),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                g.name,
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                              ),
-                              Text(
-                                g.description.isNotEmpty ? g.description : g.code,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Group Type badge
-                    DataCell(
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: typeColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: typeColor.withValues(alpha: 0.3), width: 0.8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.play_arrow_rounded, size: 12, color: typeColor),
-                            const SizedBox(width: 3),
-                            Text(
-                              g.groupType,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: typeColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Location / Scope
-                    DataCell(
-                      Text(
-                        g.locationScope.isNotEmpty ? g.locationScope : 'All Buildings',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                        ),
-                      ),
-                    ),
-                    // Devices count
-                    DataCell(
-                      Text(
-                        '${g.memberCount}',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
-                      ),
-                    ),
-                    // Profile
-                    DataCell(
-                      Text(
-                        g.profileName.isNotEmpty ? g.profileName : 'Default',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ),
-                    // Status
-                    DataCell(
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: g.status.toLowerCase() == 'active'
-                              ? const Color(0xFF059669).withValues(alpha: 0.12)
-                              : const Color(0xFF64748B).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: g.status.toLowerCase() == 'active'
-                                    ? const Color(0xFF059669)
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              g.status.toLowerCase() == 'active' ? 'Active' : 'Inactive',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: g.status.toLowerCase() == 'active'
-                                    ? const Color(0xFF059669)
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Actions (Play, Edit, More)
-                    DataCell(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Quick Play button
-                          IconButton(
-                            icon: Icon(Icons.play_arrow_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                            onPressed: () => _openAdvancedControlDialog(g),
-                            tooltip: 'Group Commands',
-                          ),
-                          // Edit button
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
-                            onPressed: () => _openEditDialog(g),
-                            tooltip: 'Edit Group',
-                          ),
-                          // More menu
-                          PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert_rounded, size: 16, color: Color(0xFF64748B)),
-                            tooltip: 'More Options',
-                            onSelected: (val) async {
-                              switch (val) {
-                                case 'advanced':
-                                  _openAdvancedControlDialog(g);
-                                  break;
-                                case 'members':
-                                  _openMembersDialog(g);
-                                  break;
-                                case 'brightness':
-                                  _showQuickBrightnessDialog(g);
-                                  break;
-                                case 'duplicate':
-                                  await notifier.duplicateGroupItem(g.id);
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Duplicated "${g.name}"')),
-                                    );
+                      return DataRow(
+                        selected: isSelected,
+                        color: WidgetStateProperty.resolveWith((states) {
+                          if (isSelected) {
+                            return primaryColor.withValues(
+                                alpha: isDark ? 0.25 : 0.08);
+                          }
+                          return null;
+                        }),
+                        onSelectChanged: (_) =>
+                            notifier.selectDeviceGroup(g.id),
+                        cells: [
+                          // Checkbox
+                          DataCell(
+                            Checkbox(
+                              value: isChecked,
+                              onChanged: (val) {
+                                setState(() {
+                                  if (val == true) {
+                                    _selectedGroupIds.add(g.id);
+                                  } else {
+                                    _selectedGroupIds.remove(g.id);
                                   }
-                                  break;
-                                case 'toggle_status':
-                                  final newStatus = g.status.toLowerCase() == 'active' ? 'inactive' : 'active';
-                                  await notifier.toggleGroupStatusItem(g.id, newStatus);
-                                  break;
-                                case 'delete':
-                                  _confirmDeleteGroup(g);
-                                  break;
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'advanced', child: Text('Advanced Control')),
-                              const PopupMenuItem(value: 'members', child: Text('Manage Members')),
-                              const PopupMenuItem(value: 'brightness', child: Text('Set Brightness')),
-                              const PopupMenuItem(value: 'duplicate', child: Text('Duplicate Group')),
-                              PopupMenuItem(
-                                value: 'toggle_status',
-                                child: Text(g.status.toLowerCase() == 'active' ? 'Mark Inactive' : 'Mark Active'),
+                                });
+                              },
+                            ),
+                          ),
+                          // Group Name + Icon + Subtext
+                          DataCell(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: typeColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Icon(_getGroupTypeIcon(g.groupType),
+                                      color: typeColor, size: 18),
+                                ),
+                                const SizedBox(width: 10),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      g.name,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13),
+                                    ),
+                                    Text(
+                                      g.description.isNotEmpty
+                                          ? g.description
+                                          : g.code,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          // Group Type badge
+                          DataCell(
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: typeColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                    color: typeColor.withValues(alpha: 0.3),
+                                    width: 0.8),
                               ),
-                              const PopupMenuDivider(),
-                              const PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete Group', style: TextStyle(color: Colors.red)),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.play_arrow_rounded,
+                                      size: 12, color: typeColor),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    g.groupType,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: typeColor,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
+                          ),
+                          // Location / Scope
+                          DataCell(
+                            Text(
+                              g.locationScope.isNotEmpty
+                                  ? g.locationScope
+                                  : 'All Buildings',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFFE2E8F0)
+                                    : const Color(0xFF334155),
+                              ),
+                            ),
+                          ),
+                          // Devices count
+                          DataCell(
+                            Text(
+                              '${g.memberCount}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 12.5),
+                            ),
+                          ),
+                          // Profile
+                          DataCell(
+                            Text(
+                              g.profileName.isNotEmpty
+                                  ? g.profileName
+                                  : 'Default',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                          // Status
+                          DataCell(
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: g.status.toLowerCase() == 'active'
+                                    ? const Color(0xFF059669)
+                                        .withValues(alpha: 0.12)
+                                    : const Color(0xFF64748B)
+                                        .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: g.status.toLowerCase() == 'active'
+                                          ? const Color(0xFF059669)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    g.status.toLowerCase() == 'active'
+                                        ? 'Active'
+                                        : 'Inactive',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: g.status.toLowerCase() == 'active'
+                                          ? const Color(0xFF059669)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // Actions (Play, Edit, More)
+                          DataCell(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Quick Play button
+                                IconButton(
+                                  icon: Icon(Icons.play_arrow_outlined,
+                                      size: 18,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                  onPressed: () =>
+                                      _openAdvancedControlDialog(g),
+                                  tooltip: 'Group Commands',
+                                ),
+                                // Edit button
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined,
+                                      size: 16, color: Color(0xFF64748B)),
+                                  onPressed: () => _openEditDialog(g),
+                                  tooltip: 'Edit Group',
+                                ),
+                                // More menu
+                                PopupMenuButton<String>(
+                                  icon: const Icon(Icons.more_vert_rounded,
+                                      size: 16, color: Color(0xFF64748B)),
+                                  tooltip: 'More Options',
+                                  onSelected: (val) async {
+                                    switch (val) {
+                                      case 'advanced':
+                                        _openAdvancedControlDialog(g);
+                                        break;
+                                      case 'members':
+                                        _openMembersDialog(g);
+                                        break;
+                                      case 'brightness':
+                                        _showQuickBrightnessDialog(g);
+                                        break;
+                                      case 'duplicate':
+                                        await notifier.duplicateGroupItem(g.id);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                                content: Text(
+                                                    'Duplicated "${g.name}"')),
+                                          );
+                                        }
+                                        break;
+                                      case 'toggle_status':
+                                        final newStatus =
+                                            g.status.toLowerCase() == 'active'
+                                                ? 'inactive'
+                                                : 'active';
+                                        await notifier.toggleGroupStatusItem(
+                                            g.id, newStatus);
+                                        break;
+                                      case 'delete':
+                                        _confirmDeleteGroup(g);
+                                        break;
+                                    }
+                                  },
+                                  itemBuilder: (ctx) => [
+                                    const PopupMenuItem(
+                                        value: 'advanced',
+                                        child: Text('Advanced Control')),
+                                    const PopupMenuItem(
+                                        value: 'members',
+                                        child: Text('Manage Members')),
+                                    const PopupMenuItem(
+                                        value: 'brightness',
+                                        child: Text('Set Brightness')),
+                                    const PopupMenuItem(
+                                        value: 'duplicate',
+                                        child: Text('Duplicate Group')),
+                                    PopupMenuItem(
+                                      value: 'toggle_status',
+                                      child: Text(
+                                          g.status.toLowerCase() == 'active'
+                                              ? 'Mark Inactive'
+                                              : 'Mark Active'),
+                                    ),
+                                    const PopupMenuDivider(),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text('Delete Group',
+                                          style: TextStyle(color: Colors.red)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ],
-                      ),
-                    ),
-                  ],
-                );
-              }).toList(),
-            ),
-          ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+          ],
         ),
-      ],
-    ),
-  ),
-);
+      ),
+    );
   }
 
-  Widget _buildSortHeader(String title, String columnKey, DeviceManagementState state, Color primaryColor) {
-    final isActive = state.groupsSortBy.toLowerCase() == columnKey.toLowerCase();
+  Widget _buildSortHeader(String title, String columnKey,
+      DeviceManagementState state, Color primaryColor) {
+    final isActive =
+        state.groupsSortBy.toLowerCase() == columnKey.toLowerCase();
     final isAsc = state.groupsSortOrder.toLowerCase() == 'asc';
     return InkWell(
-      onTap: () => ref.read(deviceManagementProvider.notifier).sortDeviceGroups(columnKey),
+      onTap: () => ref
+          .read(deviceManagementProvider.notifier)
+          .sortDeviceGroups(columnKey),
       borderRadius: BorderRadius.circular(4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1351,7 +1584,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
           const SizedBox(width: 4),
           Icon(
             isActive
-                ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 14,
             color: isActive ? primaryColor : const Color(0xFF94A3B8),
@@ -1365,12 +1600,15 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // GRID VIEW
   // ============================================================================
 
-  Widget _buildGridView(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildGridView(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final groups = state.groupsList;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 900 ? 3 : (constraints.maxWidth > 600 ? 2 : 1);
+        final crossAxisCount = constraints.maxWidth > 900
+            ? 3
+            : (constraints.maxWidth > 600 ? 2 : 1);
 
         return GridView.builder(
           shrinkWrap: true,
@@ -1398,12 +1636,15 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                   border: Border.all(
                     color: isSelected
                         ? Theme.of(context).colorScheme.primary
-                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        : (isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                     width: isSelected ? 1.8 : 1,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                      color:
+                          Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
                       blurRadius: 4,
                       offset: const Offset(0, 1),
                     ),
@@ -1420,7 +1661,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                             color: typeColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: Icon(_getGroupTypeIcon(g.groupType), color: typeColor, size: 20),
+                          child: Icon(_getGroupTypeIcon(g.groupType),
+                              color: typeColor, size: 20),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1431,30 +1673,41 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                                 g.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5),
                               ),
                               Text(
-                                g.locationScope.isNotEmpty ? g.locationScope : 'All Buildings',
+                                g.locationScope.isNotEmpty
+                                    ? g.locationScope
+                                    : 'All Buildings',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
                             color: g.status.toLowerCase() == 'active'
-                                ? const Color(0xFF059669).withValues(alpha: 0.12)
-                                : const Color(0xFF64748B).withValues(alpha: 0.12),
+                                ? const Color(0xFF059669)
+                                    .withValues(alpha: 0.12)
+                                : const Color(0xFF64748B)
+                                    .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            g.status.toLowerCase() == 'active' ? 'Active' : 'Inactive',
+                            g.status.toLowerCase() == 'active'
+                                ? 'Active'
+                                : 'Inactive',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -1472,13 +1725,16 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       children: [
                         Text(
                           '${g.memberCount} Devices',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           g.profileName,
                           style: TextStyle(
                             fontSize: 11,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -1488,17 +1744,21 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         IconButton(
-                          icon: Icon(Icons.play_arrow_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                          icon: Icon(Icons.play_arrow_outlined,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary),
                           onPressed: () => _openAdvancedControlDialog(g),
                           tooltip: 'Run Group Commands',
                         ),
                         IconButton(
-                          icon: const Icon(Icons.people_outline, size: 16, color: Color(0xFF64748B)),
+                          icon: const Icon(Icons.people_outline,
+                              size: 16, color: Color(0xFF64748B)),
                           onPressed: () => _openMembersDialog(g),
                           tooltip: 'Manage Members',
                         ),
                         IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
+                          icon: const Icon(Icons.edit_outlined,
+                              size: 16, color: Color(0xFF64748B)),
                           onPressed: () => _openEditDialog(g),
                           tooltip: 'Edit',
                         ),
@@ -1518,7 +1778,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // PAGINATION FOOTER
   // ============================================================================
 
-  Widget _buildPaginationBar(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildPaginationBar(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     return CampusPaginationBar(
       currentPage: state.groupsPage,
       pageSize: state.groupsPageSize,
@@ -1534,8 +1795,10 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   // 6. RIGHT INSPECTOR PANEL ("Group Details")
   // ============================================================================
 
-  Widget _buildRightInspectorPanel(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
-    final group = state.selectedGroupDetail ?? (state.groupsList.isNotEmpty ? state.groupsList.first : null);
+  Widget _buildRightInspectorPanel(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
+    final group = state.selectedGroupDetail ??
+        (state.groupsList.isNotEmpty ? state.groupsList.first : null);
 
     if (group == null) {
       return Container(
@@ -1543,9 +1806,12 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
-        child: const Center(child: Text('Select a device group to view details.')),
+        child:
+            const Center(child: Text('Select a device group to view details.')),
       );
     }
 
@@ -1555,7 +1821,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
@@ -1575,7 +1842,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.tune_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.tune_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       'Group Details',
@@ -1614,7 +1882,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                         color: typeColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(_getGroupTypeIcon(group.groupType), color: typeColor, size: 30),
+                      child: Icon(_getGroupTypeIcon(group.groupType),
+                          color: typeColor, size: 30),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1623,15 +1892,19 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                         children: [
                           Text(
                             group.name,
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 14),
                           ),
                           const SizedBox(height: 4),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
                               color: group.status.toLowerCase() == 'active'
-                                  ? const Color(0xFF059669).withValues(alpha: 0.12)
-                                  : const Color(0xFF64748B).withValues(alpha: 0.12),
+                                  ? const Color(0xFF059669)
+                                      .withValues(alpha: 0.12)
+                                  : const Color(0xFF64748B)
+                                      .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Row(
@@ -1642,20 +1915,24 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                                   height: 5,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: group.status.toLowerCase() == 'active'
-                                        ? const Color(0xFF059669)
-                                        : const Color(0xFF64748B),
+                                    color:
+                                        group.status.toLowerCase() == 'active'
+                                            ? const Color(0xFF059669)
+                                            : const Color(0xFF64748B),
                                   ),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  group.status.toLowerCase() == 'active' ? 'Active' : 'Inactive',
+                                  group.status.toLowerCase() == 'active'
+                                      ? 'Active'
+                                      : 'Inactive',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
-                                    color: group.status.toLowerCase() == 'active'
-                                        ? const Color(0xFF059669)
-                                        : const Color(0xFF64748B),
+                                    color:
+                                        group.status.toLowerCase() == 'active'
+                                            ? const Color(0xFF059669)
+                                            : const Color(0xFF64748B),
                                   ),
                                 ),
                               ],
@@ -1673,18 +1950,40 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       : 'All lights in Classrooms (Block A) with unified control, scheduling and automation.',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(height: 14),
 
                 // Key Specifications
                 _buildSpecRow('Group Type', group.groupType, isDark),
-                _buildSpecRow('Location / Scope', group.locationScope.isNotEmpty ? group.locationScope : 'Block A > Classrooms', isDark),
+                _buildSpecRow(
+                    'Location / Scope',
+                    group.locationScope.isNotEmpty
+                        ? group.locationScope
+                        : 'Block A > Classrooms',
+                    isDark),
                 _buildSpecRow('Total Devices', '${group.memberCount}', isDark),
-                _buildSpecRow('Control Profile', group.profileName.isNotEmpty ? group.profileName : 'Default Lighting', isDark),
-                _buildSpecRow('Created On', group.createdOn.isNotEmpty ? group.createdOn : '10 Jan 2025, 11:20 AM', isDark),
-                _buildSpecRow('Last Updated', group.lastUpdated.isNotEmpty ? group.lastUpdated : '12 Jan 2025, 02:45 PM', isDark),
+                _buildSpecRow(
+                    'Control Profile',
+                    group.profileName.isNotEmpty
+                        ? group.profileName
+                        : 'Default Lighting',
+                    isDark),
+                _buildSpecRow(
+                    'Created On',
+                    group.createdOn.isNotEmpty
+                        ? group.createdOn
+                        : '10 Jan 2025, 11:20 AM',
+                    isDark),
+                _buildSpecRow(
+                    'Last Updated',
+                    group.lastUpdated.isNotEmpty
+                        ? group.lastUpdated
+                        : '12 Jan 2025, 02:45 PM',
+                    isDark),
               ],
             ),
           ),
@@ -1702,7 +2001,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                     Expanded(
                       child: Text(
                         'Group Members (${group.memberCount})',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -1726,41 +2026,67 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                 Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     children: [
                       // Header
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(5)),
                         ),
                         child: const Row(
                           children: [
-                            Expanded(flex: 3, child: Text('Device Type', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold))),
-                            SizedBox(width: 36, child: Text('Count', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold))),
-                            Expanded(flex: 4, child: Text('Status', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold))),
+                            Expanded(
+                                flex: 3,
+                                child: Text('Device Type',
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold))),
+                            SizedBox(
+                                width: 36,
+                                child: Text('Count',
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold))),
+                            Expanded(
+                                flex: 4,
+                                child: Text('Status',
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold))),
                           ],
                         ),
                       ),
                       const Divider(height: 1),
                       // Row 1 (e.g. Lighting 92)
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
                         child: Row(
                           children: [
                             Expanded(
                               flex: 3,
                               child: Row(
                                 children: [
-                                  Icon(_getGroupTypeIcon(group.groupType), size: 14, color: typeColor),
+                                  Icon(_getGroupTypeIcon(group.groupType),
+                                      size: 14, color: typeColor),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
                                       group.groupType,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -1771,7 +2097,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                               width: 36,
                               child: Text(
                                 '${group.onlineCount > 0 ? group.onlineCount : (group.memberCount > 4 ? group.memberCount - 4 : group.memberCount)}',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.bold),
                               ),
                             ),
                             Expanded(
@@ -1781,12 +2108,17 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                                 children: [
                                   Text(
                                     '● Online (${group.onlineCount > 0 ? group.onlineCount : (group.memberCount > 4 ? group.memberCount - 4 : group.memberCount)})',
-                                    style: const TextStyle(fontSize: 9.5, color: Color(0xFF059669), fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                        fontSize: 9.5,
+                                        color: Color(0xFF059669),
+                                        fontWeight: FontWeight.bold),
                                   ),
                                   if (group.offlineCount > 0)
                                     Text(
                                       '● Offline (${group.offlineCount})',
-                                      style: const TextStyle(fontSize: 9.5, color: Color(0xFFDC2626)),
+                                      style: const TextStyle(
+                                          fontSize: 9.5,
+                                          color: Color(0xFFDC2626)),
                                     ),
                                 ],
                               ),
@@ -1798,34 +2130,47 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                         const Divider(height: 1),
                         // Row 2 (e.g. Smart Switch 4)
                         Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 7),
                           child: Row(
                             children: [
                               Expanded(
                                 flex: 3,
                                 child: Row(
                                   children: [
-                                    Icon(Icons.toggle_on_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                                    SizedBox(width: 4),
-                                    Expanded(
+                                    Icon(Icons.toggle_on_outlined,
+                                        size: 14,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                    const SizedBox(width: 4),
+                                    const Expanded(
                                       child: Text(
                                         'Smart Switch',
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              SizedBox(
+                              const SizedBox(
                                 width: 36,
-                                child: Text('4', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                child: Text('4',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold)),
                               ),
-                              Expanded(
+                              const Expanded(
                                 flex: 4,
                                 child: Text(
                                   '● Online (4)',
-                                  style: TextStyle(fontSize: 9.5, color: Color(0xFF059669), fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                      fontSize: 9.5,
+                                      color: Color(0xFF059669),
+                                      fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],
@@ -1848,11 +2193,15 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               children: [
                 Row(
                   children: [
-                    const Text('Group Control', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    const Text('Group Control',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13)),
                     const SizedBox(width: 5),
                     Tooltip(
-                      message: 'Commands broadcast to all ${group.memberCount} members via MQTT topic: campus/+/+/+/cmd',
-                      child: const Icon(Icons.info_outline, size: 14, color: Color(0xFF94A3B8)),
+                      message:
+                          'Commands broadcast to all ${group.memberCount} members via MQTT topic: campus/+/+/+/cmd',
+                      child: const Icon(Icons.info_outline,
+                          size: 14, color: Color(0xFF94A3B8)),
                     ),
                   ],
                 ),
@@ -1868,10 +2217,13 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                         icon: Icons.power_settings_new_rounded,
                         color: const Color(0xFF059669),
                         onTap: () async {
-                          final res = await notifier.executeGroupControlCommand(group.id, 'turn_on', {'power': true});
+                          final res = await notifier.executeGroupControlCommand(
+                              group.id, 'turn_on', {'power': true});
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Dispatched "Turn ON" to ${res['sent_commands'] ?? group.memberCount} devices.')),
+                              SnackBar(
+                                  content: Text(
+                                      'Dispatched "Turn ON" to ${res['sent_commands'] ?? group.memberCount} devices.')),
                             );
                           }
                         },
@@ -1886,10 +2238,13 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                         icon: Icons.power_settings_new_rounded,
                         color: const Color(0xFFDC2626),
                         onTap: () async {
-                          final res = await notifier.executeGroupControlCommand(group.id, 'turn_off', {'power': false});
+                          final res = await notifier.executeGroupControlCommand(
+                              group.id, 'turn_off', {'power': false});
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Dispatched "Turn OFF" to ${res['sent_commands'] ?? group.memberCount} devices.')),
+                              SnackBar(
+                                  content: Text(
+                                      'Dispatched "Turn OFF" to ${res['sent_commands'] ?? group.memberCount} devices.')),
                             );
                           }
                         },
@@ -1931,13 +2286,17 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             icon: Icons.calendar_today_rounded,
             iconColor: Theme.of(context).colorScheme.primary,
             isExpanded: _isSchedulesExpanded,
-            onToggle: () => setState(() => _isSchedulesExpanded = !_isSchedulesExpanded),
+            onToggle: () =>
+                setState(() => _isSchedulesExpanded = !_isSchedulesExpanded),
             isDark: isDark,
             expandedContent: Column(
               children: [
-                _buildSubItemTile('Morning Prep (07:30 AM)', 'Runs Mon–Fri • Auto On (80% level)', true),
-                _buildSubItemTile('Class Dismissal (03:30 PM)', 'Runs Mon–Fri • Auto Off', true),
-                _buildSubItemTile('Weekend Night Sweep (10:00 PM)', 'Runs Sat–Sun • Security Lockout', true),
+                _buildSubItemTile('Morning Prep (07:30 AM)',
+                    'Runs Mon–Fri • Auto On (80% level)', true),
+                _buildSubItemTile('Class Dismissal (03:30 PM)',
+                    'Runs Mon–Fri • Auto Off', true),
+                _buildSubItemTile('Weekend Night Sweep (10:00 PM)',
+                    'Runs Sat–Sun • Security Lockout', true),
               ],
             ),
           ),
@@ -1948,12 +2307,15 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             icon: Icons.auto_mode_rounded,
             iconColor: const Color(0xFF059669),
             isExpanded: _isAutomationsExpanded,
-            onToggle: () => setState(() => _isAutomationsExpanded = !_isAutomationsExpanded),
+            onToggle: () => setState(
+                () => _isAutomationsExpanded = !_isAutomationsExpanded),
             isDark: isDark,
             expandedContent: Column(
               children: [
-                _buildSubItemTile('Auto Off (No Occupancy 5m)', 'Triggered by PIR Sensors • Active', true),
-                _buildSubItemTile('Natural Daylight Harvesting', 'Dim to 50% when Lux > 400 • Active', true),
+                _buildSubItemTile('Auto Off (No Occupancy 5m)',
+                    'Triggered by PIR Sensors • Active', true),
+                _buildSubItemTile('Natural Daylight Harvesting',
+                    'Dim to 50% when Lux > 400 • Active', true),
               ],
             ),
           ),
@@ -1964,14 +2326,19 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             icon: Icons.layers_rounded,
             iconColor: const Color(0xFF7C3AED),
             isExpanded: _isScenesExpanded,
-            onToggle: () => setState(() => _isScenesExpanded = !_isScenesExpanded),
+            onToggle: () =>
+                setState(() => _isScenesExpanded = !_isScenesExpanded),
             isDark: isDark,
             expandedContent: Column(
               children: [
-                _buildSubItemTile('Standard Classroom (100%)', 'Applied during regular class lectures', null),
-                _buildSubItemTile('Projector / Dimmed (30%)', 'Ideal for video and projector sessions', null),
-                _buildSubItemTile('Exam Mode (100% Bright)', 'Strict lock on adjustments during exams', null),
-                _buildSubItemTile('Energy Saver (50%)', 'Used during after-school study sessions', null),
+                _buildSubItemTile('Standard Classroom (100%)',
+                    'Applied during regular class lectures', null),
+                _buildSubItemTile('Projector / Dimmed (30%)',
+                    'Ideal for video and projector sessions', null),
+                _buildSubItemTile('Exam Mode (100% Bright)',
+                    'Strict lock on adjustments during exams', null),
+                _buildSubItemTile('Energy Saver (50%)',
+                    'Used during after-school study sessions', null),
               ],
             ),
           ),
@@ -1982,15 +2349,18 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             icon: Icons.bar_chart_rounded,
             iconColor: const Color(0xFFD97706),
             isExpanded: _isEnergyExpanded,
-            onToggle: () => setState(() => _isEnergyExpanded = !_isEnergyExpanded),
+            onToggle: () =>
+                setState(() => _isEnergyExpanded = !_isEnergyExpanded),
             isDark: isDark,
             expandedContent: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Column(
                 children: [
                   _buildSpecRow('Current Power Load', '34.2 kW', isDark),
-                  _buildSpecRow('Today Energy Consumption', '148.6 kWh', isDark),
-                  _buildSpecRow('Peak Demand Hour', '11:00 AM – 12:00 PM', isDark),
+                  _buildSpecRow(
+                      'Today Energy Consumption', '148.6 kWh', isDark),
+                  _buildSpecRow(
+                      'Peak Demand Hour', '11:00 AM – 12:00 PM', isDark),
                   _buildSpecRow('Efficiency Score', '96.4% (Grade A)', isDark),
                 ],
               ),
@@ -2014,7 +2384,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               label,
               style: TextStyle(
                 fontSize: 11.5,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -2028,7 +2399,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A),
+                color:
+                    isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -2116,7 +2488,9 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                   ),
                 ),
                 Icon(
-                  isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                  isExpanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
                   size: 18,
                   color: const Color(0xFF94A3B8),
                 ),
@@ -2140,8 +2514,12 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                Text(subtext, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                Text(name,
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w600)),
+                Text(subtext,
+                    style: const TextStyle(
+                        fontSize: 10, color: Color(0xFF94A3B8))),
               ],
             ),
           ),
@@ -2152,7 +2530,11 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                 color: const Color(0xFF059669).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: const Text('Active', style: TextStyle(fontSize: 9.5, color: Color(0xFF059669), fontWeight: FontWeight.bold)),
+              child: const Text('Active',
+                  style: TextStyle(
+                      fontSize: 9.5,
+                      color: Color(0xFF059669),
+                      fontWeight: FontWeight.bold)),
             ),
         ],
       ),
@@ -2165,27 +2547,41 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
 
   IconData _getGroupTypeIcon(String groupType) {
     final t = groupType.toLowerCase();
-    if (t.contains('lighting') || t.contains('light')) return Icons.lightbulb_outline_rounded;
+    if (t.contains('lighting') || t.contains('light'))
+      return Icons.lightbulb_outline_rounded;
     if (t.contains('hvac') || t.contains('ac')) return Icons.ac_unit_rounded;
-    if (t.contains('av') || t.contains('projector') || t.contains('display')) return Icons.tv_rounded;
-    if (t.contains('security') || t.contains('cctv')) return Icons.shield_outlined;
-    if (t.contains('network') || t.contains('wi-fi') || t.contains('wifi')) return Icons.wifi_rounded;
-    if (t.contains('environment') || t.contains('fan') || t.contains('sensor')) return Icons.eco_outlined;
-    if (t.contains('access') || t.contains('door') || t.contains('gate')) return Icons.lock_outline_rounded;
-    if (t.contains('composite') || t.contains('smart classroom')) return Icons.dashboard_customize_outlined;
+    if (t.contains('av') || t.contains('projector') || t.contains('display'))
+      return Icons.tv_rounded;
+    if (t.contains('security') || t.contains('cctv'))
+      return Icons.shield_outlined;
+    if (t.contains('network') || t.contains('wi-fi') || t.contains('wifi'))
+      return Icons.wifi_rounded;
+    if (t.contains('environment') || t.contains('fan') || t.contains('sensor'))
+      return Icons.eco_outlined;
+    if (t.contains('access') || t.contains('door') || t.contains('gate'))
+      return Icons.lock_outline_rounded;
+    if (t.contains('composite') || t.contains('smart classroom'))
+      return Icons.dashboard_customize_outlined;
     return Icons.hub_outlined;
   }
 
   Color _getGroupTypeColor(String groupType) {
     final t = groupType.toLowerCase();
     if (t.contains('lighting')) return const Color(0xFFD97706); // Amber
-    if (t.contains('hvac') || t.contains('ac')) return Theme.of(context).colorScheme.primary; // Blue
-    if (t.contains('av') || t.contains('projector')) return const Color(0xFF7C3AED); // Purple
-    if (t.contains('security') || t.contains('cctv')) return const Color(0xFFDC2626); // Red
-    if (t.contains('network') || t.contains('wi-fi')) return const Color(0xFF0891B2); // Cyan
-    if (t.contains('environment') || t.contains('fan') || t.contains('sensor')) return const Color(0xFF059669); // Green
-    if (t.contains('access') || t.contains('door')) return const Color(0xFF4338CA); // Indigo
-    if (t.contains('composite')) return Theme.of(context).colorScheme.primary; // Blue-Violet
+    if (t.contains('hvac') || t.contains('ac'))
+      return Theme.of(context).colorScheme.primary; // Blue
+    if (t.contains('av') || t.contains('projector'))
+      return const Color(0xFF7C3AED); // Purple
+    if (t.contains('security') || t.contains('cctv'))
+      return const Color(0xFFDC2626); // Red
+    if (t.contains('network') || t.contains('wi-fi'))
+      return const Color(0xFF0891B2); // Cyan
+    if (t.contains('environment') || t.contains('fan') || t.contains('sensor'))
+      return const Color(0xFF059669); // Green
+    if (t.contains('access') || t.contains('door'))
+      return const Color(0xFF4338CA); // Indigo
+    if (t.contains('composite'))
+      return Theme.of(context).colorScheme.primary; // Blue-Violet
     return Theme.of(context).colorScheme.primary;
   }
 

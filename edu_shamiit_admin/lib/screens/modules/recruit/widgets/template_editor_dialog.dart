@@ -22,7 +22,8 @@ class TemplateEditorDialog extends StatefulWidget {
   State<TemplateEditorDialog> createState() => _TemplateEditorDialogState();
 }
 
-class _TemplateEditorDialogState extends State<TemplateEditorDialog> with SingleTickerProviderStateMixin {
+class _TemplateEditorDialogState extends State<TemplateEditorDialog>
+    with SingleTickerProviderStateMixin {
   final ApiService _api = ApiService();
 
   bool _isLoading = true;
@@ -79,8 +80,10 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
 
   Future<void> _loadDynamicLookups() async {
     try {
-      final types = await HRLookupHelper.instance.getLookupLabels('HR_TEMPLATE_TYPE');
-      final cats = await HRLookupHelper.instance.getLookupLabels('HR_TEMPLATE_CATEGORY');
+      final types =
+          await HRLookupHelper.instance.getLookupLabels('HR_TEMPLATE_TYPE');
+      final cats =
+          await HRLookupHelper.instance.getLookupLabels('HR_TEMPLATE_CATEGORY');
       await HRTemplatePresets.fetchPresetsFromDb();
 
       if (mounted) {
@@ -141,7 +144,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
             }
             if (widget.initialTemplate != null) {
               final found = _templates.firstWhere(
-                (t) => t['id']?.toString() == widget.initialTemplate!['id']?.toString(),
+                (t) =>
+                    t['id']?.toString() ==
+                    widget.initialTemplate!['id']?.toString(),
                 orElse: () => null,
               );
               if (found != null) {
@@ -170,10 +175,15 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
       _descController.text = t['description'] ?? '';
 
       final type = t['template_type']?.toString() ?? 'Warning Letter';
-      _templateType = _standardTypes.contains(type) ? type : (_standardTypes.firstWhere((st) => st.toLowerCase() == type.toLowerCase(), orElse: () => 'Custom'));
+      _templateType = _standardTypes.contains(type)
+          ? type
+          : (_standardTypes.firstWhere(
+              (st) => st.toLowerCase() == type.toLowerCase(),
+              orElse: () => 'Custom'));
 
       final cat = t['category_name']?.toString() ?? 'Employee Policies';
-      _selectedCategory = _standardCategories.contains(cat) ? cat : _standardCategories.first;
+      _selectedCategory =
+          _standardCategories.contains(cat) ? cat : _standardCategories.first;
 
       _contentController.text = t['content_html'] ?? '';
     });
@@ -201,7 +211,8 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
     final preset = HRTemplatePresets.getPresetForType(_templateType);
     setState(() {
       _contentController.text = preset.contentHtml.trim();
-      if (_descController.text.trim().isEmpty || _descController.text.startsWith('Reusable')) {
+      if (_descController.text.trim().isEmpty ||
+          _descController.text.startsWith('Reusable')) {
         _descController.text = preset.description;
       }
     });
@@ -227,7 +238,8 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
     final isNewOrUnmodified = _selectedTemplate == null ||
         _contentController.text.trim().isEmpty ||
         _contentController.text.contains('This is to certify that') ||
-        _contentController.text.contains('CONFIDENTIAL & OFFICIAL NOTIFICATION');
+        _contentController.text
+            .contains('CONFIDENTIAL & OFFICIAL NOTIFICATION');
 
     setState(() {
       _templateType = newType;
@@ -251,10 +263,12 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
     final insertion = '{{$varName}}';
 
     if (selection.start >= 0 && selection.end >= selection.start) {
-      final newText = text.replaceRange(selection.start, selection.end, insertion);
+      final newText =
+          text.replaceRange(selection.start, selection.end, insertion);
       _contentController.value = TextEditingValue(
         text: newText,
-        selection: TextSelection.collapsed(offset: selection.start + insertion.length),
+        selection:
+            TextSelection.collapsed(offset: selection.start + insertion.length),
       );
     } else {
       _contentController.text += insertion;
@@ -267,16 +281,22 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a Template Name'), backgroundColor: Colors.red),
+        const SnackBar(
+            content: Text('Please enter a Template Name'),
+            backgroundColor: Colors.red),
       );
       return;
     }
 
-    final code = _codeController.text.trim().isEmpty ? 'TMPL-${DateTime.now().millisecond}' : _codeController.text.trim();
+    final code = _codeController.text.trim().isEmpty
+        ? 'TMPL-${DateTime.now().millisecond}'
+        : _codeController.text.trim();
     final content = _contentController.text.trim();
     if (content.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Template content cannot be empty'), backgroundColor: Colors.red),
+        const SnackBar(
+            content: Text('Template content cannot be empty'),
+            backgroundColor: Colors.red),
       );
       return;
     }
@@ -295,7 +315,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
       'description': _descController.text.trim(),
       'category_name': _selectedCategory,
       'content_html': content,
-      'variables': variablesUsed.isNotEmpty ? variablesUsed : ['employee_name', 'designation', 'institution_name'],
+      'variables': variablesUsed.isNotEmpty
+          ? variablesUsed
+          : ['employee_name', 'designation', 'institution_name'],
     };
 
     try {
@@ -307,7 +329,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
           await _fetchTemplates();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('New template created successfully!'), backgroundColor: Color(0xFF10B981)),
+              const SnackBar(
+                  content: Text('New template created successfully!'),
+                  backgroundColor: Color(0xFF10B981)),
             );
           }
         } else {
@@ -322,7 +346,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
           await _fetchTemplates();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Template updated successfully!'), backgroundColor: Color(0xFF10B981)),
+              const SnackBar(
+                  content: Text('Template updated successfully!'),
+                  backgroundColor: Color(0xFF10B981)),
             );
           }
         } else {
@@ -349,13 +375,17 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Deactivate Template'),
-        content: Text('Are you sure you want to deactivate "$name"? It will be hidden from new issuances.'),
+        content: Text(
+            'Are you sure you want to deactivate "$name"? It will be hidden from new issuances.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Deactivate', style: TextStyle(color: Colors.white)),
+            child:
+                const Text('Deactivate', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -371,7 +401,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
         await _fetchTemplates();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Template deactivated successfully.'), backgroundColor: Color(0xFF10B981)),
+            const SnackBar(
+                content: Text('Template deactivated successfully.'),
+                backgroundColor: Color(0xFF10B981)),
           );
         }
       }
@@ -391,7 +423,8 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
     if (t.contains('appoint')) return Theme.of(context).colorScheme.primary;
     if (t.contains('exp') || t.contains('cert')) return const Color(0xFF10B981);
     if (t.contains('reliev')) return const Color(0xFFF59E0B);
-    if (t.contains('nda') || t.contains('confid')) return const Color(0xFF8B5CF6);
+    if (t.contains('nda') || t.contains('confid'))
+      return const Color(0xFF8B5CF6);
     if (t.contains('conduct')) return const Color(0xFF06B6D4);
     return const Color(0xFF64748B);
   }
@@ -429,10 +462,15 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(16)),
                 border: Border(
-                  bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  bottom: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
               ),
               child: Row(
@@ -444,13 +482,17 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
+                              colors: [
+                                Theme.of(context).colorScheme.primary,
+                                const Color(0xFF7C3AED)
+                              ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.auto_stories_rounded, color: Colors.white, size: 22),
+                          child: const Icon(Icons.auto_stories_rounded,
+                              color: Colors.white, size: 22),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -462,14 +504,20 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                 style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 'Design and issue legally compliant institutional letters with real-world formatting & dynamic tags.',
-                                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -484,12 +532,20 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                     children: [
                       ElevatedButton.icon(
                         onPressed: () => _createNewTemplate(),
-                        icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                        label: const Text('Create New Template', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                        icon: const Icon(Icons.add_rounded,
+                            size: 16, color: Colors.white),
+                        label: const Text('Create New Template',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -512,9 +568,14 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                   Container(
                     width: 320,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF13182C)
+                          : const Color(0xFFF8FAFC),
                       border: Border(
-                        right: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                        right: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0)),
                       ),
                     ),
                     padding: const EdgeInsets.all(16),
@@ -528,22 +589,35 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                           decoration: InputDecoration(
                             hintText: 'Search templates...',
                             hintStyle: const TextStyle(fontSize: 12),
-                            prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                            prefixIcon:
+                                const Icon(Icons.search_rounded, size: 18),
                             isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
                             filled: true,
-                            fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            fillColor:
+                                isDark ? const Color(0xFF1E293B) : Colors.white,
                           ),
                         ),
                         const SizedBox(height: 12),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('TEMPLATES (${filteredTemplates.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                            Text('TEMPLATES (${filteredTemplates.length})',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF64748B))),
                             InkWell(
                               onTap: () => _createNewTemplate(),
-                              child: Text('+ New', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
+                              child: Text('+ New',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.bold)),
                             ),
                           ],
                         ),
@@ -554,46 +628,74 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                               : filteredTemplates.isEmpty
                                   ? Center(
                                       child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
-                                          const Icon(Icons.folder_open_rounded, size: 36, color: Colors.grey),
+                                          const Icon(Icons.folder_open_rounded,
+                                              size: 36, color: Colors.grey),
                                           const SizedBox(height: 8),
-                                          const Text('No templates found', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                          const Text('No templates found',
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: Colors.grey)),
                                           const SizedBox(height: 10),
                                           TextButton(
-                                            onPressed: () => _createNewTemplate(),
-                                            child: const Text('Create from Preset', style: TextStyle(fontSize: 12)),
+                                            onPressed: () =>
+                                                _createNewTemplate(),
+                                            child: const Text(
+                                                'Create from Preset',
+                                                style: TextStyle(fontSize: 12)),
                                           ),
                                         ],
                                       ),
                                     )
                                   : ListView.separated(
                                       itemCount: filteredTemplates.length,
-                                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                      separatorBuilder: (_, __) =>
+                                          const SizedBox(height: 8),
                                       itemBuilder: (ctx, idx) {
                                         final item = filteredTemplates[idx];
-                                        final isSelected = _selectedTemplate?['id'] == item['id'];
-                                        final tType = item['template_type'] ?? 'Template';
+                                        final isSelected =
+                                            _selectedTemplate?['id'] ==
+                                                item['id'];
+                                        final tType =
+                                            item['template_type'] ?? 'Template';
                                         final typeColor = _getTypeColor(tType);
 
                                         return InkWell(
                                           onTap: () => _selectTemplate(item),
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
                                           child: AnimatedContainer(
-                                            duration: const Duration(milliseconds: 200),
+                                            duration: const Duration(
+                                                milliseconds: 200),
                                             padding: const EdgeInsets.all(12),
                                             decoration: BoxDecoration(
                                               color: isSelected
-                                                  ? (isDark ? const Color(0xFF1E1B4B) : const Color(0xFFEEF2FF))
-                                                  : (isDark ? const Color(0xFF1E293B) : Colors.white),
-                                              borderRadius: BorderRadius.circular(10),
+                                                  ? (isDark
+                                                      ? const Color(0xFF1E1B4B)
+                                                      : const Color(0xFFEEF2FF))
+                                                  : (isDark
+                                                      ? const Color(0xFF1E293B)
+                                                      : Colors.white),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
                                               border: Border.all(
-                                                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
+                                                color: isSelected
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                    : (isDark
+                                                        ? const Color(
+                                                            0xFF334155)
+                                                        : const Color(
+                                                            0xFFE2E8F0)),
                                                 width: isSelected ? 1.6 : 1.0,
                                               ),
                                             ),
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Row(
                                                   children: [
@@ -608,13 +710,25 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                                     const SizedBox(width: 6),
                                                     Expanded(
                                                       child: Text(
-                                                        item['template_name'] ?? 'Untitled Template',
+                                                        item['template_name'] ??
+                                                            'Untitled Template',
                                                         maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
                                                         style: TextStyle(
                                                           fontSize: 12,
-                                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                                          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A)),
+                                                          fontWeight: isSelected
+                                                              ? FontWeight.bold
+                                                              : FontWeight.w600,
+                                                          color: isSelected
+                                                              ? Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .primary
+                                                              : (isDark
+                                                                  ? Colors.white
+                                                                  : const Color(
+                                                                      0xFF0F172A)),
                                                         ),
                                                       ),
                                                     ),
@@ -622,22 +736,42 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                                 ),
                                                 const SizedBox(height: 6),
                                                 Row(
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
                                                   children: [
                                                     Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2),
                                                       decoration: BoxDecoration(
-                                                        color: typeColor.withValues(alpha: 0.1),
-                                                        borderRadius: BorderRadius.circular(4),
+                                                        color: typeColor
+                                                            .withValues(
+                                                                alpha: 0.1),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(4),
                                                       ),
                                                       child: Text(
                                                         tType,
-                                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: typeColor),
+                                                        style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: typeColor),
                                                       ),
                                                     ),
                                                     Text(
-                                                      item['template_code'] ?? '',
-                                                      style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                                      item['template_code'] ??
+                                                          '',
+                                                      style: TextStyle(
+                                                          fontSize: 10,
+                                                          color: isDark
+                                                              ? const Color(
+                                                                  0xFF94A3B8)
+                                                              : const Color(
+                                                                  0xFF64748B)),
                                                     ),
                                                   ],
                                                 ),
@@ -661,9 +795,13 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                         Container(
                           padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF13182C) : Colors.white,
+                            color:
+                                isDark ? const Color(0xFF13182C) : Colors.white,
                             border: Border(
-                              bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                              bottom: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                           ),
                           child: Column(
@@ -676,13 +814,20 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                     flex: 5,
                                     child: TextField(
                                       controller: _nameController,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14),
                                       decoration: InputDecoration(
                                         labelText: 'Template Title / Name *',
-                                        hintText: 'e.g. Formal Disciplinary & Performance Warning Notice',
+                                        hintText:
+                                            'e.g. Formal Disciplinary & Performance Warning Notice',
                                         isDense: true,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 12),
+                                        border: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(8)),
                                       ),
                                     ),
                                   ),
@@ -694,18 +839,25 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                       decoration: InputDecoration(
                                         labelText: 'Letter Type *',
                                         isDense: true,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 8),
+                                        border: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(8)),
                                       ),
                                       child: DropdownButtonHideUnderline(
-                                        child: AppSearchableDropdown<String>.fromMenuItems(
+                                        child: AppSearchableDropdown<
+                                            String>.fromMenuItems(
                                           value: _templateType,
                                           isExpanded: true,
                                           isDense: true,
                                           items: _standardTypes.map((type) {
                                             return DropdownMenuItem(
                                               value: type,
-                                              child: Text(type, style: const TextStyle(fontSize: 12)),
+                                              child: Text(type,
+                                                  style: const TextStyle(
+                                                      fontSize: 12)),
                                             );
                                           }).toList(),
                                           onChanged: _onTypeChanged,
@@ -719,13 +871,19 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                     flex: 2,
                                     child: TextField(
                                       controller: _codeController,
-                                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                                      style: const TextStyle(
+                                          fontFamily: 'monospace',
+                                          fontSize: 12),
                                       decoration: InputDecoration(
                                         labelText: 'Code *',
                                         hintText: 'TMPL-WARN-01',
                                         isDense: true,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 12),
+                                        border: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(8)),
                                       ),
                                     ),
                                   ),
@@ -733,27 +891,46 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                               ),
                               const SizedBox(height: 10),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   // Category Selector
                                   Row(
                                     children: [
-                                      const Text('Category: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                      const Text('Category: ',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold)),
                                       const SizedBox(width: 6),
                                       Container(
                                         height: 32,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10),
                                         decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          border: Border.all(
+                                              color: isDark
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFCBD5E1)),
                                         ),
                                         child: DropdownButtonHideUnderline(
-                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                          child: AppSearchableDropdown<
+                                              String>.fromMenuItems(
                                             value: _selectedCategory,
                                             isDense: true,
-                                            style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
-                                            items: _standardCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                                            onChanged: (v) => setState(() => _selectedCategory = v ?? _selectedCategory),
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : Colors.black),
+                                            items: _standardCategories
+                                                .map((c) => DropdownMenuItem(
+                                                    value: c, child: Text(c)))
+                                                .toList(),
+                                            onChanged: (v) => setState(() =>
+                                                _selectedCategory =
+                                                    v ?? _selectedCategory),
                                           ),
                                         ),
                                       ),
@@ -762,12 +939,29 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                   // Preset quick-loader button
                                   OutlinedButton.icon(
                                     onPressed: _loadPresetForCurrentType,
-                                    icon: Icon(Icons.auto_awesome, size: 14, color: Theme.of(context).colorScheme.primary),
-                                    label: Text('Load Standard $_templateType Preset', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                                    icon: Icon(Icons.auto_awesome,
+                                        size: 14,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                    label: Text(
+                                        'Load Standard $_templateType Preset',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary)),
                                     style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                      side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 6),
+                                      side: BorderSide(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
                                     ),
                                   ),
                                 ],
@@ -778,18 +972,26 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
 
                         // Studio Tab Switcher (Compose vs Live Letterhead Preview)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                            color: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF1F5F9),
                             border: Border(
-                              bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                              bottom: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                           ),
                           child: Row(
                             children: [
-                              _buildStudioTab(0, 'Compose & Variables', Icons.edit_note_rounded, isDark),
+                              _buildStudioTab(0, 'Compose & Variables',
+                                  Icons.edit_note_rounded, isDark),
                               const SizedBox(width: 8),
-                              _buildStudioTab(1, 'Live Institutional Preview', Icons.visibility_rounded, isDark),
+                              _buildStudioTab(1, 'Live Institutional Preview',
+                                  Icons.visibility_rounded, isDark),
                             ],
                           ),
                         ),
@@ -803,11 +1005,16 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
 
                         // Studio Footer Actions Bar
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF13182C) : Colors.white,
+                            color:
+                                isDark ? const Color(0xFF13182C) : Colors.white,
                             border: Border(
-                              top: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                              top: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                           ),
                           child: Row(
@@ -816,31 +1023,56 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                               if (_selectedTemplate != null)
                                 TextButton.icon(
                                   onPressed: _isSaving ? null : _deleteTemplate,
-                                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red),
-                                  label: const Text('Deactivate Template', style: TextStyle(color: Colors.red, fontSize: 12)),
+                                  icon: const Icon(Icons.delete_outline_rounded,
+                                      size: 16, color: Colors.red),
+                                  label: const Text('Deactivate Template',
+                                      style: TextStyle(
+                                          color: Colors.red, fontSize: 12)),
                                 )
                               else
-                                const Text('New Template (Unsaved)', style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontStyle: FontStyle.italic)),
+                                const Text('New Template (Unsaved)',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF64748B),
+                                        fontStyle: FontStyle.italic)),
                               Row(
                                 children: [
                                   OutlinedButton(
-                                    onPressed: _isSaving ? null : () => Navigator.pop(context),
+                                    onPressed: _isSaving
+                                        ? null
+                                        : () => Navigator.pop(context),
                                     child: const Text('Close'),
                                   ),
                                   const SizedBox(width: 12),
                                   ElevatedButton.icon(
                                     onPressed: _isSaving ? null : _saveTemplate,
                                     icon: _isSaving
-                                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                        : const Icon(Icons.save_rounded, size: 16, color: Colors.white),
+                                        ? const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white))
+                                        : const Icon(Icons.save_rounded,
+                                            size: 16, color: Colors.white),
                                     label: Text(
-                                      _isSaving ? 'Saving...' : (_selectedTemplate == null ? 'Save & Create Template' : 'Update Template'),
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                      _isSaving
+                                          ? 'Saving...'
+                                          : (_selectedTemplate == null
+                                              ? 'Save & Create Template'
+                                              : 'Update Template'),
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold),
                                     ),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Theme.of(context).colorScheme.primary,
-                                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      backgroundColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 20, vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
                                     ),
                                   ),
                                 ],
@@ -868,20 +1100,32 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+            Icon(icon,
+                size: 16,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B))),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                color: isSelected
+                    ? Colors.white
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
             ),
           ],
@@ -891,10 +1135,19 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
   }
 
   Widget _buildComposeAndTagsView(bool isDark) {
-    final categories = ['All', 'Employee', 'Job & Role', 'Dates & Terms', 'Disciplinary & Review', 'Organization'];
+    final categories = [
+      'All',
+      'Employee',
+      'Job & Role',
+      'Dates & Terms',
+      'Disciplinary & Review',
+      'Organization'
+    ];
     final filteredVars = _selectedVarCategory == 'All'
         ? HRTemplatePresets.allVariables
-        : HRTemplatePresets.allVariables.where((v) => v.category == _selectedVarCategory).toList();
+        : HRTemplatePresets.allVariables
+            .where((v) => v.category == _selectedVarCategory)
+            .toList();
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -907,7 +1160,10 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -915,7 +1171,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
               children: [
                 Row(
                   children: [
-                    const Text('Insert Variable:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    const Text('Insert Variable:',
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.bold)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: SingleChildScrollView(
@@ -926,19 +1184,29 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                             return Padding(
                               padding: const EdgeInsets.only(right: 4),
                               child: InkWell(
-                                onTap: () => setState(() => _selectedVarCategory = cat),
+                                onTap: () =>
+                                    setState(() => _selectedVarCategory = cat),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                                    color: isSel
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Colors.transparent,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     cat,
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: isSel ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
-                                      fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                                      color: isSel
+                                          ? Colors.white
+                                          : (isDark
+                                              ? Colors.white70
+                                              : Colors.black87),
+                                      fontWeight: isSel
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
                                     ),
                                   ),
                                 ),
@@ -959,11 +1227,21 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                       runSpacing: 6,
                       children: filteredVars.map((v) {
                         return ActionChip(
-                          label: Text('{{${v.tag}}}', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
-                          avatar: Icon(Icons.add_circle_outline, size: 14, color: Theme.of(context).colorScheme.primary),
-                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                          label: Text('{{${v.tag}}}',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w600)),
+                          avatar: Icon(Icons.add_circle_outline,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary),
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.08),
                           tooltip: '${v.label} (e.g. ${v.sampleValue})',
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6)),
                           onPressed: () => _insertVariable(v.tag),
                         );
                       }).toList(),
@@ -980,7 +1258,10 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
@@ -989,9 +1270,11 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                   maxLines: null,
                   expands: true,
                   textAlignVertical: TextAlignVertical.top,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.6),
+                  style: const TextStyle(
+                      fontFamily: 'monospace', fontSize: 13, height: 1.6),
                   decoration: InputDecoration(
-                    hintText: 'Enter template content with HTML formatting and dynamic variables like {{employee_name}}...',
+                    hintText:
+                        'Enter template content with HTML formatting and dynamic variables like {{employee_name}}...',
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.all(16),
                     filled: true,
@@ -1008,9 +1291,12 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
 
   Widget _buildLiveLetterheadPreview(bool isDark) {
     final raw = _contentController.text;
-    final substituted = HRTemplatePresets.substituteVariables(raw, _templateType);
+    final substituted =
+        HRTemplatePresets.substituteVariables(raw, _templateType);
     final isWarning = _templateType.toLowerCase().contains('warn');
-    final code = _codeController.text.trim().isEmpty ? 'TMPL-2026' : _codeController.text.trim();
+    final code = _codeController.text.trim().isEmpty
+        ? 'TMPL-2026'
+        : _codeController.text.trim();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -1021,7 +1307,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.08),
@@ -1046,36 +1334,57 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.8,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       const SizedBox(height: 2),
                       const Text(
                         'DIVISION OF HUMAN RESOURCES & TALENT MANAGEMENT',
-                        style: TextStyle(fontSize: 10, color: Color(0xFF64748B), letterSpacing: 0.5),
+                        style: TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF64748B),
+                            letterSpacing: 0.5),
                       ),
                     ],
                   ),
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
+                    child: Icon(Icons.school_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 28),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              Divider(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), thickness: 1.5),
+              Divider(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.4),
+                  thickness: 1.5),
               const SizedBox(height: 14),
 
               // Ref & Date
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Ref: $code/2026', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
-                  const Text('Date: 24 September 2026', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                  Text('Ref: $code/2026',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B))),
+                  const Text('Date: 24 September 2026',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B))),
                 ],
               ),
               const SizedBox(height: 20),
@@ -1083,18 +1392,26 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
               // Disciplinary Alert Badge if Warning Letter
               if (isWarning) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
                     color: Colors.red.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                    border:
+                        Border.all(color: Colors.red.withValues(alpha: 0.3)),
                   ),
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.warning_amber_rounded, size: 16, color: Colors.red),
+                      Icon(Icons.warning_amber_rounded,
+                          size: 16, color: Colors.red),
                       SizedBox(width: 8),
-                      Text('FORMAL DISCIPLINARY & PERFORMANCE RECORD', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 0.5)),
+                      Text('FORMAL DISCIPLINARY & PERFORMANCE RECORD',
+                          style: TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              letterSpacing: 0.5)),
                     ],
                   ),
                 ),
@@ -1104,7 +1421,10 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
               // Title
               Center(
                 child: Text(
-                  (_nameController.text.trim().isEmpty ? _templateType : _nameController.text.trim()).toUpperCase(),
+                  (_nameController.text.trim().isEmpty
+                          ? _templateType
+                          : _nameController.text.trim())
+                      .toUpperCase(),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -1133,19 +1453,31 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(width: 140, height: 1, color: isDark ? Colors.white30 : Colors.black26),
+                      Container(
+                          width: 140,
+                          height: 1,
+                          color: isDark ? Colors.white30 : Colors.black26),
                       const SizedBox(height: 6),
-                      const Text('Authorized Signatory', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                      const Text('Head of Administration & HR', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                      const Text('Authorized Signatory',
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.bold)),
+                      const Text('Head of Administration & HR',
+                          style: TextStyle(
+                              fontSize: 10, color: Color(0xFF64748B))),
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       border: Border.all(color: Colors.grey.shade400),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: const Text('INSTITUTION SEAL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey)),
+                    child: const Text('INSTITUTION SEAL',
+                        style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey)),
                   ),
                 ],
               ),

@@ -39,12 +39,18 @@ class FinanceTab extends StatelessWidget {
                   title: 'Tuition Fee Account',
                   balance: '₹45,12,050',
                   growth: '+12.4% vs last term'),
-              if (!isWide) const SizedBox(height: 16) else const SizedBox(width: 20),
+              if (!isWide)
+                const SizedBox(height: 16)
+              else
+                const SizedBox(width: 20),
               _buildAccountTile(context,
                   title: 'Transport Account',
                   balance: '₹8,52,400',
                   growth: '98% paid by students'),
-              if (!isWide) const SizedBox(height: 16) else const SizedBox(width: 20),
+              if (!isWide)
+                const SizedBox(height: 16)
+              else
+                const SizedBox(width: 20),
               _buildAccountTile(context,
                   title: 'Miscellaneous Receipts',
                   balance: '₹1,90,500',
@@ -106,16 +112,41 @@ class FinanceTab extends StatelessWidget {
                   ),
                   children: [
                     _buildTableHeader(context),
-                    _buildTableRow(context, 'TXN-4902', 'Nidhi Sharma (Roll 14, 10A)',
-                        'Tuition Fees', '₹28,500', 'Success'),
-                    _buildTableRow(context, 'TXN-4901', 'Rahul Verma (Roll 08, 11A)',
-                        'Transport Fees', '₹4,500', 'Success'),
-                    _buildTableRow(context, 'TXN-4900', 'Priya Gupta (Roll 22, 10B)',
-                        'Tuition Fees', '₹28,500', 'Pending'),
-                    _buildTableRow(context, 'TXN-4899', 'Amit Patel (Roll 02, 12A)',
-                        'Exam Registration', '₹1,200', 'Success'),
-                    _buildTableRow(context, 'TXN-4898', 'Sneha Roy (Roll 31, 9B)',
-                        'Library Overdue', '₹350', 'Success'),
+                    _buildTableRow(
+                        context,
+                        'TXN-4902',
+                        'Nidhi Sharma (Roll 14, 10A)',
+                        'Tuition Fees',
+                        '₹28,500',
+                        'Success'),
+                    _buildTableRow(
+                        context,
+                        'TXN-4901',
+                        'Rahul Verma (Roll 08, 11A)',
+                        'Transport Fees',
+                        '₹4,500',
+                        'Success'),
+                    _buildTableRow(
+                        context,
+                        'TXN-4900',
+                        'Priya Gupta (Roll 22, 10B)',
+                        'Tuition Fees',
+                        '₹28,500',
+                        'Pending'),
+                    _buildTableRow(
+                        context,
+                        'TXN-4899',
+                        'Amit Patel (Roll 02, 12A)',
+                        'Exam Registration',
+                        '₹1,200',
+                        'Success'),
+                    _buildTableRow(
+                        context,
+                        'TXN-4898',
+                        'Sneha Roy (Roll 31, 9B)',
+                        'Library Overdue',
+                        '₹350',
+                        'Success'),
                   ],
                 ),
               ],
@@ -165,7 +196,9 @@ class FinanceTab extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-                color: isDark ? Color(0xFFC084FC) : Theme.of(context).colorScheme.primary,
+                color: isDark
+                    ? const Color(0xFFC084FC)
+                    : Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
                 fontFamily: 'Outfit'),
@@ -226,12 +259,13 @@ class FinanceTab extends StatelessWidget {
     );
   }
 
-  TableRow _buildTableRow(
-      BuildContext context, String id, String sender, String category, String amount, String status) {
+  TableRow _buildTableRow(BuildContext context, String id, String sender,
+      String category, String amount, String status) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final statusColor = status == 'Success' ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
+    final statusColor =
+        status == 'Success' ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
     final statusBg = statusColor.withValues(alpha: 0.1);
 
     final valueStyle = TextStyle(
@@ -251,7 +285,8 @@ class FinanceTab extends StatelessWidget {
             child: Text(
               sender,
               style: TextStyle(
-                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
                 fontSize: 12,
                 fontFamily: 'Outfit',
               ),
@@ -260,7 +295,8 @@ class FinanceTab extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
               category,
-              style: const TextStyle(color: Color(0xFF64748B), fontSize: 12, fontFamily: 'Outfit'),
+              style: const TextStyle(
+                  color: Color(0xFF64748B), fontSize: 12, fontFamily: 'Outfit'),
             )),
         Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),

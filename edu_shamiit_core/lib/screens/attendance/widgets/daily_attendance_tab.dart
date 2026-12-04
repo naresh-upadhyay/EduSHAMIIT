@@ -228,7 +228,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                         ),
                       ),
                       Icon(Icons.calendar_today_rounded,
-                          size: 14, color: Theme.of(context).colorScheme.primary),
+                          size: 14,
+                          color: Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -427,7 +428,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                     child: Row(
                       children: [
                         Icon(Icons.calendar_today_rounded,
-                            size: 16, color: Theme.of(context).colorScheme.primary),
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -449,7 +451,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                         ),
                         if (state.selectedMode == AttendanceMode.allDay)
                           Icon(Icons.check_rounded,
-                              size: 16, color: Theme.of(context).colorScheme.primary),
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                       ],
                     ),
                   ),
@@ -480,7 +483,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                         ),
                         if (state.selectedMode == AttendanceMode.byPeriod)
                           Icon(Icons.check_rounded,
-                              size: 16, color: Theme.of(context).colorScheme.primary),
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                       ],
                     ),
                   ),
@@ -512,7 +516,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                         if (state.selectedMode ==
                             AttendanceMode.customSelection)
                           Icon(Icons.check_rounded,
-                              size: 16, color: Theme.of(context).colorScheme.primary),
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                       ],
                     ),
                   ),
@@ -668,7 +673,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(Icons.info_outline_rounded,
@@ -893,7 +899,9 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                                           horizontal: 5, vertical: 1.5),
                                       decoration: BoxDecoration(
                                         color: isSelected
-                                            ? Theme.of(context).colorScheme.primary
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
                                                 .withValues(alpha: 0.2)
                                             : (isDark
                                                 ? const Color(0xFF334155)
@@ -953,7 +961,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                           if (isSelected) ...[
                             const SizedBox(width: 8),
                             Icon(Icons.radio_button_checked_rounded,
-                                size: 16, color: Theme.of(context).colorScheme.primary),
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
                           ],
                         ],
                       ),
@@ -1409,7 +1418,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+            borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -1809,7 +1819,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
               color:
                   isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         ),
-        child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+        child: CircularProgressIndicator(
+            color: Theme.of(context).colorScheme.primary),
       );
     }
 
@@ -1914,7 +1925,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                     child: Row(
                       children: [
                         Icon(Icons.view_timeline_rounded,
-                            size: 14, color: Theme.of(context).colorScheme.primary),
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 5),
                         Text(
                           'Periods Breakdown',
@@ -2051,10 +2063,14 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                                 height: 32,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Theme.of(context).colorScheme.primary
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
                                       .withValues(alpha: 0.12),
                                   border: Border.all(
-                                      color: Theme.of(context).colorScheme.primary
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
                                           .withValues(alpha: 0.2)),
                                 ),
                                 child: ClipOval(
@@ -2070,7 +2086,9 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                                             style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 12,
-                                                color: Theme.of(context).colorScheme.primary),
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                           ),
                                         ),
                                 ),
@@ -2180,9 +2198,11 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                             child: Row(
                               children: [
                                 Icon(Icons.visibility_rounded,
-                                    size: 16, color: Theme.of(context).colorScheme.primary),
-                                SizedBox(width: 8),
-                                Text('View Details & History',
+                                    size: 16,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 8),
+                                const Text('View Details & History',
                                     style: TextStyle(fontSize: 12)),
                               ],
                             ),
@@ -2192,9 +2212,11 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                             child: Row(
                               children: [
                                 Icon(Icons.edit_note_rounded,
-                                    size: 16, color: Theme.of(context).colorScheme.primary),
-                                SizedBox(width: 8),
-                                Text('Add / Edit Remark',
+                                    size: 16,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 8),
+                                const Text('Add / Edit Remark',
                                     style: TextStyle(fontSize: 12)),
                               ],
                             ),
@@ -2703,10 +2725,12 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
         color: isDark ? const Color(0xFF1E1B4B) : const Color(0xFFEEF2FF),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), width: 1.5),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+            width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -2791,9 +2815,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                 _handleBulkMarkAttendance(
                     context, state, notifier, AttendanceStatus.onLeave, true);
               }),
-              _buildBulkPill(
-                  'Half Day', Theme.of(context).colorScheme.primary, Icons.pie_chart_rounded,
-                  () {
+              _buildBulkPill('Half Day', Theme.of(context).colorScheme.primary,
+                  Icons.pie_chart_rounded, () {
                 _handleBulkMarkAttendance(
                     context, state, notifier, AttendanceStatus.halfDay, true);
               }),
@@ -3328,7 +3351,9 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
         height: 26,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isActive
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: isActive
               ? null
@@ -3677,7 +3702,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                       borderRadius: BorderRadius.circular(8),
                       border: isCurrentPeriod
                           ? Border.all(
-                              color: Theme.of(context).colorScheme.primary, width: 1.2)
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.2)
                           : null,
                     ),
                     child: Row(
@@ -4184,12 +4210,15 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(Icons.edit_note_rounded,
-                              size: 22, color: Theme.of(context).colorScheme.primary),
+                              size: 22,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -4370,7 +4399,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                             Navigator.of(ctx).pop();
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 20, vertical: 10),

@@ -39,10 +39,12 @@ class SpaceBookingCenterPanel extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<SpaceBookingCenterPanel> createState() => _SpaceBookingCenterPanelState();
+  ConsumerState<SpaceBookingCenterPanel> createState() =>
+      _SpaceBookingCenterPanelState();
 }
 
-class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPanel> {
+class _SpaceBookingCenterPanelState
+    extends ConsumerState<SpaceBookingCenterPanel> {
   String _analyticsTimeframe = 'today';
   late TextEditingController _requestSearchCtrl;
 
@@ -150,7 +152,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       return;
     }
     try {
-      final floors = await CampusLookupHelper.instance.getFloorsForBuilding(buildingId);
+      final floors =
+          await CampusLookupHelper.instance.getFloorsForBuilding(buildingId);
       if (mounted) {
         setState(() {
           _dynamicFloors = floors;
@@ -161,16 +164,25 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
   int _getActiveFiltersCount(SpaceBookingState state) {
     int count = 0;
-    if (state.selectedDomain != 'all' && state.selectedDomain.isNotEmpty) count++;
-    if (state.selectedBuildingId != 'all' && state.selectedBuildingId.isNotEmpty) count++;
-    if (state.selectedFloorId != 'all' && state.selectedFloorId.isNotEmpty) count++;
-    if (state.selectedRoomId != 'all' && state.selectedRoomId.isNotEmpty) count++;
-    if (state.selectedSpaceType != 'All' && state.selectedSpaceType.isNotEmpty) count++;
-    if (state.selectedPurpose != 'All' && state.selectedPurpose.isNotEmpty) count++;
-    if (state.selectedClassId != 'all' && state.selectedClassId.isNotEmpty) count++;
-    if (state.selectedDepartment != 'all' && state.selectedDepartment.isNotEmpty) count++;
+    if (state.selectedDomain != 'all' && state.selectedDomain.isNotEmpty)
+      count++;
+    if (state.selectedBuildingId != 'all' &&
+        state.selectedBuildingId.isNotEmpty) count++;
+    if (state.selectedFloorId != 'all' && state.selectedFloorId.isNotEmpty)
+      count++;
+    if (state.selectedRoomId != 'all' && state.selectedRoomId.isNotEmpty)
+      count++;
+    if (state.selectedSpaceType != 'All' && state.selectedSpaceType.isNotEmpty)
+      count++;
+    if (state.selectedPurpose != 'All' && state.selectedPurpose.isNotEmpty)
+      count++;
+    if (state.selectedClassId != 'all' && state.selectedClassId.isNotEmpty)
+      count++;
+    if (state.selectedDepartment != 'all' &&
+        state.selectedDepartment.isNotEmpty) count++;
     if (state.statusFilter != 'All' && state.statusFilter.isNotEmpty) count++;
-    if (state.selectedCapacity != 'Any Capacity' && state.selectedCapacity.isNotEmpty) count++;
+    if (state.selectedCapacity != 'Any Capacity' &&
+        state.selectedCapacity.isNotEmpty) count++;
     return count;
   }
 
@@ -184,7 +196,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
   String _getClassName(String classId) {
     try {
-      final c = _dynamicClasses.firstWhere((x) => x['id']?.toString() == classId);
+      final c =
+          _dynamicClasses.firstWhere((x) => x['id']?.toString() == classId);
       return c['name']?.toString() ?? '';
     } catch (_) {
       return '';
@@ -213,13 +226,15 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       }
 
       // 2. Building filter
-      if (state.selectedBuildingId != 'all' && state.selectedBuildingId.isNotEmpty) {
+      if (state.selectedBuildingId != 'all' &&
+          state.selectedBuildingId.isNotEmpty) {
         if (room.buildingId != state.selectedBuildingId) return false;
       }
 
       // 3. Floor filter
       if (state.selectedFloorId != 'all' && state.selectedFloorId.isNotEmpty) {
-        if (room.floorId != null && room.floorId != state.selectedFloorId) return false;
+        if (room.floorId != null && room.floorId != state.selectedFloorId)
+          return false;
       }
 
       // 4. Room/Facility ID filter
@@ -228,14 +243,16 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       }
 
       // 5. Space Type filter
-      if (state.selectedSpaceType != 'All' && state.selectedSpaceType.isNotEmpty) {
+      if (state.selectedSpaceType != 'All' &&
+          state.selectedSpaceType.isNotEmpty) {
         final st = state.selectedSpaceType.toLowerCase();
         final rt = room.roomType.toLowerCase();
         if (!rt.contains(st) && !st.contains(rt)) return false;
       }
 
       // 6. Capacity filter
-      if (state.selectedCapacity != 'Any Capacity' && state.selectedCapacity.isNotEmpty) {
+      if (state.selectedCapacity != 'Any Capacity' &&
+          state.selectedCapacity.isNotEmpty) {
         final minCap = _parseCapacityMin(state.selectedCapacity);
         if (room.capacity < minCap) return false;
       }
@@ -254,13 +271,16 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       if (state.selectedClassId != 'all' && state.selectedClassId.isNotEmpty) {
         final className = _getClassName(state.selectedClassId);
         final hasClassMatch = room.bookings.any((b) =>
-            (className.isNotEmpty && b.title.toLowerCase().contains(className.toLowerCase())) ||
-            (className.isNotEmpty && b.purpose.toLowerCase().contains(className.toLowerCase())));
+            (className.isNotEmpty &&
+                b.title.toLowerCase().contains(className.toLowerCase())) ||
+            (className.isNotEmpty &&
+                b.purpose.toLowerCase().contains(className.toLowerCase())));
         if (!hasClassMatch) return false;
       }
 
       // 9. Department filter
-      if (state.selectedDepartment != 'all' && state.selectedDepartment.isNotEmpty) {
+      if (state.selectedDepartment != 'all' &&
+          state.selectedDepartment.isNotEmpty) {
         final dept = state.selectedDepartment.toLowerCase();
         final hasDeptMatch = room.bookings.any((b) =>
             b.organizerRole.toLowerCase().contains(dept) ||
@@ -272,7 +292,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       // 10. Status filter
       if (state.statusFilter != 'All' && state.statusFilter.isNotEmpty) {
         final s = state.statusFilter.toLowerCase();
-        final hasStatusMatch = room.bookings.any((b) => b.status.toLowerCase() == s);
+        final hasStatusMatch =
+            room.bookings.any((b) => b.status.toLowerCase() == s);
         if (!hasStatusMatch) return false;
       }
 
@@ -326,8 +347,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
   // TOP NAVIGATION TABS (BOOKING SPACES | BOOKING REQUESTS | USAGE & REPORTS)
   // ==========================================================================
 
-  Widget _buildTopViewTabs(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+  Widget _buildTopViewTabs(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
 
     final isBookingSpaces = state.selectedNav == 'Booking Spaces' ||
@@ -366,8 +389,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               label: 'Booking Requests',
               isSelected: isRequests,
               badgeCount: state.kpis.pendingBookings,
-              badgeColor: isDark ? const Color(0xFF312E81) : const Color(0xFFE0E7FF),
-              badgeTextColor: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4338CA),
+              badgeColor:
+                  isDark ? const Color(0xFF312E81) : const Color(0xFFE0E7FF),
+              badgeTextColor:
+                  isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4338CA),
               isDark: isDark,
               onTap: () => notifier.setSelectedNav('Booking Requests'),
             ),
@@ -403,7 +428,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -414,7 +441,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               size: 16,
               color: isSelected
                   ? Colors.white
-                  : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 8),
             Text(
@@ -424,7 +453,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected
                     ? Colors.white
-                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                    : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF334155)),
               ),
             ),
             if (badgeCount != null && badgeCount > 0) ...[
@@ -434,7 +465,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 decoration: BoxDecoration(
                   color: isSelected
                       ? Colors.white.withValues(alpha: 0.25)
-                      : (badgeColor ?? (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                      : (badgeColor ??
+                          (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0))),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -442,7 +476,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: isSelected ? Colors.white : (badgeTextColor ?? const Color(0xFF4338CA)),
+                    color: isSelected
+                        ? Colors.white
+                        : (badgeTextColor ?? const Color(0xFF4338CA)),
                   ),
                 ),
               ),
@@ -457,11 +493,14 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
   // UPPER BLOCK: AVAILABILITY & TIMELINE GRID
   // ==========================================================================
 
-  Widget _buildAvailabilityBlock(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildAvailabilityBlock(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Container(
       decoration: BoxDecoration(
@@ -481,14 +520,16 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
         children: [
           // Header Row: Title & Subtitle + Day/Week/Month + Date navigator
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isCompact = constraints.maxWidth < 650;
 
                 final titleBlock = Row(
                   children: [
-                    const Icon(Icons.calendar_today_outlined, size: 20, color: Color(0xFF3B82F6)),
+                    const Icon(Icons.calendar_today_outlined,
+                        size: 20, color: Color(0xFF3B82F6)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -526,7 +567,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     Container(
                       height: 32,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: cardBorder),
                       ),
@@ -537,9 +580,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             onTap: () => notifier.setTimelineViewMode(mode),
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                                color: isSel
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(7),
                               ),
                               child: Text(
@@ -561,10 +607,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     OutlinedButton(
                       onPressed: () => notifier.jumpToToday(),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 0),
                         minimumSize: const Size(0, 32),
                         side: BorderSide(color: cardBorder),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       child: Text(
                         'Today',
@@ -583,13 +631,17 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF0F172A) : Colors.white,
-                        border: Border.all(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF475569)
+                                : const Color(0xFFCBD5E1)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         children: [
                           IconButton(
-                            icon: Icon(Icons.chevron_left, size: 18, color: textSecondary),
+                            icon: Icon(Icons.chevron_left,
+                                size: 18, color: textSecondary),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(minWidth: 24),
                             onPressed: () => notifier.previousDate(),
@@ -608,18 +660,22 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             },
                             borderRadius: BorderRadius.circular(6),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.calendar_month, size: 15, color: Color(0xFF3B82F6)),
+                                  const Icon(Icons.calendar_month,
+                                      size: 15, color: Color(0xFF3B82F6)),
                                   const SizedBox(width: 6),
                                   Text(
                                     state.timelineViewMode == 'Month'
-                                        ? DateFormat('MMMM yyyy').format(state.selectedDate)
+                                        ? DateFormat('MMMM yyyy')
+                                            .format(state.selectedDate)
                                         : (state.timelineViewMode == 'Week'
                                             ? 'Week of ${DateFormat('d MMM').format(state.selectedDate.subtract(Duration(days: state.selectedDate.weekday - 1)))}'
-                                            : DateFormat('EEE, d MMM yyyy').format(state.selectedDate)),
+                                            : DateFormat('EEE, d MMM yyyy')
+                                                .format(state.selectedDate)),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -631,7 +687,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             ),
                           ),
                           IconButton(
-                            icon: Icon(Icons.chevron_right, size: 18, color: textSecondary),
+                            icon: Icon(Icons.chevron_right,
+                                size: 18, color: textSecondary),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(minWidth: 24),
                             onPressed: () => notifier.nextDate(),
@@ -670,7 +727,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
           // Filters Row: Building, Space Type, Status + Timeline/List Toggle
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -706,19 +764,23 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                         _buildDepartmentDropdown(state, notifier, isDark),
                         _buildStatusDropdown(state, notifier, isDark),
                         _buildCapacityDropdown(state, notifier, isDark),
-
                         if (_getActiveFiltersCount(state) > 0) ...[
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF3B82F6).withValues(alpha: 0.15),
+                              color: const Color(0xFF3B82F6)
+                                  .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+                              border: Border.all(
+                                  color: const Color(0xFF3B82F6)
+                                      .withValues(alpha: 0.3)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.filter_alt, size: 13, color: Color(0xFF3B82F6)),
+                                const Icon(Icons.filter_alt,
+                                    size: 13, color: Color(0xFF3B82F6)),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${_getActiveFiltersCount(state)} Active',
@@ -735,23 +797,35 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             onTap: () => _resetAllFilters(notifier),
                             borderRadius: BorderRadius.circular(6),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 5),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFF1F5F9),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                                border: Border.all(
+                                    color: isDark
+                                        ? const Color(0xFF475569)
+                                        : const Color(0xFFCBD5E1)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.filter_alt_off_outlined, size: 13, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                                  Icon(Icons.filter_alt_off_outlined,
+                                      size: 13,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF64748B)),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Reset All',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white : const Color(0xFF334155),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF334155),
                                     ),
                                   ),
                                 ],
@@ -763,7 +837,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     ),
 
                     // Toggle: Timeline vs List
-                    _buildTimelineListToggle(state, notifier, isDark, cardBorder, textSecondary),
+                    _buildTimelineListToggle(
+                        state, notifier, isDark, cardBorder, textSecondary),
                   ],
                 ),
               ],
@@ -780,7 +855,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
           // Interactive Timeline Grid / Week View / Month View / List View
           if (state.displayMode == 'List')
-            _buildScheduledBookingsListView(state, notifier, isDark, _getFilteredRooms(state))
+            _buildScheduledBookingsListView(
+                state, notifier, isDark, _getFilteredRooms(state))
           else if (state.timelineViewMode == 'Week')
             SpaceBookingWeekView(
               selectedDate: state.selectedDate,
@@ -791,10 +867,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 if (widget.onCreateBooking != null) {
                   final parts = time.split(':');
                   final h = (int.tryParse(parts[0]) ?? 10).clamp(0, 23);
-                  final startStr = DateFormat('hh:mm a').format(DateTime(2026, 1, 1, h));
+                  final startStr =
+                      DateFormat('hh:mm a').format(DateTime(2026, 1, 1, h));
                   final endStr = h == 23
                       ? '11:59 PM'
-                      : DateFormat('hh:mm a').format(DateTime(2026, 1, 1, h + 1));
+                      : DateFormat('hh:mm a')
+                          .format(DateTime(2026, 1, 1, h + 1));
                   widget.onCreateBooking!(
                     date: day,
                     startTime: startStr,
@@ -828,19 +906,25 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     List<SpaceTimelineRoom> filteredRooms,
   ) {
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     final List<Map<String, dynamic>> items = [];
     for (final room in filteredRooms) {
       for (final b in room.bookings) {
-        if (state.selectedPurpose != 'All' && state.selectedPurpose.isNotEmpty) {
+        if (state.selectedPurpose != 'All' &&
+            state.selectedPurpose.isNotEmpty) {
           final p = state.selectedPurpose.toLowerCase();
-          if (!b.purpose.toLowerCase().contains(p) && !b.title.toLowerCase().contains(p) && !p.contains(b.purpose.toLowerCase())) {
+          if (!b.purpose.toLowerCase().contains(p) &&
+              !b.title.toLowerCase().contains(p) &&
+              !p.contains(b.purpose.toLowerCase())) {
             continue;
           }
         }
-        if (state.selectedClassId != 'all' && state.selectedClassId.isNotEmpty) {
+        if (state.selectedClassId != 'all' &&
+            state.selectedClassId.isNotEmpty) {
           final className = _getClassName(state.selectedClassId);
           if (className.isNotEmpty &&
               !b.title.toLowerCase().contains(className.toLowerCase()) &&
@@ -848,7 +932,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             continue;
           }
         }
-        if (state.selectedDepartment != 'all' && state.selectedDepartment.isNotEmpty) {
+        if (state.selectedDepartment != 'all' &&
+            state.selectedDepartment.isNotEmpty) {
           final dept = state.selectedDepartment.toLowerCase();
           if (!b.organizerRole.toLowerCase().contains(dept) &&
               !b.organizerName.toLowerCase().contains(dept) &&
@@ -878,7 +963,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               const SizedBox(height: 8),
               Text(
                 'No scheduled bookings found for this filter/date.',
-                style: TextStyle(fontSize: 13, color: textSecondary, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                    fontSize: 13,
+                    color: textSecondary,
+                    fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -902,25 +990,36 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             if (widget.onInspectRequest != null) {
               widget.onInspectRequest!(SpaceBookingRequestItem(
                 id: b.id,
-                bookingRef: b.bookingRef.isNotEmpty ? b.bookingRef : 'SB-${b.id.length > 8 ? b.id.substring(0, 8) : b.id}',
+                bookingRef: b.bookingRef.isNotEmpty
+                    ? b.bookingRef
+                    : 'SB-${b.id.length > 8 ? b.id.substring(0, 8) : b.id}',
                 title: b.title,
                 purpose: b.purpose.isNotEmpty ? b.purpose : 'Academic Booking',
                 category: 'Academic',
                 priority: 'Normal',
                 status: b.status,
-                isApproved: b.status.toLowerCase() == 'confirmed' || b.status.toLowerCase() == 'approved',
-                bookingDate: DateFormat('d MMM yyyy').format(state.selectedDate),
+                isApproved: b.status.toLowerCase() == 'confirmed' ||
+                    b.status.toLowerCase() == 'approved',
+                bookingDate:
+                    DateFormat('d MMM yyyy').format(state.selectedDate),
                 startTime: b.startTime,
                 endTime: b.endTime,
                 formattedSchedule: '${b.startTime} - ${b.endTime}',
                 roomId: room.roomId,
-                roomName: room.roomName.isNotEmpty ? room.roomName : 'Room ${room.roomNumber}',
-                roomType: room.roomType.isNotEmpty ? room.roomType : 'Classroom',
+                roomName: room.roomName.isNotEmpty
+                    ? room.roomName
+                    : 'Room ${room.roomNumber}',
+                roomType:
+                    room.roomType.isNotEmpty ? room.roomType : 'Classroom',
                 spaceDisplay: '${room.roomNumber} - ${room.roomName}',
                 buildingId: room.buildingId,
-                buildingName: room.buildingName.isNotEmpty ? room.buildingName : 'Academic Block',
-                organizerName: b.organizerName.isNotEmpty ? b.organizerName : 'Faculty',
-                organizerRole: b.organizerRole.isNotEmpty ? b.organizerRole : 'Organizer',
+                buildingName: room.buildingName.isNotEmpty
+                    ? room.buildingName
+                    : 'Academic Block',
+                organizerName:
+                    b.organizerName.isNotEmpty ? b.organizerName : 'Faculty',
+                organizerRole:
+                    b.organizerRole.isNotEmpty ? b.organizerRole : 'Organizer',
                 requestedByDisplay: '${b.organizerName} (${b.organizerRole})',
                 attendeeCount: room.capacity > 0 ? room.capacity : 30,
                 isRecurring: false,
@@ -933,17 +1032,24 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+                    color: isDark
+                        ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                        : const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
                   ),
                   child: Column(
                     children: [
                       Text(
                         b.startTime,
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF3B82F6)),
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF3B82F6)),
                       ),
                       Text(
                         b.endTime,
@@ -962,20 +1068,29 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           Flexible(
                             child: Text(
                               b.title,
-                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: textPrimary),
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: textPrimary),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               room.roomName,
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: textPrimary),
+                              style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: textPrimary),
                             ),
                           ),
                         ],
@@ -990,7 +1105,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 ),
                 const SizedBox(width: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: b.status.toLowerCase() == 'confirmed'
                         ? const Color(0xFF10B981).withValues(alpha: 0.15)
@@ -1002,7 +1118,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: b.status.toLowerCase() == 'confirmed' ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                      color: b.status.toLowerCase() == 'confirmed'
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFF59E0B),
                     ),
                   ),
                 ),
@@ -1031,16 +1149,25 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
-          value: items.any((i) => i.value == value) ? value : (items.isNotEmpty ? items.first.value : null),
+          value: items.any((i) => i.value == value)
+              ? value
+              : (items.isNotEmpty ? items.first.value : null),
           isExpanded: false,
           isDense: true,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          icon: Icon(Icons.keyboard_arrow_down, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF1E293B), fontWeight: FontWeight.w500),
+          icon: Icon(Icons.keyboard_arrow_down,
+              size: 16,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          style: TextStyle(
+              fontSize: 12,
+              color: isDark ? Colors.white : const Color(0xFF1E293B),
+              fontWeight: FontWeight.w500),
           items: items,
           onChanged: onChanged,
         ),
@@ -1048,15 +1175,27 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildInteractiveGrid(SpaceBookingState state, bool isDark, List<SpaceTimelineRoom> displayRooms) {
+  Widget _buildInteractiveGrid(SpaceBookingState state, bool isDark,
+      List<SpaceTimelineRoom> displayRooms) {
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-    final gridLineColor = isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final gridLineColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final timeSlots = [
-      '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM',
-      '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM'
+      '8:00 AM',
+      '9:00 AM',
+      '10:00 AM',
+      '11:00 AM',
+      '12:00 PM',
+      '1:00 PM',
+      '2:00 PM',
+      '3:00 PM',
+      '4:00 PM',
+      '5:00 PM'
     ];
 
     return SingleChildScrollView(
@@ -1077,7 +1216,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Space / Room',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSecondary),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: textSecondary),
                     ),
                   ),
                   Container(
@@ -1085,7 +1227,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     alignment: Alignment.center,
                     child: Text(
                       'Capacity',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSecondary),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: textSecondary),
                     ),
                   ),
                   ...timeSlots.map((slot) => Container(
@@ -1093,7 +1238,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                         alignment: Alignment.center,
                         child: Text(
                           slot,
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: textSecondary),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: textSecondary),
                         ),
                       )),
                 ],
@@ -1114,7 +1262,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                     const SizedBox(width: 10),
-                    Text('Loading spaces availability...', style: TextStyle(color: textSecondary, fontSize: 13)),
+                    Text('Loading spaces availability...',
+                        style: TextStyle(color: textSecondary, fontSize: 13)),
                   ],
                 ),
               )
@@ -1152,8 +1301,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     String? statusFilter,
   ) {
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final textMuted = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
 
     return Container(
       height: 54,
@@ -1173,7 +1324,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               children: [
                 Text(
                   room.roomName,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textPrimary),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1193,7 +1347,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             alignment: Alignment.center,
             child: Text(
               '${room.capacity}',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textMuted),
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: textMuted),
             ),
           ),
 
@@ -1210,13 +1365,18 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     final endH = startH + 1;
                     final startStr = startH < 12
                         ? '${startH.toString().padLeft(2, '0')}:00 AM'
-                        : (startH == 12 ? '12:00 PM' : '${(startH - 12).toString().padLeft(2, '0')}:00 PM');
+                        : (startH == 12
+                            ? '12:00 PM'
+                            : '${(startH - 12).toString().padLeft(2, '0')}:00 PM');
                     final endStr = endH < 12
                         ? '${endH.toString().padLeft(2, '0')}:00 AM'
-                        : (endH == 12 ? '12:00 PM' : '${(endH - 12).toString().padLeft(2, '0')}:00 PM');
+                        : (endH == 12
+                            ? '12:00 PM'
+                            : '${(endH - 12).toString().padLeft(2, '0')}:00 PM');
 
                     return Tooltip(
-                      message: 'Click to schedule ${room.roomName} ($startStr - $endStr)',
+                      message:
+                          'Click to schedule ${room.roomName} ($startStr - $endStr)',
                       waitDuration: const Duration(milliseconds: 300),
                       child: InkWell(
                         onTap: () {
@@ -1231,12 +1391,14 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             );
                           }
                         },
-                        hoverColor: const Color(0xFF3B82F6).withValues(alpha: 0.12),
+                        hoverColor:
+                            const Color(0xFF3B82F6).withValues(alpha: 0.12),
                         child: Container(
                           width: 62,
                           height: 54,
                           decoration: BoxDecoration(
-                            border: Border(right: BorderSide(color: gridLineColor)),
+                            border:
+                                Border(right: BorderSide(color: gridLineColor)),
                           ),
                         ),
                       ),
@@ -1246,13 +1408,19 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
                 // Booking Event Chips
                 ...room.bookings.where((b) {
-                  if (selectedPurpose != null && selectedPurpose != 'All' && selectedPurpose.isNotEmpty) {
+                  if (selectedPurpose != null &&
+                      selectedPurpose != 'All' &&
+                      selectedPurpose.isNotEmpty) {
                     final p = selectedPurpose.toLowerCase();
-                    if (!b.purpose.toLowerCase().contains(p) && !b.title.toLowerCase().contains(p) && !p.contains(b.purpose.toLowerCase())) {
+                    if (!b.purpose.toLowerCase().contains(p) &&
+                        !b.title.toLowerCase().contains(p) &&
+                        !p.contains(b.purpose.toLowerCase())) {
                       return false;
                     }
                   }
-                  if (statusFilter != null && statusFilter != 'All' && statusFilter.isNotEmpty) {
+                  if (statusFilter != null &&
+                      statusFilter != 'All' &&
+                      statusFilter.isNotEmpty) {
                     if (b.status.toLowerCase() != statusFilter.toLowerCase()) {
                       return false;
                     }
@@ -1267,7 +1435,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildDomainDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildDomainDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Domain / Venue Type',
       label: 'All Venues',
@@ -1305,7 +1474,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildBuildingDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildBuildingDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     final buildings = ref.watch(campusProvider).buildings;
     return CampusSearchableDropdown<String>(
       title: 'Campus Building',
@@ -1324,12 +1494,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           icon: Icons.location_city_rounded,
         ),
         ...buildings.map((b) => CampusSearchableDropdownItem(
-          value: b.id,
-          label: '${b.code} - ${b.name}',
-          subtitle: '${b.totalRooms} Rooms • ${b.totalFloors} Floors',
-          icon: Icons.business_outlined,
-          iconColor: const Color(0xFF3B82F6),
-        )),
+              value: b.id,
+              label: '${b.code} - ${b.name}',
+              subtitle: '${b.totalRooms} Rooms • ${b.totalFloors} Floors',
+              icon: Icons.business_outlined,
+              iconColor: const Color(0xFF3B82F6),
+            )),
       ],
       onChanged: (val) {
         _loadFloorsForBuilding(val);
@@ -1342,7 +1512,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildFloorDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildFloorDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Floor Level',
       label: 'All Floors',
@@ -1360,12 +1531,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           icon: Icons.stairs_outlined,
         ),
         ..._dynamicFloors.map((f) => CampusSearchableDropdownItem(
-          value: f.id,
-          label: f.name,
-          subtitle: 'Floor Level ${f.floorLevel}',
-          icon: Icons.layers_outlined,
-          iconColor: const Color(0xFF8B5CF6),
-        )),
+              value: f.id,
+              label: f.name,
+              subtitle: 'Floor Level ${f.floorLevel}',
+              icon: Icons.layers_outlined,
+              iconColor: const Color(0xFF8B5CF6),
+            )),
       ],
       onChanged: (val) {
         notifier.applyQuickFilters(
@@ -1376,7 +1547,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildRoomDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildRoomDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     final List<CampusSearchableDropdownItem<String>> items = [
       const CampusSearchableDropdownItem(
         value: 'all',
@@ -1389,10 +1561,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     // Filter rooms by building and floor if chosen
     if (state.selectedDomain != 'facility') {
       final filteredRooms = _dynamicRooms.where((r) {
-        if (state.selectedBuildingId != 'all' && state.selectedBuildingId.isNotEmpty) {
+        if (state.selectedBuildingId != 'all' &&
+            state.selectedBuildingId.isNotEmpty) {
           if (r.buildingId != state.selectedBuildingId) return false;
         }
-        if (state.selectedFloorId != 'all' && state.selectedFloorId.isNotEmpty) {
+        if (state.selectedFloorId != 'all' &&
+            state.selectedFloorId.isNotEmpty) {
           if (r.floorId != state.selectedFloorId) return false;
         }
         return true;
@@ -1411,8 +1585,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
     if (state.selectedDomain != 'room') {
       final filteredFac = _dynamicFacilities.where((fac) {
-        if (state.selectedBuildingId != 'all' && state.selectedBuildingId.isNotEmpty) {
-          if (fac['building_id'] != null && fac['building_id'] != state.selectedBuildingId) return false;
+        if (state.selectedBuildingId != 'all' &&
+            state.selectedBuildingId.isNotEmpty) {
+          if (fac['building_id'] != null &&
+              fac['building_id'] != state.selectedBuildingId) return false;
         }
         return true;
       });
@@ -1423,7 +1599,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           items.add(CampusSearchableDropdownItem(
             value: fid,
             label: '${fac['name']} (${fac['code'] ?? 'FAC'})',
-            subtitle: '${fac['category'] ?? 'Facility'} • Cap: ${fac['capacity'] ?? 100}',
+            subtitle:
+                '${fac['category'] ?? 'Facility'} • Cap: ${fac['capacity'] ?? 100}',
             icon: Icons.sports_soccer_outlined,
             iconColor: const Color(0xFF10B981),
           ));
@@ -1447,7 +1624,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildSpaceTypeDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildSpaceTypeDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Space Type',
       label: 'All Types',
@@ -1465,11 +1643,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           icon: Icons.category_outlined,
         ),
         ..._dynamicSpaceTypes.map((type) => CampusSearchableDropdownItem(
-          value: type,
-          label: type,
-          icon: Icons.grid_view_rounded,
-          iconColor: Theme.of(context).colorScheme.primary,
-        )),
+              value: type,
+              label: type,
+              icon: Icons.grid_view_rounded,
+              iconColor: Theme.of(context).colorScheme.primary,
+            )),
       ],
       onChanged: (val) {
         notifier.applyQuickFilters(spaceType: val);
@@ -1477,7 +1655,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildPurposeDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildPurposeDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Booking Purpose',
       label: 'All Purposes',
@@ -1495,11 +1674,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           icon: Icons.flag_outlined,
         ),
         ..._dynamicPurposes.map((p) => CampusSearchableDropdownItem(
-          value: p,
-          label: p,
-          icon: Icons.event_note_outlined,
-          iconColor: const Color(0xFF0EA5E9),
-        )),
+              value: p,
+              label: p,
+              icon: Icons.event_note_outlined,
+              iconColor: const Color(0xFF0EA5E9),
+            )),
       ],
       onChanged: (val) {
         notifier.applyQuickFilters(purpose: val);
@@ -1507,7 +1686,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildClassDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildClassDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Target Class / Cohort',
       label: 'All Classes',
@@ -1525,12 +1705,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           icon: Icons.school_outlined,
         ),
         ..._dynamicClasses.map((c) => CampusSearchableDropdownItem(
-          value: c['id']?.toString() ?? '',
-          label: '${c['name']} (${c['code'] ?? ''})',
-          subtitle: c['stage'] != null ? 'Stage: ${c['stage']}' : null,
-          icon: Icons.group_outlined,
-          iconColor: const Color(0xFFF59E0B),
-        )),
+              value: c['id']?.toString() ?? '',
+              label: '${c['name']} (${c['code'] ?? ''})',
+              subtitle: c['stage'] != null ? 'Stage: ${c['stage']}' : null,
+              icon: Icons.group_outlined,
+              iconColor: const Color(0xFFF59E0B),
+            )),
       ],
       onChanged: (val) {
         notifier.applyQuickFilters(classId: val);
@@ -1538,7 +1718,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildDepartmentDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildDepartmentDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Department / Faculty',
       label: 'All Departments',
@@ -1556,11 +1737,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           icon: Icons.business_center_outlined,
         ),
         ..._dynamicDepartments.map((dept) => CampusSearchableDropdownItem(
-          value: dept,
-          label: dept,
-          icon: Icons.account_balance_outlined,
-          iconColor: const Color(0xFF8B5CF6),
-        )),
+              value: dept,
+              label: dept,
+              icon: Icons.account_balance_outlined,
+              iconColor: const Color(0xFF8B5CF6),
+            )),
       ],
       onChanged: (val) {
         notifier.applyQuickFilters(department: val);
@@ -1568,7 +1749,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildStatusDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildStatusDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Booking Status',
       label: 'All Statuses',
@@ -1586,13 +1768,16 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           icon: Icons.verified_outlined,
         ),
         ..._dynamicStatuses.map((s) => CampusSearchableDropdownItem(
-          value: s,
-          label: s,
-          icon: Icons.check_circle_outline,
-          iconColor: s.toLowerCase() == 'confirmed' || s.toLowerCase() == 'approved'
-              ? const Color(0xFF10B981)
-              : (s.toLowerCase() == 'pending' ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)),
-        )),
+              value: s,
+              label: s,
+              icon: Icons.check_circle_outline,
+              iconColor: s.toLowerCase() == 'confirmed' ||
+                      s.toLowerCase() == 'approved'
+                  ? const Color(0xFF10B981)
+                  : (s.toLowerCase() == 'pending'
+                      ? const Color(0xFFF59E0B)
+                      : const Color(0xFFEF4444)),
+            )),
       ],
       onChanged: (val) {
         notifier.applyQuickFilters(status: val);
@@ -1600,7 +1785,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildCapacityDropdown(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildCapacityDropdown(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusSearchableDropdown<String>(
       title: 'Min Capacity',
       label: 'Any Capacity',
@@ -1689,7 +1875,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: state.displayMode == 'Timeline' ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                color: state.displayMode == 'Timeline'
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Row(
@@ -1697,7 +1885,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                   Icon(
                     Icons.view_timeline_outlined,
                     size: 15,
-                    color: state.displayMode == 'Timeline' ? Colors.white : textSecondary,
+                    color: state.displayMode == 'Timeline'
+                        ? Colors.white
+                        : textSecondary,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -1705,7 +1895,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: state.displayMode == 'Timeline' ? Colors.white : textSecondary,
+                      color: state.displayMode == 'Timeline'
+                          ? Colors.white
+                          : textSecondary,
                     ),
                   ),
                 ],
@@ -1718,7 +1910,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: state.displayMode == 'List' ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                color: state.displayMode == 'List'
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Row(
@@ -1726,7 +1920,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                   Icon(
                     Icons.format_list_bulleted,
                     size: 15,
-                    color: state.displayMode == 'List' ? Colors.white : textSecondary,
+                    color: state.displayMode == 'List'
+                        ? Colors.white
+                        : textSecondary,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -1734,7 +1930,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: state.displayMode == 'List' ? Colors.white : textSecondary,
+                      color: state.displayMode == 'List'
+                          ? Colors.white
+                          : textSecondary,
                     ),
                   ),
                 ],
@@ -1769,30 +1967,43 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     return 0.0;
   }
 
-  Widget _buildBookingChip(SpaceTimelineBooking b, SpaceTimelineRoom room, bool isDark) {
+  Widget _buildBookingChip(
+      SpaceTimelineBooking b, SpaceTimelineRoom room, bool isDark) {
     final double left = _parseTimeToLeft(b.startTime);
     final double width = math.max(50.0, (b.durationMinutes / 60.0) * 62.0 - 4);
 
     // Theme adaptive colors
-    Color bg = isDark ? const Color(0xFF0369A1).withValues(alpha: 0.35) : const Color(0xFFE0F2FE);
+    Color bg = isDark
+        ? const Color(0xFF0369A1).withValues(alpha: 0.35)
+        : const Color(0xFFE0F2FE);
     Color text = isDark ? const Color(0xFFBAE6FD) : const Color(0xFF0369A1);
     Color border = isDark ? const Color(0xFF0284C7) : const Color(0xFFBAE6FD);
 
     final titleLower = b.title.toLowerCase();
-    if (titleLower.contains('practical') || titleLower.contains('ai in education') || titleLower.contains('training')) {
-      bg = isDark ? const Color(0xFF7E22CE).withValues(alpha: 0.35) : const Color(0xFFF3E8FF);
+    if (titleLower.contains('practical') ||
+        titleLower.contains('ai in education') ||
+        titleLower.contains('training')) {
+      bg = isDark
+          ? const Color(0xFF7E22CE).withValues(alpha: 0.35)
+          : const Color(0xFFF3E8FF);
       text = isDark ? const Color(0xFFE9D5FF) : const Color(0xFF7E22CE);
       border = isDark ? const Color(0xFF9333EA) : const Color(0xFFE9D5FF);
     } else if (titleLower.contains('meeting') || titleLower.contains('club')) {
-      bg = isDark ? const Color(0xFF15803D).withValues(alpha: 0.35) : const Color(0xFFDCFCE7);
+      bg = isDark
+          ? const Color(0xFF15803D).withValues(alpha: 0.35)
+          : const Color(0xFFDCFCE7);
       text = isDark ? const Color(0xFFBBF7D0) : const Color(0xFF15803D);
       border = isDark ? const Color(0xFF16A34A) : const Color(0xFFBBF7D0);
     } else if (titleLower.contains('workshop')) {
-      bg = isDark ? const Color(0xFFB45309).withValues(alpha: 0.35) : const Color(0xFFFEF3C7);
+      bg = isDark
+          ? const Color(0xFFB45309).withValues(alpha: 0.35)
+          : const Color(0xFFFEF3C7);
       text = isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309);
       border = isDark ? const Color(0xFFD97706) : const Color(0xFFFDE68A);
     } else if (titleLower.contains('exam')) {
-      bg = isDark ? const Color(0xFFBE123C).withValues(alpha: 0.35) : const Color(0xFFFFE4E6);
+      bg = isDark
+          ? const Color(0xFFBE123C).withValues(alpha: 0.35)
+          : const Color(0xFFFFE4E6);
       text = isDark ? const Color(0xFFFECDD3) : const Color(0xFFBE123C);
       border = isDark ? const Color(0xFFE11D48) : const Color(0xFFFECDD3);
     }
@@ -1803,31 +2014,44 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       bottom: 6,
       width: width,
       child: Tooltip(
-        message: '${b.title}\n${b.startTime} - ${b.endTime}\nOrganizer: ${b.organizerName}',
+        message:
+            '${b.title}\n${b.startTime} - ${b.endTime}\nOrganizer: ${b.organizerName}',
         child: InkWell(
           onTap: () {
             if (widget.onInspectRequest != null) {
               widget.onInspectRequest!(SpaceBookingRequestItem(
                 id: b.id,
-                bookingRef: b.bookingRef.isNotEmpty ? b.bookingRef : 'SB-${b.id.length > 8 ? b.id.substring(0, 8) : b.id}',
+                bookingRef: b.bookingRef.isNotEmpty
+                    ? b.bookingRef
+                    : 'SB-${b.id.length > 8 ? b.id.substring(0, 8) : b.id}',
                 title: b.title,
                 purpose: b.purpose.isNotEmpty ? b.purpose : 'Academic Booking',
                 category: 'Academic',
                 priority: 'Normal',
                 status: b.status,
-                isApproved: b.status.toLowerCase() == 'confirmed' || b.status.toLowerCase() == 'approved',
-                bookingDate: b.startDatetime != null ? DateFormat('d MMM yyyy').format(b.startDatetime!) : '20 Mar 2026',
+                isApproved: b.status.toLowerCase() == 'confirmed' ||
+                    b.status.toLowerCase() == 'approved',
+                bookingDate: b.startDatetime != null
+                    ? DateFormat('d MMM yyyy').format(b.startDatetime!)
+                    : '20 Mar 2026',
                 startTime: b.startTime,
                 endTime: b.endTime,
                 formattedSchedule: '${b.startTime} - ${b.endTime}',
                 roomId: room.roomId,
-                roomName: room.roomName.isNotEmpty ? room.roomName : 'Room ${room.roomNumber}',
-                roomType: room.roomType.isNotEmpty ? room.roomType : 'Classroom',
+                roomName: room.roomName.isNotEmpty
+                    ? room.roomName
+                    : 'Room ${room.roomNumber}',
+                roomType:
+                    room.roomType.isNotEmpty ? room.roomType : 'Classroom',
                 spaceDisplay: '${room.roomNumber} - ${room.roomName}',
                 buildingId: room.buildingId,
-                buildingName: room.buildingName.isNotEmpty ? room.buildingName : 'Academic Block',
-                organizerName: b.organizerName.isNotEmpty ? b.organizerName : 'Faculty',
-                organizerRole: b.organizerRole.isNotEmpty ? b.organizerRole : 'Organizer',
+                buildingName: room.buildingName.isNotEmpty
+                    ? room.buildingName
+                    : 'Academic Block',
+                organizerName:
+                    b.organizerName.isNotEmpty ? b.organizerName : 'Faculty',
+                organizerRole:
+                    b.organizerRole.isNotEmpty ? b.organizerRole : 'Organizer',
                 requestedByDisplay: '${b.organizerName} (${b.organizerRole})',
                 attendeeCount: room.capacity > 0 ? room.capacity : 30,
                 isRecurring: false,
@@ -1893,12 +2117,15 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     }
   }
 
-  Widget _buildBookingRequestsBlock(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildBookingRequestsBlock(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Container(
       decoration: BoxDecoration(
@@ -1918,7 +2145,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
         children: [
           // Header Row: Title and Tabs
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -1928,7 +2156,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.assignment_outlined, size: 20, color: Color(0xFF3B82F6)),
+                    const Icon(Icons.assignment_outlined,
+                        size: 20, color: Color(0xFF3B82F6)),
                     const SizedBox(width: 8),
                     Text(
                       _getBookingRequestsTitle(state),
@@ -1947,12 +2176,30 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildStatusTab('All (${state.kpis.totalBookings})', 'All', state, notifier, isDark),
-                      _buildStatusTab('Pending (${state.kpis.pendingBookings})', 'Pending', state, notifier, isDark),
-                      _buildStatusTab('Approved (${state.kpis.confirmedBookings})', 'Approved', state, notifier, isDark),
-                      _buildStatusTab('Rejected (${state.kpis.rejectedBookings})', 'Rejected', state, notifier, isDark),
-                      _buildStatusTab('Cancelled (${state.kpis.cancelledBookings})', 'Cancelled', state, notifier, isDark),
-                      _buildStatusTab('Conflicts', 'Conflict', state, notifier, isDark),
+                      _buildStatusTab('All (${state.kpis.totalBookings})',
+                          'All', state, notifier, isDark),
+                      _buildStatusTab('Pending (${state.kpis.pendingBookings})',
+                          'Pending', state, notifier, isDark),
+                      _buildStatusTab(
+                          'Approved (${state.kpis.confirmedBookings})',
+                          'Approved',
+                          state,
+                          notifier,
+                          isDark),
+                      _buildStatusTab(
+                          'Rejected (${state.kpis.rejectedBookings})',
+                          'Rejected',
+                          state,
+                          notifier,
+                          isDark),
+                      _buildStatusTab(
+                          'Cancelled (${state.kpis.cancelledBookings})',
+                          'Cancelled',
+                          state,
+                          notifier,
+                          isDark),
+                      _buildStatusTab(
+                          'Conflicts', 'Conflict', state, notifier, isDark),
                     ],
                   ),
                 ),
@@ -1963,7 +2210,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
           // Search & Multi-Facet Filters Bar
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1971,7 +2219,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                   builder: (context, fltConstraints) {
                     final maxW = fltConstraints.maxWidth;
                     final isMobile = maxW < 600;
-                    final dropMaxW = isMobile ? ((maxW - 10) / 2).clamp(120.0, 260.0) : 210.0;
+                    final dropMaxW = isMobile
+                        ? ((maxW - 10) / 2).clamp(120.0, 260.0)
+                        : 210.0;
                     return Wrap(
                       spacing: 10,
                       runSpacing: 10,
@@ -1983,14 +2233,18 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           height: 34,
                           child: TextField(
                             controller: _requestSearchCtrl,
-                            style: TextStyle(fontSize: 12.5, color: textPrimary),
+                            style:
+                                TextStyle(fontSize: 12.5, color: textPrimary),
                             decoration: InputDecoration(
                               hintText: 'Search title, ref, requester, room...',
-                              hintStyle: TextStyle(fontSize: 12, color: textSecondary),
-                              prefixIcon: Icon(Icons.search_rounded, size: 16, color: textSecondary),
+                              hintStyle:
+                                  TextStyle(fontSize: 12, color: textSecondary),
+                              prefixIcon: Icon(Icons.search_rounded,
+                                  size: 16, color: textSecondary),
                               suffixIcon: _requestSearchCtrl.text.isNotEmpty
                                   ? IconButton(
-                                      icon: const Icon(Icons.clear_rounded, size: 14),
+                                      icon: const Icon(Icons.clear_rounded,
+                                          size: 14),
                                       color: textSecondary,
                                       onPressed: () {
                                         _requestSearchCtrl.clear();
@@ -1998,16 +2252,20 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                                       },
                                     )
                                   : null,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 0),
                               filled: true,
-                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              fillColor: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(8),
                                 borderSide: BorderSide(color: cardBorder),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(8),
-                                borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.5),
+                                borderSide: const BorderSide(
+                                    color: Color(0xFF3B82F6), width: 1.5),
                               ),
                             ),
                             onSubmitted: (val) => notifier.setSearchQuery(val),
@@ -2024,11 +2282,13 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           isDark: isDark,
                           maxWidth: dropMaxW,
                           items: [
-                            const DropdownMenuItem(value: 'all', child: Text('Building: All')),
+                            const DropdownMenuItem(
+                                value: 'all', child: Text('Building: All')),
                             ...ref.watch(campusProvider).buildings.map(
                                   (b) => DropdownMenuItem(
                                     value: b.id,
-                                    child: Text('Building: ${b.code} - ${b.name}'),
+                                    child:
+                                        Text('Building: ${b.code} - ${b.name}'),
                                   ),
                                 ),
                           ],
@@ -2046,14 +2306,25 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           isDark: isDark,
                           maxWidth: dropMaxW,
                           items: const [
-                            DropdownMenuItem(value: 'All', child: Text('Space Type: All')),
-                            DropdownMenuItem(value: 'Classroom', child: Text('Classroom')),
+                            DropdownMenuItem(
+                                value: 'All', child: Text('Space Type: All')),
+                            DropdownMenuItem(
+                                value: 'Classroom', child: Text('Classroom')),
                             DropdownMenuItem(value: 'Lab', child: Text('Lab')),
-                            DropdownMenuItem(value: 'Auditorium', child: Text('Auditorium')),
-                            DropdownMenuItem(value: 'Seminar Hall', child: Text('Seminar Hall')),
-                            DropdownMenuItem(value: 'Meeting Room', child: Text('Meeting Room')),
-                            DropdownMenuItem(value: 'Sports Facility', child: Text('Sports Facility')),
-                            DropdownMenuItem(value: 'Library Hall', child: Text('Library Hall')),
+                            DropdownMenuItem(
+                                value: 'Auditorium', child: Text('Auditorium')),
+                            DropdownMenuItem(
+                                value: 'Seminar Hall',
+                                child: Text('Seminar Hall')),
+                            DropdownMenuItem(
+                                value: 'Meeting Room',
+                                child: Text('Meeting Room')),
+                            DropdownMenuItem(
+                                value: 'Sports Facility',
+                                child: Text('Sports Facility')),
+                            DropdownMenuItem(
+                                value: 'Library Hall',
+                                child: Text('Library Hall')),
                           ],
                           onChanged: (val) {
                             if (val != null) {
@@ -2069,14 +2340,26 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           isDark: isDark,
                           maxWidth: dropMaxW,
                           items: const [
-                            DropdownMenuItem(value: 'All', child: Text('Purpose: All')),
-                            DropdownMenuItem(value: 'Academic', child: Text('Academic')),
-                            DropdownMenuItem(value: 'Workshop', child: Text('Workshop')),
-                            DropdownMenuItem(value: 'Exam', child: Text('Exam')),
-                            DropdownMenuItem(value: 'Club Activity', child: Text('Club Activity')),
-                            DropdownMenuItem(value: 'Faculty Meeting', child: Text('Faculty Meeting')),
-                            DropdownMenuItem(value: 'Cultural Event', child: Text('Cultural Event')),
-                            DropdownMenuItem(value: 'Sports Event', child: Text('Sports Event')),
+                            DropdownMenuItem(
+                                value: 'All', child: Text('Purpose: All')),
+                            DropdownMenuItem(
+                                value: 'Academic', child: Text('Academic')),
+                            DropdownMenuItem(
+                                value: 'Workshop', child: Text('Workshop')),
+                            DropdownMenuItem(
+                                value: 'Exam', child: Text('Exam')),
+                            DropdownMenuItem(
+                                value: 'Club Activity',
+                                child: Text('Club Activity')),
+                            DropdownMenuItem(
+                                value: 'Faculty Meeting',
+                                child: Text('Faculty Meeting')),
+                            DropdownMenuItem(
+                                value: 'Cultural Event',
+                                child: Text('Cultural Event')),
+                            DropdownMenuItem(
+                                value: 'Sports Event',
+                                child: Text('Sports Event')),
                           ],
                           onChanged: (val) {
                             if (val != null) {
@@ -2090,7 +2373,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
                         // Search Apply Button
                         InkWell(
-                          onTap: () => notifier.setSearchQuery(_requestSearchCtrl.text.trim()),
+                          onTap: () => notifier
+                              .setSearchQuery(_requestSearchCtrl.text.trim()),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             height: 34,
@@ -2102,11 +2386,15 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.search, size: 14, color: Colors.white),
+                                Icon(Icons.search,
+                                    size: 14, color: Colors.white),
                                 SizedBox(width: 4),
                                 Text(
                                   'Search',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white),
                                 ),
                               ],
                             ),
@@ -2119,9 +2407,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
                 // Active Filter Badges & Reset
                 if (state.searchQuery.isNotEmpty ||
-                    (state.selectedBuildingId.isNotEmpty && state.selectedBuildingId != 'all') ||
-                    (state.selectedSpaceType.isNotEmpty && state.selectedSpaceType != 'All') ||
-                    (state.selectedPurpose.isNotEmpty && state.selectedPurpose != 'All') ||
+                    (state.selectedBuildingId.isNotEmpty &&
+                        state.selectedBuildingId != 'all') ||
+                    (state.selectedSpaceType.isNotEmpty &&
+                        state.selectedSpaceType != 'All') ||
+                    (state.selectedPurpose.isNotEmpty &&
+                        state.selectedPurpose != 'All') ||
                     state.dateRangeFrom != null) ...[
                   const SizedBox(height: 10),
                   Wrap(
@@ -2129,7 +2420,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text('Active Filters:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: textSecondary)),
+                      Text('Active Filters:',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: textSecondary)),
                       ..._buildActiveFilterChips(state, notifier, isDark),
                       InkWell(
                         onTap: () {
@@ -2138,17 +2433,24 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                         },
                         borderRadius: BorderRadius.circular(6),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFFEF4444).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.restart_alt_rounded, size: 13, color: Color(0xFFEF4444)),
+                              Icon(Icons.restart_alt_rounded,
+                                  size: 13, color: Color(0xFFEF4444)),
                               SizedBox(width: 4),
-                              Text('Clear All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                              Text('Clear All',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFEF4444))),
                             ],
                           ),
                         ),
@@ -2164,7 +2466,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           // Scrollable Table Block (Header + Rows)
           LayoutBuilder(
             builder: (context, tblConstraints) {
-              final tableWidth = (tblConstraints.maxWidth.isFinite && tblConstraints.maxWidth > 850)
+              final tableWidth = (tblConstraints.maxWidth.isFinite &&
+                      tblConstraints.maxWidth > 850)
                   ? tblConstraints.maxWidth
                   : 850.0;
               return SingleChildScrollView(
@@ -2181,14 +2484,31 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
                         child: Row(
                           children: [
-                            SizedBox(width: 32, child: Text('#', style: _thStyle(textSecondary))),
-                            _buildSortableHeader('Request Title', 'title', 3, textSecondary, state, notifier),
-                            _buildSortableHeader('Space', 'space', 3, textSecondary, state, notifier),
-                            _buildSortableHeader('Requested By', 'organizer_name', 3, textSecondary, state, notifier),
-                            _buildSortableHeader('Date & Time', 'booking_date', 4, textSecondary, state, notifier),
-                            _buildSortableHeader('Purpose', 'purpose', 2, textSecondary, state, notifier),
-                            _buildSortableHeader('Status', 'status', 2, textSecondary, state, notifier),
-                            SizedBox(width: 120, child: Text('Actions', style: _thStyle(textSecondary))),
+                            SizedBox(
+                                width: 32,
+                                child:
+                                    Text('#', style: _thStyle(textSecondary))),
+                            _buildSortableHeader('Request Title', 'title', 3,
+                                textSecondary, state, notifier),
+                            _buildSortableHeader('Space', 'space', 3,
+                                textSecondary, state, notifier),
+                            _buildSortableHeader(
+                                'Requested By',
+                                'organizer_name',
+                                3,
+                                textSecondary,
+                                state,
+                                notifier),
+                            _buildSortableHeader('Date & Time', 'booking_date',
+                                4, textSecondary, state, notifier),
+                            _buildSortableHeader('Purpose', 'purpose', 2,
+                                textSecondary, state, notifier),
+                            _buildSortableHeader('Status', 'status', 2,
+                                textSecondary, state, notifier),
+                            SizedBox(
+                                width: 120,
+                                child: Text('Actions',
+                                    style: _thStyle(textSecondary))),
                           ],
                         ),
                       ),
@@ -2207,19 +2527,28 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.inbox_outlined, size: 40, color: textSecondary.withValues(alpha: 0.4)),
+                                Icon(Icons.inbox_outlined,
+                                    size: 40,
+                                    color:
+                                        textSecondary.withValues(alpha: 0.4)),
                                 const SizedBox(height: 8),
                                 Text(
                                   'No space booking requests match current filters.',
-                                  style: TextStyle(color: textSecondary, fontSize: 13),
+                                  style: TextStyle(
+                                      color: textSecondary, fontSize: 13),
                                 ),
                               ],
                             ),
                           ),
                         )
                       else
-                        ...state.bookingRequests.items.asMap().entries.map((entry) {
-                          final idx = (state.currentPage - 1) * state.pageSize + entry.key + 1;
+                        ...state.bookingRequests.items
+                            .asMap()
+                            .entries
+                            .map((entry) {
+                          final idx = (state.currentPage - 1) * state.pageSize +
+                              entry.key +
+                              1;
                           final item = entry.value;
                           return _buildRequestRow(idx, item, notifier, isDark);
                         }),
@@ -2240,12 +2569,13 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
   }
 
   TextStyle _thStyle(Color color) => TextStyle(
-    fontSize: 12,
-    fontWeight: FontWeight.w700,
-    color: color,
-  );
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: color,
+      );
 
-  Widget _buildSortableHeader(String title, String colKey, int flex, Color color, SpaceBookingState state, SpaceBookingNotifier notifier) {
+  Widget _buildSortableHeader(String title, String colKey, int flex,
+      Color color, SpaceBookingState state, SpaceBookingNotifier notifier) {
     final isCurrent = state.sortBy.toLowerCase() == colKey.toLowerCase();
     final isAsc = state.sortOrder.toUpperCase() == 'ASC';
     return Expanded(
@@ -2267,10 +2597,14 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               const SizedBox(width: 4),
               Icon(
                 isCurrent
-                    ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                    ? (isAsc
+                        ? Icons.arrow_upward_rounded
+                        : Icons.arrow_downward_rounded)
                     : Icons.unfold_more_rounded,
                 size: 14,
-                color: isCurrent ? const Color(0xFF3B82F6) : color.withValues(alpha: 0.4),
+                color: isCurrent
+                    ? const Color(0xFF3B82F6)
+                    : color.withValues(alpha: 0.4),
               ),
             ],
           ),
@@ -2279,13 +2613,15 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildRequestsDateRangeButton(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildRequestsDateRangeButton(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     String dateLabel = 'Date: All';
     if (state.dateRangeFrom != null && state.dateRangeTo != null) {
       if (state.dateRangeFrom == state.dateRangeTo) {
         dateLabel = DateFormat('dd MMM').format(state.dateRangeFrom!);
       } else {
-        dateLabel = '${DateFormat('dd MMM').format(state.dateRangeFrom!)} - ${DateFormat('dd MMM').format(state.dateRangeTo!)}';
+        dateLabel =
+            '${DateFormat('dd MMM').format(state.dateRangeFrom!)} - ${DateFormat('dd MMM').format(state.dateRangeTo!)}';
       }
     } else if (state.dateRangeFrom != null) {
       dateLabel = 'From: ${DateFormat('dd MMM').format(state.dateRangeFrom!)}';
@@ -2306,7 +2642,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           final tomorrow = today.add(const Duration(days: 1));
           notifier.setRequestsDateRange(tomorrow, tomorrow);
         } else if (val == 'week') {
-          notifier.setRequestsDateRange(today, today.add(const Duration(days: 7)));
+          notifier.setRequestsDateRange(
+              today, today.add(const Duration(days: 7)));
         } else if (val == 'month') {
           final start = DateTime(today.year, today.month, 1);
           final end = DateTime(today.year, today.month + 1, 0);
@@ -2316,9 +2653,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             context: context,
             firstDate: DateTime(now.year - 1),
             lastDate: DateTime(now.year + 2),
-            initialDateRange: (state.dateRangeFrom != null && state.dateRangeTo != null)
-                ? DateTimeRange(start: state.dateRangeFrom!, end: state.dateRangeTo!)
-                : null,
+            initialDateRange:
+                (state.dateRangeFrom != null && state.dateRangeTo != null)
+                    ? DateTimeRange(
+                        start: state.dateRangeFrom!, end: state.dateRangeTo!)
+                    : null,
           );
           if (range != null) {
             notifier.setRequestsDateRange(range.start, range.end);
@@ -2348,11 +2687,16 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: hasDateFilter
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.25 : 0.1)
+              ? Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withValues(alpha: isDark ? 0.25 : 0.1)
               : (isDark ? const Color(0xFF0F172A) : Colors.white),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: hasDateFilter ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF475569) : Color(0xFFCBD5E1)),
+            color: hasDateFilter
+                ? Theme.of(context).colorScheme.primary
+                : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
           ),
         ),
         child: Row(
@@ -2361,7 +2705,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             Icon(
               Icons.calendar_month_outlined,
               size: 15,
-              color: hasDateFilter ? const Color(0xFF3B82F6) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: hasDateFilter
+                  ? const Color(0xFF3B82F6)
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 6),
             Text(
@@ -2369,18 +2717,24 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: hasDateFilter ? FontWeight.w600 : FontWeight.w500,
-                color: hasDateFilter ? const Color(0xFF3B82F6) : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                color: hasDateFilter
+                    ? const Color(0xFF3B82F6)
+                    : (isDark ? Colors.white : const Color(0xFF1E293B)),
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.keyboard_arrow_down, size: 14, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            Icon(Icons.keyboard_arrow_down,
+                size: 14,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _buildActiveFilterChips(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  List<Widget> _buildActiveFilterChips(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     final chips = <Widget>[];
 
     if (state.searchQuery.isNotEmpty) {
@@ -2394,11 +2748,18 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       ));
     }
 
-    if (state.selectedBuildingId.isNotEmpty && state.selectedBuildingId != 'all') {
-      final bName = ref.watch(campusProvider).buildings.cast<dynamic>().firstWhere(
-            (b) => b.id == state.selectedBuildingId,
-            orElse: () => null,
-          )?.name ?? state.selectedBuildingId;
+    if (state.selectedBuildingId.isNotEmpty &&
+        state.selectedBuildingId != 'all') {
+      final bName = ref
+              .watch(campusProvider)
+              .buildings
+              .cast<dynamic>()
+              .firstWhere(
+                (b) => b.id == state.selectedBuildingId,
+                orElse: () => null,
+              )
+              ?.name ??
+          state.selectedBuildingId;
       chips.add(_buildFilterChip(
         label: 'Building: $bName',
         onDeleted: () => notifier.setBuildingFilter('all'),
@@ -2406,7 +2767,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       ));
     }
 
-    if (state.selectedSpaceType.isNotEmpty && state.selectedSpaceType != 'All') {
+    if (state.selectedSpaceType.isNotEmpty &&
+        state.selectedSpaceType != 'All') {
       chips.add(_buildFilterChip(
         label: 'Type: ${state.selectedSpaceType}',
         onDeleted: () => notifier.setSpaceTypeFilter('All'),
@@ -2423,8 +2785,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     }
 
     if (state.dateRangeFrom != null || state.dateRangeTo != null) {
-      final fromStr = state.dateRangeFrom != null ? DateFormat('dd MMM').format(state.dateRangeFrom!) : '';
-      final toStr = state.dateRangeTo != null ? DateFormat('dd MMM').format(state.dateRangeTo!) : '';
+      final fromStr = state.dateRangeFrom != null
+          ? DateFormat('dd MMM').format(state.dateRangeFrom!)
+          : '';
+      final toStr = state.dateRangeTo != null
+          ? DateFormat('dd MMM').format(state.dateRangeTo!)
+          : '';
       final label = (state.dateRangeFrom != null && state.dateRangeTo != null)
           ? 'Date: $fromStr - $toStr'
           : 'Date: $fromStr';
@@ -2438,37 +2804,56 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     return chips;
   }
 
-  Widget _buildFilterChip({required String label, required VoidCallback onDeleted, required bool isDark}) {
+  Widget _buildFilterChip(
+      {required String label,
+      required VoidCallback onDeleted,
+      required bool isDark}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08),
+        color: Theme.of(context)
+            .colorScheme
+            .primary
+            .withValues(alpha: isDark ? 0.2 : 0.08),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF3B82F6)),
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF3B82F6)),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onDeleted,
-            child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF3B82F6)),
+            child: const Icon(Icons.close_rounded,
+                size: 13, color: Color(0xFF3B82F6)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatusTab(String label, String statusKey, SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildStatusTab(String label, String statusKey,
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     final isSel = state.statusFilter == statusKey;
-    final selBg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF);
-    final selBorder = isDark ? const Color(0xFF3B82F6) : const Color(0xFFBFDBFE);
-    final selText = isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary;
-    final unselText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final selBg = isDark
+        ? const Color(0xFF1E3A8A).withValues(alpha: 0.5)
+        : const Color(0xFFEFF6FF);
+    final selBorder =
+        isDark ? const Color(0xFF3B82F6) : const Color(0xFFBFDBFE);
+    final selText = isDark
+        ? const Color(0xFF93C5FD)
+        : Theme.of(context).colorScheme.primary;
+    final unselText =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Padding(
       padding: const EdgeInsets.only(left: 8.0),
@@ -2495,11 +2880,15 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildRequestRow(int idx, SpaceBookingRequestItem item, SpaceBookingNotifier notifier, bool isDark) {
-    final rowBorder = isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+  Widget _buildRequestRow(int idx, SpaceBookingRequestItem item,
+      SpaceBookingNotifier notifier, bool isDark) {
+    final rowBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Container(
       height: 34,
@@ -2514,7 +2903,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             width: 28,
             child: Text(
               '$idx',
-              style: TextStyle(fontSize: 11.5, color: textSecondary, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                  fontSize: 11.5,
+                  color: textSecondary,
+                  fontWeight: FontWeight.w500),
             ),
           ),
 
@@ -2523,7 +2915,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             flex: 3,
             child: Text(
               item.title,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary),
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: textPrimary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2556,7 +2951,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             flex: 4,
             child: Text(
               item.formattedSchedule,
-              style: TextStyle(fontSize: 11.5, color: textMuted, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                  fontSize: 11.5,
+                  color: textMuted,
+                  fontWeight: FontWeight.w500),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2582,14 +2980,27 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: item.status == 'Pending'
-                      ? (isDark ? const Color(0xFF78350F).withValues(alpha: 0.5) : const Color(0xFFFEF3C7))
+                      ? (isDark
+                          ? const Color(0xFF78350F).withValues(alpha: 0.5)
+                          : const Color(0xFFFEF3C7))
                       : item.status == 'Approved' || item.status == 'Confirmed'
-                          ? (isDark ? const Color(0xFF065F46).withValues(alpha: 0.5) : const Color(0xFFDCFCE7))
+                          ? (isDark
+                              ? const Color(0xFF065F46).withValues(alpha: 0.5)
+                              : const Color(0xFFDCFCE7))
                           : item.status == 'Cancelled'
-                              ? (isDark ? const Color(0xFF334155).withValues(alpha: 0.5) : const Color(0xFFF1F5F9))
+                              ? (isDark
+                                  ? const Color(0xFF334155)
+                                      .withValues(alpha: 0.5)
+                                  : const Color(0xFFF1F5F9))
                               : item.status == 'Conflict'
-                                  ? (isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.6) : const Color(0xFFFFE4E6))
-                                  : (isDark ? const Color(0xFF991B1B).withValues(alpha: 0.5) : const Color(0xFFFEE2E2)),
+                                  ? (isDark
+                                      ? const Color(0xFF7F1D1D)
+                                          .withValues(alpha: 0.6)
+                                      : const Color(0xFFFFE4E6))
+                                  : (isDark
+                                      ? const Color(0xFF991B1B)
+                                          .withValues(alpha: 0.5)
+                                      : const Color(0xFFFEE2E2)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -2598,14 +3009,25 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                     color: item.status == 'Pending'
-                        ? (isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309))
-                        : item.status == 'Approved' || item.status == 'Confirmed'
-                            ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D))
+                        ? (isDark
+                            ? const Color(0xFFFCD34D)
+                            : const Color(0xFFB45309))
+                        : item.status == 'Approved' ||
+                                item.status == 'Confirmed'
+                            ? (isDark
+                                ? const Color(0xFF86EFAC)
+                                : const Color(0xFF15803D))
                             : item.status == 'Cancelled'
-                                ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
+                                ? (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))
                                 : item.status == 'Conflict'
-                                    ? (isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C))
-                                    : (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C)),
+                                    ? (isDark
+                                        ? const Color(0xFFFDA4AF)
+                                        : const Color(0xFFBE123C))
+                                    : (isDark
+                                        ? const Color(0xFFFCA5A5)
+                                        : const Color(0xFFB91C1C)),
                   ),
                 ),
               ),
@@ -2624,12 +3046,14 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     message: 'Approve Request',
                     child: InkWell(
                       onTap: () async {
-                        final res = await notifier.decideApprovalDetailed(item.id, 'APPROVE');
+                        final res = await notifier.decideApprovalDetailed(
+                            item.id, 'APPROVE');
                         if (!mounted) return;
                         if (res['success'] == true) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Approved "${item.title}" successfully'),
+                              content:
+                                  Text('Approved "${item.title}" successfully'),
                               backgroundColor: const Color(0xFF059669),
                             ),
                           );
@@ -2638,8 +3062,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             context: context,
                             builder: (ctx) => SpaceConflictWarningDialog(
                               roomName: item.spaceDisplay,
-                              requestedTime: '${item.bookingDate} (${item.startTime} - ${item.endTime})',
-                              conflictMessage: res['message']?.toString() ?? 'Cannot approve: Space is already booked during this time slot.',
+                              requestedTime:
+                                  '${item.bookingDate} (${item.startTime} - ${item.endTime})',
+                              conflictMessage: res['message']?.toString() ??
+                                  'Cannot approve: Space is already booked during this time slot.',
                               onChangeTime: () {
                                 if (widget.onEditRequest != null) {
                                   widget.onEditRequest!(item);
@@ -2649,7 +3075,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                                     barrierDismissible: false,
                                     builder: (dCtx) => CreateEditBookingDialog(
                                       initialItem: item,
-                                      onSaved: () => ref.read(spaceBookingProvider.notifier).loadAll(),
+                                      onSaved: () => ref
+                                          .read(spaceBookingProvider.notifier)
+                                          .loadAll(),
                                     ),
                                   );
                                 }
@@ -2659,7 +3087,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(res['message']?.toString() ?? 'Failed to approve booking'),
+                              content: Text(res['message']?.toString() ??
+                                  'Failed to approve booking'),
                               backgroundColor: const Color(0xFFEF4444),
                             ),
                           );
@@ -2667,7 +3096,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                       },
                       child: const Padding(
                         padding: EdgeInsets.all(3.0),
-                        child: Icon(Icons.check, size: 15, color: Color(0xFF16A34A)),
+                        child: Icon(Icons.check,
+                            size: 15, color: Color(0xFF16A34A)),
                       ),
                     ),
                   ),
@@ -2676,7 +3106,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     message: 'Reject Request',
                     child: InkWell(
                       onTap: () async {
-                        final ok = await notifier.decideApproval(item.id, 'REJECT');
+                        final ok =
+                            await notifier.decideApproval(item.id, 'REJECT');
                         if (ok && mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text('Rejected "${item.title}"')),
@@ -2685,7 +3116,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                       },
                       child: const Padding(
                         padding: EdgeInsets.all(3.0),
-                        child: Icon(Icons.close, size: 15, color: Color(0xFFEF4444)),
+                        child: Icon(Icons.close,
+                            size: 15, color: Color(0xFFEF4444)),
                       ),
                     ),
                   ),
@@ -2703,7 +3135,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     },
                     child: const Padding(
                       padding: EdgeInsets.all(3.0),
-                      child: Icon(Icons.edit_outlined, size: 15, color: Color(0xFF3B82F6)),
+                      child: Icon(Icons.edit_outlined,
+                          size: 15, color: Color(0xFF3B82F6)),
                     ),
                   ),
                 ),
@@ -2718,7 +3151,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     },
                     child: const Padding(
                       padding: EdgeInsets.all(3.0),
-                      child: Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFEF4444)),
+                      child: Icon(Icons.delete_outline_rounded,
+                          size: 15, color: Color(0xFFEF4444)),
                     ),
                   ),
                 ),
@@ -2733,7 +3167,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(3.0),
-                      child: Icon(Icons.remove_red_eye_outlined, size: 15, color: textSecondary),
+                      child: Icon(Icons.remove_red_eye_outlined,
+                          size: 15, color: textSecondary),
                     ),
                   ),
                 ),
@@ -2745,7 +3180,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     );
   }
 
-  Widget _buildPaginationBar(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildPaginationBar(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     return CampusPaginationBar(
       currentPage: state.currentPage,
       pageSize: state.pageSize,
@@ -2760,11 +3196,14 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
   // VIEW 4: USAGE & REPORTS SCREEN (ADVANCED 10X GRAPH PRESENTATION)
   // ==========================================================================
 
-  Widget _buildUsageAndReportsScreen(SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
+  Widget _buildUsageAndReportsScreen(
+      SpaceBookingState state, SpaceBookingNotifier notifier, bool isDark) {
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final rep = state.analyticsReport;
 
     return Container(
@@ -2791,10 +3230,14 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.1),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: isDark ? 0.2 : 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.analytics_outlined, size: 22, color: Color(0xFF3B82F6)),
+                child: const Icon(Icons.analytics_outlined,
+                    size: 22, color: Color(0xFF3B82F6)),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -2819,7 +3262,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               // Timeframe filter pills
               Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 padding: const EdgeInsets.all(3),
@@ -2877,13 +3322,22 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
               if (isWide) {
                 return Row(
-                  children: cards.map((c) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: c))).toList(),
+                  children: cards
+                      .map((c) => Expanded(
+                          child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 5),
+                              child: c)))
+                      .toList(),
                 );
               } else {
                 return Wrap(
                   spacing: 10,
                   runSpacing: 10,
-                  children: cards.map((c) => SizedBox(width: (constraints.maxWidth - 10) / 2, child: c)).toList(),
+                  children: cards
+                      .map((c) => SizedBox(
+                          width: (constraints.maxWidth - 10) / 2, child: c))
+                      .toList(),
                 );
               }
             },
@@ -2897,7 +3351,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
               final hourlyChartCard = _buildChartContainer(
                 title: 'Hourly Space Occupancy & Traffic Curve',
-                subtitle: 'Active concurrent session volume across campus (8:00 AM - 6:00 PM)',
+                subtitle:
+                    'Active concurrent session volume across campus (8:00 AM - 6:00 PM)',
                 icon: Icons.show_chart_rounded,
                 isDark: isDark,
                 child: HourlyOccupancyChart(
@@ -2908,7 +3363,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
               final todayUtilizationCard = _buildChartContainer(
                 title: "Today's Space Utilization",
-                subtitle: 'Live institutional facility status & occupancy breakdown',
+                subtitle:
+                    'Live institutional facility status & occupancy breakdown',
                 icon: Icons.pie_chart_outline_rounded,
                 isDark: isDark,
                 child: TodaySpaceUtilizationDonutChart(
@@ -2958,7 +3414,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
 
               final dayOfWeekCard = _buildChartContainer(
                 title: 'Day-of-Week Occupancy Load',
-                subtitle: 'Weekly campus facility utilization percentage (Monday to Saturday)',
+                subtitle:
+                    'Weekly campus facility utilization percentage (Monday to Saturday)',
                 icon: Icons.bar_chart_rounded,
                 isDark: isDark,
                 child: DayOfWeekBarChart(
@@ -2992,7 +3449,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           // 5. Row 3: Building-wise Utilization Matrix
           _buildChartContainer(
             title: 'Building-wise Utilization Matrix',
-            subtitle: 'Occupancy capacity ratios across institutional facilities',
+            subtitle:
+                'Occupancy capacity ratios across institutional facilities',
             icon: Icons.apartment_rounded,
             isDark: isDark,
             child: BuildingUtilizationList(
@@ -3007,7 +3465,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             children: [
               Text(
                 'Active Spaces Real-Time Roster',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textPrimary),
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary),
               ),
               const Spacer(),
               Text(
@@ -3026,22 +3487,29 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               final r = state.roomsTimeline[index];
               final hasBookings = r.bookings.isNotEmpty;
               return ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 leading: CircleAvatar(
                   radius: 18,
-                  backgroundColor: const Color(0xFF3B82F6).withValues(alpha: 0.12),
-                  child: const Icon(Icons.meeting_room_outlined, size: 18, color: Color(0xFF3B82F6)),
+                  backgroundColor:
+                      const Color(0xFF3B82F6).withValues(alpha: 0.12),
+                  child: const Icon(Icons.meeting_room_outlined,
+                      size: 18, color: Color(0xFF3B82F6)),
                 ),
                 title: Text(
                   '${r.roomNumber} - ${r.roomName}',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary),
                 ),
                 subtitle: Text(
                   '${r.roomType} • Capacity: ${r.capacity} seats • ${r.buildingName}',
                   style: TextStyle(fontSize: 11, color: textSecondary),
                 ),
                 trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: hasBookings
                         ? const Color(0xFF10B981).withValues(alpha: 0.12)
@@ -3055,7 +3523,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: hasBookings ? const Color(0xFF10B981) : const Color(0xFF06B6D4),
+                      color: hasBookings
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF06B6D4),
                     ),
                   ),
                 ),
@@ -3072,13 +3542,17 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     return InkWell(
       onTap: () {
         setState(() => _analyticsTimeframe = code);
-        ref.read(spaceBookingProvider.notifier).loadAnalyticsReport(timeframe: code);
+        ref
+            .read(spaceBookingProvider.notifier)
+            .loadAnalyticsReport(timeframe: code);
       },
       borderRadius: BorderRadius.circular(6),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSel
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -3086,7 +3560,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
-            color: isSel ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            color: isSel
+                ? Colors.white
+                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
         ),
       ),
@@ -3101,9 +3577,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     required bool isDark,
   }) {
     final border = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final bg = isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF8FAFC);
+    final bg = isDark
+        ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+        : const Color(0xFFF8FAFC);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -3125,7 +3604,10 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                   children: [
                     Text(
                       title,
-                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: textPrimary),
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary),
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
@@ -3181,7 +3663,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -3202,7 +3686,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           const SizedBox(height: 2),
           Text(
             sub,
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: color),
+            style: TextStyle(
+                fontSize: 10.5, fontWeight: FontWeight.w600, color: color),
             overflow: TextOverflow.ellipsis,
           ),
         ],

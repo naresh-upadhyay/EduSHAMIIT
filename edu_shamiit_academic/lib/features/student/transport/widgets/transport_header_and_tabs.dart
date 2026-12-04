@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_core/utils/nav_helper.dart';
+import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:go_router/go_router.dart';
 
 class TransportTheme {
@@ -67,25 +69,34 @@ class TransportHeaderBar extends StatelessWidget {
             orElse: () => wards.first,
           );
 
+    final showBack = shouldShowScreenBackButton(context);
+    final isDesktop = Responsive.isDesktop(context);
+
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: EdgeInsets.fromLTRB(
+        isDesktop ? 20 : 12,
+        isDesktop ? 12 : 10,
+        isDesktop ? 20 : 12,
+        isDesktop ? 12 : 10,
+      ),
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back_rounded,
-                color: TransportTheme.textPrimary, size: 22),
-            onPressed: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                try {
-                  context.go('/student/dashboard');
-                } catch (_) {}
-              }
-            },
-          ),
+          if (showBack)
+            IconButton(
+              tooltip: 'Back',
+              icon: const Icon(Icons.arrow_back_rounded,
+                  color: TransportTheme.textPrimary, size: 22),
+              onPressed: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  try {
+                    context.go('/student/dashboard');
+                  } catch (_) {}
+                }
+              },
+            ),
           Container(
             width: 38,
             height: 38,
@@ -261,6 +272,8 @@ class TransportFiveTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isWide = !Responsive.isMobile(context);
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -276,7 +289,10 @@ class TransportFiveTabBar extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: isWide ? 16 : 6,
+        vertical: isWide ? 8 : 6,
+      ),
       child: Row(
         children: kStudentTransportTabs.map((tab) {
           final isSelected = activeIndex == tab.index;
@@ -286,57 +302,112 @@ class TransportFiveTabBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isWide ? 10 : 2,
+                  vertical: isWide ? 10 : 8,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected ? TransportTheme.primary : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          tab.icon,
-                          size: 19,
-                          color: isSelected
-                              ? Colors.white
-                              : TransportTheme.textSecondary,
-                        ),
-                        if (tab.index == 4 && unreadAlertsCount > 0 && !isSelected)
-                          Positioned(
-                            right: -4,
-                            top: -2,
-                            child: Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFEF4444),
-                                shape: BoxShape.circle,
+                child: isWide
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(
+                                tab.icon,
+                                size: 18,
+                                color: isSelected
+                                    ? Colors.white
+                                    : TransportTheme.textSecondary,
+                              ),
+                              if (tab.index == 4 &&
+                                  unreadAlertsCount > 0 &&
+                                  !isSelected)
+                                Positioned(
+                                  right: -4,
+                                  top: -2,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFEF4444),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              tab.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight:
+                                    isSelected ? FontWeight.w700 : FontWeight.w600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : TransportTheme.textSecondary,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        tab.label,
-                        maxLines: 1,
-                        style: GoogleFonts.inter(
-                          fontSize: 10.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w600,
-                          color: isSelected
-                              ? Colors.white
-                              : TransportTheme.textSecondary,
-                        ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Icon(
+                                tab.icon,
+                                size: 19,
+                                color: isSelected
+                                    ? Colors.white
+                                    : TransportTheme.textSecondary,
+                              ),
+                              if (tab.index == 4 &&
+                                  unreadAlertsCount > 0 &&
+                                  !isSelected)
+                                Positioned(
+                                  right: -4,
+                                  top: -2,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFEF4444),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tab.label,
+                              maxLines: 1,
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight:
+                                    isSelected ? FontWeight.w700 : FontWeight.w600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : TransportTheme.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
           );

@@ -19,7 +19,8 @@ class VisitorScheduleDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<VisitorScheduleDialog> createState() => _VisitorScheduleDialogState();
+  ConsumerState<VisitorScheduleDialog> createState() =>
+      _VisitorScheduleDialogState();
 }
 
 class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
@@ -63,7 +64,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
   final ImagePicker _picker = ImagePicker();
 
   bool get _hasPhoto =>
-      _capturedPhotoBytes != null || (_existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty);
+      _capturedPhotoBytes != null ||
+      (_existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty);
 
   ImageProvider? _getPreviewProvider() {
     if (_capturedPhotoBytes != null) {
@@ -76,15 +78,36 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
   }
 
   static const List<String> _types = [
-    'Parent', 'Official', 'Vendor', 'Relative', 'Delivery', 'Maintenance', 'Alumni', 'Guest'
+    'Parent',
+    'Official',
+    'Vendor',
+    'Relative',
+    'Delivery',
+    'Maintenance',
+    'Alumni',
+    'Guest'
   ];
 
   static const List<String> _idTypes = [
-    'Aadhaar Card', 'PAN Card', 'Driving License', 'Voter ID', 'Passport', 'Employee ID', 'Other'
+    'Aadhaar Card',
+    'PAN Card',
+    'Driving License',
+    'Voter ID',
+    'Passport',
+    'Employee ID',
+    'Other'
   ];
 
   static const List<String> _destinations = [
-    'Admin Office', 'Principal Office', 'Reception Desk', 'Library', 'Science Lab', 'Boys Hostel', 'Girls Hostel', 'Auditorium', 'Main Gate'
+    'Admin Office',
+    'Principal Office',
+    'Reception Desk',
+    'Library',
+    'Science Lab',
+    'Boys Hostel',
+    'Girls Hostel',
+    'Auditorium',
+    'Main Gate'
   ];
 
   static const List<String> _purposes = [
@@ -152,8 +175,10 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
       _idNumberController.text = profile.idNumberMasked;
       _existingPhotoUrl = profile.photoUrl;
       _capturedPhotoBytes = null;
-      _capturedPhotoName = profile.fullName.isNotEmpty ? '${profile.fullName} Profile' : null;
-      _existingVisitorInfo = 'Existing profile loaded: ${profile.fullName} (${profile.phone})';
+      _capturedPhotoName =
+          profile.fullName.isNotEmpty ? '${profile.fullName} Profile' : null;
+      _existingVisitorInfo =
+          'Existing profile loaded: ${profile.fullName} (${profile.phone})';
     });
   }
 
@@ -225,14 +250,17 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
       final notifier = ref.read(visitorsProvider.notifier);
       final res = await notifier.checkInstantRestriction(
         phone: cleanPhone,
-        idNumber: _idNumberController.text.trim() != 'XXXX-XXXX-1234' ? _idNumberController.text.trim() : null,
+        idNumber: _idNumberController.text.trim() != 'XXXX-XXXX-1234'
+            ? _idNumberController.text.trim()
+            : null,
       );
       if (mounted) {
         setState(() {
           _instantRestriction = res;
           if (res.profile != null) {
             final match = res.profile!;
-            _existingVisitorInfo = 'Returning visitor detected: ${match.fullName} (${match.visitorType})';
+            _existingVisitorInfo =
+                'Returning visitor detected: ${match.fullName} (${match.visitorType})';
             if (_nameController.text.isEmpty && match.fullName.isNotEmpty) {
               _nameController.text = match.fullName;
             }
@@ -248,7 +276,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
             if (match.idNumberMasked.isNotEmpty) {
               _idNumberController.text = match.idNumberMasked;
             }
-            if (match.photoUrl != null && match.photoUrl!.isNotEmpty && _capturedPhotoBytes == null) {
+            if (match.photoUrl != null &&
+                match.photoUrl!.isNotEmpty &&
+                _capturedPhotoBytes == null) {
               _existingPhotoUrl = match.photoUrl;
               _capturedPhotoName = 'Profile photo synchronized';
             }
@@ -314,7 +344,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
     final startMins = _startTime.hour * 60 + _startTime.minute;
     final newEndMins = startMins + minutes;
     setState(() {
-      _endTime = TimeOfDay(hour: (newEndMins ~/ 60) % 24, minute: newEndMins % 60);
+      _endTime =
+          TimeOfDay(hour: (newEndMins ~/ 60) % 24, minute: newEndMins % 60);
     });
   }
 
@@ -344,9 +375,11 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626)),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Supervisor Override', style: TextStyle(color: Colors.white)),
+              child: const Text('Supervisor Override',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -360,7 +393,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
 
     String? photoData = _existingPhotoUrl;
     if (_capturedPhotoBytes != null && _capturedPhotoBytes!.isNotEmpty) {
-      photoData = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
+      photoData =
+          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80';
     }
 
     final startDt = DateTime(
@@ -378,7 +412,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
       _endTime.minute,
     );
 
-    final expectedCount = int.tryParse(_accompanyingController.text.trim()) ?? 0;
+    final expectedCount =
+        int.tryParse(_accompanyingController.text.trim()) ?? 0;
 
     final payload = <String, dynamic>{
       if (_selectedProfile != null)
@@ -387,33 +422,42 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
         'visitor_id': widget.initialVisitor!.id,
       'full_name': _nameController.text.trim(),
       'phone': _phoneController.text.trim(),
-      'email': _emailController.text.trim().isNotEmpty ? _emailController.text.trim() : null,
-      'company': _companyController.text.trim().isNotEmpty ? _companyController.text.trim() : null,
+      'email': _emailController.text.trim().isNotEmpty
+          ? _emailController.text.trim()
+          : null,
+      'company': _companyController.text.trim().isNotEmpty
+          ? _companyController.text.trim()
+          : null,
       'visitor_type': _visitorType,
       'id_type': _idType,
       'id_number_masked': _idNumberController.text.trim(),
       'host_name': _hostController.text.trim(),
       'host_department': _destination,
-      'purpose': _purposeController.text.trim().isNotEmpty ? _purposeController.text.trim() : _purpose,
+      'purpose': _purposeController.text.trim().isNotEmpty
+          ? _purposeController.text.trim()
+          : _purpose,
       'destination': _destination,
       'scheduled_date': DateFormat('yyyy-MM-dd').format(_selectedDate),
       'scheduled_start_at': startDt.toUtc().toIso8601String(),
       'scheduled_end_at': endDt.toUtc().toIso8601String(),
       'expected_count': expectedCount + 1,
       'expected_visitors_text': '${expectedCount + 1} (Expected)',
-      if (_vehicleController.text.trim().isNotEmpty) 'vehicle_number': _vehicleController.text.trim(),
+      if (_vehicleController.text.trim().isNotEmpty)
+        'vehicle_number': _vehicleController.text.trim(),
       'notes': _notesController.text.trim(),
       if (photoData != null && photoData.isNotEmpty) 'photo_url': photoData,
     };
 
-    final ok = await ref.read(visitorsProvider.notifier).scheduleAppointment(payload);
+    final ok =
+        await ref.read(visitorsProvider.notifier).scheduleAppointment(payload);
     if (mounted) {
       setState(() => _isSubmitting = false);
       if (ok) {
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Appointment scheduled successfully for ${_nameController.text.trim()}!'),
+            content: Text(
+                'Appointment scheduled successfully for ${_nameController.text.trim()}!'),
             backgroundColor: const Color(0xFF16A34A),
             duration: const Duration(seconds: 3),
           ),
@@ -439,12 +483,14 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
       ),
       child: Container(
         width: dialogWidth,
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
         child: Column(
           children: [
             // Modal Header
             Padding(
-              padding: EdgeInsets.fromLTRB(isNarrow ? 16 : 24, isNarrow ? 14 : 20, 16, 16),
+              padding: EdgeInsets.fromLTRB(
+                  isNarrow ? 16 : 24, isNarrow ? 14 : 20, 16, 16),
               child: Row(
                 children: [
                   Container(
@@ -453,7 +499,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                       color: const Color(0xFFF3E8FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.event_available_rounded, color: Color(0xFF9333EA), size: 20),
+                    child: const Icon(Icons.event_available_rounded,
+                        color: Color(0xFF9333EA), size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -465,19 +512,22 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                           style: TextStyle(
                             fontSize: isNarrow ? 16 : 18,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
                         const Text(
                           'Pre-register expected visitors, invitees, and schedule meetings',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style:
+                              TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.close_rounded,
+                        size: 20, color: Color(0xFF64748B)),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -502,9 +552,14 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Row(
                           children: [
@@ -513,16 +568,20 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                 onTap: () => setState(() => _profileMode = 0),
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
                                     color: _profileMode == 0
-                                        ? (isDark ? const Color(0xFF1E293B) : Colors.white)
+                                        ? (isDark
+                                            ? const Color(0xFF1E293B)
+                                            : Colors.white)
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(8),
                                     boxShadow: _profileMode == 0
                                         ? [
                                             BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.06),
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.06),
                                               blurRadius: 4,
                                               offset: const Offset(0, 1),
                                             ),
@@ -538,17 +597,25 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                         size: 15,
                                         color: _profileMode == 0
                                             ? const Color(0xFF9333EA)
-                                            : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                            : (isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B)),
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Select Existing Profile',
                                         style: TextStyle(
                                           fontSize: 12.5,
-                                          fontWeight: _profileMode == 0 ? FontWeight.w700 : FontWeight.w500,
+                                          fontWeight: _profileMode == 0
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
                                           color: _profileMode == 0
-                                              ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                              ? (isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF0F172A))
+                                              : (isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B)),
                                         ),
                                       ),
                                     ],
@@ -568,16 +635,20 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                 },
                                 borderRadius: BorderRadius.circular(8),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
                                     color: _profileMode == 1
-                                        ? (isDark ? const Color(0xFF1E293B) : Colors.white)
+                                        ? (isDark
+                                            ? const Color(0xFF1E293B)
+                                            : Colors.white)
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(8),
                                     boxShadow: _profileMode == 1
                                         ? [
                                             BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.06),
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.06),
                                               blurRadius: 4,
                                               offset: const Offset(0, 1),
                                             ),
@@ -593,17 +664,25 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                         size: 15,
                                         color: _profileMode == 1
                                             ? const Color(0xFF9333EA)
-                                            : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                            : (isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B)),
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
                                         '+ New Profile Details',
                                         style: TextStyle(
                                           fontSize: 12.5,
-                                          fontWeight: _profileMode == 1 ? FontWeight.w700 : FontWeight.w500,
+                                          fontWeight: _profileMode == 1
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
                                           color: _profileMode == 1
-                                              ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                              ? (isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF0F172A))
+                                              : (isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B)),
                                         ),
                                       ),
                                     ],
@@ -622,9 +701,14 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -634,135 +718,217 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF475569),
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 Autocomplete<VisitorProfileItem>(
-                                  displayStringForOption: (p) => '${p.fullName} • ${p.phone} (${p.visitorType})',
+                                  displayStringForOption: (p) =>
+                                      '${p.fullName} • ${p.phone} (${p.visitorType})',
                                   optionsBuilder: (TextEditingValue textVal) {
-                                    final query = textVal.text.trim().toLowerCase();
+                                    final query =
+                                        textVal.text.trim().toLowerCase();
                                     final profiles = visitorsState.profiles;
                                     if (query.isEmpty) {
                                       return profiles.take(15);
                                     }
                                     return profiles.where((p) =>
-                                        p.fullName.toLowerCase().contains(query) ||
+                                        p.fullName
+                                            .toLowerCase()
+                                            .contains(query) ||
                                         p.phone.contains(query) ||
-                                        (p.company != null && p.company!.toLowerCase().contains(query)));
+                                        (p.company != null &&
+                                            p.company!
+                                                .toLowerCase()
+                                                .contains(query)));
                                   },
                                   onSelected: (VisitorProfileItem selection) {
                                     _applyProfile(selection);
                                   },
-                                  fieldViewBuilder: (context, fieldCtrl, focusNode, onFieldSubmitted) {
+                                  fieldViewBuilder: (context, fieldCtrl,
+                                      focusNode, onFieldSubmitted) {
                                     return TextField(
                                       controller: fieldCtrl,
                                       focusNode: focusNode,
                                       style: TextStyle(
                                         fontSize: 12.5,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
                                       ),
                                       decoration: InputDecoration(
-                                        hintText: 'Type name or phone number to schedule...',
+                                        hintText:
+                                            'Type name or phone number to schedule...',
                                         hintStyle: TextStyle(
                                           fontSize: 12,
-                                          color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                          color: isDark
+                                              ? const Color(0xFF64748B)
+                                              : const Color(0xFF94A3B8),
                                         ),
-                                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                                        suffixIcon: visitorsState.isLoadingProfiles
-                                            ? const Padding(
-                                                padding: EdgeInsets.all(10),
-                                                child: SizedBox(
-                                                  width: 14,
-                                                  height: 14,
-                                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                                ),
-                                              )
-                                            : null,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        prefixIcon: const Icon(
+                                            Icons.search_rounded,
+                                            size: 18),
+                                        suffixIcon:
+                                            visitorsState.isLoadingProfiles
+                                                ? const Padding(
+                                                    padding: EdgeInsets.all(10),
+                                                    child: SizedBox(
+                                                      width: 14,
+                                                      height: 14,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                              strokeWidth: 2),
+                                                    ),
+                                                  )
+                                                : null,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 10),
                                         filled: true,
-                                        fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                        fillColor: isDark
+                                            ? const Color(0xFF1E293B)
+                                            : Colors.white,
                                         border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                           borderSide: BorderSide(
-                                            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                                            color: isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFCBD5E1),
                                           ),
                                         ),
                                       ),
                                     );
                                   },
-                                  optionsViewBuilder: (context, onSelected, options) {
+                                  optionsViewBuilder:
+                                      (context, onSelected, options) {
                                     return Align(
                                       alignment: Alignment.topLeft,
                                       child: Material(
                                         elevation: 8,
                                         borderRadius: BorderRadius.circular(10),
-                                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                        color: isDark
+                                            ? const Color(0xFF1E293B)
+                                            : Colors.white,
                                         child: Container(
                                           width: dialogWidth - 64,
-                                          constraints: const BoxConstraints(maxHeight: 220),
+                                          constraints: const BoxConstraints(
+                                              maxHeight: 220),
                                           decoration: BoxDecoration(
                                             border: Border.all(
-                                              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                              color: isDark
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFE2E8F0),
                                             ),
-                                            borderRadius: BorderRadius.circular(10),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
                                           ),
                                           child: ListView.separated(
-                                            padding: const EdgeInsets.symmetric(vertical: 4),
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 4),
                                             shrinkWrap: true,
                                             itemCount: options.length,
-                                            separatorBuilder: (_, __) => Divider(
+                                            separatorBuilder: (_, __) =>
+                                                Divider(
                                               height: 1,
-                                              color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                                              color: isDark
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFF1F5F9),
                                             ),
                                             itemBuilder: (context, idx) {
-                                              final item = options.elementAt(idx);
+                                              final item =
+                                                  options.elementAt(idx);
                                               return InkWell(
                                                 onTap: () => onSelected(item),
                                                 child: Padding(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 8),
                                                   child: Row(
                                                     children: [
                                                       CircleAvatar(
                                                         radius: 14,
-                                                        backgroundColor: const Color(0xFFF3E8FF),
+                                                        backgroundColor:
+                                                            const Color(
+                                                                0xFFF3E8FF),
                                                         child: Text(
-                                                          item.fullName.isNotEmpty ? item.fullName[0].toUpperCase() : 'V',
-                                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF9333EA)),
+                                                          item.fullName
+                                                                  .isNotEmpty
+                                                              ? item.fullName[0]
+                                                                  .toUpperCase()
+                                                              : 'V',
+                                                          style: const TextStyle(
+                                                              fontSize: 11,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color: Color(
+                                                                  0xFF9333EA)),
                                                         ),
                                                       ),
                                                       const SizedBox(width: 10),
                                                       Expanded(
                                                         child: Column(
-                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
                                                           children: [
                                                             Text(
                                                               item.fullName,
                                                               style: TextStyle(
                                                                 fontSize: 12.5,
-                                                                fontWeight: FontWeight.w600,
-                                                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                                color: isDark
+                                                                    ? Colors
+                                                                        .white
+                                                                    : const Color(
+                                                                        0xFF0F172A),
                                                               ),
                                                             ),
                                                             Text(
                                                               '${item.phone} • ${item.visitorType}',
                                                               style: TextStyle(
                                                                 fontSize: 11,
-                                                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                                                color: isDark
+                                                                    ? const Color(
+                                                                        0xFF94A3B8)
+                                                                    : const Color(
+                                                                        0xFF64748B),
                                                               ),
                                                             ),
                                                           ],
                                                         ),
                                                       ),
                                                       Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFFEFF6FF),
-                                                          borderRadius: BorderRadius.circular(4),
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 6,
+                                                                vertical: 2),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: const Color(
+                                                              0xFFEFF6FF),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(4),
                                                         ),
                                                         child: Text(
                                                           '${item.totalVisits} visits',
-                                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                                                          style: TextStyle(
+                                                              fontSize: 10.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .primary),
                                                         ),
                                                       ),
                                                     ],
@@ -783,9 +949,11 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF3E8FF).withValues(alpha: 0.3),
+                              color: const Color(0xFFF3E8FF)
+                                  .withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFC084FC)),
+                              border:
+                                  Border.all(color: const Color(0xFFC084FC)),
                             ),
                             child: Row(
                               children: [
@@ -794,15 +962,20 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                   backgroundColor: const Color(0xFF9333EA),
                                   child: Text(
                                     _selectedProfile!.fullName.isNotEmpty
-                                        ? _selectedProfile!.fullName[0].toUpperCase()
+                                        ? _selectedProfile!.fullName[0]
+                                            .toUpperCase()
                                         : 'V',
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
@@ -811,19 +984,26 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
-                                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF0F172A),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
                                               color: const Color(0xFF9333EA),
-                                              borderRadius: BorderRadius.circular(4),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                             ),
                                             child: const Text(
                                               'Selected Profile',
-                                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Colors.white),
                                             ),
                                           ),
                                         ],
@@ -832,7 +1012,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                         'Phone: ${_selectedProfile!.phone} • ${_selectedProfile!.visitorType} • ${_selectedProfile!.idType}',
                                         style: TextStyle(
                                           fontSize: 11.5,
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B),
                                         ),
                                       ),
                                     ],
@@ -840,11 +1022,15 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: _clearSelectedProfile,
-                                  icon: const Icon(Icons.refresh_rounded, size: 14),
-                                  label: const Text('Change', style: TextStyle(fontSize: 11)),
+                                  icon: const Icon(Icons.refresh_rounded,
+                                      size: 14),
+                                  label: const Text('Change',
+                                      style: TextStyle(fontSize: 11)),
                                   style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    side: const BorderSide(color: Color(0xFF9333EA)),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    side: const BorderSide(
+                                        color: Color(0xFF9333EA)),
                                     foregroundColor: const Color(0xFF9333EA),
                                   ),
                                 ),
@@ -854,19 +1040,22 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                         const SizedBox(height: 16),
                       ],
 
-                      if (_instantRestriction != null && _instantRestriction!.isRestricted)
+                      if (_instantRestriction != null &&
+                          _instantRestriction!.isRestricted)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFEF2F2),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
+                            border: Border.all(
+                                color: const Color(0xFFEF4444), width: 1.5),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.security, color: Color(0xFFDC2626), size: 24),
+                              const Icon(Icons.security,
+                                  color: Color(0xFFDC2626), size: 24),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
@@ -882,10 +1071,14 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      _instantRestriction!.restrictionReason.isNotEmpty
-                                          ? _instantRestriction!.restrictionReason
+                                      _instantRestriction!
+                                              .restrictionReason.isNotEmpty
+                                          ? _instantRestriction!
+                                              .restrictionReason
                                           : 'Visitor has an active security restriction on record.',
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D)),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF7F1D1D)),
                                     ),
                                   ],
                                 ),
@@ -893,10 +1086,12 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                             ],
                           ),
                         )
-                      else if (_existingVisitorInfo != null && _selectedProfile == null)
+                      else if (_existingVisitorInfo != null &&
+                          _selectedProfile == null)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: const Color(0xFFEFF6FF),
                             borderRadius: BorderRadius.circular(8),
@@ -904,12 +1099,17 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.verified_user_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                              Icon(Icons.verified_user_rounded,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   _existingVisitorInfo!,
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF1D4ED8), fontWeight: FontWeight.w500),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF1D4ED8),
+                                      fontWeight: FontWeight.w500),
                                 ),
                               ),
                             ],
@@ -919,15 +1119,20 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                       // ============================================
                       // 2. VISITOR PHOTO IDENTIFICATION
                       // ============================================
-                      _buildSectionTitle('Visitor Photo Identification', isDark),
+                      _buildSectionTitle(
+                          'Visitor Photo Identification', isDark),
                       const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Row(
@@ -938,12 +1143,16 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                 width: 75,
                                 height: 75,
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
                                     color: _hasPhoto
                                         ? const Color(0xFF9333EA)
-                                        : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                                        : (isDark
+                                            ? const Color(0xFF475569)
+                                            : const Color(0xFFCBD5E1)),
                                     width: _hasPhoto ? 2 : 1,
                                   ),
                                   image: _getPreviewProvider() != null
@@ -955,12 +1164,15 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                 ),
                                 child: _getPreviewProvider() == null
                                     ? Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           Icon(
                                             Icons.camera_alt_rounded,
                                             size: 24,
-                                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                            color: isDark
+                                                ? const Color(0xFF64748B)
+                                                : const Color(0xFF94A3B8),
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
@@ -968,7 +1180,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                             style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w500,
-                                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                              color: isDark
+                                                  ? const Color(0xFF64748B)
+                                                  : const Color(0xFF94A3B8),
                                             ),
                                           ),
                                         ],
@@ -990,7 +1204,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                       fontWeight: FontWeight.w600,
                                       color: _hasPhoto
                                           ? const Color(0xFF9333EA)
-                                          : (isDark ? Colors.white : const Color(0xFF334155)),
+                                          : (isDark
+                                              ? Colors.white
+                                              : const Color(0xFF334155)),
                                     ),
                                   ),
                                   if (_capturedPhotoName != null)
@@ -998,7 +1214,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                       _capturedPhotoName!,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                        color: isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1010,7 +1228,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                       _buildPhotoButton(
                                         icon: Icons.camera_alt_rounded,
                                         label: 'Capture',
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         onTap: _capturePhoto,
                                         isDark: isDark,
                                       ),
@@ -1052,7 +1272,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                             label: 'Full Name *',
                             hint: 'e.g. Mr. Rajesh Kumar',
                             isDark: isDark,
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Enter visitor name' : null,
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Enter visitor name'
+                                : null,
                           ),
                           _buildTextField(
                             controller: _phoneController,
@@ -1060,7 +1282,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                             hint: '+91 98765 43210',
                             isDark: isDark,
                             onChanged: _checkExistingPhone,
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Enter contact number' : null,
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Enter contact number'
+                                : null,
                           ),
                         ],
                       ),
@@ -1080,7 +1304,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                             items: _types,
                             isDark: isDark,
                             onChanged: (val) {
-                              if (val != null) setState(() => _visitorType = val);
+                              if (val != null)
+                                setState(() => _visitorType = val);
                             },
                           ),
                         ],
@@ -1111,30 +1336,39 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                       // ============================================
                       // 4. SCHEDULE & APPOINTMENT DETAILS
                       // ============================================
-                      _buildSectionTitle('Schedule & Appointment Details', isDark),
+                      _buildSectionTitle(
+                          'Schedule & Appointment Details', isDark),
                       const SizedBox(height: 10),
 
                       // Date and Time Pickers
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.calendar_month_rounded, size: 16, color: Color(0xFF9333EA)),
+                                const Icon(Icons.calendar_month_rounded,
+                                    size: 16, color: Color(0xFF9333EA)),
                                 const SizedBox(width: 6),
                                 Text(
                                   'Appointment Date & Time Window',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                                    color: isDark
+                                        ? const Color(0xFFE2E8F0)
+                                        : const Color(0xFF334155),
                                   ),
                                 ),
                               ],
@@ -1148,32 +1382,56 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                   onTap: _pickDate,
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                      color: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white,
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                                      border: Border.all(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFCBD5E1)),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF9333EA)),
+                                        const Icon(
+                                            Icons.calendar_today_outlined,
+                                            size: 16,
+                                            color: Color(0xFF9333EA)),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 'Date',
-                                                style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                                style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFF94A3B8)
+                                                        : const Color(
+                                                            0xFF64748B)),
                                               ),
                                               Text(
-                                                DateFormat('dd MMM yyyy').format(_selectedDate),
-                                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                                DateFormat('dd MMM yyyy')
+                                                    .format(_selectedDate),
+                                                style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                            0xFF0F172A)),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const Icon(Icons.edit_calendar_rounded, size: 14, color: Color(0xFF94A3B8)),
+                                        const Icon(Icons.edit_calendar_rounded,
+                                            size: 14, color: Color(0xFF94A3B8)),
                                       ],
                                     ),
                                   ),
@@ -1183,32 +1441,56 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                   onTap: _pickStartTime,
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                      color: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white,
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                                      border: Border.all(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFCBD5E1)),
                                     ),
                                     child: Row(
                                       children: [
-                                        Icon(Icons.access_time_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                                        Icon(Icons.access_time_rounded,
+                                            size: 16,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 'Start Time',
-                                                style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                                style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFF94A3B8)
+                                                        : const Color(
+                                                            0xFF64748B)),
                                               ),
                                               Text(
                                                 _startTime.format(context),
-                                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                                style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                            0xFF0F172A)),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF94A3B8)),
+                                        const Icon(Icons.schedule_rounded,
+                                            size: 14, color: Color(0xFF94A3B8)),
                                       ],
                                     ),
                                   ),
@@ -1218,32 +1500,55 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                   onTap: _pickEndTime,
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                      color: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white,
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                                      border: Border.all(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFCBD5E1)),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.access_time_filled_rounded, size: 16, color: Color(0xFFF59E0B)),
+                                        const Icon(
+                                            Icons.access_time_filled_rounded,
+                                            size: 16,
+                                            color: Color(0xFFF59E0B)),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 'End Time',
-                                                style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                                style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFF94A3B8)
+                                                        : const Color(
+                                                            0xFF64748B)),
                                               ),
                                               Text(
                                                 _endTime.format(context),
-                                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                                style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                            0xFF0F172A)),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const Icon(Icons.schedule_rounded, size: 14, color: Color(0xFF94A3B8)),
+                                        const Icon(Icons.schedule_rounded,
+                                            size: 14, color: Color(0xFF94A3B8)),
                                       ],
                                     ),
                                   ),
@@ -1276,7 +1581,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                             items: _destinations,
                             isDark: isDark,
                             onChanged: (val) {
-                              if (val != null) setState(() => _destination = val);
+                              if (val != null)
+                                setState(() => _destination = val);
                             },
                           ),
                         ],
@@ -1334,7 +1640,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                       _buildTextField(
                         controller: _notesController,
                         label: 'Meeting Agenda / Appointment Notes',
-                        hint: 'Provide details about agenda, meeting topics, special requirements...',
+                        hint:
+                            'Provide details about agenda, meeting topics, special requirements...',
                         maxLines: 2,
                         isDark: isDark,
                       ),
@@ -1348,23 +1655,31 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
 
             // Bottom Action Bar
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: isNarrow ? 16 : 24, vertical: 14),
+              padding: EdgeInsets.symmetric(
+                  horizontal: isNarrow ? 16 : 24, vertical: 14),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 12),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: Text(
                       'Cancel',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                   ),
@@ -1374,19 +1689,23 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                       backgroundColor: const Color(0xFF9333EA),
                       foregroundColor: Colors.white,
                       elevation: 2,
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 22, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: _isSubmitting
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
                           )
                         : const Icon(Icons.event_available_rounded, size: 18),
                     label: Text(
                       _isSubmitting ? 'Scheduling...' : 'Schedule Appointment',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                     onPressed: _isSubmitting ? null : _submit,
                   ),
@@ -1423,7 +1742,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
             const SizedBox(width: 4),
             Text(
               label,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w600, color: color),
             ),
           ],
         ),
@@ -1440,17 +1760,22 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
         decoration: BoxDecoration(
           color: const Color(0xFF9333EA).withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFF9333EA).withValues(alpha: 0.3)),
+          border:
+              Border.all(color: const Color(0xFF9333EA).withValues(alpha: 0.3)),
         ),
         child: Text(
           '+$label',
-          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF9333EA)),
+          style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF9333EA)),
         ),
       ),
     );
   }
 
-  Widget _buildResponsiveRow({required bool isNarrow, required List<Widget> children}) {
+  Widget _buildResponsiveRow(
+      {required bool isNarrow, required List<Widget> children}) {
     if (isNarrow) {
       return Column(
         children: children
@@ -1512,20 +1837,32 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
           maxLines: maxLines,
           onChanged: onChanged,
           validator: validator,
-          style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: TextStyle(
+              fontSize: 12.5,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            hintStyle: TextStyle(
+                fontSize: 12,
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             filled: true,
             fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
         ),
@@ -1556,14 +1893,18 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : Colors.white,
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
               value: items.contains(value) ? value : items.first,
               isExpanded: true,
-              style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
               dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               onChanged: onChanged,
               items: items
@@ -1578,6 +1919,7 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
       ],
     );
   }
+
   Widget _buildSmartHostAutocompleteField(bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1591,7 +1933,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF475569),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1601,7 +1945,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
               'Search student / staff',
               style: TextStyle(
                 fontSize: 10,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               ),
             ),
           ],
@@ -1612,13 +1957,16 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
           displayStringForOption: (item) => item.displayName,
           optionsBuilder: (textEditingValue) async {
             final query = textEditingValue.text.trim();
-            if (query.length < 2) return const Iterable<HostSearchResultItem>.empty();
+            if (query.length < 2)
+              return const Iterable<HostSearchResultItem>.empty();
             final notifier = ref.read(visitorsProvider.notifier);
             return await notifier.searchHosts(query);
           },
           onSelected: (item) {
             _hostController.text = item.displayName;
-            if (item.isStudent && item.hostelRoom != null && item.hostelRoom!.isNotEmpty) {
+            if (item.isStudent &&
+                item.hostelRoom != null &&
+                item.hostelRoom!.isNotEmpty) {
               if (item.hostelRoom!.toLowerCase().contains('girls')) {
                 setState(() => _destination = 'Girls Hostel');
               } else if (item.hostelRoom!.toLowerCase().contains('boys')) {
@@ -1630,7 +1978,8 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
               }
             }
           },
-          fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+          fieldViewBuilder:
+              (context, controller, focusNode, onEditingComplete) {
             controller.addListener(() {
               if (_hostController.text != controller.text) {
                 _hostController.text = controller.text;
@@ -1639,22 +1988,37 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
             return TextFormField(
               controller: controller,
               focusNode: focusNode,
-              validator: (v) => v == null || v.trim().isEmpty ? 'Host required' : null,
-              style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Host required' : null,
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
               decoration: InputDecoration(
                 hintText: 'e.g. Rahul Sharma, Anita Desai, Principal',
-                hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                prefixIcon: const Icon(Icons.person_search_rounded, size: 18, color: Color(0xFF9333EA)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                hintStyle: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
+                prefixIcon: const Icon(Icons.person_search_rounded,
+                    size: 18, color: Color(0xFF9333EA)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 filled: true,
                 fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
               ),
             );
@@ -1667,23 +2031,34 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                 borderRadius: BorderRadius.circular(8),
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280, maxWidth: 360),
+                  constraints:
+                      const BoxConstraints(maxHeight: 280, maxWidth: 360),
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     shrinkWrap: true,
                     itemCount: options.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    separatorBuilder: (_, __) => Divider(
+                        height: 1,
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                     itemBuilder: (context, index) {
                       final item = options.elementAt(index);
                       return ListTile(
                         dense: true,
                         leading: CircleAvatar(
                           radius: 16,
-                          backgroundColor: item.isStudent ? const Color(0xFFEFF6FF) : const Color(0xFFF3E8FF),
+                          backgroundColor: item.isStudent
+                              ? const Color(0xFFEFF6FF)
+                              : const Color(0xFFF3E8FF),
                           child: Icon(
-                            item.isStudent ? Icons.school_rounded : Icons.business_center_rounded,
+                            item.isStudent
+                                ? Icons.school_rounded
+                                : Icons.business_center_rounded,
                             size: 16,
-                            color: item.isStudent ? Theme.of(context).colorScheme.primary : Color(0xFF9333EA),
+                            color: item.isStudent
+                                ? Theme.of(context).colorScheme.primary
+                                : const Color(0xFF9333EA),
                           ),
                         ),
                         title: Row(
@@ -1694,15 +2069,20 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: item.isStudent ? const Color(0xFFDBEAFE) : const Color(0xFFF3E8FF),
+                                color: item.isStudent
+                                    ? const Color(0xFFDBEAFE)
+                                    : const Color(0xFFF3E8FF),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -1710,7 +2090,9 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                 style: TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
-                                  color: item.isStudent ? const Color(0xFF1D4ED8) : const Color(0xFF7E22CE),
+                                  color: item.isStudent
+                                      ? const Color(0xFF1D4ED8)
+                                      : const Color(0xFF7E22CE),
                                 ),
                               ),
                             ),
@@ -1722,22 +2104,31 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                             Text(
                               item.isStudent
                                   ? 'Class ${item.classSection ?? '-'} • Roll ${item.rollNumber ?? '-'}'
-                                  : (item.department.isNotEmpty ? item.department : (item.designation ?? 'Staff')),
+                                  : (item.department.isNotEmpty
+                                      ? item.department
+                                      : (item.designation ?? 'Staff')),
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
-                            if (item.hostelRoom != null && item.hostelRoom!.isNotEmpty)
+                            if (item.hostelRoom != null &&
+                                item.hostelRoom!.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.hotel_rounded, size: 12, color: Color(0xFF0D9488)),
+                                    const Icon(Icons.hotel_rounded,
+                                        size: 12, color: Color(0xFF0D9488)),
                                     const SizedBox(width: 4),
                                     Text(
                                       'Hostel: ${item.hostelRoom}',
-                                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF0D9488), fontWeight: FontWeight.w600),
+                                      style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: Color(0xFF0D9488),
+                                          fontWeight: FontWeight.w600),
                                     ),
                                   ],
                                 ),
@@ -1745,20 +2136,26 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                             if (item.hasActiveOuting)
                               Container(
                                 margin: const EdgeInsets.only(top: 3),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFFEF3C7),
                                   borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: const Color(0xFFF59E0B)),
+                                  border: Border.all(
+                                      color: const Color(0xFFF59E0B)),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.directions_walk, size: 12, color: Color(0xFFB45309)),
+                                    const Icon(Icons.directions_walk,
+                                        size: 12, color: Color(0xFFB45309)),
                                     const SizedBox(width: 4),
                                     Text(
                                       'OUTING PASS ACTIVE: ${item.outingDetails ?? 'Approved'}',
-                                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
+                                      style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFB45309)),
                                     ),
                                   ],
                                 ),

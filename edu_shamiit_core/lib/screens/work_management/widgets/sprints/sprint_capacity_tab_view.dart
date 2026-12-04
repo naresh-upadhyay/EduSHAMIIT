@@ -24,21 +24,39 @@ class SprintCapacityTabView extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<SprintCapacityTabView> createState() => _SprintCapacityTabViewState();
+  ConsumerState<SprintCapacityTabView> createState() =>
+      _SprintCapacityTabViewState();
 }
 
 class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   Set<String> _selectedMemberIds = {};
   final TextEditingController _gridSearchController = TextEditingController();
   Timer? _searchDebounce;
-  int _selectedChartTab = 0; // 0: Sprint Burndown Trend, 1: Daily Capacity & Effort
+  int _selectedChartTab =
+      0; // 0: Sprint Burndown Trend, 1: Daily Capacity & Effort
   bool _isMoreFiltersOpen = false;
 
   List<WorkAssigneeModel> _assignableUsers = const [
-    WorkAssigneeModel(id: '1', userId: '55555555-0001-0000-0000-000000000001', fullName: 'Neha Sharma', role: 'Teacher'),
-    WorkAssigneeModel(id: '2', userId: '55555555-0002-0000-0000-000000000002', fullName: 'Amit Kumar', role: 'Staff'),
-    WorkAssigneeModel(id: '3', userId: '55555555-0003-0000-0000-000000000003', fullName: 'Priya Singh', role: 'Staff'),
-    WorkAssigneeModel(id: '4', userId: '55555555-0004-0000-0000-000000000004', fullName: 'Rahul Mehta', role: 'Staff'),
+    WorkAssigneeModel(
+        id: '1',
+        userId: '55555555-0001-0000-0000-000000000001',
+        fullName: 'Neha Sharma',
+        role: 'Teacher'),
+    WorkAssigneeModel(
+        id: '2',
+        userId: '55555555-0002-0000-0000-000000000002',
+        fullName: 'Amit Kumar',
+        role: 'Staff'),
+    WorkAssigneeModel(
+        id: '3',
+        userId: '55555555-0003-0000-0000-000000000003',
+        fullName: 'Priya Singh',
+        role: 'Staff'),
+    WorkAssigneeModel(
+        id: '4',
+        userId: '55555555-0004-0000-0000-000000000004',
+        fullName: 'Rahul Mehta',
+        role: 'Staff'),
   ];
 
   @override
@@ -67,7 +85,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   @override
   void didUpdateWidget(covariant SprintCapacityTabView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sprintId != widget.sprintId || oldWidget.selectedTeam != widget.selectedTeam) {
+    if (oldWidget.sprintId != widget.sprintId ||
+        oldWidget.selectedTeam != widget.selectedTeam) {
       final team = widget.selectedTeam ?? 'Digital Campus Team';
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -96,20 +115,33 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     final capState = ref.read(workSprintCapacityProvider);
     final dash = capState.dashboard;
 
-    final hoursController = TextEditingController(text: member.capacityHours.toStringAsFixed(0));
+    final hoursController =
+        TextEditingController(text: member.capacityHours.toStringAsFixed(0));
     final dailyHoursController = TextEditingController(
-      text: member.dailyWorkingHours > 0 ? member.dailyWorkingHours.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '') : '8',
+      text: member.dailyWorkingHours > 0
+          ? member.dailyWorkingHours
+              .toStringAsFixed(1)
+              .replaceAll(RegExp(r'\.0$'), '')
+          : '8',
     );
     final daysController = TextEditingController(
-      text: (member.workingDays > 0 ? member.workingDays : (dash?.workingDays ?? 10)).toString(),
+      text: (member.workingDays > 0
+              ? member.workingDays
+              : (dash?.workingDays ?? 10))
+          .toString(),
     );
     final daysOffController = TextEditingController(
-      text: member.daysOff > 0 ? member.daysOff.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '') : '0',
+      text: member.daysOff > 0
+          ? member.daysOff.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')
+          : '0',
     );
     final overrideController = TextEditingController(
-      text: member.overrideValue != null ? member.overrideValue!.toStringAsFixed(0) : '',
+      text: member.overrideValue != null
+          ? member.overrideValue!.toStringAsFixed(0)
+          : '',
     );
-    final reasonController = TextEditingController(text: member.overrideReason ?? '');
+    final reasonController =
+        TextEditingController(text: member.overrideReason ?? '');
     final notesController = TextEditingController(text: member.notes ?? '');
     String selectedRole = member.role.trim();
     bool hasOverride = member.overrideValue != null;
@@ -124,7 +156,16 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     }
     if (selectedRole.isNotEmpty) dynamicRoles.add(selectedRole);
     if (dynamicRoles.isEmpty) {
-      dynamicRoles.addAll(['Developer', 'Team Lead', 'QA Engineer', 'UI/UX Designer', 'DevOps Engineer', 'Teacher', 'Staff', 'Member']);
+      dynamicRoles.addAll([
+        'Developer',
+        'Team Lead',
+        'QA Engineer',
+        'UI/UX Designer',
+        'DevOps Engineer',
+        'Teacher',
+        'Staff',
+        'Member'
+      ]);
     }
     final roleList = dynamicRoles.toList()..sort();
     if (!roleList.contains(selectedRole)) {
@@ -136,7 +177,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
           void recalculateCapacity() {
-            final daily = double.tryParse(dailyHoursController.text.trim()) ?? 8.0;
+            final daily =
+                double.tryParse(dailyHoursController.text.trim()) ?? 8.0;
             final wDays = double.tryParse(daysController.text.trim()) ?? 10.0;
             final dOff = double.tryParse(daysOffController.text.trim()) ?? 0.0;
             final effHours = ((wDays - dOff).clamp(0.0, 365.0) * daily);
@@ -144,14 +186,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             setDialogState(() {});
           }
 
-          final calcDaily = double.tryParse(dailyHoursController.text.trim()) ?? 8.0;
+          final calcDaily =
+              double.tryParse(dailyHoursController.text.trim()) ?? 8.0;
           final calcDays = double.tryParse(daysController.text.trim()) ?? 10.0;
           final calcOff = double.tryParse(daysOffController.text.trim()) ?? 0.0;
-          final calcTotal = ((calcDays - calcOff).clamp(0.0, 365.0) * calcDaily);
+          final calcTotal =
+              ((calcDays - calcOff).clamp(0.0, 365.0) * calcDaily);
 
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
             actionsPadding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -161,8 +206,13 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   radius: 18,
                   backgroundColor: const Color(0xFFEFF6FF),
                   child: Text(
-                    member.fullName.isNotEmpty ? member.fullName.substring(0, 1).toUpperCase() : 'U',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                    member.fullName.isNotEmpty
+                        ? member.fullName.substring(0, 1).toUpperCase()
+                        : 'U',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -176,28 +226,34 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (member.email != null && member.email!.isNotEmpty)
                         Text(
                           member.email!,
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 11.5, color: Color(0xFF64748B)),
                           overflow: TextOverflow.ellipsis,
                         ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     member.teamName ?? dash?.selectedTeam ?? 'Team',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
               ],
@@ -211,15 +267,23 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   children: [
                     // Sprint Context Banner
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.calendar_month_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                          Icon(Icons.calendar_month_outlined,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -227,7 +291,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF334155),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -238,19 +304,36 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     const SizedBox(height: 16),
 
                     // Role in Sprint (Loaded directly from app_roles)
-                    const Text('Role in this Sprint (from System Roles)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                    const Text('Role in this Sprint (from System Roles)',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B))),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
-                      initialValue: roleList.contains(selectedRole) ? selectedRole : (roleList.isNotEmpty ? roleList.first : 'Member'),
+                      initialValue: roleList.contains(selectedRole)
+                          ? selectedRole
+                          : (roleList.isNotEmpty ? roleList.first : 'Member'),
                       isExpanded: true,
-                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                      items: roleList.map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontSize: 12.5)))).toList(),
-                      onChanged: (v) => setDialogState(() => selectedRole = v ?? selectedRole),
+                      dropdownColor:
+                          isDark ? const Color(0xFF13182C) : Colors.white,
+                      items: roleList
+                          .map((r) => DropdownMenuItem(
+                              value: r,
+                              child: Text(r,
+                                  style: const TextStyle(fontSize: 12.5))))
+                          .toList(),
+                      onChanged: (v) => setDialogState(
+                          () => selectedRole = v ?? selectedRole),
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -262,16 +345,24 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Daily Hours', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                              const Text('Daily Hours',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF64748B))),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: dailyHoursController,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true),
                                 onChanged: (_) => recalculateCapacity(),
                                 decoration: InputDecoration(
                                   suffixText: 'h/d',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
                                 ),
                               ),
                             ],
@@ -282,7 +373,11 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Sprint Days', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                              const Text('Sprint Days',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF64748B))),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: daysController,
@@ -290,8 +385,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                 onChanged: (_) => recalculateCapacity(),
                                 decoration: InputDecoration(
                                   suffixText: 'days',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
                                 ),
                               ),
                             ],
@@ -302,16 +399,24 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Days Off / Leaves', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                              const Text('Days Off / Leaves',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF64748B))),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: daysOffController,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true),
                                 onChanged: (_) => recalculateCapacity(),
                                 decoration: InputDecoration(
                                   suffixText: 'days',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
                                 ),
                               ),
                             ],
@@ -323,7 +428,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
 
                     // Live Effective Formula Summary Card
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(8),
@@ -335,17 +441,25 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Calculated Sprint Capacity', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF1E40AF))),
+                              const Text('Calculated Sprint Capacity',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF1E40AF))),
                               const SizedBox(height: 2),
                               Text(
                                 '(${calcDays.toInt()} days - ${calcOff.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')} off) × ${calcDaily.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')} h/day',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF3B82F6)),
+                                style: const TextStyle(
+                                    fontSize: 11, color: Color(0xFF3B82F6)),
                               ),
                             ],
                           ),
                           Text(
                             '${calcTotal.toStringAsFixed(0)} Hours',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
+                            style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF1D4ED8)),
                           ),
                         ],
                       ),
@@ -356,9 +470,15 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     CheckboxListTile(
                       value: hasOverride,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Manual Capacity Override', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Explicitly set available hours regardless of working days', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                      onChanged: (v) => setDialogState(() => hasOverride = v ?? false),
+                      title: const Text('Manual Capacity Override',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      subtitle: const Text(
+                          'Explicitly set available hours regardless of working days',
+                          style: TextStyle(
+                              fontSize: 11, color: Color(0xFF64748B))),
+                      onChanged: (v) =>
+                          setDialogState(() => hasOverride = v ?? false),
                     ),
                     if (hasOverride) ...[
                       const SizedBox(height: 6),
@@ -368,8 +488,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         decoration: InputDecoration(
                           labelText: 'Override Hours',
                           suffixText: 'hours',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -377,23 +499,31 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         controller: reasonController,
                         decoration: InputDecoration(
                           labelText: 'Reason for Override',
-                          hintText: 'e.g. Dedicated to Exam module, Part-time support...',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          hintText:
+                              'e.g. Dedicated to Exam module, Part-time support...',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
                         ),
                       ),
                     ],
                     const SizedBox(height: 14),
 
                     // Notes & Availability Comments
-                    const Text('Notes / Availability Comments', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                    const Text('Notes / Availability Comments',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: notesController,
                       maxLines: 2,
                       decoration: InputDecoration(
                         hintText: 'e.g. On approved medical leave Jan 05-07...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         contentPadding: const EdgeInsets.all(10),
                       ),
                       style: const TextStyle(fontSize: 12),
@@ -409,19 +539,29 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               ),
               ElevatedButton(
                 onPressed: () async {
-                  final capHours = hasOverride && overrideController.text.trim().isNotEmpty
-                      ? (double.tryParse(overrideController.text.trim()) ?? member.capacityHours)
-                      : (double.tryParse(hoursController.text.trim()) ?? member.capacityHours);
-                  final dailyHours = double.tryParse(dailyHoursController.text.trim()) ?? 8.0;
+                  final capHours =
+                      hasOverride && overrideController.text.trim().isNotEmpty
+                          ? (double.tryParse(overrideController.text.trim()) ??
+                              member.capacityHours)
+                          : (double.tryParse(hoursController.text.trim()) ??
+                              member.capacityHours);
+                  final dailyHours =
+                      double.tryParse(dailyHoursController.text.trim()) ?? 8.0;
                   final days = int.tryParse(daysController.text.trim()) ?? 10;
-                  final daysOff = double.tryParse(daysOffController.text.trim()) ?? 0.0;
-                  final overrideVal = hasOverride ? double.tryParse(overrideController.text.trim()) : null;
-                  final overrideReason = hasOverride ? reasonController.text.trim() : null;
+                  final daysOff =
+                      double.tryParse(daysOffController.text.trim()) ?? 0.0;
+                  final overrideVal = hasOverride
+                      ? double.tryParse(overrideController.text.trim())
+                      : null;
+                  final overrideReason =
+                      hasOverride ? reasonController.text.trim() : null;
                   final notes = notesController.text.trim();
 
                   final nav = Navigator.of(ctx);
                   final scaffold = ScaffoldMessenger.of(context);
-                  final ok = await ref.read(workSprintCapacityProvider.notifier).manageMemberCapacity(
+                  final ok = await ref
+                      .read(workSprintCapacityProvider.notifier)
+                      .manageMemberCapacity(
                         userId: member.userId,
                         capacityHours: capHours,
                         dailyWorkingHours: dailyHours,
@@ -438,15 +578,18 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   if (ok) {
                     scaffold.showSnackBar(
                       SnackBar(
-                        content: Text('Sprint capacity saved for ${member.fullName} (${capHours.toStringAsFixed(0)} h)'),
+                        content: Text(
+                            'Sprint capacity saved for ${member.fullName} (${capHours.toStringAsFixed(0)} h)'),
                         backgroundColor: const Color(0xFF10B981),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
                   }
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-                child: const Text('Save Sprint Capacity', style: TextStyle(color: Colors.white)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary),
+                child: const Text('Save Sprint Capacity',
+                    style: TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -455,7 +598,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     );
   }
 
-  void _openBatchAdjustCapacityDialog(List<SprintCapacityMemberModel> selectedMembers) {
+  void _openBatchAdjustCapacityDialog(
+      List<SprintCapacityMemberModel> selectedMembers) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hoursController = TextEditingController(text: '40');
     final dailyHoursController = TextEditingController(text: '8.0');
@@ -467,15 +611,18 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Row(
             children: [
-              Icon(Icons.tune_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.tune_rounded,
+                  size: 20, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Adjust Capacity for ${selectedMembers.length} Members',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.bold),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -489,18 +636,25 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               children: [
                 Text(
                   'Apply standard capacity to: ${selectedMembers.map((m) => m.fullName).join(", ")}',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style:
+                      const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 16),
-                const Text('Total Available Capacity (Hours) *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                const Text('Total Available Capacity (Hours) *',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B))),
                 const SizedBox(height: 6),
                 TextField(
                   controller: hoursController,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     suffixText: 'hours/member',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -510,15 +664,21 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Daily Working Hours', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                          const Text('Daily Working Hours',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextField(
                             controller: dailyHoursController,
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               suffixText: 'h/day',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                             ),
                           ),
                         ],
@@ -529,15 +689,21 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Working Days', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                          const Text('Working Days',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextField(
                             controller: daysController,
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               suffixText: 'days',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                             ),
                           ),
                         ],
@@ -554,28 +720,41 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: isSaving ? null : () async {
-                setDialogState(() => isSaving = true);
-                final capHours = double.tryParse(hoursController.text.trim()) ?? 40.0;
-                final dailyHours = double.tryParse(dailyHoursController.text.trim()) ?? 8.0;
-                final days = int.tryParse(daysController.text.trim()) ?? 5;
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      setDialogState(() => isSaving = true);
+                      final capHours =
+                          double.tryParse(hoursController.text.trim()) ?? 40.0;
+                      final dailyHours =
+                          double.tryParse(dailyHoursController.text.trim()) ??
+                              8.0;
+                      final days =
+                          int.tryParse(daysController.text.trim()) ?? 5;
 
-                for (final member in selectedMembers) {
-                  await ref.read(workSprintCapacityProvider.notifier).manageMemberCapacity(
-                    userId: member.userId,
-                    capacityHours: capHours,
-                    dailyWorkingHours: dailyHours,
-                    workingDays: days,
-                    role: member.role,
-                  );
-                }
-                if (ctx.mounted) {
-                  Navigator.pop(ctx);
-                }
-                setState(() => _selectedMemberIds.clear());
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-              child: Text(isSaving ? 'Applying...' : 'Apply to ${selectedMembers.length} Members', style: const TextStyle(color: Colors.white)),
+                      for (final member in selectedMembers) {
+                        await ref
+                            .read(workSprintCapacityProvider.notifier)
+                            .manageMemberCapacity(
+                              userId: member.userId,
+                              capacityHours: capHours,
+                              dailyWorkingHours: dailyHours,
+                              workingDays: days,
+                              role: member.role,
+                            );
+                      }
+                      if (ctx.mounted) {
+                        Navigator.pop(ctx);
+                      }
+                      setState(() => _selectedMemberIds.clear());
+                    },
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
+              child: Text(
+                  isSaving
+                      ? 'Applying...'
+                      : 'Apply to ${selectedMembers.length} Members',
+                  style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -583,15 +762,18 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     );
   }
 
-  void _confirmRemoveSelectedMembers(List<SprintCapacityMemberModel> allMembers) {
-    final selected = allMembers.where((m) => _selectedMemberIds.contains(m.userId)).toList();
+  void _confirmRemoveSelectedMembers(
+      List<SprintCapacityMemberModel> allMembers) {
+    final selected =
+        allMembers.where((m) => _selectedMemberIds.contains(m.userId)).toList();
     if (selected.isEmpty) return;
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Remove ${selected.length} Members?'),
-        content: Text('Are you sure you want to remove ${selected.map((m) => m.fullName).join(", ")} from this sprint capacity plan?'),
+        content: Text(
+            'Are you sure you want to remove ${selected.map((m) => m.fullName).join(", ")} from this sprint capacity plan?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -601,11 +783,14 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             onPressed: () async {
               Navigator.pop(ctx);
               for (final m in selected) {
-                await ref.read(workSprintCapacityProvider.notifier).removeMember(m.userId);
+                await ref
+                    .read(workSprintCapacityProvider.notifier)
+                    .removeMember(m.userId);
               }
               setState(() => _selectedMemberIds.clear());
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             child: const Text('Remove', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -626,15 +811,18 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Row(
             children: [
-              const Icon(Icons.event_busy_rounded, size: 20, color: Color(0xFFF59E0B)),
+              const Icon(Icons.event_busy_rounded,
+                  size: 20, color: Color(0xFFF59E0B)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Manage Availability: ${member.fullName}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.bold),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -646,7 +834,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Log Time Off or Unavailability Exception', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                const Text('Log Time Off or Unavailability Exception',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -654,14 +843,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Start Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                          const Text('Start Date',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextField(
                             controller: startDateController,
                             decoration: InputDecoration(
-                              suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              suffixIcon: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                             ),
                           ),
                         ],
@@ -672,14 +869,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('End Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                          const Text('End Date',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextField(
                             controller: endDateController,
                             decoration: InputDecoration(
-                              suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              suffixIcon: const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                             ),
                           ),
                         ],
@@ -694,15 +899,21 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Unavailable Hours', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                          const Text('Unavailable Hours',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextField(
                             controller: hoursController,
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               suffixText: 'hours',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                             ),
                           ),
                         ],
@@ -713,16 +924,27 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Exception Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                          const Text('Exception Type',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           AppSearchableDropdownFormField<String>.fromMenuItems(
                             initialValue: availabilityType,
-                            dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                            items: ['LEAVE', 'TRAINING', 'EXAM_DUTY', 'OTHER'].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                            onChanged: (v) => setDialogState(() => availabilityType = v ?? 'LEAVE'),
+                            dropdownColor:
+                                isDark ? const Color(0xFF13182C) : Colors.white,
+                            items: ['LEAVE', 'TRAINING', 'EXAM_DUTY', 'OTHER']
+                                .map((t) =>
+                                    DropdownMenuItem(value: t, child: Text(t)))
+                                .toList(),
+                            onChanged: (v) => setDialogState(
+                                () => availabilityType = v ?? 'LEAVE'),
                             decoration: InputDecoration(
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
                             ),
                           ),
                         ],
@@ -731,14 +953,20 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                const Text('Reason / Description', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                const Text('Reason / Description',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B))),
                 const SizedBox(height: 6),
                 TextField(
                   controller: reasonController,
                   decoration: InputDecoration(
                     hintText: 'e.g. Vacation, Medical Leave, Conference...',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                 ),
               ],
@@ -751,9 +979,12 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             ),
             ElevatedButton(
               onPressed: () async {
-                final unavailHours = double.tryParse(hoursController.text.trim()) ?? 8.0;
+                final unavailHours =
+                    double.tryParse(hoursController.text.trim()) ?? 8.0;
                 final nav = Navigator.of(ctx);
-                await ref.read(workSprintCapacityProvider.notifier).manageAvailability(
+                await ref
+                    .read(workSprintCapacityProvider.notifier)
+                    .manageAvailability(
                       userId: member.userId,
                       startDate: startDateController.text.trim(),
                       endDate: endDateController.text.trim(),
@@ -762,8 +993,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     );
                 nav.pop();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B)),
-              child: const Text('Log Exception', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B)),
+              child: const Text('Log Exception',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -771,11 +1004,12 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     );
   }
 
-  void _openRebalanceWorkloadDialog(SprintCapacityMemberModel fromMember) async {
+  void _openRebalanceWorkloadDialog(
+      SprintCapacityMemberModel fromMember) async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final capState = ref.read(workSprintCapacityProvider);
     final allMembers = capState.dashboard?.members ?? [];
-    
+
     // Deduplicate eligible destination members by userId
     final uniqueEligible = <String, SprintCapacityMemberModel>{};
     for (final m in allMembers) {
@@ -789,7 +1023,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     final api = ref.read(workApiServiceProvider);
     final dash = await api.getSprintDashboard(widget.sprintId);
     final rawItems = (dash['items'] as List<WorkItemModel>?) ?? [];
-    
+
     // Deduplicate items by id
     final uniqueItems = <String, WorkItemModel>{};
     for (final it in rawItems) {
@@ -803,14 +1037,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
 
     if (eligibleDestinations.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No other team members available to rebalance workload.')),
+        const SnackBar(
+            content:
+                Text('No other team members available to rebalance workload.')),
       );
       return;
     }
 
     String selectedDestinationId = eligibleDestinations.first.userId;
     String? selectedItemId = items.isNotEmpty ? items.first.id : null;
-    final reasonController = TextEditingController(text: 'Workload balancing from ${fromMember.fullName}');
+    final reasonController = TextEditingController(
+        text: 'Workload balancing from ${fromMember.fullName}');
 
     showDialog(
       context: context,
@@ -835,26 +1072,44 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   ),
           );
 
-          final itemHours = selectedItem.remainingHours > 0 ? selectedItem.remainingHours : (selectedItem.estimatedHours > 0 ? selectedItem.estimatedHours : 5.0);
+          final itemHours = selectedItem.remainingHours > 0
+              ? selectedItem.remainingHours
+              : (selectedItem.estimatedHours > 0
+                  ? selectedItem.estimatedHours
+                  : 5.0);
 
           // Projected values
-          final projectedFromHours = (fromMember.plannedHours - itemHours).clamp(0.0, 999.0);
-          final projectedFromUtil = fromMember.capacityHours > 0 ? ((projectedFromHours / fromMember.capacityHours) * 100) : 0.0;
+          final projectedFromHours =
+              (fromMember.plannedHours - itemHours).clamp(0.0, 999.0);
+          final projectedFromUtil = fromMember.capacityHours > 0
+              ? ((projectedFromHours / fromMember.capacityHours) * 100)
+              : 0.0;
 
           final projectedTargetHours = targetMember.plannedHours + itemHours;
-          final projectedTargetUtil = targetMember.capacityHours > 0 ? ((projectedTargetHours / targetMember.capacityHours) * 100) : 0.0;
+          final projectedTargetUtil = targetMember.capacityHours > 0
+              ? ((projectedTargetHours / targetMember.capacityHours) * 100)
+              : 0.0;
 
-          final effectiveItemId = items.any((it) => it.id == selectedItemId) ? selectedItemId : (items.isNotEmpty ? items.first.id : null);
-          final effectiveDestId = eligibleDestinations.any((m) => m.userId == selectedDestinationId) ? selectedDestinationId : eligibleDestinations.first.userId;
+          final effectiveItemId = items.any((it) => it.id == selectedItemId)
+              ? selectedItemId
+              : (items.isNotEmpty ? items.first.id : null);
+          final effectiveDestId =
+              eligibleDestinations.any((m) => m.userId == selectedDestinationId)
+                  ? selectedDestinationId
+                  : eligibleDestinations.first.userId;
 
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: Row(
               children: [
-                Icon(Icons.sync_alt_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
-                SizedBox(width: 8),
-                Text('Rebalance Team Workload', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                Icon(Icons.sync_alt_rounded,
+                    size: 20, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Text('Rebalance Team Workload',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               ],
             ),
             content: SizedBox(
@@ -873,7 +1128,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.warning_amber_rounded, size: 20, color: Color(0xFFEF4444)),
+                          const Icon(Icons.warning_amber_rounded,
+                              size: 20, color: Color(0xFFEF4444)),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -881,11 +1137,15 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                               children: [
                                 Text(
                                   'Source Member: ${fromMember.fullName} (${fromMember.status})',
-                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF991B1B)),
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF991B1B)),
                                 ),
                                 Text(
                                   'Current: ${fromMember.plannedHours.toStringAsFixed(0)}h / ${fromMember.capacityHours.toStringAsFixed(0)}h (${fromMember.utilizationPct.toStringAsFixed(1)}% utilization)',
-                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
+                                  style: const TextStyle(
+                                      fontSize: 11.5, color: Color(0xFFB91C1C)),
                                 ),
                               ],
                             ),
@@ -894,12 +1154,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text('Select Work Item to Transfer', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                    const Text('Select Work Item to Transfer',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B))),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: effectiveItemId,
                       isExpanded: true,
-                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                      dropdownColor:
+                          isDark ? const Color(0xFF13182C) : Colors.white,
                       items: items.map((it) {
                         return DropdownMenuItem(
                           value: it.id,
@@ -910,19 +1175,27 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           ),
                         );
                       }).toList(),
-                      onChanged: (v) => setDialogState(() => selectedItemId = v),
+                      onChanged: (v) =>
+                          setDialogState(() => selectedItemId = v),
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text('Reassign To (Destination Member)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                    const Text('Reassign To (Destination Member)',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B))),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: effectiveDestId,
                       isExpanded: true,
-                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                      dropdownColor:
+                          isDark ? const Color(0xFF13182C) : Colors.white,
                       items: eligibleDestinations.map((m) {
                         return DropdownMenuItem(
                           value: m.userId,
@@ -933,36 +1206,53 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           ),
                         );
                       }).toList(),
-                      onChanged: (v) => setDialogState(() => selectedDestinationId = v ?? selectedDestinationId),
+                      onChanged: (v) => setDialogState(() =>
+                          selectedDestinationId = v ?? selectedDestinationId),
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
                       ),
                     ),
                     const SizedBox(height: 16),
 
                     // LIVE CAPACITY IMPACT PREVIEW
-                    Text('Live Capacity Rebalance Preview', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+                    Text('Live Capacity Rebalance Preview',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary)),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       child: Column(
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(fromMember.fullName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                              Text(fromMember.fullName,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
                               Text(
                                 '${fromMember.utilizationPct.toStringAsFixed(1)}% ➔ ${projectedFromUtil.toStringAsFixed(1)}%',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: projectedFromUtil <= 100 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                  color: projectedFromUtil <= 100
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444),
                                 ),
                               ),
                             ],
@@ -974,7 +1264,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                               value: (projectedFromUtil / 100).clamp(0.0, 1.0),
                               backgroundColor: const Color(0xFFE2E8F0),
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                projectedFromUtil <= 100 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                projectedFromUtil <= 100
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444),
                               ),
                               minHeight: 6,
                             ),
@@ -983,13 +1275,18 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(targetMember.fullName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                              Text(targetMember.fullName,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
                               Text(
                                 '${targetMember.utilizationPct.toStringAsFixed(1)}% ➔ ${projectedTargetUtil.toStringAsFixed(1)}%',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: projectedTargetUtil <= 100 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                  color: projectedTargetUtil <= 100
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444),
                                 ),
                               ),
                             ],
@@ -998,10 +1295,13 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(4),
                             child: LinearProgressIndicator(
-                              value: (projectedTargetUtil / 100).clamp(0.0, 1.0),
+                              value:
+                                  (projectedTargetUtil / 100).clamp(0.0, 1.0),
                               backgroundColor: const Color(0xFFE2E8F0),
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                projectedTargetUtil <= 100 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                projectedTargetUtil <= 100
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444),
                               ),
                               minHeight: 6,
                             ),
@@ -1010,13 +1310,19 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text('Reassignment Reason', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                    const Text('Reassignment Reason',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: reasonController,
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
                       ),
                     ),
                   ],
@@ -1032,7 +1338,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 onPressed: () async {
                   if (selectedItemId != null) {
                     final nav = Navigator.of(ctx);
-                    await ref.read(workSprintCapacityProvider.notifier).rebalanceWorkload(
+                    await ref
+                        .read(workSprintCapacityProvider.notifier)
+                        .rebalanceWorkload(
                           workItemId: selectedItemId!,
                           fromUserId: fromMember.userId,
                           toUserId: selectedDestinationId,
@@ -1041,9 +1349,12 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     nav.pop();
                   }
                 },
-                icon: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                label: const Text('Confirm Rebalance', style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                icon: const Icon(Icons.check_rounded,
+                    size: 16, color: Colors.white),
+                label: const Text('Confirm Rebalance',
+                    style: TextStyle(color: Colors.white)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary),
               ),
             ],
           );
@@ -1060,7 +1371,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Capacity data exported and copied to clipboard as CSV!'),
+          content:
+              Text('Capacity data exported and copied to clipboard as CSV!'),
           backgroundColor: Color(0xFF10B981),
         ),
       );
@@ -1084,8 +1396,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     if (capState.isLoading && dash == null) {
       return Center(
         child: Padding(
-          padding: EdgeInsets.all(40),
-          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+          padding: const EdgeInsets.all(40),
+          child: CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
@@ -1097,15 +1410,20 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline_rounded, size: 40, color: Color(0xFFEF4444)),
+              const Icon(Icons.error_outline_rounded,
+                  size: 40, color: Color(0xFFEF4444)),
               const SizedBox(height: 12),
               Text(
-                capState.errorMessage ?? 'No capacity data available for this sprint.',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                capState.errorMessage ??
+                    'No capacity data available for this sprint.',
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: () => ref.read(workSprintCapacityProvider.notifier).loadCapacity(),
+                onPressed: () => ref
+                    .read(workSprintCapacityProvider.notifier)
+                    .loadCapacity(),
                 child: const Text('Retry'),
               ),
             ],
@@ -1215,7 +1533,11 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
         });
       }
     } else {
-      sprintItems.add({'id': widget.sprintId, 'label': dash.sprintName, 'name': dash.sprintName});
+      sprintItems.add({
+        'id': widget.sprintId,
+        'label': dash.sprintName,
+        'name': dash.sprintName
+      });
     }
 
     final teamItems = <String>['All Teams'];
@@ -1285,10 +1607,14 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.tune_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                child: Icon(Icons.tune_rounded,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(width: 8),
               const Text(
@@ -1305,10 +1631,15 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               // 1. Sprint Selector Dropdown
               Builder(
                 builder: (context) {
-                  final sprintLabels = sprintItems.map((s) => s['label']!).toList();
+                  final sprintLabels =
+                      sprintItems.map((s) => s['label']!).toList();
                   final currentLabel = sprintItems.firstWhere(
                     (s) => s['id'] == currentSprintId,
-                    orElse: () => {'label': sprintLabels.isNotEmpty ? sprintLabels.first : 'Active Sprint'},
+                    orElse: () => {
+                      'label': sprintLabels.isNotEmpty
+                          ? sprintLabels.first
+                          : 'Active Sprint'
+                    },
                   )['label']!;
                   return WorkSearchableDropdown(
                     label: 'Sprint',
@@ -1323,7 +1654,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       );
                       final newSid = match['id'];
                       if (newSid != null) {
-                        ref.read(workSprintCapacityProvider.notifier).selectSprint(newSid);
+                        ref
+                            .read(workSprintCapacityProvider.notifier)
+                            .selectSprint(newSid);
                         widget.onSprintChanged?.call(newSid);
                       }
                     },
@@ -1339,7 +1672,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 icon: Icons.groups_rounded,
                 compact: false,
                 onChanged: (newTeam) {
-                  ref.read(workSprintCapacityProvider.notifier).selectTeam(newTeam);
+                  ref
+                      .read(workSprintCapacityProvider.notifier)
+                      .selectTeam(newTeam);
                   widget.onTeamChanged?.call(newTeam);
                 },
               ),
@@ -1348,13 +1683,18 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               IconButton(
                 tooltip: 'Refresh Capacity Data',
                 onPressed: () {
-                  ref.read(workSprintCapacityProvider.notifier).loadCapacity(forceRefresh: true);
+                  ref
+                      .read(workSprintCapacityProvider.notifier)
+                      .loadCapacity(forceRefresh: true);
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 style: IconButton.styleFrom(
-                  backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                  backgroundColor: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
                   padding: const EdgeInsets.all(8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ],
@@ -1368,7 +1708,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   // 1. TOP HERO & 6 KPI PILLS ROW
   // ==========================================
 
-  Widget _buildTopKpiRow(SprintCapacityDashboardModel dash, bool isDark, double availableWidth) {
+  Widget _buildTopKpiRow(
+      SprintCapacityDashboardModel dash, bool isDark, double availableWidth) {
     final kpis = dash.kpis;
 
     return Container(
@@ -1394,7 +1735,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.groups_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                child: Icon(Icons.groups_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 22),
               ),
               const SizedBox(width: 12),
               Flexible(
@@ -1429,12 +1771,44 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           );
 
           final kpiCards = [
-            _buildKpiPill('Team Members', '${kpis.teamMembers}', Icons.person_outline_rounded, Theme.of(context).colorScheme.primary, isDark),
-            _buildKpiPill('Total Capacity', '${kpis.totalCapacityHours.toStringAsFixed(0)} h', Icons.calendar_today_outlined, Theme.of(context).colorScheme.primary, isDark),
-            _buildKpiPill('Planned Work', '${kpis.plannedWorkHours.toStringAsFixed(0)} h', Icons.layers_outlined, Theme.of(context).colorScheme.primary, isDark),
-            _buildKpiPill('Remaining', '${kpis.remainingCapacityHours.toStringAsFixed(0)} h', Icons.sync_rounded, const Color(0xFF10B981), isDark, valueColor: const Color(0xFF10B981)),
-            _buildKpiPill('Utilization', '${kpis.utilizationPct.toStringAsFixed(1)}%', Icons.speed_rounded, Theme.of(context).colorScheme.primary, isDark),
-            _buildKpiPill('Over Allocation', kpis.overAllocationHours.toStringAsFixed(0), Icons.warning_amber_rounded, const Color(0xFFEF4444), isDark, valueColor: const Color(0xFFEF4444)),
+            _buildKpiPill(
+                'Team Members',
+                '${kpis.teamMembers}',
+                Icons.person_outline_rounded,
+                Theme.of(context).colorScheme.primary,
+                isDark),
+            _buildKpiPill(
+                'Total Capacity',
+                '${kpis.totalCapacityHours.toStringAsFixed(0)} h',
+                Icons.calendar_today_outlined,
+                Theme.of(context).colorScheme.primary,
+                isDark),
+            _buildKpiPill(
+                'Planned Work',
+                '${kpis.plannedWorkHours.toStringAsFixed(0)} h',
+                Icons.layers_outlined,
+                Theme.of(context).colorScheme.primary,
+                isDark),
+            _buildKpiPill(
+                'Remaining',
+                '${kpis.remainingCapacityHours.toStringAsFixed(0)} h',
+                Icons.sync_rounded,
+                const Color(0xFF10B981),
+                isDark,
+                valueColor: const Color(0xFF10B981)),
+            _buildKpiPill(
+                'Utilization',
+                '${kpis.utilizationPct.toStringAsFixed(1)}%',
+                Icons.speed_rounded,
+                Theme.of(context).colorScheme.primary,
+                isDark),
+            _buildKpiPill(
+                'Over Allocation',
+                kpis.overAllocationHours.toStringAsFixed(0),
+                Icons.warning_amber_rounded,
+                const Color(0xFFEF4444),
+                isDark,
+                valueColor: const Color(0xFFEF4444)),
           ];
 
           if (isLarge) {
@@ -1442,14 +1816,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               children: [
                 heroWidget,
                 const SizedBox(width: 16),
-                const SizedBox(height: 36, child: VerticalDivider(width: 1, color: Color(0xFFE2E8F0))),
+                const SizedBox(
+                    height: 36,
+                    child: VerticalDivider(width: 1, color: Color(0xFFE2E8F0))),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Row(
                     children: kpiCards
                         .map((card) => Expanded(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
                                 child: card,
                               ),
                             ))
@@ -1517,7 +1894,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: valueColor ?? (isDark ? Colors.white : const Color(0xFF0F172A)),
+                    color: valueColor ??
+                        (isDark ? Colors.white : const Color(0xFF0F172A)),
                   ),
                 ),
               ],
@@ -1532,7 +1910,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   // 2. SPRINT BURNDOWN & WORKLOAD CHART CARD
   // ==========================================
 
-  Widget _buildDailyGroupedBarChartCard(SprintCapacityDashboardModel dash, bool isDark) {
+  Widget _buildDailyGroupedBarChartCard(
+      SprintCapacityDashboardModel dash, bool isDark) {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
@@ -1561,11 +1940,14 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        _selectedChartTab == 0 ? 'Sprint Burndown' : 'Capacity vs Workload (Daily)',
+                        _selectedChartTab == 0
+                            ? 'Sprint Burndown'
+                            : 'Capacity vs Workload (Daily)',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -1573,7 +1955,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         message: _selectedChartTab == 0
                             ? 'Tracks sprint progress: Ideal burndown slope, remaining hours burn down, and actual completed work burnup.'
                             : 'Daily planned effort and actual recorded work compared to standard team capacity.',
-                        child: const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF94A3B8)),
+                        child: const Icon(Icons.info_outline_rounded,
+                            size: 15, color: Color(0xFF94A3B8)),
                       ),
                     ],
                   ),
@@ -1582,7 +1965,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   Container(
                     height: 28,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     padding: const EdgeInsets.all(2),
@@ -1593,14 +1978,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           onTap: () => setState(() => _selectedChartTab = 0),
                           borderRadius: BorderRadius.circular(5),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: _selectedChartTab == 0
-                                  ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white)
+                                  ? (isDark
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Colors.white)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(5),
                               boxShadow: _selectedChartTab == 0
-                                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 2)]
+                                  ? [
+                                      BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.08),
+                                          blurRadius: 2)
+                                    ]
                                   : null,
                             ),
                             child: Row(
@@ -1610,7 +2003,11 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                   Icons.trending_down_rounded,
                                   size: 13,
                                   color: _selectedChartTab == 0
-                                      ? (_selectedChartTab == 0 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
+                                      ? (_selectedChartTab == 0 && !isDark
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : Colors.white)
                                       : const Color(0xFF64748B),
                                 ),
                                 const SizedBox(width: 4),
@@ -1620,7 +2017,11 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: _selectedChartTab == 0
-                                        ? (_selectedChartTab == 0 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
+                                        ? (_selectedChartTab == 0 && !isDark
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Colors.white)
                                         : const Color(0xFF64748B),
                                   ),
                                 ),
@@ -1632,14 +2033,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           onTap: () => setState(() => _selectedChartTab = 1),
                           borderRadius: BorderRadius.circular(5),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: _selectedChartTab == 1
-                                  ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white)
+                                  ? (isDark
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Colors.white)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(5),
                               boxShadow: _selectedChartTab == 1
-                                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 2)]
+                                  ? [
+                                      BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.08),
+                                          blurRadius: 2)
+                                    ]
                                   : null,
                             ),
                             child: Row(
@@ -1649,7 +2058,11 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                   Icons.bar_chart_rounded,
                                   size: 13,
                                   color: _selectedChartTab == 1
-                                      ? (_selectedChartTab == 1 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
+                                      ? (_selectedChartTab == 1 && !isDark
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : Colors.white)
                                       : const Color(0xFF64748B),
                                 ),
                                 const SizedBox(width: 4),
@@ -1659,7 +2072,11 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: _selectedChartTab == 1
-                                        ? (_selectedChartTab == 1 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
+                                        ? (_selectedChartTab == 1 && !isDark
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                            : Colors.white)
                                         : const Color(0xFF64748B),
                                   ),
                                 ),
@@ -1677,15 +2094,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 spacing: 12,
                 children: _selectedChartTab == 0
                     ? [
-                        _buildLegendIndicator('Ideal Burndown', const Color(0xFFF59E0B)),
-                        _buildLegendIndicator('Remaining (h)', Theme.of(context).colorScheme.primary),
-                        _buildLegendIndicator('Completed (h)', const Color(0xFF10B981)),
-                        _buildLegendIndicator('Daily Capacity', const Color(0xFF94A3B8)),
+                        _buildLegendIndicator(
+                            'Ideal Burndown', const Color(0xFFF59E0B)),
+                        _buildLegendIndicator('Remaining (h)',
+                            Theme.of(context).colorScheme.primary),
+                        _buildLegendIndicator(
+                            'Completed (h)', const Color(0xFF10B981)),
+                        _buildLegendIndicator(
+                            'Daily Capacity', const Color(0xFF94A3B8)),
                       ]
                     : [
-                        _buildLegendIndicator('Capacity (h)', Theme.of(context).colorScheme.primary),
-                        _buildLegendIndicator('Planned (h)', const Color(0xFF60A5FA)),
-                        _buildLegendIndicator('Actual (h)', const Color(0xFF10B981)),
+                        _buildLegendIndicator('Capacity (h)',
+                            Theme.of(context).colorScheme.primary),
+                        _buildLegendIndicator(
+                            'Planned (h)', const Color(0xFF60A5FA)),
+                        _buildLegendIndicator(
+                            'Actual (h)', const Color(0xFF10B981)),
                       ],
               ),
             ],
@@ -1704,11 +2128,13 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     );
   }
 
-  Widget _buildSprintBurndownLineChart(SprintCapacityDashboardModel dash, bool isDark) {
+  Widget _buildSprintBurndownLineChart(
+      SprintCapacityDashboardModel dash, bool isDark) {
     final burndown = dash.burndownChart;
     if (burndown.isEmpty) {
       return const Center(
-        child: Text('No sprint burndown data points available.', style: TextStyle(color: Color(0xFF64748B))),
+        child: Text('No sprint burndown data points available.',
+            style: TextStyle(color: Color(0xFF64748B))),
       );
     }
 
@@ -1720,7 +2146,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
       if (pt.capacityHours > maxVal) maxVal = pt.capacityHours;
     }
     if (maxVal <= 0) maxVal = 40.0;
-    final dynamicMaxY = ((maxVal * 1.25 / 10).ceil() * 10).toDouble().clamp(20.0, 100000.0);
+    final dynamicMaxY =
+        ((maxVal * 1.25 / 10).ceil() * 10).toDouble().clamp(20.0, 100000.0);
     final interval = (dynamicMaxY / 5).clamp(5.0, 10000.0);
 
     final idealSpots = <FlSpot>[];
@@ -1751,7 +2178,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               getTooltipItems: (touchedSpots) {
                 return touchedSpots.map((spot) {
                   final idx = spot.spotIndex;
-                  final pt = (idx >= 0 && idx < burndown.length) ? burndown[idx] : null;
+                  final pt = (idx >= 0 && idx < burndown.length)
+                      ? burndown[idx]
+                      : null;
                   final date = pt?.dateFmt ?? '';
                   String label = '';
                   Color col = Colors.white;
@@ -1770,7 +2199,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   }
                   return LineTooltipItem(
                     '$date\n$label',
-                    TextStyle(color: col, fontWeight: FontWeight.bold, fontSize: 11.5),
+                    TextStyle(
+                        color: col,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11.5),
                   );
                 }).toList();
               },
@@ -1786,18 +2218,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             ),
           ),
           titlesData: FlTitlesData(
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 38,
                 interval: interval,
                 getTitlesWidget: (val, meta) {
-                  if (val > dynamicMaxY || val < 0) return const SizedBox.shrink();
+                  if (val > dynamicMaxY || val < 0)
+                    return const SizedBox.shrink();
                   return Text(
                     '${val.toInt()}h',
-                    style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
+                    style:
+                        const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
                   );
                 },
               ),
@@ -1813,7 +2249,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         burndown[idx].dateFmt,
-                        style: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
+                        style: const TextStyle(
+                            color: Color(0xFF64748B), fontSize: 10),
                       ),
                     );
                   }
@@ -1842,7 +2279,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               dotData: const FlDotData(show: true),
               belowBarData: BarAreaData(
                 show: true,
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.08),
               ),
             ),
             // 2: Completed Work (emerald green)
@@ -1868,10 +2308,13 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     );
   }
 
-  Widget _buildDailyGroupedBarChart(SprintCapacityDashboardModel dash, bool isDark) {
+  Widget _buildDailyGroupedBarChart(
+      SprintCapacityDashboardModel dash, bool isDark) {
     final daily = dash.dailyChart;
     if (daily.isEmpty) {
-      return const Center(child: Text('No daily tracking records found.', style: TextStyle(color: Color(0xFF64748B))));
+      return const Center(
+          child: Text('No daily tracking records found.',
+              style: TextStyle(color: Color(0xFF64748B))));
     }
 
     double maxBarValue = 0.0;
@@ -1899,7 +2342,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     } else {
       niceInterval = 400.0;
     }
-    final dynamicMaxY = ((rawMax / niceInterval).ceil() * niceInterval).toDouble().clamp(30.0, 100000.0);
+    final dynamicMaxY = ((rawMax / niceInterval).ceil() * niceInterval)
+        .toDouble()
+        .clamp(30.0, 100000.0);
 
     return ClipRect(
       child: BarChart(
@@ -1915,19 +2360,26 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 final pt = daily[groupIndex];
                 return BarTooltipItem(
                   '${pt.dateFmt}\n',
-                  const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                  const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12),
                   children: [
                     TextSpan(
-                      text: 'Capacity: ${pt.capacityHours.toStringAsFixed(0)}h\n',
-                      style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 11),
+                      text:
+                          'Capacity: ${pt.capacityHours.toStringAsFixed(0)}h\n',
+                      style: const TextStyle(
+                          color: Color(0xFF93C5FD), fontSize: 11),
                     ),
                     TextSpan(
                       text: 'Planned: ${pt.plannedHours.toStringAsFixed(0)}h\n',
-                      style: const TextStyle(color: Color(0xFFBAE6FD), fontSize: 11),
+                      style: const TextStyle(
+                          color: Color(0xFFBAE6FD), fontSize: 11),
                     ),
                     TextSpan(
                       text: 'Actual: ${pt.actualHours.toStringAsFixed(0)}h',
-                      style: const TextStyle(color: Color(0xFF86EFAC), fontSize: 11),
+                      style: const TextStyle(
+                          color: Color(0xFF86EFAC), fontSize: 11),
                     ),
                   ],
                 );
@@ -1936,18 +2388,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           ),
           titlesData: FlTitlesData(
             show: true,
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 36,
                 interval: niceInterval,
                 getTitlesWidget: (val, meta) {
-                  if (val > dynamicMaxY || val < 0) return const SizedBox.shrink();
+                  if (val > dynamicMaxY || val < 0)
+                    return const SizedBox.shrink();
                   return Text(
                     val.toInt().toString(),
-                    style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                    style:
+                        const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                   );
                 },
               ),
@@ -1962,7 +2418,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         daily[idx].dateFmt,
-                        style: const TextStyle(color: Color(0xFF64748B), fontSize: 10.5),
+                        style: const TextStyle(
+                            color: Color(0xFF64748B), fontSize: 10.5),
                       ),
                     );
                   }
@@ -1991,19 +2448,22 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   toY: pt.capacityHours,
                   color: Theme.of(context).colorScheme.primary,
                   width: 6,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(2)),
                 ),
                 BarChartRodData(
                   toY: pt.plannedHours,
                   color: const Color(0xFF60A5FA),
                   width: 6,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(2)),
                 ),
                 BarChartRodData(
                   toY: pt.actualHours,
                   color: const Color(0xFF10B981),
                   width: 6,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(2)),
                 ),
               ],
             );
@@ -2042,7 +2502,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   // 3. TEAM MEMBER CAPACITY & WORKLOAD TABLE CARD
   // ==========================================
 
-  Widget _buildTeamMemberWorkloadTableCard(SprintCapacityDashboardModel dash, bool isDark) {
+  Widget _buildTeamMemberWorkloadTableCard(
+      SprintCapacityDashboardModel dash, bool isDark) {
     final capState = ref.watch(workSprintCapacityProvider);
     final rawMembers = dash.members;
     final filteredMembers = _getFilteredAndSortedMembers(rawMembers, capState);
@@ -2056,10 +2517,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
 
     // Paginated slice: if dash.members is already a paginated page from server, use it directly;
     // otherwise (or if client filtered), slice the filtered list
-    final displayedMembers = (dash.pagination.totalMembers > 0 && dash.members.length <= capState.rowsPerPage && capState.searchQuery.isEmpty && capState.selectedRole == 'All' && capState.selectedStatus == 'All')
+    final displayedMembers = (dash.pagination.totalMembers > 0 &&
+            dash.members.length <= capState.rowsPerPage &&
+            capState.searchQuery.isEmpty &&
+            capState.selectedRole == 'All' &&
+            capState.selectedStatus == 'All')
         ? dash.members
         : (filteredMembers.length > capState.rowsPerPage
-            ? filteredMembers.skip((page - 1) * capState.rowsPerPage).take(capState.rowsPerPage).toList()
+            ? filteredMembers
+                .skip((page - 1) * capState.rowsPerPage)
+                .take(capState.rowsPerPage)
+                .toList()
             : filteredMembers);
 
     return Container(
@@ -2096,23 +2564,37 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   ),
                   if (_selectedMemberIds.isNotEmpty) ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             '${_selectedMemberIds.length} selected',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 4),
                           InkWell(
-                            onTap: () => setState(() => _selectedMemberIds.clear()),
-                            child: Icon(Icons.close_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
+                            onTap: () =>
+                                setState(() => _selectedMemberIds.clear()),
+                            child: Icon(Icons.close_rounded,
+                                size: 13,
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                         ],
                       ),
@@ -2127,7 +2609,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   OutlinedButton.icon(
                     onPressed: () {
                       if (_selectedMemberIds.isNotEmpty) {
-                        final selected = rawMembers.where((m) => _selectedMemberIds.contains(m.userId)).toList();
+                        final selected = rawMembers
+                            .where((m) => _selectedMemberIds.contains(m.userId))
+                            .toList();
                         if (selected.length == 1) {
                           _openAdjustCapacityDialog(selected.first);
                         } else {
@@ -2137,36 +2621,56 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         _openAdjustCapacityDialog(displayedMembers.first);
                       }
                     },
-                    icon: const Icon(Icons.edit_note_rounded, size: 14, color: Color(0xFF475569)),
+                    icon: const Icon(Icons.edit_note_rounded,
+                        size: 14, color: Color(0xFF475569)),
                     label: Text(
-                      _selectedMemberIds.isNotEmpty ? 'Adjust Capacity (${_selectedMemberIds.length})' : 'Adjust Capacity',
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+                      _selectedMemberIds.isNotEmpty
+                          ? 'Adjust Capacity (${_selectedMemberIds.length})'
+                          : 'Adjust Capacity',
+                      style: const TextStyle(
+                          fontSize: 11.5, color: Color(0xFF475569)),
                     ),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      side: BorderSide(color: _selectedMemberIds.isNotEmpty ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      side: BorderSide(
+                          color: _selectedMemberIds.isNotEmpty
+                              ? Theme.of(context).colorScheme.primary
+                              : const Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
                   ),
                   if (_selectedMemberIds.isNotEmpty)
                     OutlinedButton.icon(
-                      onPressed: () => _confirmRemoveSelectedMembers(rawMembers),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 14, color: Color(0xFFEF4444)),
-                      label: Text('Remove (${_selectedMemberIds.length})', style: const TextStyle(fontSize: 11.5, color: Color(0xFFEF4444))),
+                      onPressed: () =>
+                          _confirmRemoveSelectedMembers(rawMembers),
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 14, color: Color(0xFFEF4444)),
+                      label: Text('Remove (${_selectedMemberIds.length})',
+                          style: const TextStyle(
+                              fontSize: 11.5, color: Color(0xFFEF4444))),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
                         side: const BorderSide(color: Color(0xFFEF4444)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                   OutlinedButton.icon(
                     onPressed: _triggerExportCsv,
-                    icon: const Icon(Icons.file_download_outlined, size: 14, color: Color(0xFF475569)),
-                    label: const Text('Export', style: TextStyle(fontSize: 11.5, color: Color(0xFF475569))),
+                    icon: const Icon(Icons.file_download_outlined,
+                        size: 14, color: Color(0xFF475569)),
+                    label: const Text('Export',
+                        style: TextStyle(
+                            fontSize: 11.5, color: Color(0xFF475569))),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       side: const BorderSide(color: Color(0xFFCBD5E1)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
                   ),
                 ],
@@ -2187,7 +2691,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               onSelectAll: (all) {
                 setState(() {
                   if (all == true) {
-                    _selectedMemberIds = displayedMembers.map((m) => m.userId).toSet();
+                    _selectedMemberIds =
+                        displayedMembers.map((m) => m.userId).toSet();
                   } else {
                     _selectedMemberIds.clear();
                   }
@@ -2202,25 +2707,49 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
               ),
               columns: [
-                DataColumn(label: _buildSortableHeader('Team Member', 'name', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Role', 'role', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Capacity (h)', 'capacity', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Planned (h)', 'planned', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Actual (h)', 'actual', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Remaining (h)', 'remaining', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Utilization', 'utilization', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Work Items', 'work_items', capState.sortBy, capState.sortOrder, isDark)),
-                DataColumn(label: _buildSortableHeader('Status', 'status', capState.sortBy, capState.sortOrder, isDark)),
-                const DataColumn(label: Text('Actions', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold))),
+                DataColumn(
+                    label: _buildSortableHeader('Team Member', 'name',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Role', 'role', capState.sortBy,
+                        capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Capacity (h)', 'capacity',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Planned (h)', 'planned',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Actual (h)', 'actual',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Remaining (h)', 'remaining',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Utilization', 'utilization',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Work Items', 'work_items',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                DataColumn(
+                    label: _buildSortableHeader('Status', 'status',
+                        capState.sortBy, capState.sortOrder, isDark)),
+                const DataColumn(
+                    label: Text('Actions',
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.bold))),
               ],
               rows: displayedMembers.map((m) {
                 final isSelected = _selectedMemberIds.contains(m.userId);
-                final isOverloaded = m.status == 'Overloaded' || m.utilizationPct > 100.0;
+                final isOverloaded =
+                    m.status == 'Overloaded' || m.utilizationPct > 100.0;
                 final isHigh = m.status == 'High';
 
                 final barColor = isOverloaded
                     ? const Color(0xFFEF4444)
-                    : (isHigh ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+                    : (isHigh
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF10B981));
 
                 return DataRow(
                   selected: isSelected,
@@ -2243,8 +2772,13 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                             radius: 14,
                             backgroundColor: const Color(0xFFEFF6FF),
                             child: Text(
-                              m.fullName.isNotEmpty ? m.fullName.substring(0, 1).toUpperCase() : 'U',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                              m.fullName.isNotEmpty
+                                  ? m.fullName.substring(0, 1).toUpperCase()
+                                  : 'U',
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -2257,13 +2791,16 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               if (m.email != null && m.email!.isNotEmpty)
                                 Text(
                                   m.email!,
-                                  style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                                  style: const TextStyle(
+                                      fontSize: 10.5, color: Color(0xFF64748B)),
                                 ),
                             ],
                           ),
@@ -2271,15 +2808,25 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       ),
                     ),
                     // Role
-                    DataCell(Text(m.role, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
+                    DataCell(Text(m.role,
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF64748B)))),
                     // Capacity (h)
-                    DataCell(Text('${m.capacityHours.toStringAsFixed(0)} h', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
+                    DataCell(Text('${m.capacityHours.toStringAsFixed(0)} h',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w500))),
                     // Planned (h)
-                    DataCell(Text('${m.plannedHours.toStringAsFixed(0)} h', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
+                    DataCell(Text('${m.plannedHours.toStringAsFixed(0)} h',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w500))),
                     // Actual (h)
-                    DataCell(Text('${m.actualHours.toStringAsFixed(0)} h', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
+                    DataCell(Text('${m.actualHours.toStringAsFixed(0)} h',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w500))),
                     // Remaining (h)
-                    DataCell(Text('${m.remainingHours.toStringAsFixed(0)} h', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500))),
+                    DataCell(Text('${m.remainingHours.toStringAsFixed(0)} h',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w500))),
                     // Utilization % with progress bar
                     DataCell(
                       SizedBox(
@@ -2307,7 +2854,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                               child: LinearProgressIndicator(
                                 value: (m.utilizationPct / 100).clamp(0.0, 1.0),
                                 backgroundColor: const Color(0xFFE2E8F0),
-                                valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(barColor),
                                 minHeight: 4,
                               ),
                             ),
@@ -2316,7 +2864,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       ),
                     ),
                     // Work Items
-                    DataCell(Text('${m.workItemsCount}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                    DataCell(Text('${m.workItemsCount}',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600))),
                     // Status Badge
                     DataCell(_buildStatusBadge(m.status)),
                     // Actions Menu & Edit Button
@@ -2325,12 +2875,15 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: Icon(Icons.edit_note_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                            icon: Icon(Icons.edit_note_rounded,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.primary),
                             tooltip: 'Edit Sprint Capacity',
                             onPressed: () => _openAdjustCapacityDialog(m),
                           ),
                           PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert_rounded, size: 16, color: Color(0xFF64748B)),
+                            icon: const Icon(Icons.more_vert_rounded,
+                                size: 16, color: Color(0xFF64748B)),
                             tooltip: 'More Actions',
                             onSelected: (val) {
                               switch (val) {
@@ -2344,16 +2897,32 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                   _openRebalanceWorkloadDialog(m);
                                   break;
                                 case 'remove':
-                                  ref.read(workSprintCapacityProvider.notifier).removeMember(m.userId);
+                                  ref
+                                      .read(workSprintCapacityProvider.notifier)
+                                      .removeMember(m.userId);
                                   break;
                               }
                             },
                             itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'adjust', child: Text('Adjust Capacity', style: TextStyle(fontSize: 12.5))),
-                              const PopupMenuItem(value: 'availability', child: Text('Manage Availability', style: TextStyle(fontSize: 12.5))),
-                              const PopupMenuItem(value: 'rebalance', child: Text('Rebalance Workload', style: TextStyle(fontSize: 12.5))),
+                              const PopupMenuItem(
+                                  value: 'adjust',
+                                  child: Text('Adjust Capacity',
+                                      style: TextStyle(fontSize: 12.5))),
+                              const PopupMenuItem(
+                                  value: 'availability',
+                                  child: Text('Manage Availability',
+                                      style: TextStyle(fontSize: 12.5))),
+                              const PopupMenuItem(
+                                  value: 'rebalance',
+                                  child: Text('Rebalance Workload',
+                                      style: TextStyle(fontSize: 12.5))),
                               const PopupMenuDivider(),
-                              const PopupMenuItem(value: 'remove', child: Text('Remove from Sprint', style: TextStyle(fontSize: 12.5, color: Color(0xFFEF4444)))),
+                              const PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text('Remove from Sprint',
+                                      style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: Color(0xFFEF4444)))),
                             ],
                           ),
                         ],
@@ -2373,14 +2942,20 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.search_off_rounded, size: 36, color: Color(0xFF94A3B8)),
+                    const Icon(Icons.search_off_rounded,
+                        size: 36, color: Color(0xFF94A3B8)),
                     const SizedBox(height: 8),
-                    const Text('No members found matching the selected filters.', style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+                    const Text(
+                        'No members found matching the selected filters.',
+                        style:
+                            TextStyle(fontSize: 13, color: Color(0xFF64748B))),
                     const SizedBox(height: 8),
                     TextButton(
                       onPressed: () {
                         _gridSearchController.clear();
-                        ref.read(workSprintCapacityProvider.notifier).resetFilters();
+                        ref
+                            .read(workSprintCapacityProvider.notifier)
+                            .resetFilters();
                       },
                       child: const Text('Reset All Filters'),
                     ),
@@ -2391,7 +2966,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
 
           // POWERFUL PAGINATION FOOTER
           const SizedBox(height: 12),
-          _buildPaginationFooter(totalCount, page, capState.rowsPerPage, totalPages, isDark),
+          _buildPaginationFooter(
+              totalCount, page, capState.rowsPerPage, totalPages, isDark),
         ],
       ),
     );
@@ -2419,7 +2995,13 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     availableRoles.addAll(WorkFilterHelper.roleOptions);
     final roleList = availableRoles.toList();
 
-    final statusList = ['All', 'Overloaded', 'High', 'Balanced', 'Underallocated'];
+    final statusList = [
+      'All',
+      'Overloaded',
+      'High',
+      'Balanced',
+      'Underallocated'
+    ];
 
     final hasActiveFilters = capState.searchQuery.isNotEmpty ||
         capState.selectedRole != 'All' ||
@@ -2441,34 +3023,50 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 controller: _gridSearchController,
                 onChanged: (val) {
                   _searchDebounce?.cancel();
-                  _searchDebounce = Timer(const Duration(milliseconds: 300), () {
-                    ref.read(workSprintCapacityProvider.notifier).setSearch(val.trim());
+                  _searchDebounce =
+                      Timer(const Duration(milliseconds: 300), () {
+                    ref
+                        .read(workSprintCapacityProvider.notifier)
+                        .setSearch(val.trim());
                   });
                 },
                 decoration: InputDecoration(
                   hintText: 'Search member by name, role...',
-                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Color(0xFF64748B)),
+                  hintStyle:
+                      const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search_rounded,
+                      size: 17, color: Color(0xFF64748B)),
                   suffixIcon: _gridSearchController.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 15),
                           onPressed: () {
                             _gridSearchController.clear();
-                            ref.read(workSprintCapacityProvider.notifier).setSearch('');
+                            ref
+                                .read(workSprintCapacityProvider.notifier)
+                                .setSearch('');
                           },
                         )
                       : null,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
                   ),
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                 ),
                 style: const TextStyle(fontSize: 12.5),
               ),
@@ -2488,17 +3086,21 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 'Underallocated': Color(0xFF3B82F6),
               },
               onChanged: (val) {
-                ref.read(workSprintCapacityProvider.notifier).setStatusFilter(val);
+                ref
+                    .read(workSprintCapacityProvider.notifier)
+                    .setStatusFilter(val);
               },
             ),
 
             // 3. More Filters Toggle Button
             InkWell(
-              onTap: () => setState(() => _isMoreFiltersOpen = !_isMoreFiltersOpen),
+              onTap: () =>
+                  setState(() => _isMoreFiltersOpen = !_isMoreFiltersOpen),
               borderRadius: BorderRadius.circular(8),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
                   color: _isMoreFiltersOpen || capState.selectedRole != 'All'
                       ? Theme.of(context).colorScheme.primary
@@ -2507,7 +3109,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   border: Border.all(
                     color: _isMoreFiltersOpen || capState.selectedRole != 'All'
                         ? Theme.of(context).colorScheme.primary
-                        : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                        : (isDark
+                            ? const Color(0xFF1F293D)
+                            : const Color(0xFFE2E8F0)),
                   ),
                 ),
                 child: Row(
@@ -2516,7 +3120,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     Icon(
                       Icons.tune_rounded,
                       size: 16,
-                      color: _isMoreFiltersOpen || capState.selectedRole != 'All'
+                      color: _isMoreFiltersOpen ||
+                              capState.selectedRole != 'All'
                           ? Colors.white
                           : (isDark ? Colors.white70 : const Color(0xFF475569)),
                     ),
@@ -2526,7 +3131,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: _isMoreFiltersOpen || capState.selectedRole != 'All'
+                        color: _isMoreFiltersOpen ||
+                                capState.selectedRole != 'All'
                             ? Colors.white
                             : (isDark ? Colors.white : const Color(0xFF334155)),
                       ),
@@ -2534,11 +3140,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     if (capState.selectedRole != 'All') ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10)),
                         child: Text(
                           '1',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],
@@ -2554,10 +3166,16 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   _gridSearchController.clear();
                   ref.read(workSprintCapacityProvider.notifier).resetFilters();
                 },
-                icon: const Icon(Icons.filter_alt_off_rounded, size: 15, color: Color(0xFFEF4444)),
-                label: const Text('Reset Filters', style: TextStyle(fontSize: 12, color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+                icon: const Icon(Icons.filter_alt_off_rounded,
+                    size: 15, color: Color(0xFFEF4444)),
+                label: const Text('Reset Filters',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFEF4444),
+                        fontWeight: FontWeight.bold)),
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
               ),
           ],
@@ -2577,7 +3195,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 icon: Icons.badge_outlined,
                 compact: true,
                 onChanged: (val) {
-                  ref.read(workSprintCapacityProvider.notifier).setRoleFilter(val);
+                  ref
+                      .read(workSprintCapacityProvider.notifier)
+                      .setRoleFilter(val);
                 },
               ),
             ],
@@ -2594,7 +3214,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             children: [
               const Text(
                 'Active filters:',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B)),
               ),
               if (capState.searchQuery.isNotEmpty)
                 _buildFilterBadge('Search: "${capState.searchQuery}"', () {
@@ -2603,11 +3226,15 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 }),
               if (capState.selectedRole != 'All')
                 _buildFilterBadge('Role: ${capState.selectedRole}', () {
-                  ref.read(workSprintCapacityProvider.notifier).setRoleFilter('All');
+                  ref
+                      .read(workSprintCapacityProvider.notifier)
+                      .setRoleFilter('All');
                 }),
               if (capState.selectedStatus != 'All')
                 _buildFilterBadge('Status: ${capState.selectedStatus}', () {
-                  ref.read(workSprintCapacityProvider.notifier).setStatusFilter('All');
+                  ref
+                      .read(workSprintCapacityProvider.notifier)
+                      .setStatusFilter('All');
                 }),
             ],
           ),
@@ -2622,19 +3249,25 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onRemove,
-            child: Icon(Icons.close_rounded, size: 12, color: Theme.of(context).colorScheme.primary),
+            child: Icon(Icons.close_rounded,
+                size: 12, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -2672,13 +3305,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.bold,
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF1E293B)),
+                    : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF1E293B)),
               ),
             ),
             const SizedBox(width: 4),
             if (isSelected)
               Icon(
-                isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded,
                 size: 14,
                 color: Theme.of(context).colorScheme.primary,
               )
@@ -2751,7 +3388,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   DropdownButtonHideUnderline(
                     child: AppSearchableDropdown<int>.fromMenuItems(
                       value: rowsPerPage,
-                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                      dropdownColor:
+                          isDark ? const Color(0xFF13182C) : Colors.white,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -2765,7 +3403,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       }).toList(),
                       onChanged: (val) {
                         if (val != null) {
-                          ref.read(workSprintCapacityProvider.notifier).setRowsPerPage(val);
+                          ref
+                              .read(workSprintCapacityProvider.notifier)
+                              .setRowsPerPage(val);
                         }
                       },
                     ),
@@ -2783,20 +3423,27 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 icon: const Icon(Icons.first_page_rounded, size: 18),
                 tooltip: 'First Page',
                 onPressed: currentPage > 1
-                    ? () => ref.read(workSprintCapacityProvider.notifier).setPage(1)
+                    ? () =>
+                        ref.read(workSprintCapacityProvider.notifier).setPage(1)
                     : null,
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_left_rounded, size: 20),
                 tooltip: 'Previous Page',
                 onPressed: currentPage > 1
-                    ? () => ref.read(workSprintCapacityProvider.notifier).setPage(currentPage - 1)
+                    ? () => ref
+                        .read(workSprintCapacityProvider.notifier)
+                        .setPage(currentPage - 1)
                     : null,
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -2812,14 +3459,18 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 icon: const Icon(Icons.chevron_right_rounded, size: 20),
                 tooltip: 'Next Page',
                 onPressed: currentPage < totalPages
-                    ? () => ref.read(workSprintCapacityProvider.notifier).setPage(currentPage + 1)
+                    ? () => ref
+                        .read(workSprintCapacityProvider.notifier)
+                        .setPage(currentPage + 1)
                     : null,
               ),
               IconButton(
                 icon: const Icon(Icons.last_page_rounded, size: 18),
                 tooltip: 'Last Page',
                 onPressed: currentPage < totalPages
-                    ? () => ref.read(workSprintCapacityProvider.notifier).setPage(totalPages)
+                    ? () => ref
+                        .read(workSprintCapacityProvider.notifier)
+                        .setPage(totalPages)
                     : null,
               ),
             ],
@@ -2841,24 +3492,36 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
 
     if (capState.searchQuery.trim().isNotEmpty) {
       final q = capState.searchQuery.trim().toLowerCase();
-      list = list.where((m) =>
-        m.fullName.toLowerCase().contains(q) ||
-        m.role.toLowerCase().contains(q) ||
-        (m.email != null && m.email!.toLowerCase().contains(q))
-      ).toList();
+      list = list
+          .where((m) =>
+              m.fullName.toLowerCase().contains(q) ||
+              m.role.toLowerCase().contains(q) ||
+              (m.email != null && m.email!.toLowerCase().contains(q)))
+          .toList();
     }
 
     if (capState.selectedRole != 'All') {
-      list = list.where((m) => m.role.toLowerCase() == capState.selectedRole.toLowerCase()).toList();
+      list = list
+          .where((m) =>
+              m.role.toLowerCase() == capState.selectedRole.toLowerCase())
+          .toList();
     }
 
     if (capState.selectedStatus != 'All') {
       final s = capState.selectedStatus.toLowerCase();
       list = list.where((m) {
-        if (s == 'overloaded') return m.status.toLowerCase() == 'overloaded' || m.utilizationPct > 100.0;
-        if (s == 'high') return m.status.toLowerCase() == 'high' || (m.utilizationPct >= 90.0 && m.utilizationPct <= 100.0);
-        if (s == 'balanced') return m.status.toLowerCase() == 'balanced' || (m.utilizationPct >= 70.0 && m.utilizationPct < 90.0);
-        if (s == 'underallocated') return m.status.toLowerCase() == 'underallocated' || m.utilizationPct < 70.0;
+        if (s == 'overloaded')
+          return m.status.toLowerCase() == 'overloaded' ||
+              m.utilizationPct > 100.0;
+        if (s == 'high')
+          return m.status.toLowerCase() == 'high' ||
+              (m.utilizationPct >= 90.0 && m.utilizationPct <= 100.0);
+        if (s == 'balanced')
+          return m.status.toLowerCase() == 'balanced' ||
+              (m.utilizationPct >= 70.0 && m.utilizationPct < 90.0);
+        if (s == 'underallocated')
+          return m.status.toLowerCase() == 'underallocated' ||
+              m.utilizationPct < 70.0;
         return m.status.toLowerCase() == s;
       }).toList();
     }
@@ -2929,7 +3592,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
       ),
       child: Text(
         status,
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: fg),
+        style:
+            TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: fg),
       ),
     );
   }
@@ -2938,7 +3602,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   // 4. CAPACITY UTILIZATION DONUT CARD
   // ==========================================
 
-  Widget _buildCapacityUtilizationDonutCard(SprintCapacityDashboardModel dash, bool isDark) {
+  Widget _buildCapacityUtilizationDonutCard(
+      SprintCapacityDashboardModel dash, bool isDark) {
     final util = dash.utilization;
 
     return Container(
@@ -2984,7 +3649,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                           showTitle: false,
                         ),
                         PieChartSectionData(
-                          value: util.availablePct > 0 ? util.availablePct : 8.2,
+                          value:
+                              util.availablePct > 0 ? util.availablePct : 8.2,
                           color: const Color(0xFF93C5FD),
                           radius: 14,
                           showTitle: false,
@@ -3000,12 +3666,14 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       const Text(
                         'Utilization',
-                        style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                        style:
+                            TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
                       ),
                     ],
                   ),
@@ -3018,30 +3686,44 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           // Legend / Stats below chart
           Row(
             children: [
-              Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle)),
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                      color: Color(0xFF10B981), shape: BoxShape.circle)),
               const SizedBox(width: 6),
               const Expanded(
-                child: Text('Planned Work', style: TextStyle(fontSize: 12, color: Color(0xFF64748B)), overflow: TextOverflow.ellipsis),
+                child: Text('Planned Work',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 6),
               Text(
                 '${util.plannedHours.toStringAsFixed(0)} h (${util.plannedPct.toStringAsFixed(1)}%)',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF93C5FD), shape: BoxShape.circle)),
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                      color: Color(0xFF93C5FD), shape: BoxShape.circle)),
               const SizedBox(width: 6),
               const Expanded(
-                child: Text('Available Capacity', style: TextStyle(fontSize: 12, color: Color(0xFF64748B)), overflow: TextOverflow.ellipsis),
+                child: Text('Available Capacity',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 6),
               Text(
                 '${util.availableHours.toStringAsFixed(0)} h (${util.availablePct.toStringAsFixed(1)}%)',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -3051,10 +3733,15 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Total Capacity', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+              const Text('Total Capacity',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B))),
               Text(
                 '${util.totalCapacityHours.toStringAsFixed(0)} h',
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -3067,7 +3754,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   // 5. CAPACITY SUMMARY CARD
   // ==========================================
 
-  Widget _buildCapacitySummaryCard(SprintCapacityDashboardModel dash, bool isDark) {
+  Widget _buildCapacitySummaryCard(
+      SprintCapacityDashboardModel dash, bool isDark) {
     final summary = dash.summary;
 
     return Container(
@@ -3094,24 +3782,31 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               ),
               const SizedBox(width: 6),
               const Tooltip(
-                message: 'Aggregated commitment and execution figures for this team during the sprint.',
-                child: Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF94A3B8)),
+                message:
+                    'Aggregated commitment and execution figures for this team during the sprint.',
+                child: Icon(Icons.info_outline_rounded,
+                    size: 15, color: Color(0xFF94A3B8)),
               ),
             ],
           ),
           const SizedBox(height: 14),
-
-          _buildSummaryRow('Total Team Capacity', summary.totalTeamCapacity, Icons.groups_outlined),
+          _buildSummaryRow('Total Team Capacity', summary.totalTeamCapacity,
+              Icons.groups_outlined),
           const SizedBox(height: 10),
-          _buildSummaryRow('Planned / Committed Work', summary.plannedCommittedWork, Icons.layers_outlined),
+          _buildSummaryRow('Planned / Committed Work',
+              summary.plannedCommittedWork, Icons.layers_outlined),
           const SizedBox(height: 10),
-          _buildSummaryRow('Actual Work (Completed)', summary.actualWorkCompleted, Icons.play_circle_outline_rounded),
+          _buildSummaryRow('Actual Work (Completed)',
+              summary.actualWorkCompleted, Icons.play_circle_outline_rounded),
           const SizedBox(height: 10),
-          _buildSummaryRow('Remaining Capacity', summary.remainingCapacity, Icons.hourglass_bottom_rounded),
+          _buildSummaryRow('Remaining Capacity', summary.remainingCapacity,
+              Icons.hourglass_bottom_rounded),
           const SizedBox(height: 10),
-          _buildSummaryRow('Utilization', summary.utilization, Icons.speed_rounded),
+          _buildSummaryRow(
+              'Utilization', summary.utilization, Icons.speed_rounded),
           const SizedBox(height: 10),
-          _buildSummaryRow('Over Allocation', summary.overAllocation, Icons.bolt_rounded),
+          _buildSummaryRow(
+              'Over Allocation', summary.overAllocation, Icons.bolt_rounded),
         ],
       ),
     );
@@ -3142,7 +3837,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   // 6. CAPACITY INSIGHTS CARD
   // ==========================================
 
-  Widget _buildCapacityInsightsCard(SprintCapacityDashboardModel dash, bool isDark) {
+  Widget _buildCapacityInsightsCard(
+      SprintCapacityDashboardModel dash, bool isDark) {
     final insights = dash.insights;
 
     return Container(
@@ -3159,7 +3855,8 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
         children: [
           Row(
             children: [
-              const Icon(Icons.lightbulb_outline_rounded, size: 16, color: Color(0xFFF59E0B)),
+              const Icon(Icons.lightbulb_outline_rounded,
+                  size: 16, color: Color(0xFFF59E0B)),
               const SizedBox(width: 6),
               Text(
                 'Capacity Insights',
@@ -3172,9 +3869,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             ],
           ),
           const SizedBox(height: 14),
-
           if (insights.isEmpty)
-            const Text('No capacity recommendations generated.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B)))
+            const Text('No capacity recommendations generated.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)))
           else
             ...insights.map((ins) {
               Color iconColor;
@@ -3208,7 +3905,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         ins.text,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF334155),
                           height: 1.35,
                         ),
                       ),

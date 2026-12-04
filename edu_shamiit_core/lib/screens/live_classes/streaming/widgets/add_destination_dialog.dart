@@ -15,7 +15,8 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
   final _formKey = GlobalKey<FormState>();
   String _selectedPlatform = 'youtube';
   final _nameController = TextEditingController(text: 'YouTube Live Stream');
-  final _rtmpController = TextEditingController(text: 'rtmp://a.rtmp.youtube.com/live2');
+  final _rtmpController =
+      TextEditingController(text: 'rtmp://a.rtmp.youtube.com/live2');
   final _keyController = TextEditingController();
   bool _isSubmitting = false;
 
@@ -102,9 +103,12 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.add_to_queue, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 8),
-                          Text('Add Broadcast Destination', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          Icon(Icons.add_to_queue,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          const Text('Add Broadcast Destination',
+                              style: TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       IconButton(
@@ -114,64 +118,85 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                     ],
                   ),
                   const Divider(height: 24),
-
-                  const Text('Platform', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const Text('Platform',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
                   AppSearchableDropdownFormField<String>.fromMenuItems(
                     initialValue: _selectedPlatform,
                     items: const [
-                      DropdownMenuItem(value: 'youtube', child: Text('YouTube Live')),
-                      DropdownMenuItem(value: 'facebook', child: Text('Facebook Live')),
-                      DropdownMenuItem(value: 'teams', child: Text('Microsoft Teams')),
-                      DropdownMenuItem(value: 'zoom', child: Text('Zoom Webinar')),
-                      DropdownMenuItem(value: 'custom_rtmp', child: Text('Custom RTMP')),
+                      DropdownMenuItem(
+                          value: 'youtube', child: Text('YouTube Live')),
+                      DropdownMenuItem(
+                          value: 'facebook', child: Text('Facebook Live')),
+                      DropdownMenuItem(
+                          value: 'teams', child: Text('Microsoft Teams')),
+                      DropdownMenuItem(
+                          value: 'zoom', child: Text('Zoom Webinar')),
+                      DropdownMenuItem(
+                          value: 'custom_rtmp', child: Text('Custom RTMP')),
                     ],
                     onChanged: _onPlatformChanged,
                     decoration: InputDecoration(
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                     ),
                   ),
                   const SizedBox(height: 14),
-
-                  const Text('Destination Name *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const Text('Destination Name *',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _nameController,
                     decoration: InputDecoration(
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Name required' : null,
+                    validator: (v) =>
+                        v == null || v.trim().isEmpty ? 'Name required' : null,
                   ),
                   const SizedBox(height: 14),
-
-                  const Text('RTMP / RTMPS Server URL *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const Text('RTMP / RTMPS Server URL *',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _rtmpController,
                     decoration: InputDecoration(
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'RTMP URL required' : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'RTMP URL required'
+                        : null,
                   ),
                   const SizedBox(height: 14),
-
-                  const Text('Stream Key *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const Text('Stream Key *',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _keyController,
                     obscureText: true,
                     decoration: InputDecoration(
                       hintText: 'Enter stream key provided by platform',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Stream key required' : null,
+                    validator: (v) => v == null || v.trim().isEmpty
+                        ? 'Stream key required'
+                        : null,
                   ),
                   const SizedBox(height: 24),
-
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -183,13 +208,20 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                       ElevatedButton(
                         onPressed: _isSubmitting ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                         child: _isSubmitting
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white))
                             : const Text('Save Destination'),
                       ),
                     ],

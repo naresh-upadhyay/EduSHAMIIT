@@ -47,7 +47,6 @@ class PremiumDateRangeDialog extends StatefulWidget {
     );
   }
 
-
   @override
   State<PremiumDateRangeDialog> createState() => _PremiumDateRangeDialogState();
 }
@@ -55,7 +54,8 @@ class PremiumDateRangeDialog extends StatefulWidget {
 class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
   DateTime? _startDate;
   DateTime? _endDate;
-  DateTime _displayedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _displayedMonth =
+      DateTime(DateTime.now().year, DateTime.now().month);
   DatePreset _activePreset = DatePreset.custom;
 
   @override
@@ -246,7 +246,11 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                             width: 220,
                             child: _buildPresetsBar(isDark, horizontal: false),
                           ),
-                          VerticalDivider(width: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                          VerticalDivider(
+                              width: 1,
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFE2E8F0)),
                           // Calendar Right Main Area
                           Expanded(
                             child: _buildCalendarView(isDark),
@@ -276,13 +280,17 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Theme.of(context).colorScheme.primary, Color(0xFF8B5CF6)],
+                colors: [
+                  Theme.of(context).colorScheme.primary,
+                  const Color(0xFF8B5CF6)
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.date_range_rounded, size: 18, color: Colors.white),
+            child: const Icon(Icons.date_range_rounded,
+                size: 18, color: Colors.white),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -302,7 +310,9 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                   'Choose quick presets or click start and end dates on the calendar.',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -335,8 +345,9 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10),
-            child: Icon(Icons.arrow_forward_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Icon(Icons.arrow_forward_rounded,
+                size: 18, color: Theme.of(context).colorScheme.primary),
           ),
           // End Date Pill Card
           Expanded(
@@ -352,14 +363,22 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.timelapse_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.timelapse_rounded,
+                      size: 13, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 5),
                   Text(
                     '$_selectedDaysCount ${_selectedDaysCount == 1 ? "day" : "days"}',
@@ -390,7 +409,9 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: date != null ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
+          color: date != null
+              ? Theme.of(context).colorScheme.primary
+              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           width: date != null ? 1.5 : 1.0,
         ),
       ),
@@ -399,7 +420,9 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
           Icon(
             isStart ? Icons.event_available_rounded : Icons.event_busy_rounded,
             size: 16,
-            color: date != null ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+            color: date != null
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -412,19 +435,25 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     letterSpacing: 0.2,
                   ),
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  date != null ? DateFormat('dd MMM yyyy').format(date) : 'Pick date',
+                  date != null
+                      ? DateFormat('dd MMM yyyy').format(date)
+                      : 'Pick date',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: date != null
                         ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                        : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                        : (isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -457,14 +486,18 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: ListView(
           scrollDirection: Axis.horizontal,
-          children: presets.map((p) => _buildPresetPill(p.$1, p.$2, p.$3, isDark)).toList(),
+          children: presets
+              .map((p) => _buildPresetPill(p.$1, p.$2, p.$3, isDark))
+              .toList(),
         ),
       );
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-      color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.6) : const Color(0xFFF8FAFC),
+      color: isDark
+          ? const Color(0xFF0F172A).withValues(alpha: 0.6)
+          : const Color(0xFFF8FAFC),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -476,7 +509,8 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.8,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               ),
             ),
           ),
@@ -486,7 +520,8 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
     );
   }
 
-  Widget _buildPresetListItem(DatePreset preset, String label, IconData icon, bool isDark) {
+  Widget _buildPresetListItem(
+      DatePreset preset, String label, IconData icon, bool isDark) {
     final isSelected = _activePreset == preset;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 2),
@@ -512,7 +547,9 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                   size: 14,
                   color: isSelected
                       ? Colors.white
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -520,15 +557,19 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                     label,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
                       color: isSelected
                           ? Colors.white
-                          : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                          : (isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF334155)),
                     ),
                   ),
                 ),
                 if (isSelected)
-                  const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                  const Icon(Icons.check_rounded,
+                      size: 14, color: Colors.white),
               ],
             ),
           ),
@@ -537,7 +578,8 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
     );
   }
 
-  Widget _buildPresetPill(DatePreset preset, String label, IconData icon, bool isDark) {
+  Widget _buildPresetPill(
+      DatePreset preset, String label, IconData icon, bool isDark) {
     final isSelected = _activePreset == preset;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
@@ -547,18 +589,23 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
         avatar: Icon(
           icon,
           size: 12,
-          color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          color: isSelected
+              ? Colors.white
+              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
         ),
         label: Text(
           label,
           style: TextStyle(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+            color: isSelected
+                ? Colors.white
+                : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
           ),
         ),
         selectedColor: Theme.of(context).colorScheme.primary,
-        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        backgroundColor:
+            isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
         onSelected: (_) => _applyPreset(preset),
       ),
     );
@@ -577,7 +624,8 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                 icon: const Icon(Icons.chevron_left_rounded, size: 22),
                 onPressed: () {
                   setState(() {
-                    _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month - 1);
+                    _displayedMonth = DateTime(
+                        _displayedMonth.year, _displayedMonth.month - 1);
                   });
                 },
                 color: isDark ? Colors.white : const Color(0xFF0F172A),
@@ -598,7 +646,8 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                 icon: const Icon(Icons.chevron_right_rounded, size: 22),
                 onPressed: () {
                   setState(() {
-                    _displayedMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1);
+                    _displayedMonth = DateTime(
+                        _displayedMonth.year, _displayedMonth.month + 1);
                   });
                 },
                 color: isDark ? Colors.white : const Color(0xFF0F172A),
@@ -617,7 +666,9 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                     ),
                   ),
                 ),
@@ -634,8 +685,10 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
   }
 
   Widget _buildMonthDaysGrid(bool isDark) {
-    final firstDayOfMonth = DateTime(_displayedMonth.year, _displayedMonth.month, 1);
-    final daysInMonth = DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
+    final firstDayOfMonth =
+        DateTime(_displayedMonth.year, _displayedMonth.month, 1);
+    final daysInMonth =
+        DateTime(_displayedMonth.year, _displayedMonth.month + 1, 0).day;
     final startingWeekday = firstDayOfMonth.weekday; // 1=Mon, 7=Sun
 
     final totalSlots = (startingWeekday - 1) + daysInMonth;
@@ -653,7 +706,8 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
               return const Expanded(child: SizedBox(height: 38));
             }
 
-            final dayDate = DateTime(_displayedMonth.year, _displayedMonth.month, dayIndex);
+            final dayDate =
+                DateTime(_displayedMonth.year, _displayedMonth.month, dayIndex);
             final isToday = dayDate == today;
 
             final isStart = _startDate != null &&
@@ -678,8 +732,15 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                 child: Container(
                   height: 38,
                   decoration: BoxDecoration(
-                    color: (isInRange || (isStart && _endDate != null) || (isEnd && _startDate != null && _startDate != effectiveEnd))
-                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.14)
+                    color: (isInRange ||
+                            (isStart && _endDate != null) ||
+                            (isEnd &&
+                                _startDate != null &&
+                                _startDate != effectiveEnd))
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.14)
                         : Colors.transparent,
                     borderRadius: BorderRadius.horizontal(
                       left: isStart ? const Radius.circular(19) : Radius.zero,
@@ -695,10 +756,14 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                         color: (isStart || isEnd)
                             ? Theme.of(context).colorScheme.primary
                             : (isToday
-                                ? (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
+                                ? (isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0))
                                 : Colors.transparent),
                         border: isToday && !isStart && !isEnd
-                            ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5)
+                            ? Border.all(
+                                color: Theme.of(context).colorScheme.primary,
+                                width: 1.5)
                             : null,
                       ),
                       child: Center(
@@ -706,10 +771,14 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
                           '$dayIndex',
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: (isStart || isEnd || isToday) ? FontWeight.w800 : FontWeight.w500,
+                            fontWeight: (isStart || isEnd || isToday)
+                                ? FontWeight.w800
+                                : FontWeight.w500,
                             color: (isStart || isEnd)
                                 ? Colors.white
-                                : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                : (isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)),
                           ),
                         ),
                       ),
@@ -733,9 +802,11 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
         children: [
           TextButton.icon(
             icon: const Icon(Icons.clear_all_rounded, size: 16),
-            label: const Text('Clear Filter', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            label: const Text('Clear Filter',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             style: TextButton.styleFrom(
-              foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              foregroundColor:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
             ),
             onPressed: () {
               Navigator.of(context).pop(const DateRangeResult(isCleared: true));
@@ -746,9 +817,14 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 child: Text(
                   'Cancel',
@@ -763,30 +839,44 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
               Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary],
+                    colors: [
+                      Theme.of(context).colorScheme.primary,
+                      Theme.of(context).colorScheme.primary
+                    ],
                   ),
                   borderRadius: BorderRadius.circular(8),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.35),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
                   ],
                 ),
                 child: ElevatedButton.icon(
-                  icon: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                  label: const Text('Apply Range', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  icon: const Icon(Icons.check_rounded,
+                      size: 16, color: Colors.white),
+                  label: const Text('Apply Range',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
                     if (_startDate != null) {
                       final effectiveEnd = _endDate ?? _startDate!;
-                      Navigator.of(context).pop(DateRangeResult(start: _startDate!, end: effectiveEnd));
+                      Navigator.of(context).pop(DateRangeResult(
+                          start: _startDate!, end: effectiveEnd));
                     } else {
                       Navigator.of(context).pop();
                     }
@@ -800,4 +890,3 @@ class _PremiumDateRangeDialogState extends State<PremiumDateRangeDialog> {
     );
   }
 }
-

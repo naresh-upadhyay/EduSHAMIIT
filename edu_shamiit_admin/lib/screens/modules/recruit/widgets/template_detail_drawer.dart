@@ -22,7 +22,8 @@ class TemplateDetailDrawer extends StatefulWidget {
   State<TemplateDetailDrawer> createState() => _TemplateDetailDrawerState();
 }
 
-class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with SingleTickerProviderStateMixin {
+class _TemplateDetailDrawerState extends State<TemplateDetailDrawer>
+    with SingleTickerProviderStateMixin {
   final ApiService _api = ApiService();
   late TabController _tabController;
 
@@ -52,7 +53,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
 
   Future<void> _fetchTemplate() async {
     try {
-      final res = await _api.get('/hr/templates/${widget.templateId}', useCache: false);
+      final res =
+          await _api.get('/hr/templates/${widget.templateId}', useCache: false);
       if (res['success'] == true) {
         if (mounted) {
           setState(() {
@@ -64,7 +66,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
       } else {
         if (_templateData == null && mounted) {
           setState(() {
-            _errorMessage = res['message'] ?? 'Failed to load template details.';
+            _errorMessage =
+                res['message'] ?? 'Failed to load template details.';
             _isLoading = false;
           });
         }
@@ -111,7 +114,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Successfully upgraded to standard $type template!'),
+              content:
+                  Text('Successfully upgraded to standard $type template!'),
               backgroundColor: const Color(0xFF10B981),
             ),
           );
@@ -120,7 +124,9 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating template: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error updating template: $e'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -134,7 +140,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+            const Icon(Icons.check_circle_rounded,
+                color: Colors.white, size: 18),
             const SizedBox(width: 10),
             Text(successMsg),
           ],
@@ -152,7 +159,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
     if (t.contains('appoint')) return Theme.of(context).colorScheme.primary;
     if (t.contains('exp') || t.contains('cert')) return const Color(0xFF10B981);
     if (t.contains('reliev')) return const Color(0xFFF59E0B);
-    if (t.contains('nda') || t.contains('confid')) return const Color(0xFF8B5CF6);
+    if (t.contains('nda') || t.contains('confid'))
+      return const Color(0xFF8B5CF6);
     if (t.contains('conduct')) return const Color(0xFF06B6D4);
     return const Color(0xFF64748B);
   }
@@ -180,9 +188,12 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline_rounded, size: 48, color: Colors.red),
+            const Icon(Icons.error_outline_rounded,
+                size: 48, color: Colors.red),
             const SizedBox(height: 16),
-            Text('Error: $_errorMessage', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+            Text('Error: $_errorMessage',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14)),
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: () {
@@ -201,7 +212,9 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
     final code = t['template_code'] ?? 'TMPL';
     final type = t['template_type'] ?? 'Template';
     final category = t['category_name'] ?? 'General';
-    final rawContent = t['content_html'] ?? t['content'] ?? '<p>No content defined for this template.</p>';
+    final rawContent = t['content_html'] ??
+        t['content'] ??
+        '<p>No content defined for this template.</p>';
     final substituted = HRTemplatePresets.substituteVariables(rawContent, type);
     final rendered = HRTemplatePresets.renderPreview(rawContent, type);
     final isActive = t['is_active'] != false;
@@ -209,7 +222,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
 
     final typeColor = _getTypeColor(type);
     final isWarning = type.toLowerCase().contains('warn');
-    final isMismatchedExperience = isWarning && rawContent.contains('This is to certify that');
+    final isMismatchedExperience =
+        isWarning && rawContent.contains('This is to certify that');
 
     return Container(
       width: drawerWidth,
@@ -233,7 +247,9 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
               color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
               border: Border(
                 bottom: BorderSide(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
             ),
@@ -250,7 +266,9 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
-                        isWarning ? Icons.warning_amber_rounded : Icons.description_rounded,
+                        isWarning
+                            ? Icons.warning_amber_rounded
+                            : Icons.description_rounded,
                         color: typeColor,
                         size: 24,
                       ),
@@ -270,23 +288,29 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: isActive
-                                      ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                                      ? const Color(0xFF10B981)
+                                          .withValues(alpha: 0.1)
                                       : Colors.grey.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   isActive ? 'ACTIVE' : 'INACTIVE',
                                   style: TextStyle(
-                                    color: isActive ? const Color(0xFF10B981) : Colors.grey,
+                                    color: isActive
+                                        ? const Color(0xFF10B981)
+                                        : Colors.grey,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 10,
                                   ),
@@ -300,7 +324,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                             runSpacing: 4,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: typeColor.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
@@ -315,24 +340,31 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   code,
                                   style: TextStyle(
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                   ),
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.08),
+                                  color: const Color(0xFF10B981)
+                                      .withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
@@ -363,23 +395,45 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                   children: [
                     ElevatedButton.icon(
                       onPressed: _openEditor,
-                      icon: const Icon(Icons.edit_note_rounded, size: 16, color: Colors.white),
-                      label: const Text('Edit in Studio', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.edit_note_rounded,
+                          size: 16, color: Colors.white),
+                      label: const Text('Edit in Studio',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
-                      onPressed: () => _copyToClipboard(rendered, 'Rendered sample letter copied!'),
-                      icon: Icon(Icons.copy_rounded, size: 14, color: isDark ? Colors.white70 : const Color(0xFF334155)),
-                      label: Text('Copy Preview Text', style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF334155))),
+                      onPressed: () => _copyToClipboard(
+                          rendered, 'Rendered sample letter copied!'),
+                      icon: Icon(Icons.copy_rounded,
+                          size: 14,
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF334155)),
+                      label: Text('Copy Preview Text',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF334155))),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                   ],
@@ -389,33 +443,48 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                 if (isMismatchedExperience) ...[
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.amber.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                      border: Border.all(
+                          color: Colors.amber.withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline, size: 18, color: Colors.amber),
+                        const Icon(Icons.info_outline,
+                            size: 18, color: Colors.amber),
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text(
                             'This template is set as a Warning Letter but still contains default Experience Letter text.',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                            style: TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w500),
                           ),
                         ),
                         ElevatedButton(
-                          onPressed: _isUpgrading ? null : () => _upgradeToStandardPreset('Warning Letter'),
+                          onPressed: _isUpgrading
+                              ? null
+                              : () =>
+                                  _upgradeToStandardPreset('Warning Letter'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.amber.shade800,
                             foregroundColor: Colors.white,
                             visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
                           ),
                           child: _isUpgrading
-                              ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Text('Upgrade to Warning Letter', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                              ? const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white))
+                              : const Text('Upgrade to Warning Letter',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),
@@ -428,12 +497,20 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   labelColor: Theme.of(context).colorScheme.primary,
-                  unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  unselectedLabelColor: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   indicatorColor: Theme.of(context).colorScheme.primary,
                   tabs: const [
-                    Tab(icon: Icon(Icons.remove_red_eye_outlined, size: 16), text: 'Document Preview'),
-                    Tab(icon: Icon(Icons.code_rounded, size: 16), text: 'Template Source & Tags'),
-                    Tab(icon: Icon(Icons.info_outline_rounded, size: 16), text: 'Variables & Info'),
+                    Tab(
+                        icon: Icon(Icons.remove_red_eye_outlined, size: 16),
+                        text: 'Document Preview'),
+                    Tab(
+                        icon: Icon(Icons.code_rounded, size: 16),
+                        text: 'Template Source & Tags'),
+                    Tab(
+                        icon: Icon(Icons.info_outline_rounded, size: 16),
+                        text: 'Variables & Info'),
                   ],
                 ),
               ],
@@ -446,7 +523,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
               controller: _tabController,
               children: [
                 // Tab 0: Document Preview
-                _buildDocumentPreviewTab(isDark, title, code, type, substituted, isWarning),
+                _buildDocumentPreviewTab(
+                    isDark, title, code, type, substituted, isWarning),
 
                 // Tab 1: Template Source & Tags
                 _buildTemplateSourceTab(isDark, rawContent),
@@ -461,7 +539,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
     );
   }
 
-  Widget _buildDocumentPreviewTab(bool isDark, String title, String code, String type, String htmlContent, bool isWarning) {
+  Widget _buildDocumentPreviewTab(bool isDark, String title, String code,
+      String type, String htmlContent, bool isWarning) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -470,24 +549,34 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
-                Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                Icon(Icons.auto_awesome_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Live Letterhead Preview: dynamic placeholders are populated with realistic $type record values.',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w500),
                   ),
                 ),
                 TextButton(
                   onPressed: _openEditor,
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
-                  child: const Text('Edit in Studio', style: TextStyle(fontSize: 11)),
+                  style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact),
+                  child: const Text('Edit in Studio',
+                      style: TextStyle(fontSize: 11)),
                 ),
               ],
             ),
@@ -500,7 +589,10 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.05),
@@ -525,36 +617,58 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.8,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
                         const Text(
                           'DIVISION OF HUMAN RESOURCES & TALENT MANAGEMENT',
-                          style: TextStyle(fontSize: 9, color: Color(0xFF64748B), letterSpacing: 0.5),
+                          style: TextStyle(
+                              fontSize: 9,
+                              color: Color(0xFF64748B),
+                              letterSpacing: 0.5),
                         ),
                       ],
                     ),
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                      child: Icon(Icons.school_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 24),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Divider(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), thickness: 1.5),
+                Divider(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.4),
+                    thickness: 1.5),
                 const SizedBox(height: 14),
 
                 // Meta Info
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Ref: $code-2026', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
-                    Text('Date: ${_dateFormat.format(DateTime.now())}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+                    Text('Ref: $code-2026',
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B))),
+                    Text('Date: ${_dateFormat.format(DateTime.now())}',
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF64748B))),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -562,18 +676,26 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                 // Disciplinary Banner if warning
                 if (isWarning) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: Colors.red.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                      border:
+                          Border.all(color: Colors.red.withValues(alpha: 0.3)),
                     ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.warning_amber_rounded, size: 16, color: Colors.red),
+                        Icon(Icons.warning_amber_rounded,
+                            size: 16, color: Colors.red),
                         SizedBox(width: 8),
-                        Text('FORMAL DISCIPLINARY & PERFORMANCE RECORD', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 0.5)),
+                        Text('FORMAL DISCIPLINARY & PERFORMANCE RECORD',
+                            style: TextStyle(
+                                color: Colors.red,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                letterSpacing: 0.5)),
                       ],
                     ),
                   ),
@@ -618,17 +740,26 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                           color: isDark ? Colors.white30 : Colors.black26,
                         ),
                         const SizedBox(height: 6),
-                        const Text('Authorized Signatory', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                        const Text('Head of Administration & HR', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                        const Text('Authorized Signatory',
+                            style: TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.bold)),
+                        const Text('Head of Administration & HR',
+                            style: TextStyle(
+                                fontSize: 10, color: Color(0xFF64748B))),
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         border: Border.all(color: Colors.grey.shade400),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Text('INSTITUTION SEAL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey)),
+                      child: const Text('INSTITUTION SEAL',
+                          style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey)),
                     ),
                   ],
                 ),
@@ -649,11 +780,14 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Template Markup & Variables', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+              const Text('Template Markup & Variables',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               TextButton.icon(
-                onPressed: () => _copyToClipboard(rawContent, 'HTML content copied!'),
+                onPressed: () =>
+                    _copyToClipboard(rawContent, 'HTML content copied!'),
                 icon: const Icon(Icons.copy_rounded, size: 14),
-                label: const Text('Copy Raw Text', style: TextStyle(fontSize: 12)),
+                label:
+                    const Text('Copy Raw Text', style: TextStyle(fontSize: 12)),
               ),
             ],
           ),
@@ -664,7 +798,10 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF13182C) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: SelectableText(
               rawContent,
@@ -672,30 +809,45 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                 fontFamily: 'monospace',
                 fontSize: 12,
                 height: 1.6,
-                color: isDark ? const Color(0xFF818CF8) : const Color(0xFF312E81),
+                color:
+                    isDark ? const Color(0xFF818CF8) : const Color(0xFF312E81),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          const Text('Standard Dynamic Variables for this Template:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+          const Text('Standard Dynamic Variables for this Template:',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: HRTemplatePresets.allVariables.map((v) {
               final tag = '{{${v.tag}}}';
-              final isPresent = rawContent.contains(tag) || rawContent.contains('{${v.tag}}');
+              final isPresent =
+                  rawContent.contains(tag) || rawContent.contains('{${v.tag}}');
               return ActionChip(
                 avatar: Icon(
-                  isPresent ? Icons.check_circle_rounded : Icons.label_outline_rounded,
+                  isPresent
+                      ? Icons.check_circle_rounded
+                      : Icons.label_outline_rounded,
                   size: 14,
-                  color: isPresent ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                  color: isPresent
+                      ? const Color(0xFF10B981)
+                      : Theme.of(context).colorScheme.primary,
                 ),
-                label: Text(tag, style: TextStyle(fontSize: 11, fontWeight: isPresent ? FontWeight.bold : FontWeight.normal)),
+                label: Text(tag,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight:
+                            isPresent ? FontWeight.bold : FontWeight.normal)),
                 backgroundColor: isPresent
                     ? const Color(0xFF10B981).withValues(alpha: 0.1)
-                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
-                onPressed: () => _copyToClipboard(tag, 'Variable tag $tag copied!'),
+                    : Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.06),
+                onPressed: () =>
+                    _copyToClipboard(tag, 'Variable tag $tag copied!'),
               );
             }).toList(),
           ),
@@ -704,7 +856,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
     );
   }
 
-  Widget _buildVariablesAndInfoTab(bool isDark, Map<String, dynamic> t, dynamic updatedAt) {
+  Widget _buildVariablesAndInfoTab(
+      bool isDark, Map<String, dynamic> t, dynamic updatedAt) {
     const vars = HRTemplatePresets.allVariables;
 
     return SingleChildScrollView(
@@ -712,39 +865,56 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Template Information', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          const Text('Template Information',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               children: [
-                _buildInfoRow('Template Code', t['template_code'] ?? '—', isDark),
+                _buildInfoRow(
+                    'Template Code', t['template_code'] ?? '—', isDark),
                 const Divider(height: 16),
                 _buildInfoRow('Letter Type', t['template_type'] ?? '—', isDark),
                 const Divider(height: 16),
                 _buildInfoRow('Category', t['category_name'] ?? '—', isDark),
                 const Divider(height: 16),
-                _buildInfoRow('Description', t['description'] ?? 'No description provided.', isDark),
+                _buildInfoRow('Description',
+                    t['description'] ?? 'No description provided.', isDark),
                 const Divider(height: 16),
-                _buildInfoRow('Status', (t['is_active'] != false) ? 'Active' : 'Inactive', isDark),
+                _buildInfoRow('Status',
+                    (t['is_active'] != false) ? 'Active' : 'Inactive', isDark),
                 const Divider(height: 16),
-                _buildInfoRow('Last Updated', updatedAt != null ? _dateFormat.format(DateTime.parse(updatedAt.toString())) : '—', isDark),
+                _buildInfoRow(
+                    'Last Updated',
+                    updatedAt != null
+                        ? _dateFormat
+                            .format(DateTime.parse(updatedAt.toString()))
+                        : '—',
+                    isDark),
               ],
             ),
           ),
           const SizedBox(height: 24),
-          const Text('Full Institutional Dynamic Variables Dictionary', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          const Text('Full Institutional Dynamic Variables Dictionary',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF13182C) : Colors.white,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: ListView.separated(
               shrinkWrap: true,
@@ -755,11 +925,17 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                 final v = vars[index];
                 return ListTile(
                   dense: true,
-                  title: Text('{{${v.tag}}}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary)),
-                  subtitle: Text('${v.label} · Example: "${v.sampleValue}"', style: const TextStyle(fontSize: 11)),
+                  title: Text('{{${v.tag}}}',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.primary)),
+                  subtitle: Text('${v.label} · Example: "${v.sampleValue}"',
+                      style: const TextStyle(fontSize: 11)),
                   trailing: IconButton(
                     icon: const Icon(Icons.copy_rounded, size: 14),
-                    onPressed: () => _copyToClipboard('{{${v.tag}}}', 'Tag {{${v.tag}}} copied!'),
+                    onPressed: () => _copyToClipboard(
+                        '{{${v.tag}}}', 'Tag {{${v.tag}}} copied!'),
                     tooltip: 'Copy tag',
                   ),
                 );
@@ -775,13 +951,21 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+        Text(label,
+            style: TextStyle(
+                fontSize: 12,
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B))),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.white : const Color(0xFF0F172A)),
           ),
         ),
       ],

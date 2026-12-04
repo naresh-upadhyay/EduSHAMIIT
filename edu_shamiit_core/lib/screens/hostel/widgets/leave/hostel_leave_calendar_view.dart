@@ -8,10 +8,12 @@ class HostelLeaveCalendarView extends ConsumerStatefulWidget {
   const HostelLeaveCalendarView({super.key});
 
   @override
-  ConsumerState<HostelLeaveCalendarView> createState() => _HostelLeaveCalendarViewState();
+  ConsumerState<HostelLeaveCalendarView> createState() =>
+      _HostelLeaveCalendarViewState();
 }
 
-class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarView> {
+class _HostelLeaveCalendarViewState
+    extends ConsumerState<HostelLeaveCalendarView> {
   late DateTime _currentMonth;
   DateTime? _selectedDate;
 
@@ -68,8 +70,10 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
       }
     }
 
-    final daysInMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 0).day;
-    final firstWeekday = DateTime(_currentMonth.year, _currentMonth.month, 1).weekday; // 1 = Mon, 7 = Sun
+    final daysInMonth =
+        DateTime(_currentMonth.year, _currentMonth.month + 1, 0).day;
+    final firstWeekday = DateTime(_currentMonth.year, _currentMonth.month, 1)
+        .weekday; // 1 = Mon, 7 = Sun
     final leadingBlanks = firstWeekday - 1;
 
     final today = DateTime.now();
@@ -99,7 +103,8 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -121,10 +126,14 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.calendar_month_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                    child: Icon(Icons.calendar_month_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Column(
@@ -135,14 +144,17 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                       Text(
                         'Scheduled departures and expected hostel returns',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                       ),
                     ],
@@ -154,10 +166,14 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                   OutlinedButton(
                     onPressed: _resetToToday,
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('Today', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    child: const Text('Today',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
@@ -175,12 +191,16 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
             ],
           ),
           const SizedBox(height: 16),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           const SizedBox(height: 16),
 
           // Weekday headers
           Row(
-            children: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) {
+            children:
+                ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) {
               final isWeekend = day == 'Sat' || day == 'Sun';
               return Expanded(
                 child: Center(
@@ -191,7 +211,9 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                       fontWeight: FontWeight.w700,
                       color: isWeekend
                           ? const Color(0xFFEF4444)
-                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          : (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ),
                 ),
@@ -216,8 +238,11 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                 return const SizedBox.shrink();
               }
               final dayNum = index - leadingBlanks + 1;
-              final dayDate = DateTime(_currentMonth.year, _currentMonth.month, dayNum);
-              final isToday = dayDate.year == today.year && dayDate.month == today.month && dayDate.day == today.day;
+              final dayDate =
+                  DateTime(_currentMonth.year, _currentMonth.month, dayNum);
+              final isToday = dayDate.year == today.year &&
+                  dayDate.month == today.month &&
+                  dayDate.day == today.day;
               final isSelected = _selectedDate != null &&
                   _selectedDate!.year == dayDate.year &&
                   _selectedDate!.month == dayDate.month &&
@@ -234,15 +259,21 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                 child: Container(
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF))
-                        : (isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF8FAFC)),
+                        ? (isDark
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.4)
+                            : const Color(0xFFEFF6FF))
+                        : (isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                            : const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isSelected
                           ? Theme.of(context).colorScheme.primary
                           : (isToday
                               ? const Color(0xFF3B82F6)
-                              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                              : (isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0))),
                       width: isSelected ? 2 : 1,
                     ),
                   ),
@@ -260,27 +291,40 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                             decoration: BoxDecoration(
                               color: isToday
                                   ? Theme.of(context).colorScheme.primary
-                                  : (isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Colors.transparent),
+                                  : (isSelected
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.15)
+                                      : Colors.transparent),
                               shape: BoxShape.circle,
                             ),
                             child: Text(
                               '$dayNum',
                               style: TextStyle(
                                 fontSize: 11.5,
-                                fontWeight: (isToday || isSelected) ? FontWeight.w800 : FontWeight.w500,
+                                fontWeight: (isToday || isSelected)
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
                                 color: isToday
                                     ? Colors.white
                                     : (isSelected
                                         ? Theme.of(context).colorScheme.primary
-                                        : (isDark ? Colors.white : const Color(0xFF0F172A))),
+                                        : (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A))),
                               ),
                             ),
                           ),
                           if (deps.isNotEmpty || rets.isNotEmpty)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 1),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -298,9 +342,13 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                       if (deps.isNotEmpty)
                         Container(
                           margin: const EdgeInsets.only(bottom: 2),
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(3),
                           ),
                           child: Text(
@@ -315,9 +363,11 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                         ),
                       if (rets.isNotEmpty)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF16A34A).withValues(alpha: 0.15),
+                            color:
+                                const Color(0xFF16A34A).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(3),
                           ),
                           child: Text(
@@ -340,14 +390,18 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
 
           // Selected Day Roster Section
           if (_selectedDate != null) ...[
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.event_note_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.event_note_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       'Movements for ${DateFormat('EEEE, dd MMMM yyyy').format(_selectedDate!)}',
@@ -361,12 +415,16 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                 ),
                 Text(
                   '${selectedDayRequests['departures']!.length} Departures • ${selectedDayRequests['returns']!.length} Returns',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B)),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            if (selectedDayRequests['departures']!.isEmpty && selectedDayRequests['returns']!.isEmpty)
+            if (selectedDayRequests['departures']!.isEmpty &&
+                selectedDayRequests['returns']!.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
@@ -374,7 +432,9 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                     'No departures or expected returns scheduled for this day.',
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ),
@@ -382,8 +442,16 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
             else
               Column(
                 children: [
-                  ...selectedDayRequests['departures']!.map((r) => _buildMovementItem(r, isDeparture: true, notifier: notifier, isDark: isDark)),
-                  ...selectedDayRequests['returns']!.map((r) => _buildMovementItem(r, isDeparture: false, notifier: notifier, isDark: isDark)),
+                  ...selectedDayRequests['departures']!.map((r) =>
+                      _buildMovementItem(r,
+                          isDeparture: true,
+                          notifier: notifier,
+                          isDark: isDark)),
+                  ...selectedDayRequests['returns']!.map((r) =>
+                      _buildMovementItem(r,
+                          isDeparture: false,
+                          notifier: notifier,
+                          isDark: isDark)),
                 ],
               ),
           ],
@@ -404,20 +472,28 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: (isDeparture ? Theme.of(context).colorScheme.primary : Color(0xFF16A34A)).withValues(alpha: 0.12),
+              color: (isDeparture
+                      ? Theme.of(context).colorScheme.primary
+                      : const Color(0xFF16A34A))
+                  .withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: Icon(
-              isDeparture ? Icons.flight_takeoff_rounded : Icons.flight_land_rounded,
+              isDeparture
+                  ? Icons.flight_takeoff_rounded
+                  : Icons.flight_land_rounded,
               size: 16,
-              color: isDeparture ? Theme.of(context).colorScheme.primary : Color(0xFF16A34A),
+              color: isDeparture
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF16A34A),
             ),
           ),
           const SizedBox(width: 12),
@@ -437,14 +513,21 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1.5),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         req.requestType,
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ],
@@ -452,7 +535,8 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
                 const SizedBox(height: 2),
                 Text(
                   '${req.hostelName ?? "Hostel"} • Room ${req.roomNumber ?? "-"} • Dest: ${req.destination}',
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                  style:
+                      const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -462,7 +546,8 @@ class _HostelLeaveCalendarViewState extends ConsumerState<HostelLeaveCalendarVie
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               minimumSize: const Size(60, 32),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(6)),
             ),
             child: const Text('View Pass', style: TextStyle(fontSize: 11.5)),
           ),

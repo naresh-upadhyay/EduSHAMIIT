@@ -33,7 +33,20 @@ class DocumentPreviewPanel extends StatelessWidget {
   });
 
   String _formatDateTime(DateTime dt) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     final m = months[dt.month - 1];
     final day = dt.day < 10 ? '0${dt.day}' : '${dt.day}';
     final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
@@ -45,9 +58,11 @@ class DocumentPreviewPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderCol =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     if (document == null) {
       return Container(
@@ -62,7 +77,8 @@ class DocumentPreviewPanel extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.insert_drive_file_outlined, size: 48, color: textMuted),
+              Icon(Icons.insert_drive_file_outlined,
+                  size: 48, color: textMuted),
               const SizedBox(height: 12),
               Text(
                 'No Document Selected',
@@ -77,7 +93,8 @@ class DocumentPreviewPanel extends StatelessWidget {
               Text(
                 'Click a document card to inspect its file preview and properties.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: AppFonts.body, fontSize: 12, color: textMuted),
+                style: TextStyle(
+                    fontFamily: AppFonts.body, fontSize: 12, color: textMuted),
               ),
             ],
           ),
@@ -124,18 +141,24 @@ class DocumentPreviewPanel extends StatelessWidget {
                       icon: Icon(
                         Icons.download_rounded,
                         size: 18,
-                        color: doc.allowDownload ? textMuted : textMuted.withValues(alpha: 0.35),
+                        color: doc.allowDownload
+                            ? textMuted
+                            : textMuted.withValues(alpha: 0.35),
                       ),
-                      tooltip: doc.allowDownload ? 'Download' : 'Download restricted by owner',
+                      tooltip: doc.allowDownload
+                          ? 'Download'
+                          : 'Download restricted by owner',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      constraints:
+                          const BoxConstraints(minWidth: 30, minHeight: 30),
                       onPressed: doc.allowDownload ? onDownload : null,
                     ),
                     IconButton(
                       icon: const Icon(Icons.open_in_new_rounded, size: 18),
                       tooltip: 'Open in new tab / Live Viewer',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      constraints:
+                          const BoxConstraints(minWidth: 30, minHeight: 30),
                       color: textMuted,
                       onPressed: onExternalOpen,
                     ),
@@ -143,7 +166,8 @@ class DocumentPreviewPanel extends StatelessWidget {
                       icon: const Icon(Icons.fullscreen_rounded, size: 20),
                       tooltip: 'Fullscreen preview',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      constraints:
+                          const BoxConstraints(minWidth: 30, minHeight: 30),
                       color: textMuted,
                       onPressed: onFullscreen,
                     ),
@@ -159,7 +183,8 @@ class DocumentPreviewPanel extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               children: [
                 // ─── Visual Preview Booklet / Card ───
-                _buildVisualThumbnailCover(doc, textPrimary, textMuted, isDark, borderCol),
+                _buildVisualThumbnailCover(
+                    doc, textPrimary, textMuted, isDark, borderCol),
 
                 // ─── Trashed Document Actions Banner ───
                 if (doc.isDeleted) ...[
@@ -167,16 +192,21 @@ class DocumentPreviewPanel extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF450A0A) : const Color(0xFFFEF2F2),
+                      color: isDark
+                          ? const Color(0xFF450A0A)
+                          : const Color(0xFFFEF2F2),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.5)),
+                      border: Border.all(
+                          color:
+                              const Color(0xFFEF4444).withValues(alpha: 0.5)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 18),
+                            Icon(Icons.delete_outline_rounded,
+                                color: Color(0xFFEF4444), size: 18),
                             SizedBox(width: 6),
                             Expanded(
                               child: Text(
@@ -194,7 +224,12 @@ class DocumentPreviewPanel extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           'You can restore this document to its original folder or remove it permanently.',
-                          style: TextStyle(fontFamily: AppFonts.body, fontSize: 11, color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B)),
+                          style: TextStyle(
+                              fontFamily: AppFonts.body,
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFFFCA5A5)
+                                  : const Color(0xFF991B1B)),
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -205,26 +240,41 @@ class DocumentPreviewPanel extends StatelessWidget {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: const Color(0xFF16A34A),
                                     foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 8),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
-                                  icon: const Icon(Icons.restore_from_trash_rounded, size: 15),
-                                  label: const Text('Restore', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                  icon: const Icon(
+                                      Icons.restore_from_trash_rounded,
+                                      size: 15),
+                                  label: const Text('Restore',
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700)),
                                   onPressed: onRestore,
                                 ),
                               ),
-                            if (onRestore != null && onPermanentDelete != null) const SizedBox(width: 8),
+                            if (onRestore != null && onPermanentDelete != null)
+                              const SizedBox(width: 8),
                             if (onPermanentDelete != null)
                               Expanded(
                                 child: OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: const Color(0xFFEF4444),
-                                    side: const BorderSide(color: Color(0xFFEF4444)),
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    side: const BorderSide(
+                                        color: Color(0xFFEF4444)),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 8),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
-                                  icon: const Icon(Icons.delete_forever_rounded, size: 15),
-                                  label: const Text('Delete Forever', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                  icon: const Icon(Icons.delete_forever_rounded,
+                                      size: 15),
+                                  label: const Text('Delete Forever',
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700)),
                                   onPressed: onPermanentDelete,
                                 ),
                               ),
@@ -236,21 +286,27 @@ class DocumentPreviewPanel extends StatelessWidget {
                 ],
 
                 // ─── Pending Approval Workflow Banner ───
-                if (doc.approvalStatus == 'Pending' && onApprovalAction != null) ...[
+                if (doc.approvalStatus == 'Pending' &&
+                    onApprovalAction != null) ...[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF451A03) : const Color(0xFFFFFBEB),
+                      color: isDark
+                          ? const Color(0xFF451A03)
+                          : const Color(0xFFFFFBEB),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
+                      border: Border.all(
+                          color:
+                              const Color(0xFFF59E0B).withValues(alpha: 0.5)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.pending_actions_rounded, color: Color(0xFFD97706), size: 18),
+                            Icon(Icons.pending_actions_rounded,
+                                color: Color(0xFFD97706), size: 18),
                             SizedBox(width: 6),
                             Text(
                               'Approval Required',
@@ -266,7 +322,12 @@ class DocumentPreviewPanel extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           'Review this document before publishing it to the institutional repository.',
-                          style: TextStyle(fontFamily: AppFonts.body, fontSize: 11, color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E)),
+                          style: TextStyle(
+                              fontFamily: AppFonts.body,
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFFFDE68A)
+                                  : const Color(0xFF92400E)),
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -276,12 +337,20 @@ class DocumentPreviewPanel extends StatelessWidget {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF16A34A),
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
-                                icon: const Icon(Icons.check_circle_outline_rounded, size: 15),
-                                label: const Text('Approve', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                onPressed: () => onApprovalAction!('Approved', null),
+                                icon: const Icon(
+                                    Icons.check_circle_outline_rounded,
+                                    size: 15),
+                                label: const Text('Approve',
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700)),
+                                onPressed: () =>
+                                    onApprovalAction!('Approved', null),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -289,13 +358,21 @@ class DocumentPreviewPanel extends StatelessWidget {
                               child: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: const Color(0xFFDC2626),
-                                  side: const BorderSide(color: Color(0xFFDC2626)),
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  side: const BorderSide(
+                                      color: Color(0xFFDC2626)),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
-                                icon: const Icon(Icons.cancel_outlined, size: 15),
-                                label: const Text('Reject', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                onPressed: () => onApprovalAction!('Rejected', null),
+                                icon:
+                                    const Icon(Icons.cancel_outlined, size: 15),
+                                label: const Text('Reject',
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700)),
+                                onPressed: () =>
+                                    onApprovalAction!('Rejected', null),
                               ),
                             ),
                           ],
@@ -306,17 +383,29 @@ class DocumentPreviewPanel extends StatelessWidget {
                 ],
 
                 // ─── Collaborative Office / Spreadsheet / Presentation Live Editor Banner ───
-                if (doc.fileType == 'DOCX' || doc.fileType == 'DOC' || doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV' || doc.fileType == 'PPTX' || doc.fileType == 'PPT' || doc.fileType == 'TXT') ...[
+                if (doc.fileType == 'DOCX' ||
+                    doc.fileType == 'DOC' ||
+                    doc.fileType == 'XLSX' ||
+                    doc.fileType == 'XLS' ||
+                    doc.fileType == 'CSV' ||
+                    doc.fileType == 'PPTX' ||
+                    doc.fileType == 'PPT' ||
+                    doc.fileType == 'TXT') ...[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF),
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                             ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
-                            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+                            : Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.35),
                       ),
                     ),
                     child: Column(
@@ -327,20 +416,26 @@ class DocumentPreviewPanel extends StatelessWidget {
                             Icon(
                               (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                                   ? Icons.slideshow_rounded
-                                  : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                                  : (doc.fileType == 'XLSX' ||
+                                          doc.fileType == 'XLS' ||
+                                          doc.fileType == 'CSV')
                                       ? Icons.table_chart_rounded
                                       : Icons.description_rounded,
                               size: 18,
-                              color: (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                              color: (doc.fileType == 'PPTX' ||
+                                      doc.fileType == 'PPT')
                                   ? const Color(0xFFF59E0B)
                                   : Theme.of(context).colorScheme.primary,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                                (doc.fileType == 'PPTX' ||
+                                        doc.fileType == 'PPT')
                                     ? 'Collaborative Presentation'
-                                    : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                                    : (doc.fileType == 'XLSX' ||
+                                            doc.fileType == 'XLS' ||
+                                            doc.fileType == 'CSV')
                                         ? 'Collaborative Spreadsheet'
                                         : 'Collaborative Word Document',
                                 style: TextStyle(
@@ -352,15 +447,18 @@ class DocumentPreviewPanel extends StatelessWidget {
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.circle, size: 6, color: Color(0xFF10B981)),
+                                  Icon(Icons.circle,
+                                      size: 6, color: Color(0xFF10B981)),
                                   SizedBox(width: 4),
                                   Text(
                                     'Live Sync',
@@ -385,13 +483,16 @@ class DocumentPreviewPanel extends StatelessWidget {
                         const SizedBox(height: 10),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
+                            backgroundColor: (doc.fileType == 'PPTX' ||
+                                    doc.fileType == 'PPT')
                                 ? const Color(0xFFEA580C)
                                 : Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 8),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                           icon: Icon(
                             (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
@@ -402,31 +503,42 @@ class DocumentPreviewPanel extends StatelessWidget {
                           label: Text(
                             (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                                 ? 'Open Slide Presentation'
-                                : (doc.fileType == 'XLSX' || doc.fileType == 'XLS' || doc.fileType == 'CSV')
+                                : (doc.fileType == 'XLSX' ||
+                                        doc.fileType == 'XLS' ||
+                                        doc.fileType == 'CSV')
                                     ? 'Open Collaborative Sheet'
                                     : 'Open Collaborative Document',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.w700),
                           ),
                           onPressed: onExternalOpen,
                         ),
                         const SizedBox(height: 6),
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 6, horizontal: 8),
                             side: BorderSide(color: borderCol),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
-                          icon: Icon(Icons.link_rounded, size: 14, color: textMuted),
+                          icon: Icon(Icons.link_rounded,
+                              size: 14, color: textMuted),
                           label: Text(
                             'Copy Live Share Link',
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: textPrimary),
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: textPrimary),
                           ),
                           onPressed: () {
-                            final liveUrl = '${AppConfig.baseUrl}/api/documents/${doc.id}/editor';
+                            final liveUrl =
+                                '${AppConfig.baseUrl}/api/documents/${doc.id}/editor';
                             Clipboard.setData(ClipboardData(text: liveUrl));
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Live Collaborative Editor link copied to clipboard!'),
+                                content: Text(
+                                    'Live Collaborative Editor link copied to clipboard!'),
                                 duration: Duration(seconds: 2),
                                 backgroundColor: Color(0xFF1E293B),
                               ),
@@ -470,7 +582,9 @@ class DocumentPreviewPanel extends StatelessWidget {
                 _buildDetailRow(
                   icon: Icons.storage_outlined,
                   label: 'File Size',
-                  value: doc.fileSizeLabel.isNotEmpty ? doc.fileSizeLabel : '2.4 MB',
+                  value: doc.fileSizeLabel.isNotEmpty
+                      ? doc.fileSizeLabel
+                      : '2.4 MB',
                   textPrimary: textPrimary,
                   textMuted: textMuted,
                 ),
@@ -501,10 +615,14 @@ class DocumentPreviewPanel extends StatelessWidget {
                   value: doc.approvalStatus,
                   badgeColor: doc.approvalStatus == 'Approved'
                       ? const Color(0xFF16A34A)
-                      : (doc.approvalStatus == 'Pending' ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
+                      : (doc.approvalStatus == 'Pending'
+                          ? const Color(0xFFD97706)
+                          : const Color(0xFFDC2626)),
                   badgeBg: doc.approvalStatus == 'Approved'
                       ? const Color(0xFFDCFCE7)
-                      : (doc.approvalStatus == 'Pending' ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2)),
+                      : (doc.approvalStatus == 'Pending'
+                          ? const Color(0xFFFEF3C7)
+                          : const Color(0xFFFEE2E2)),
                   textPrimary: textPrimary,
                   textMuted: textMuted,
                 ),
@@ -532,9 +650,12 @@ class DocumentPreviewPanel extends StatelessWidget {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.primary,
-                        side: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.2),
+                        side: BorderSide(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 1.2),
                         padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: onShare,
                       icon: const Icon(Icons.share_outlined, size: 16),
@@ -554,14 +675,23 @@ class DocumentPreviewPanel extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: doc.allowDownload ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1)),
+                      backgroundColor: doc.allowDownload
+                          ? Theme.of(context).colorScheme.primary
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       foregroundColor: Colors.white,
                       elevation: doc.allowDownload ? 1 : 0,
                       padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: doc.allowDownload ? onDownload : null,
-                    icon: Icon(doc.allowDownload ? Icons.download_rounded : Icons.lock_outline_rounded, size: 16),
+                    icon: Icon(
+                        doc.allowDownload
+                            ? Icons.download_rounded
+                            : Icons.lock_outline_rounded,
+                        size: 16),
                     label: Text(
                       doc.allowDownload ? 'Download' : 'Restricted',
                       style: const TextStyle(
@@ -580,8 +710,11 @@ class DocumentPreviewPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildVisualThumbnailCover(DocumentModel doc, Color textPrimary, Color textMuted, bool isDark, Color borderCol) {
-    final isImage = (doc.fileType == 'JPG' || doc.fileType == 'PNG' || doc.fileType == 'JPEG') &&
+  Widget _buildVisualThumbnailCover(DocumentModel doc, Color textPrimary,
+      Color textMuted, bool isDark, Color borderCol) {
+    final isImage = (doc.fileType == 'JPG' ||
+            doc.fileType == 'PNG' ||
+            doc.fileType == 'JPEG') &&
         doc.fileUrl != null &&
         doc.fileUrl!.isNotEmpty;
 
@@ -608,7 +741,10 @@ class DocumentPreviewPanel extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       doc.fileName ?? doc.title,
-                      style: TextStyle(fontFamily: AppFonts.body, fontSize: 11, color: textMuted),
+                      style: TextStyle(
+                          fontFamily: AppFonts.body,
+                          fontSize: 11,
+                          color: textMuted),
                     ),
                   ],
                 ),
@@ -619,10 +755,14 @@ class DocumentPreviewPanel extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Colors.transparent, Colors.black.withValues(alpha: 0.75)],
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.75)
+                    ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),
@@ -678,7 +818,8 @@ class DocumentPreviewPanel extends StatelessWidget {
                         color: const Color(0xFF2563EB),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.school_rounded, color: Colors.white, size: 15),
+                      child: const Icon(Icons.school_rounded,
+                          color: Colors.white, size: 15),
                     ),
                     const SizedBox(width: 8),
                     Column(
@@ -800,13 +941,15 @@ class DocumentPreviewPanel extends StatelessWidget {
               ),
             ),
           ),
-          const Text(' : ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)),
+          const Text(' : ',
+              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5)),
           Expanded(
             child: badgeColor != null
                 ? Align(
                     alignment: Alignment.centerLeft,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
                         color: badgeBg ?? const Color(0xFFDCFCE7),
                         borderRadius: BorderRadius.circular(6),

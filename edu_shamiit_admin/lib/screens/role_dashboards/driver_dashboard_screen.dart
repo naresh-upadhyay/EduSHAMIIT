@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/utils/nav_helper.dart';
+import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
@@ -60,7 +62,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   int _expandedStopIndex = 4;
 
   // Map settings
-  String _mapType = "Satellite"; // Satellite by default, Standard, Terrain
+  String _mapType = "OSM Map";
   bool _showTraffic = true;
   double _zoomLevel = 13.5;
   final MapController _mapController = MapController();
@@ -77,9 +79,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   int _selectedDestinationDurationMins = 0;
   bool _isCustomDestinationLocked = false;
   bool _isGeocodingSelectedPoint = false;
-  bool _enableClickToSetDestination = false; // Toggle to prevent unwanted map clicks
-
-
+  bool _enableClickToSetDestination =
+      false; // Toggle to prevent unwanted map clicks
 
   // Timer for telemetry broadcasting
   Timer? _telemetryTimer;
@@ -168,11 +169,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       } catch (_) {}
     }
 
-    if ((currentTripId != null && currentTripId.isNotEmpty && currentTripId != _lastLoadedTripId) ||
-        (currentRouteId != null && currentRouteId.isNotEmpty && currentRouteId != _lastLoadedRouteId)) {
+    if ((currentTripId != null &&
+            currentTripId.isNotEmpty &&
+            currentTripId != _lastLoadedTripId) ||
+        (currentRouteId != null &&
+            currentRouteId.isNotEmpty &&
+            currentRouteId != _lastLoadedRouteId)) {
       _lastLoadedTripId = currentTripId;
       _lastLoadedRouteId = currentRouteId;
-      debugPrint("[DRIVER_DASH] URL parameters changed: trip_id=$currentTripId, route_id=$currentRouteId. Triggering _initializeDashboard...");
+      debugPrint(
+          "[DRIVER_DASH] URL parameters changed: trip_id=$currentTripId, route_id=$currentRouteId. Triggering _initializeDashboard...");
       _initializeDashboard();
     }
   }
@@ -201,14 +207,19 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     _lastLoadedTripId = urlTripId;
     _lastLoadedRouteId = urlRouteId;
 
-    debugPrint("[DRIVER_DASH] Found URL parameters: trip_id=$urlTripId, route_id=$urlRouteId");
+    debugPrint(
+        "[DRIVER_DASH] Found URL parameters: trip_id=$urlTripId, route_id=$urlRouteId");
 
     // 1. Fetch driver routes
     try {
-      final routesRes = await ApiService().get('/transport/driver/routes', useCache: false);
+      final routesRes =
+          await ApiService().get('/transport/driver/routes', useCache: false);
       if (routesRes['success'] == true && routesRes['data'] is List) {
-        final allRoutes = (routesRes['data'] as List).whereType<Map<String, dynamic>>().toList();
-        final assigned = allRoutes.where((r) => r['is_assigned'] == true).toList();
+        final allRoutes = (routesRes['data'] as List)
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        final assigned =
+            allRoutes.where((r) => r['is_assigned'] == true).toList();
         _assignedDriverRoutes = assigned.isNotEmpty ? assigned : allRoutes;
       }
     } catch (e) {
@@ -221,7 +232,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     if (urlTripId != null && urlTripId.isNotEmpty) {
       // Direct deep-link from Calendar Scheduled Trip
       try {
-        debugPrint("[DRIVER_DASH] Loading trip state from URL: trip_id=$urlTripId");
+        debugPrint(
+            "[DRIVER_DASH] Loading trip state from URL: trip_id=$urlTripId");
         await _loadTripState(urlTripId);
       } catch (e) {
         debugPrint("[DRIVER_DASH] Error loading deep-linked trip: $e");
@@ -230,7 +242,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       // By default: Fetch next upcoming scheduled trip on calendar for this driver!
       bool loadedUpcoming = false;
       try {
-        final upcomingRes = await ApiService().get('/transport/driver/trips/upcoming', useCache: false);
+        final upcomingRes = await ApiService()
+            .get('/transport/driver/trips/upcoming', useCache: false);
         if (upcomingRes['success'] == true && upcomingRes['data'] != null) {
           final data = upcomingRes['data'];
           if (data['trip'] != null && data['trip']['id'] != null) {
@@ -246,22 +259,29 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       if (!loadedUpcoming) {
         try {
           final now = DateTime.now();
-          final schedRes = await ApiService().get('/schedules', query: {
-            'assigned_to_me': 'true',
-            'limit': 50,
-          }, useCache: false);
+          final schedRes = await ApiService().get('/schedules',
+              query: {
+                'assigned_to_me': 'true',
+                'limit': 50,
+              },
+              useCache: false);
 
           if (schedRes['success'] == true && schedRes['data'] is List) {
-            final list = (schedRes['data'] as List).whereType<Map<String, dynamic>>().toList();
+            final list = (schedRes['data'] as List)
+                .whereType<Map<String, dynamic>>()
+                .toList();
             final assignedUpcoming = list.where((s) {
               DateTime? st;
               DateTime? et;
-              if (s['start_time'] != null) st = DateTime.tryParse(s['start_time'].toString());
-              if (s['end_time'] != null) et = DateTime.tryParse(s['end_time'].toString());
+              if (s['start_time'] != null)
+                st = DateTime.tryParse(s['start_time'].toString());
+              if (s['end_time'] != null)
+                et = DateTime.tryParse(s['end_time'].toString());
               st = st?.toLocal();
               et = et?.toLocal();
 
-              final isFutureOrCurrent = (et != null && et.isAfter(now)) || (st != null && st.isAfter(now));
+              final isFutureOrCurrent = (et != null && et.isAfter(now)) ||
+                  (st != null && st.isAfter(now));
               final status = s['status']?.toString().toLowerCase();
               final isNotDone = status != 'completed' && status != 'cancelled';
               return isFutureOrCurrent && isNotDone;
@@ -269,15 +289,21 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
             if (assignedUpcoming.isNotEmpty) {
               assignedUpcoming.sort((a, b) {
-                final stA = DateTime.tryParse(a['start_time']?.toString() ?? '') ?? DateTime.now();
-                final stB = DateTime.tryParse(b['start_time']?.toString() ?? '') ?? DateTime.now();
+                final stA =
+                    DateTime.tryParse(a['start_time']?.toString() ?? '') ??
+                        DateTime.now();
+                final stB =
+                    DateTime.tryParse(b['start_time']?.toString() ?? '') ??
+                        DateTime.now();
                 return stA.compareTo(stB);
               });
 
               final firstUpcoming = assignedUpcoming.first;
-              final targetTripId = firstUpcoming['trip_id']?.toString() ?? firstUpcoming['id']?.toString();
+              final targetTripId = firstUpcoming['trip_id']?.toString() ??
+                  firstUpcoming['id']?.toString();
               if (targetTripId != null && targetTripId.isNotEmpty) {
-                debugPrint("[DRIVER_DASH] Loaded default upcoming trip from assigned-to-me calendar schedule: $targetTripId");
+                debugPrint(
+                    "[DRIVER_DASH] Loaded default upcoming trip from assigned-to-me calendar schedule: $targetTripId");
                 await _loadTripState(targetTripId);
                 loadedUpcoming = true;
               }
@@ -318,7 +344,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   Future<Map<String, dynamic>?> _ensureActiveTrip() async {
     if (_activeTrip != null) return _activeTrip;
 
-    debugPrint("[DRIVER_DASH] _ensureActiveTrip: _activeTrip is null. Starting/Creating trip automatically...");
+    debugPrint(
+        "[DRIVER_DASH] _ensureActiveTrip: _activeTrip is null. Starting/Creating trip automatically...");
     await _startTrip();
     return _activeTrip;
   }
@@ -339,8 +366,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           }
         }
       } else {
-        debugPrint(
-            "[DRIVER_DASH] _checkActiveTrip: No active trip found");
+        debugPrint("[DRIVER_DASH] _checkActiveTrip: No active trip found");
       }
     } catch (e, st) {
       debugPrint("[DRIVER_DASH] Error checking active trip: $e");
@@ -374,34 +400,52 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           if (routeData != null && routeData.isNotEmpty) {
             _selectedRoute = routeData;
             _selectedRouteId = routeData['id']?.toString() ?? _selectedRouteId;
-            final busLabel = routeData['registration_no'] ?? routeData['bus_number'] ?? routeData['assigned_bus'] ?? tripData?['registration_no'] ?? 'Unassigned';
+            final busLabel = routeData['registration_no'] ??
+                routeData['bus_number'] ??
+                routeData['assigned_bus'] ??
+                tripData?['registration_no'] ??
+                'Unassigned';
             _registrationNo = busLabel.toString();
             _busNumber = busLabel.toString();
             _startTime = routeData['start_time']?.toString() ?? '08:00 AM';
-            _totalDistanceKm = (routeData['distance_km'] as num?)?.toDouble() ?? 0.0;
-            _totalTimeMinutes = (routeData['travel_time_mins'] as num?)?.toInt() ?? 0;
+            _totalDistanceKm =
+                (routeData['distance_km'] as num?)?.toDouble() ?? 0.0;
+            _totalTimeMinutes =
+                (routeData['travel_time_mins'] as num?)?.toInt() ?? 0;
           }
 
           if (_activeTrip != null) {
-            final tripStatus = (_activeTrip!['status'] as String?)?.toLowerCase() ?? 'scheduled';
-            final bool allStopsCompleted = stopsFromDb.isNotEmpty && stopsFromDb.every((s) => s['status'] == 'completed' || s['status'] == 'skipped');
-            final bool isTripDone = (tripStatus == 'completed') || allStopsCompleted;
+            final tripStatus =
+                (_activeTrip!['status'] as String?)?.toLowerCase() ??
+                    'scheduled';
+            final bool allStopsCompleted = stopsFromDb.isNotEmpty &&
+                stopsFromDb.every((s) =>
+                    s['status'] == 'completed' || s['status'] == 'skipped');
+            final bool isTripDone =
+                (tripStatus == 'completed') || allStopsCompleted;
 
-            _isTripActive = (tripStatus == 'in_progress' || tripStatus == 'paused') && !isTripDone;
+            _isTripActive =
+                (tripStatus == 'in_progress' || tripStatus == 'paused') &&
+                    !isTripDone;
             _isTripPaused = (tripStatus == 'paused') && !isTripDone;
             if (isTripDone && _activeTrip != null) {
               _activeTrip!['status'] = 'completed';
             }
 
-            final savedRatio = (_activeTrip!['bus_position_ratio'] as num?)?.toDouble();
-            savedStopIdx = (_activeTrip!['current_stop_index'] as num?)?.toInt();
-            final savedElapsedSecs = (_activeTrip!['elapsed_seconds'] as num?)?.toInt();
+            final savedRatio =
+                (_activeTrip!['bus_position_ratio'] as num?)?.toDouble();
+            savedStopIdx =
+                (_activeTrip!['current_stop_index'] as num?)?.toInt();
+            final savedElapsedSecs =
+                (_activeTrip!['elapsed_seconds'] as num?)?.toInt();
             final savedDist = (_activeTrip!['distance_km'] as num?)?.toDouble();
 
             if (savedRatio != null && savedRatio > 0) {
               _busPositionRatio = savedRatio;
             }
-            if (savedStopIdx != null && savedStopIdx >= 0 && savedStopIdx < stopsFromDb.length) {
+            if (savedStopIdx != null &&
+                savedStopIdx >= 0 &&
+                savedStopIdx < stopsFromDb.length) {
               _currentStopIndex = savedStopIdx;
               _selectedStopIndexForChecklist = savedStopIdx;
               _expandedStopIndex = savedStopIdx;
@@ -414,16 +458,20 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             }
           }
 
-          final bool hasSavedStopIndex = (savedStopIdx != null && savedStopIdx >= 0);
+          final bool hasSavedStopIndex =
+              (savedStopIdx != null && savedStopIdx >= 0);
 
-          _stops = stopsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
-          _students = studentsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
+          _stops =
+              stopsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
+          _students =
+              studentsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
 
           // Ensure every student has a valid stop_id in _stops
           if (_stops.isNotEmpty && _students.isNotEmpty) {
             for (int i = 0; i < _students.length; i++) {
               final st = _students[i];
-              final bool hasValidStop = _stops.any((sp) => sp['id'] == st['stop_id']);
+              final bool hasValidStop =
+                  _stops.any((sp) => sp['id'] == st['stop_id']);
               if (!hasValidStop) {
                 st['stop_id'] = _stops[i % _stops.length]['id'];
               }
@@ -441,9 +489,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             _syncCurrentStopIndex();
           } else {
             if (_stops.isNotEmpty && _currentStopIndex < _stops.length) {
-              _currentLocationName = _stops[_currentStopIndex]['stop_name'] ?? "";
+              _currentLocationName =
+                  _stops[_currentStopIndex]['stop_name'] ?? "";
               if (_currentStopIndex + 1 < _stops.length) {
-                _nextStopName = _stops[_currentStopIndex + 1]['stop_name'] ?? "";
+                _nextStopName =
+                    _stops[_currentStopIndex + 1]['stop_name'] ?? "";
               } else {
                 _nextStopName = "School Depot";
               }
@@ -570,20 +620,23 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           _tripState = data;
           if (tripData != null) _activeTrip = tripData;
           if (stopsFromDb.isNotEmpty) {
-            _stops = stopsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
+            _stops =
+                stopsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
           }
-          _students = studentsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
+          _students =
+              studentsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
           if (_stops.isNotEmpty && _students.isNotEmpty) {
             for (int i = 0; i < _students.length; i++) {
               final st = _students[i];
-              final bool hasValidStop = _stops.any((sp) => sp['id'] == st['stop_id']);
+              final bool hasValidStop =
+                  _stops.any((sp) => sp['id'] == st['stop_id']);
               if (!hasValidStop) {
                 st['stop_id'] = _stops[i % _stops.length]['id'];
               }
             }
           }
-          _syncCurrentStopIndex();
-          _syncSelectedMap();
+          _syncCurrentStopIndex(preserveSelection: true);
+          _syncSelectedMap(preserveExisting: true);
         });
       }
     } catch (e) {
@@ -593,61 +646,13 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     }
   }
 
-  static final Map<String, List<LatLng>> _localPolylineCache = {};
-
   Future<List<LatLng>> _fetchOSMRoutePoints(List<LatLng> stopCoords) async {
     if (stopCoords.length < 2) return stopCoords;
-    final coordsString = stopCoords.map((c) => '${c.longitude},${c.latitude}').join(';');
-    final cacheKey = coordsString;
-
-    // 1. Memory Cache
-    if (_localPolylineCache.containsKey(cacheKey) && _localPolylineCache[cacheKey]!.length > 5) {
-      return _localPolylineCache[cacheKey]!;
-    }
-
-    // 2. FastAPI GIS Backend Proxy (uses Redis 24h caching + fallback mirrors)
-    try {
-      final res = await ApiService().get('/gis/route-geometry', query: {'waypoints': coordsString});
-      if (res['success'] == true && res['coordinates'] != null) {
-        final coordsList = res['coordinates'] as List;
-        if (coordsList.length > 5) {
-          final points = coordsList.map<LatLng>((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())).toList();
-          _localPolylineCache[cacheKey] = points;
-          return points;
-        }
-      }
-    } catch (e) {
-      debugPrint('[Backend GIS Route Geometry] Notice: $e');
-    }
-
-    // 3. Direct OSRM Provider Mirrors
-    for (final host in [
-      'https://router.project-osrm.org',
-      'https://routing.openstreetmap.de/routed-car'
-    ]) {
-      try {
-        final url = '$host/route/v1/driving/$coordsString?overview=full&geometries=geojson';
-        final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
-        if (response.statusCode == 200) {
-          final data = json.decode(response.body);
-          final coordinates = data['routes'][0]['geometry']['coordinates'] as List;
-          final points = coordinates.map<LatLng>((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())).toList();
-          if (points.length > 5) {
-            _localPolylineCache[cacheKey] = points;
-            return points;
-          }
-        }
-      } catch (e) {
-        debugPrint('[OSRM Mirror] $host notice: $e');
-      }
-    }
-
-    // 4. Stale Cache Fallback
-    if (_localPolylineCache.containsKey(cacheKey)) {
-      return _localPolylineCache[cacheKey]!;
-    }
-
-    return stopCoords;
+    final osmPts = await OsmRoutingHelper.fetchRoadPolyline(
+      stopCoords.map((c) => OsmCoord(c.latitude, c.longitude)).toList(),
+      userAgent: 'EduSHAMIIT-Driver/1.0 (com.edushamiit.admin)',
+    );
+    return osmPts.map((c) => LatLng(c.lat, c.lng)).toList();
   }
 
   Future<void> _loadOSRMRouteForStops() async {
@@ -721,7 +726,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     } catch (_) {}
   }
 
-  void _syncCurrentStopIndex() {
+  void _syncCurrentStopIndex({bool preserveSelection = false}) {
     _currentStopIndex = 0;
     for (int i = 0; i < _stops.length; i++) {
       if (_stops[i]['status'] == 'pending') {
@@ -732,8 +737,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         _currentStopIndex = i;
       }
     }
-    _expandedStopIndex = _currentStopIndex;
-    _selectedStopIndexForChecklist = _currentStopIndex;
+    if (!preserveSelection ||
+        _selectedStopIndexForChecklist < 0 ||
+        _selectedStopIndexForChecklist >= _stops.length) {
+      _expandedStopIndex = _currentStopIndex;
+      _selectedStopIndexForChecklist = _currentStopIndex;
+    }
 
     if (_stops.isNotEmpty) {
       _currentLocationName = _stops[_currentStopIndex]['stop_name'] ?? "";
@@ -755,13 +764,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     return status == 'yet_to_pick' && !onLeave && avail != 'not_travelling';
   }
 
-  void _syncSelectedMap() {
-    _selectedStudents.clear();
+  void _syncSelectedMap({bool preserveExisting = false}) {
+    if (!preserveExisting) {
+      _selectedStudents.clear();
+    }
     if (_stops.isEmpty) return;
     final currentStudents = _getStudentsAtSelectedStop();
+    final validIds =
+        currentStudents.where(_isStudentPickable).map((s) => s['id']).toSet();
+    if (preserveExisting) {
+      _selectedStudents.removeWhere((k, _) => !validIds.contains(k));
+    }
     for (var s in currentStudents) {
       if (_isStudentPickable(s)) {
-        _selectedStudents[s['id']] = true;
+        if (!preserveExisting || !_selectedStudents.containsKey(s['id'])) {
+          _selectedStudents[s['id']] = true;
+        }
       }
     }
   }
@@ -799,7 +817,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
         if (mounted && _routePoints.isNotEmpty) {
           setState(() {
-            _busPositionRatio = (_currentStopIndex / _routePoints.length).clamp(0.0, 1.0);
+            _busPositionRatio =
+                (_currentStopIndex / _routePoints.length).clamp(0.0, 1.0);
           });
         }
       } catch (e) {
@@ -814,7 +833,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     if (_routePoints.length == 1) return _routePoints.first;
 
     final totalSegments = _routePoints.length - 1;
-    final currentSegmentFloat = (_busPositionRatio.clamp(0.0, 1.0)) * totalSegments;
+    final currentSegmentFloat =
+        (_busPositionRatio.clamp(0.0, 1.0)) * totalSegments;
     final currentSegmentIndex =
         currentSegmentFloat.floor().clamp(0, totalSegments - 1);
     final segmentRatio = currentSegmentFloat - currentSegmentIndex;
@@ -826,21 +846,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     final lng = p1.longitude + (p2.longitude - p1.longitude) * segmentRatio;
 
     final double deltaLat = p2.latitude - p1.latitude;
-    final double deltaLng = (p2.longitude - p1.longitude) * math.cos(p1.latitude * math.pi / 180.0);
+    final double deltaLng =
+        (p2.longitude - p1.longitude) * math.cos(p1.latitude * math.pi / 180.0);
     if (deltaLat != 0 || deltaLng != 0) {
-      _vehicleHeading = (math.atan2(deltaLng, deltaLat) * 180.0 / math.pi + 360.0) % 360.0;
+      _vehicleHeading =
+          (math.atan2(deltaLng, deltaLat) * 180.0 / math.pi + 360.0) % 360.0;
     }
 
     return LatLng(lat, lng);
   }
 
   String _getMapTileUrl() {
-    if (_mapType == "Satellite") {
-      return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-    } else if (_mapType == "Terrain") {
-      return "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png";
-    }
-    return "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
+    return kOsmTileUrlTemplate;
   }
 
   // Real GPS & Sensor Telemetry State
@@ -862,7 +879,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text("⚠️ Device GPS Location Service is turned OFF. Please enable location."),
+              content: Text(
+                  "⚠️ Device GPS Location Service is turned OFF. Please enable location."),
               backgroundColor: Color(0xFFF59E0B),
               duration: Duration(seconds: 4),
             ),
@@ -875,7 +893,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         permission = await Geolocator.requestPermission();
       }
 
-      if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
         _startRealGpsSpeedometer();
       } else if (permission == LocationPermission.deniedForever) {
         if (mounted) {
@@ -898,7 +917,14 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           children: [
             Icon(Icons.location_disabled, color: Color(0xFFEF4444)),
             SizedBox(width: 8),
-            Text("GPS Location Required", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text(
+                "GPS Location Required",
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
           ],
         ),
         content: const Text(
@@ -908,18 +934,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text("Dismiss", style: TextStyle(color: Color(0xFF64748B))),
+            child: const Text("Dismiss",
+                style: TextStyle(color: Color(0xFF64748B))),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF2563EB),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () {
               Navigator.pop(ctx);
               Geolocator.openAppSettings();
             },
-            child: const Text("Open Settings", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text("Open Settings",
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -929,7 +959,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   void _startRealGpsSpeedometer() async {
     try {
       LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
         return;
       }
 
@@ -1049,33 +1080,21 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     }
 
     try {
-      final url = Uri.parse('https://router.project-osrm.org/route/v1/driving/'
-          '${currentPos.longitude},${currentPos.latitude};'
-          '${destPos.longitude},${destPos.latitude}'
-          '?overview=full&geometries=geojson');
-
-      final res = await http.get(url).timeout(const Duration(seconds: 6));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        if (data['routes'] != null && (data['routes'] as List).isNotEmpty) {
-          final route = data['routes'][0];
-          final distanceMeters = (route['distance'] as num).toDouble();
-          final durationSecs = (route['duration'] as num).toDouble();
-          final coords = route['geometry']['coordinates'] as List<dynamic>;
-
-          final List<LatLng> newPolyline = coords.map<LatLng>((c) {
-            return LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble());
-          }).toList();
-
-          setState(() {
-            _navigationPolylinePoints = newPolyline;
-            _navDistanceKm =
-                double.parse((distanceMeters / 1000.0).toStringAsFixed(1));
-            _navDurationMins = (durationSecs / 60.0).round();
-            _isAutoRerouting = false;
-          });
-          return;
-        }
+      final routes = await OsmRoutingHelper.fetchAlternativeRoutes(
+        OsmCoord(currentPos.latitude, currentPos.longitude),
+        OsmCoord(destPos.latitude, destPos.longitude),
+        userAgent: 'EduSHAMIIT-Driver/1.0 (com.edushamiit.admin)',
+      );
+      if (routes.isNotEmpty) {
+        final best = routes.first;
+        setState(() {
+          _navigationPolylinePoints =
+              best.points.map((p) => LatLng(p.lat, p.lng)).toList();
+          _navDistanceKm = best.distanceKm;
+          _navDurationMins = best.durationMins;
+          _isAutoRerouting = false;
+        });
+        return;
       }
     } catch (e) {
       debugPrint("Auto reroute error: $e");
@@ -1087,9 +1106,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Widget _buildSpeedometerHud() {
-    final double currentSpeed = _isTripActive ? (_isTripPaused ? 0.0 : _currentSpeedKmh) : 0.0;
-    final String speedText = currentSpeed > 0 ? "${currentSpeed.round()} km/h" : "0 km/h";
-    final String statusText = currentSpeed > 0 ? "Live Speed" : "Vehicle Stopped";
+    final double currentSpeed =
+        _isTripActive ? (_isTripPaused ? 0.0 : _currentSpeedKmh) : 0.0;
+    final String speedText =
+        currentSpeed > 0 ? "${currentSpeed.round()} km/h" : "0 km/h";
+    final String statusText =
+        currentSpeed > 0 ? "Live Speed" : "Vehicle Stopped";
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1097,7 +1119,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         color: const Color(0xFF0F172A).withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white24),
-        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1106,14 +1130,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             width: 8,
             height: 8,
             decoration: BoxDecoration(
-              color: currentSpeed > 0 ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+              color: currentSpeed > 0
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFFF59E0B),
               shape: BoxShape.circle,
             ),
           ),
           const SizedBox(width: 6),
           Text(
             "$speedText • $statusText",
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+            style: const TextStyle(
+                fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
           ),
         ],
       ),
@@ -1151,60 +1178,44 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     final busLoc = _getBusLocation();
 
     try {
-      final url = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/'
-        '${busLoc.longitude},${busLoc.latitude};'
-        '${destination.longitude},${destination.latitude}'
-        '?overview=full&geometries=geojson&alternatives=true'
+      final routes = await OsmRoutingHelper.fetchAlternativeRoutes(
+        OsmCoord(busLoc.latitude, busLoc.longitude),
+        OsmCoord(destination.latitude, destination.longitude),
+        userAgent: 'EduSHAMIIT-Driver/1.0 (com.edushamiit.admin)',
       );
+      if (routes.isNotEmpty) {
+        final List<List<LatLng>> routePaths = [];
+        final List<Map<String, dynamic>> routeInfos = [];
 
-      final res = await http.get(url).timeout(const Duration(seconds: 5));
-
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final routes = data['routes'] as List? ?? [];
-        if (routes.isNotEmpty) {
-          final List<List<LatLng>> routePaths = [];
-          final List<Map<String, dynamic>> routeInfos = [];
-
-          for (int i = 0; i < routes.length; i++) {
-            final route = routes[i];
-            final distMeters = (route['distance'] as num).toDouble();
-            final durSecs = (route['duration'] as num).toDouble();
-            final coords = route['geometry']['coordinates'] as List<dynamic>;
-
-            final polyline = coords.map<LatLng>((c) {
-              return LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble());
-            }).toList();
-
-            final distKm = double.parse((distMeters / 1000.0).toStringAsFixed(1));
-            final durMins = (durSecs / 60.0).round();
-
-            routePaths.add(polyline);
-            routeInfos.add({
-              'label': i == 0 ? '⚡ Fastest Route' : (i == 1 ? '🌿 Shortest Path' : '🛣️ Alt Route $i'),
-              'distance_km': distKm,
-              'duration_mins': durMins,
-              'summary': (route['legs'] is List && (route['legs'] as List).isNotEmpty) ? (route['legs'][0]['summary'] ?? (i == 0 ? 'Via Highway' : 'Via Local Corridor')) : (i == 0 ? 'Via Highway' : 'Via Local Corridor'),
-            });
-          }
-
-          if (mounted) {
-            setState(() {
-              _navigationRoutePaths = routePaths;
-              _navigationRouteInfos = routeInfos;
-              _selectedRouteIndex = 0;
-              if (routePaths.isNotEmpty && routeInfos.isNotEmpty) {
-                _navigationPolylinePoints = routePaths[0];
-                _navDistanceKm = routeInfos[0]['distance_km'];
-                _navDurationMins = routeInfos[0]['duration_mins'];
-                _selectedDestinationDistanceKm = routeInfos[0]['distance_km'];
-                _selectedDestinationDurationMins = routeInfos[0]['duration_mins'];
-              }
-            });
-          }
-          return;
+        for (int i = 0; i < routes.length; i++) {
+          final route = routes[i];
+          routePaths
+              .add(route.points.map((p) => LatLng(p.lat, p.lng)).toList());
+          routeInfos.add({
+            'label': i == 0
+                ? '⚡ Fastest Route'
+                : (i == 1 ? '🌿 Shortest Path' : '🛣️ Alt Route $i'),
+            'distance_km': route.distanceKm,
+            'duration_mins': route.durationMins,
+            'summary': route.summary,
+          });
         }
+
+        if (mounted) {
+          setState(() {
+            _navigationRoutePaths = routePaths;
+            _navigationRouteInfos = routeInfos;
+            _selectedRouteIndex = 0;
+            if (routePaths.isNotEmpty && routeInfos.isNotEmpty) {
+              _navigationPolylinePoints = routePaths[0];
+              _navDistanceKm = routeInfos[0]['distance_km'];
+              _navDurationMins = routeInfos[0]['duration_mins'];
+              _selectedDestinationDistanceKm = routeInfos[0]['distance_km'];
+              _selectedDestinationDurationMins = routeInfos[0]['duration_mins'];
+            }
+          });
+        }
+        return;
       }
     } catch (e) {
       debugPrint("OSRM Road routing error: $e");
@@ -1222,13 +1233,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     });
 
     final busLoc = _getBusLocation();
-    final dist = _calculateDistanceKm(busLoc.latitude, busLoc.longitude, point.latitude, point.longitude);
+    final dist = _calculateDistanceKm(
+        busLoc.latitude, busLoc.longitude, point.latitude, point.longitude);
     final durationMins = (dist / 25.0 * 60).round().clamp(1, 999);
 
-    String placeName = "Selected Location (${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)})";
+    String placeName =
+        "Selected Location (${point.latitude.toStringAsFixed(4)}, ${point.longitude.toStringAsFixed(4)})";
     try {
-      final url = Uri.parse('https://nominatim.openstreetmap.org/reverse?format=json&lat=${point.latitude}&lon=${point.longitude}');
-      final response = await http.get(url, headers: {'User-Agent': 'EduSHAMIIT-DriverApp/1.0'}).timeout(const Duration(seconds: 3));
+      final url = Uri.parse(
+          'https://nominatim.openstreetmap.org/reverse?format=json&lat=${point.latitude}&lon=${point.longitude}');
+      final response = await http.get(url, headers: {
+        'User-Agent': 'EduSHAMIIT-DriverApp/1.0'
+      }).timeout(const Duration(seconds: 3));
       if (response.statusCode == 200 && response.body.isNotEmpty) {
         final data = jsonDecode(response.body);
         final displayName = data['display_name'] ?? data['name'] ?? "";
@@ -1277,7 +1293,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+              const Icon(Icons.check_circle_rounded,
+                  color: Colors.white, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1306,7 +1323,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     });
   }
 
-  Future<void> _searchPlacesOnTheWay(String categoryKey, String queryKeyword) async {
+  Future<void> _searchPlacesOnTheWay(
+      String categoryKey, String queryKeyword) async {
     if (_activePoiCategory == categoryKey) {
       setState(() {
         _activePoiCategory = null;
@@ -1331,7 +1349,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         ? math.max(_searchCorridorRadiusKm, 10.0)
         : _searchCorridorRadiusKm;
 
-    final results = await _performTomTomSearchAlongRoute(categoryKey, searchQuery, maxRadiusFromRouteKm: effectiveRadius);
+    final results = await _performTomTomSearchAlongRoute(
+        categoryKey, searchQuery,
+        maxRadiusFromRouteKm: effectiveRadius);
 
     setState(() {
       _isSearchingLocation = false;
@@ -1342,8 +1362,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       _fitMapToAllStopsAndRoute();
 
       if (mounted) {
-        final label = categoryKey == 'hospital' ? 'Emergency Hospitals & Medical Stores' : categoryKey.toUpperCase();
-        final modeText = _isEmergencySearchMode ? "(Emergency Wide Search)" : "(Along Route Corridor)";
+        final label = categoryKey == 'hospital'
+            ? 'Emergency Hospitals & Medical Stores'
+            : categoryKey.toUpperCase();
+        final modeText = _isEmergencySearchMode
+            ? "(Emergency Wide Search)"
+            : "(Along Route Corridor)";
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Found ${results.length} $label $modeText"),
@@ -1356,7 +1380,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("No $categoryKey found along current range (${effectiveRadius.toStringAsFixed(1)} km)"),
+            content: Text(
+                "No $categoryKey found along current range (${effectiveRadius.toStringAsFixed(1)} km)"),
             backgroundColor: const Color(0xFFF59E0B),
             duration: const Duration(seconds: 2),
           ),
@@ -1403,10 +1428,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     return math.sqrt(distX * distX + distY * distY);
   }
 
-  double _calculateMinDistanceToPolylineKm(LatLng point, List<LatLng> polyline) {
+  double _calculateMinDistanceToPolylineKm(
+      LatLng point, List<LatLng> polyline) {
     if (polyline.isEmpty) return double.infinity;
     if (polyline.length == 1) {
-      return _calculateDistanceKm(point.latitude, point.longitude, polyline[0].latitude, polyline[0].longitude);
+      return _calculateDistanceKm(point.latitude, point.longitude,
+          polyline[0].latitude, polyline[0].longitude);
     }
 
     double minDistance = double.infinity;
@@ -1428,7 +1455,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Future<List<Map<String, dynamic>>> _performTomTomSearchAlongRoute(
-      String categoryKey, String queryKeyword, {double maxRadiusFromRouteKm = 2.0}) async {
+      String categoryKey, String queryKeyword,
+      {double maxRadiusFromRouteKm = 2.0}) async {
     final busLoc = _getBusLocation();
 
     final List<LatLng> routePointsList = [];
@@ -1458,7 +1486,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         : maxRadiusFromRouteKm;
 
     // Direct TomTom API Call via FastAPI GIS Microservice & Redis Cache
-    final List<Map<String, dynamic>> allPois = await TomTomService().searchPlacesOnTheWay(
+    final List<Map<String, dynamic>> allPois =
+        await TomTomService().searchPlacesOnTheWay(
       categoryKey: categoryKey,
       queryKeyword: queryKeyword,
       routePoints: routePointsList,
@@ -1474,8 +1503,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       final double lon = (item['lon'] as num).toDouble();
       final LatLng poiPoint = LatLng(lat, lon);
 
-      final double busDist = _calculateDistanceKm(busLoc.latitude, busLoc.longitude, lat, lon);
-      final double polylineDist = _calculateMinDistanceToPolylineKm(poiPoint, routePointsList);
+      final double busDist =
+          _calculateDistanceKm(busLoc.latitude, busLoc.longitude, lat, lon);
+      final double polylineDist =
+          _calculateMinDistanceToPolylineKm(poiPoint, routePointsList);
 
       if (_isEmergencySearchMode) {
         // Emergency Mode: Show ALL facilities within wide radial area around bus location
@@ -1484,8 +1515,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           item['corridor_dist_km'] = busDist;
 
           final bool isDuplicate = verifiedCandidatePois.any((existing) {
-            final double dLat = ((existing['lat'] as num).toDouble() - lat).abs();
-            final double dLon = ((existing['lon'] as num).toDouble() - lon).abs();
+            final double dLat =
+                ((existing['lat'] as num).toDouble() - lat).abs();
+            final double dLon =
+                ((existing['lon'] as num).toDouble() - lon).abs();
             return dLat < 0.0003 && dLon < 0.0003;
           });
 
@@ -1501,8 +1534,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           item['corridor_dist_km'] = polylineDist;
 
           final bool isDuplicate = verifiedCandidatePois.any((existing) {
-            final double dLat = ((existing['lat'] as num).toDouble() - lat).abs();
-            final double dLon = ((existing['lon'] as num).toDouble() - lon).abs();
+            final double dLat =
+                ((existing['lat'] as num).toDouble() - lat).abs();
+            final double dLon =
+                ((existing['lon'] as num).toDouble() - lon).abs();
             return dLat < 0.0003 && dLon < 0.0003;
           });
 
@@ -1520,7 +1555,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         final double distB = (b['distance_km'] as num).toDouble();
         return distA.compareTo(distB);
       });
-      final int targetYield = _getTargetPoiYield(effectiveRadius, _isEmergencySearchMode);
+      final int targetYield =
+          _getTargetPoiYield(effectiveRadius, _isEmergencySearchMode);
       return verifiedCandidatePois.take(targetYield).toList();
     } else {
       // Sort Normal Mode by proximity to polyline corridor / route progress
@@ -1534,7 +1570,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     }
   }
 
-  Future<List<Map<String, dynamic>>> _performMultiEngineSearch(String query) async {
+  Future<List<Map<String, dynamic>>> _performMultiEngineSearch(
+      String query) async {
     final trimmedQuery = query.trim();
     if (trimmedQuery.isEmpty) return [];
 
@@ -1542,15 +1579,25 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     final List<Map<String, dynamic>> combinedResults = [];
 
     try {
-      final tomTomPois = await TomTomService().fuzzySearch(trimmedQuery, userLocation: _getBusLocation());
+      final tomTomPois = await TomTomService()
+          .fuzzySearch(trimmedQuery, userLocation: _getBusLocation());
       combinedResults.addAll(tomTomPois);
 
-      final photonUrl = Uri.parse('https://photon.komoot.io/api/?q=$encodedQuery&limit=10');
-      final nominatimUrl = Uri.parse('https://nominatim.openstreetmap.org/search?format=json&q=$encodedQuery&limit=10&addressdetails=1');
+      final photonUrl =
+          Uri.parse('https://photon.komoot.io/api/?q=$encodedQuery&limit=10');
+      final nominatimUrl = Uri.parse(
+          'https://nominatim.openstreetmap.org/search?format=json&q=$encodedQuery&limit=10&addressdetails=1');
 
       final responses = await Future.wait([
-        http.get(photonUrl, headers: {'User-Agent': 'EduSHAMIIT-DriverApp/1.0'}).timeout(const Duration(seconds: 4)).catchError((_) => http.Response('', 500)),
-        http.get(nominatimUrl, headers: {'User-Agent': 'EduSHAMIIT-DriverApp/1.0'}).timeout(const Duration(seconds: 4)).catchError((_) => http.Response('', 500)),
+        http
+            .get(photonUrl, headers: {'User-Agent': 'EduSHAMIIT-DriverApp/1.0'})
+            .timeout(const Duration(seconds: 4))
+            .catchError((_) => http.Response('', 500)),
+        http
+            .get(nominatimUrl,
+                headers: {'User-Agent': 'EduSHAMIIT-DriverApp/1.0'})
+            .timeout(const Duration(seconds: 4))
+            .catchError((_) => http.Response('', 500)),
       ]);
 
       final photonRes = responses[0];
@@ -1569,8 +1616,14 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               final lat = double.tryParse(coords[1].toString()) ?? 0.0;
               final name = (props['name'] ?? '').toString();
               final street = (props['street'] ?? '').toString();
-              final district = (props['district'] ?? props['suburb'] ?? '').toString();
-              final city = (props['city'] ?? props['town'] ?? props['village'] ?? props['county'] ?? '').toString();
+              final district =
+                  (props['district'] ?? props['suburb'] ?? '').toString();
+              final city = (props['city'] ??
+                      props['town'] ??
+                      props['village'] ??
+                      props['county'] ??
+                      '')
+                  .toString();
               final state = (props['state'] ?? '').toString();
               final country = (props['country'] ?? '').toString();
 
@@ -1583,7 +1636,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               if (country.isNotEmpty) parts.add(country);
 
               final fullAddress = parts.join(', ');
-              final primaryTitle = name.isNotEmpty ? name : (city.isNotEmpty ? city : (parts.isNotEmpty ? parts.first : trimmedQuery));
+              final primaryTitle = name.isNotEmpty
+                  ? name
+                  : (city.isNotEmpty
+                      ? city
+                      : (parts.isNotEmpty ? parts.first : trimmedQuery));
 
               if (lat != 0.0 && lon != 0.0) {
                 combinedResults.add({
@@ -1606,7 +1663,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           for (final e in data) {
             final String rawName = (e['name'] ?? '').toString();
             final String display = (e['display_name'] ?? '').toString();
-            final String primaryTitle = rawName.isNotEmpty ? rawName : display.split(',').first;
+            final String primaryTitle =
+                rawName.isNotEmpty ? rawName : display.split(',').first;
             final lat = double.tryParse(e['lat'].toString()) ?? 0.0;
             final lon = double.tryParse(e['lon'].toString()) ?? 0.0;
 
@@ -1669,7 +1727,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     final displayName = item['display_name'] as String;
     final targetLoc = LatLng(lat, lon);
 
-    _searchController.text = item['name'] ?? item['primary_title'] ?? displayName.split(',').first;
+    _searchController.text =
+        item['name'] ?? item['primary_title'] ?? displayName.split(',').first;
 
     setState(() {
       _searchedMarkerLoc = targetLoc;
@@ -1756,69 +1815,59 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     });
 
     try {
-      final url = Uri.parse('https://router.project-osrm.org/route/v1/driving/'
-          '${busLoc.longitude},${busLoc.latitude};'
-          '${_searchedMarkerLoc!.longitude},${_searchedMarkerLoc!.latitude}'
-          '?overview=full&geometries=geojson&alternatives=true');
+      final routes = await OsmRoutingHelper.fetchAlternativeRoutes(
+        OsmCoord(busLoc.latitude, busLoc.longitude),
+        OsmCoord(_searchedMarkerLoc!.latitude, _searchedMarkerLoc!.longitude),
+        userAgent: 'EduSHAMIIT-Driver/1.0 (com.edushamiit.admin)',
+      );
+      if (routes.isNotEmpty) {
+        final List<List<LatLng>> routePaths = [];
+        final List<Map<String, dynamic>> routeInfos = [];
 
-      final res = await http.get(url).timeout(const Duration(seconds: 5));
+        for (int i = 0; i < routes.length; i++) {
+          final route = routes[i];
+          routePaths
+              .add(route.points.map((p) => LatLng(p.lat, p.lng)).toList());
+          routeInfos.add({
+            'label': i == 0
+                ? '⚡ Fastest Route'
+                : (i == 1 ? '🌿 Shortest Path' : '🛣️ Alt Route $i'),
+            'distance_km': route.distanceKm,
+            'duration_mins': route.durationMins,
+            'summary': route.summary,
+          });
+        }
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final routes = data['routes'] as List? ?? [];
-        if (routes.isNotEmpty) {
-          final List<List<LatLng>> routePaths = [];
-          final List<Map<String, dynamic>> routeInfos = [];
+        setState(() {
+          _navigationRoutePaths = routePaths;
+          _navigationRouteInfos = routeInfos;
+          _selectedRouteIndex = 0;
 
-          for (int i = 0; i < routes.length; i++) {
-            final route = routes[i];
-            final distMeters = (route['distance'] as num).toDouble();
-            final durSecs = (route['duration'] as num).toDouble();
-            final coords = route['geometry']['coordinates'] as List<dynamic>;
-
-            final polyline = coords.map<LatLng>((c) {
-              return LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble());
-            }).toList();
-
-            final distKm = double.parse((distMeters / 1000.0).toStringAsFixed(1));
-            final durMins = (durSecs / 60.0).round();
-
-            routePaths.add(polyline);
-            routeInfos.add({
-              'label': i == 0 ? '⚡ Fastest Route' : (i == 1 ? '🌿 Shortest Path' : '🛣️ Alt Route $i'),
-              'distance_km': distKm,
-              'duration_mins': durMins,
-              'summary': (route['legs'] is List && (route['legs'] as List).isNotEmpty) ? (route['legs'][0]['summary'] ?? (i == 0 ? 'Via Highway' : 'Via Local Corridor')) : (i == 0 ? 'Via Highway' : 'Via Local Corridor'),
-            });
+          if (routePaths.isNotEmpty && routeInfos.isNotEmpty) {
+            _navigationPolylinePoints = routePaths[0];
+            _navDistanceKm = routeInfos[0]['distance_km'];
+            _navDurationMins = routeInfos[0]['duration_mins'];
           }
 
-          setState(() {
-            _navigationRoutePaths = routePaths;
-            _navigationRouteInfos = routeInfos;
-            _selectedRouteIndex = 0;
+          _isNavigating = false;
+          _isCalculatingRoute = false;
+          _showDestinationCard = true;
+        });
 
-            if (routePaths.isNotEmpty && routeInfos.isNotEmpty) {
-              _navigationPolylinePoints = routePaths[0];
-              _navDistanceKm = routeInfos[0]['distance_km'];
-              _navDurationMins = routeInfos[0]['duration_mins'];
-            }
-
-            _isNavigating = false; // Pre-navigation route selection mode (Google Maps style)
-            _isCalculatingRoute = false;
-            _showDestinationCard = true;
-          });
-
-          _fitMapToBounds(busLoc, _searchedMarkerLoc!);
-          return;
-        }
+        _fitMapToBounds(busLoc, _searchedMarkerLoc!);
+        return;
       }
     } catch (e) {
       debugPrint("OSRM routing error: $e");
     }
 
     // Fallback if OSRM is unreachable: vehicle-to-destination polyline + alternative detour
-    final directDistanceKm = double.parse(_calculateDistanceKm(busLoc.latitude, busLoc.longitude,
-        _searchedMarkerLoc!.latitude, _searchedMarkerLoc!.longitude).toStringAsFixed(1));
+    final directDistanceKm = double.parse(_calculateDistanceKm(
+            busLoc.latitude,
+            busLoc.longitude,
+            _searchedMarkerLoc!.latitude,
+            _searchedMarkerLoc!.longitude)
+        .toStringAsFixed(1));
     final directMins = math.max(1, (directDistanceKm * 1.8).round());
 
     final midLat = (busLoc.latitude + _searchedMarkerLoc!.latitude) / 2.0;
@@ -1834,8 +1883,19 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     setState(() {
       _navigationRoutePaths = [primaryPath, altPath];
       _navigationRouteInfos = [
-        {'label': '⚡ Direct Route', 'distance_km': directDistanceKm, 'duration_mins': directMins, 'summary': 'Direct Corridor'},
-        {'label': '🌿 Eco Detour', 'distance_km': double.parse((directDistanceKm * 1.12).toStringAsFixed(1)), 'duration_mins': (directMins * 1.25).round(), 'summary': 'Service Road'},
+        {
+          'label': '⚡ Direct Route',
+          'distance_km': directDistanceKm,
+          'duration_mins': directMins,
+          'summary': 'Direct Corridor'
+        },
+        {
+          'label': '🌿 Eco Detour',
+          'distance_km':
+              double.parse((directDistanceKm * 1.12).toStringAsFixed(1)),
+          'duration_mins': (directMins * 1.25).round(),
+          'summary': 'Service Road'
+        },
       ];
       _selectedRouteIndex = 0;
 
@@ -1893,7 +1953,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             const Divider(height: 1, color: Color(0xFFF1F5F9)),
         itemBuilder: (context, index) {
           final item = _searchResults[index];
-          final title = (item['primary_title'] ?? item['name'] ?? 'Location').toString();
+          final title =
+              (item['primary_title'] ?? item['name'] ?? 'Location').toString();
           final address = (item['display_name'] ?? '').toString();
           return Material(
             color: Colors.transparent,
@@ -1939,7 +2000,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 4))],
+                boxShadow: const [
+                  BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 16,
+                      offset: Offset(0, 4))
+                ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1950,12 +2016,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: _isEmergencySearchMode ? const Color(0xFFFEF2F2) : const Color(0xFFEEF2FF),
+                          color: _isEmergencySearchMode
+                              ? const Color(0xFFFEF2F2)
+                              : const Color(0xFFEEF2FF),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           _isEmergencySearchMode ? Icons.emergency : Icons.tune,
-                          color: _isEmergencySearchMode ? const Color(0xFFEF4444) : const Color(0xFF4F46E5),
+                          color: _isEmergencySearchMode
+                              ? const Color(0xFFEF4444)
+                              : const Color(0xFF4F46E5),
                           size: 22,
                         ),
                       ),
@@ -1966,17 +2036,27 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           children: [
                             const Text(
                               "Smart Search & Range Filter",
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A)),
                             ),
                             Text(
-                              _isEmergencySearchMode ? "🚨 Emergency Wide Area Search Active" : "Configure corridor radius along active route",
-                              style: TextStyle(fontSize: 11, color: _isEmergencySearchMode ? const Color(0xFFEF4444) : const Color(0xFF64748B)),
+                              _isEmergencySearchMode
+                                  ? "🚨 Emergency Wide Area Search Active"
+                                  : "Configure corridor radius along active route",
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: _isEmergencySearchMode
+                                      ? const Color(0xFFEF4444)
+                                      : const Color(0xFF64748B)),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+                        icon: const Icon(Icons.close,
+                            size: 20, color: Color(0xFF64748B)),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -1986,7 +2066,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   const SizedBox(height: 16),
                   const Text(
                     "Search Radius / Corridor Width:",
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF334155)),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -1994,7 +2077,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     runSpacing: 8,
                     children: [1.0, 2.5, 5.0, 10.0, 20.0].map((r) {
                       final bool isSel = _searchCorridorRadiusKm == r;
-                      String label = "${r.toStringAsFixed(r == 1.0 || r == 2.5 ? 1 : 0)} km";
+                      String label =
+                          "${r.toStringAsFixed(r == 1.0 || r == 2.5 ? 1 : 0)} km";
                       if (r == 1.0) label += " (Tight Route)";
                       if (r == 2.5) label += " (Standard)";
                       if (r == 5.0) label += " (Wide)";
@@ -2006,8 +2090,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           label,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                            color: isSel ? Colors.white : const Color(0xFF334155),
+                            fontWeight:
+                                isSel ? FontWeight.bold : FontWeight.normal,
+                            color:
+                                isSel ? Colors.white : const Color(0xFF334155),
                           ),
                         ),
                         selected: isSel,
@@ -2024,15 +2110,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   ),
                   const SizedBox(height: 16),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: _isEmergencySearchMode ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
+                      color: _isEmergencySearchMode
+                          ? const Color(0xFFFEF2F2)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: _isEmergencySearchMode ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0)),
+                      border: Border.all(
+                          color: _isEmergencySearchMode
+                              ? const Color(0xFFFCA5A5)
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 20),
+                        const Icon(Icons.warning_amber_rounded,
+                            color: Color(0xFFEF4444), size: 20),
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Column(
@@ -2040,11 +2133,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             children: [
                               Text(
                                 "Emergency Override Mode",
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1E293B)),
                               ),
                               Text(
                                 "Ignore strict route corridor & search wide radius for nearest medical/emergency facilities",
-                                style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                style: TextStyle(
+                                    fontSize: 10, color: Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -2071,14 +2168,20 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     height: 42,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _isEmergencySearchMode ? const Color(0xFFEF4444) : const Color(0xFF4F46E5),
+                        backgroundColor: _isEmergencySearchMode
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFF4F46E5),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                       icon: const Icon(Icons.search, size: 18),
                       label: Text(
-                        _activePoiCategory != null ? "Apply & Re-search ${_activePoiCategory!.toUpperCase()}" : "Apply Search Settings",
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        _activePoiCategory != null
+                            ? "Apply & Re-search ${_activePoiCategory!.toUpperCase()}"
+                            : "Apply Search Settings",
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       onPressed: () {
                         Navigator.pop(context);
@@ -2112,11 +2215,41 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   Widget _buildPoiCategoryChips() {
     final categories = [
-      {'key': 'petrol', 'label': 'Petrol Pump', 'icon': Icons.local_gas_station, 'query': 'petrol pump', 'color': Colors.orange},
-      {'key': 'food', 'label': 'Food / Restaurant', 'icon': Icons.restaurant, 'query': 'restaurant', 'color': Colors.redAccent},
-      {'key': 'hospital', 'label': 'Hospital', 'icon': Icons.local_hospital, 'query': 'hospital', 'color': Colors.pink},
-      {'key': 'mechanic', 'label': 'Mechanic', 'icon': Icons.build, 'query': 'car repair mechanic', 'color': Colors.blue},
-      {'key': 'parking', 'label': 'Parking', 'icon': Icons.local_parking, 'query': 'parking', 'color': Colors.purple},
+      {
+        'key': 'petrol',
+        'label': 'Petrol Pump',
+        'icon': Icons.local_gas_station,
+        'query': 'petrol pump',
+        'color': Colors.orange
+      },
+      {
+        'key': 'food',
+        'label': 'Food / Restaurant',
+        'icon': Icons.restaurant,
+        'query': 'restaurant',
+        'color': Colors.redAccent
+      },
+      {
+        'key': 'hospital',
+        'label': 'Hospital',
+        'icon': Icons.local_hospital,
+        'query': 'hospital',
+        'color': Colors.pink
+      },
+      {
+        'key': 'mechanic',
+        'label': 'Mechanic',
+        'icon': Icons.build,
+        'query': 'car repair mechanic',
+        'color': Colors.blue
+      },
+      {
+        'key': 'parking',
+        'label': 'Parking',
+        'icon': Icons.local_parking,
+        'query': 'parking',
+        'color': Colors.purple
+      },
     ];
 
     return Container(
@@ -2125,7 +2258,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         color: Colors.white.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3))],
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3))
+        ],
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -2141,19 +2276,34 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   onTap: _showSmartSearchRangeModal,
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: _isEmergencySearchMode ? const Color(0xFFEF4444) : const Color(0xFF1E293B),
+                      color: _isEmergencySearchMode
+                          ? const Color(0xFFEF4444)
+                          : const Color(0xFF1E293B),
                       borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Colors.black12,
+                            blurRadius: 4,
+                            offset: Offset(0, 2))
+                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(_isEmergencySearchMode ? Icons.emergency : Icons.tune, size: 14, color: Colors.white),
+                        Icon(
+                            _isEmergencySearchMode
+                                ? Icons.emergency
+                                : Icons.tune,
+                            size: 14,
+                            color: Colors.white),
                         const SizedBox(width: 4),
                         Text(
-                          _isEmergencySearchMode ? "🚨 Emergency Radius" : "Range: ${_searchCorridorRadiusKm.toStringAsFixed(1)} km",
+                          _isEmergencySearchMode
+                              ? "🚨 Emergency Radius"
+                              : "Range: ${_searchCorridorRadiusKm.toStringAsFixed(1)} km",
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -2184,24 +2334,37 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     },
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: isSelected ? catColor : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: isSelected ? catColor : const Color(0xFFCBD5E1)),
-                        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+                        border: Border.all(
+                            color: isSelected
+                                ? catColor
+                                : const Color(0xFFCBD5E1)),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Colors.black12,
+                              blurRadius: 4,
+                              offset: Offset(0, 2))
+                        ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(icon, size: 14, color: isSelected ? Colors.white : catColor),
+                          Icon(icon,
+                              size: 14,
+                              color: isSelected ? Colors.white : catColor),
                           const SizedBox(width: 4),
                           Text(
                             label,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: isSelected ? Colors.white : const Color(0xFF334155),
+                              color: isSelected
+                                  ? Colors.white
+                                  : const Color(0xFF334155),
                             ),
                           ),
                         ],
@@ -2218,7 +2381,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Widget _buildDestinationInfoCard(LatLng busLoc) {
-    if (_searchedMarkerLoc == null || !_showDestinationCard) return const SizedBox();
+    if (_searchedMarkerLoc == null || !_showDestinationCard)
+      return const SizedBox();
 
     final directDistKm = _calculateDistanceKm(busLoc.latitude, busLoc.longitude,
             _searchedMarkerLoc!.latitude, _searchedMarkerLoc!.longitude)
@@ -2243,7 +2407,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
                 boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 16, offset: Offset(0, 6))
+                  BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 16,
+                      offset: Offset(0, 6))
                 ],
               ),
               child: Column(
@@ -2259,7 +2426,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           color: const Color(0xFFEEF2FF),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.navigation_rounded, color: Color(0xFF2563EB), size: 22),
+                        child: const Icon(Icons.navigation_rounded,
+                            color: Color(0xFF2563EB), size: 22),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -2282,14 +2450,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               _searchedLocationName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              style: const TextStyle(
+                                  fontSize: 11, color: Color(0xFF64748B)),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(12),
@@ -2297,17 +2467,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.near_me, size: 12, color: Color(0xFF2563EB)),
+                            const Icon(Icons.near_me,
+                                size: 12, color: Color(0xFF2563EB)),
                             const SizedBox(width: 4),
                             Text(
                               "$directDistKm km",
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1E293B)),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, size: 18, color: Color(0xFF94A3B8)),
+                        icon: const Icon(Icons.close,
+                            size: 18, color: Color(0xFF94A3B8)),
                         onPressed: () {
                           setState(() {
                             _showDestinationCard = false;
@@ -2326,14 +2501,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     const SizedBox(height: 12),
                     const Text(
                       "Select Route Option:",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)),
                     ),
                     const SizedBox(height: 6),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
                       child: Row(
-                        children: List.generate(_navigationRouteInfos.length, (idx) {
+                        children:
+                            List.generate(_navigationRouteInfos.length, (idx) {
                           final info = _navigationRouteInfos[idx];
                           final bool isSelected = _selectedRouteIndex == idx;
 
@@ -2345,7 +2524,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                                 onTap: () {
                                   setState(() {
                                     _selectedRouteIndex = idx;
-                                    _navigationPolylinePoints = _navigationRoutePaths[idx];
+                                    _navigationPolylinePoints =
+                                        _navigationRoutePaths[idx];
                                     _navDistanceKm = info['distance_km'];
                                     _navDurationMins = info['duration_mins'];
                                   });
@@ -2353,29 +2533,44 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                                 borderRadius: BorderRadius.circular(12),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFF8FAFC),
+                                    color: isSelected
+                                        ? const Color(0xFF2563EB)
+                                        : const Color(0xFFF8FAFC),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: isSelected ? const Color(0xFF1D4ED8) : const Color(0xFFE2E8F0),
+                                      color: isSelected
+                                          ? const Color(0xFF1D4ED8)
+                                          : const Color(0xFFE2E8F0),
                                       width: isSelected ? 2.0 : 1.0,
                                     ),
                                     boxShadow: isSelected
-                                        ? const [BoxShadow(color: Color(0x3D2563EB), blurRadius: 8, offset: Offset(0, 3))]
+                                        ? const [
+                                            BoxShadow(
+                                                color: Color(0x3D2563EB),
+                                                blurRadius: 8,
+                                                offset: Offset(0, 3))
+                                          ]
                                         : null,
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
+                                        isSelected
+                                            ? Icons.check_circle
+                                            : Icons.radio_button_unchecked,
                                         size: 14,
-                                        color: isSelected ? Colors.white : const Color(0xFF64748B),
+                                        color: isSelected
+                                            ? Colors.white
+                                            : const Color(0xFF64748B),
                                       ),
                                       const SizedBox(width: 6),
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
@@ -2383,14 +2578,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
-                                              color: isSelected ? Colors.white : const Color(0xFF1E293B),
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : const Color(0xFF1E293B),
                                             ),
                                           ),
                                           Text(
                                             "${info['duration_mins']} mins • ${info['distance_km']} km",
                                             style: TextStyle(
                                               fontSize: 10,
-                                              color: isSelected ? const Color(0xFFDBEAFE) : const Color(0xFF64748B),
+                                              color: isSelected
+                                                  ? const Color(0xFFDBEAFE)
+                                                  : const Color(0xFF64748B),
                                             ),
                                           ),
                                         ],
@@ -2417,7 +2616,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             backgroundColor: const Color(0xFF2563EB),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
                             elevation: 3,
                           ),
                           onPressed: () {
@@ -2429,14 +2629,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               });
                             }
                           },
-                          icon: Icon(_isNavigating ? Icons.navigation : Icons.near_me, size: 18),
+                          icon: Icon(
+                              _isNavigating ? Icons.navigation : Icons.near_me,
+                              size: 18),
                           label: Text(
                             _isCalculatingRoute
                                 ? "Calculating Routes..."
                                 : (_isNavigating
                                     ? "🚀 ACTIVE DRIVING NAVIGATION"
                                     : "🚀 START NAVIGATION ($_navDurationMins MINS)"),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -2446,8 +2649,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFFEF4444),
                             backgroundColor: const Color(0xFFFEF2F2),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
                           ),
                           onPressed: () {
                             setState(() {
@@ -2458,8 +2663,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               _showDestinationCard = false;
                             });
                           },
-                          icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                          label: const Text("Exit Nav", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          icon:
+                              const Icon(Icons.stop_circle_outlined, size: 18),
+                          label: const Text("Exit Nav",
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 12)),
                         ),
                       ],
                     ],
@@ -2603,7 +2811,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     itemBuilder: (context, idx) {
                       final s = stopStudents[idx];
                       final onLeave = s['on_leave'] == true;
-                      final notTrav = !onLeave && (s['availability_status'] == 'not_travelling' || s['status'] == 'absent');
+                      final notTrav = !onLeave &&
+                          (s['availability_status'] == 'not_travelling' ||
+                              s['status'] == 'absent');
                       final canToggle = !onLeave && !notTrav;
                       return ListTile(
                         leading: _buildUserAvatar(
@@ -2628,7 +2838,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         trailing: canToggle
                             ? TextButton(
                                 onPressed: () async {
-                                  final newStatus = s['status'] == 'picked' ? 'yet_to_pick' : 'picked';
+                                  final newStatus = s['status'] == 'picked'
+                                      ? 'yet_to_pick'
+                                      : 'picked';
                                   setState(() {
                                     s['status'] = newStatus;
                                     _syncSelectedMap();
@@ -2646,10 +2858,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                                     currentStopIndex: _currentStopIndex,
                                   );
                                 },
-                                child: Text(
-                                    s['status'] == 'picked' ? "On Board" : "Pick"),
+                                child: Text(s['status'] == 'picked'
+                                    ? "On Board"
+                                    : "Pick"),
                               )
-                            : const Text("Skip", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
+                            : const Text("Skip",
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFD97706))),
                       );
                     },
                   ),
@@ -2694,15 +2911,21 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   // ─── END-TO-END MUTATIONS ────────────────────────────────────────────────
 
-  Future<void> _startTrip({String? tripIdOverride, String? routeIdOverride}) async {
+  Future<void> _startTrip(
+      {String? tripIdOverride, String? routeIdOverride}) async {
     setState(() {
       _isTripActive = true;
       _isTripPaused = false;
     });
 
     try {
-      final targetRouteId = routeIdOverride ?? _selectedRouteId ?? _activeTrip?['route_id'] ?? _activeTrip?['transport_route_id'];
-      final effectiveTripId = tripIdOverride ?? _activeTrip?['id']?.toString() ?? _activeTrip?['schedule_id']?.toString();
+      final targetRouteId = routeIdOverride ??
+          _selectedRouteId ??
+          _activeTrip?['route_id'] ??
+          _activeTrip?['transport_route_id'];
+      final effectiveTripId = tripIdOverride ??
+          _activeTrip?['id']?.toString() ??
+          _activeTrip?['schedule_id']?.toString();
 
       if (targetRouteId != null || effectiveTripId != null) {
         final payload = <String, dynamic>{
@@ -2711,10 +2934,13 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           if (effectiveTripId != null) "trip_id": effectiveTripId,
         };
         debugPrint("[DRIVER_DASH] Starting trip with payload: $payload");
-        final res = await ApiService().post('/transport/driver/trips/start', payload);
+        final res =
+            await ApiService().post('/transport/driver/trips/start', payload);
         if (res['success'] == true && res['data'] != null) {
           final startedTrip = res['data'];
-          final tripIdToLoad = startedTrip['id'] ?? startedTrip['schedule_id'] ?? effectiveTripId;
+          final tripIdToLoad = startedTrip['id'] ??
+              startedTrip['schedule_id'] ??
+              effectiveTripId;
           if (tripIdToLoad != null) {
             await _loadTripState(tripIdToLoad.toString());
           }
@@ -2734,7 +2960,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     }
   }
 
-  Future<void> _executeTripAction(String action, [Map<String, dynamic>? payload]) async {
+  Future<void> _executeTripAction(String action,
+      [Map<String, dynamic>? payload]) async {
     final trip = await _ensureActiveTrip();
     if (trip == null) return;
     final tripId = trip['id'];
@@ -2774,14 +3001,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
     try {
       debugPrint("[DRIVER_DASH] Unified Atomic batch_sync for trip $tripId");
-      final res = await ApiService().post('/transport/driver/trips/$tripId/action', {
+      final res =
+          await ApiService().post('/transport/driver/trips/$tripId/action', {
         "action": "batch_sync",
         "payload": payload,
       });
       debugPrint("[DRIVER_DASH] Unified Atomic batch_sync SUCCESS");
 
-      final bool allStopsCompleted = _stops.isNotEmpty && _stops.every(_isStopDone);
-      if (allStopsCompleted || res['trip_status'] == 'completed') {
+      if (res['trip_status'] == 'completed') {
+        _telemetryTimer?.cancel();
         if (mounted) {
           setState(() {
             _isTripActive = false;
@@ -2807,16 +3035,21 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     if (trip == null) return;
 
     try {
-      final res = await ApiService().post('/transport/driver/trips/${trip['id']}/action', {
+      final res = await ApiService()
+          .post('/transport/driver/trips/${trip['id']}/action', {
         'action': 'skip_stop',
         'payload': {'stop_id': stopId},
       });
       if (!mounted) return;
+      final bool serverCompleted = res['trip_status'] == 'completed';
+      if (serverCompleted) {
+        _telemetryTimer?.cancel();
+      }
       setState(() {
         _stops[index]['status'] = 'skipped';
         _syncCurrentStopIndex();
         _syncSelectedMap();
-        if (_stops.isNotEmpty && _stops.every(_isStopDone)) {
+        if (serverCompleted) {
           _isTripActive = false;
           _isTripPaused = false;
           if (_activeTrip != null) _activeTrip!['status'] = 'completed';
@@ -2835,7 +3068,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to skip stop: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Failed to skip stop: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -2859,7 +3094,14 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           children: [
             Icon(Icons.directions_bus_rounded, color: Color(0xFF4F46E5)),
             SizedBox(width: 8),
-            Text('Select Assigned Route', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text(
+                'Select Assigned Route',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
           ],
         ),
         content: SizedBox(
@@ -2872,7 +3114,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               final r = _assignedDriverRoutes[idx];
               final rName = (r['route_name'] ?? 'Route').toString();
               final rCode = (r['route_code'] ?? '').toString();
-              final bus = (r['bus_number'] ?? r['registration_no'] ?? 'Assigned Bus').toString();
+              final bus =
+                  (r['bus_number'] ?? r['registration_no'] ?? 'Assigned Bus')
+                      .toString();
               final shift = (r['shift'] ?? '').toString();
               return ListTile(
                 shape: RoundedRectangleBorder(
@@ -2881,31 +3125,38 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 ),
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFFEEF2FF),
-                  child: Icon(Icons.alt_route_rounded, color: Color(0xFF4F46E5), size: 18),
+                  child: Icon(Icons.alt_route_rounded,
+                      color: Color(0xFF4F46E5), size: 18),
                 ),
                 title: Text(
                   rCode.isNotEmpty ? '$rName ($rCode)' : rName,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.bold),
                 ),
-                subtitle: Text('$bus${shift.isNotEmpty ? ' • $shift' : ''}', style: const TextStyle(fontSize: 11)),
+                subtitle: Text('$bus${shift.isNotEmpty ? ' • $shift' : ''}',
+                    style: const TextStyle(fontSize: 11)),
                 trailing: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF4F46E5),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   ),
                   onPressed: () {
                     Navigator.pop(ctx);
                     _startTrip(routeIdOverride: r['id']?.toString());
                   },
-                  child: const Text('Start', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  child: const Text('Start',
+                      style:
+                          TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               );
             },
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         ],
       ),
     );
@@ -2925,7 +3176,14 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             children: [
               Icon(Icons.qr_code_scanner_rounded, color: Color(0xFF4F46E5)),
               SizedBox(width: 8),
-              Text('Verify Student Bus Pass', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(
+                  'Verify Student Bus Pass',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
             ],
           ),
           content: SizedBox(
@@ -2952,16 +3210,24 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: const Color(0xFFFCA5A5)),
                     ),
-                    child: Text(errorMsg!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12, fontWeight: FontWeight.w600)),
+                    child: Text(errorMsg!,
+                        style: const TextStyle(
+                            color: Color(0xFFB91C1C),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600)),
                   ),
                 if (result != null) ...[
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: result!['valid'] == true ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                      color: result!['valid'] == true
+                          ? const Color(0xFFECFDF5)
+                          : const Color(0xFFFEF2F2),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: result!['valid'] == true ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5),
+                        color: result!['valid'] == true
+                            ? const Color(0xFF6EE7B7)
+                            : const Color(0xFFFCA5A5),
                       ),
                     ),
                     child: Column(
@@ -2970,19 +3236,27 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         Row(
                           children: [
                             Icon(
-                              result!['valid'] == true ? Icons.verified_rounded : Icons.cancel_rounded,
-                              color: result!['valid'] == true ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                              result!['valid'] == true
+                                  ? Icons.verified_rounded
+                                  : Icons.cancel_rounded,
+                              color: result!['valid'] == true
+                                  ? const Color(0xFF059669)
+                                  : const Color(0xFFDC2626),
                               size: 18,
                             ),
                             const SizedBox(width: 6),
                             Text(
                               result!['valid'] == true
-                                  ? (result!['route_matches'] == true ? 'VALID PASS • ROUTE MATCH' : 'VALID PASS • DIFFERENT ROUTE')
+                                  ? (result!['route_matches'] == true
+                                      ? 'VALID PASS • ROUTE MATCH'
+                                      : 'VALID PASS • DIFFERENT ROUTE')
                                   : 'INVALID BUS PASS',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
-                                color: result!['valid'] == true ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                                color: result!['valid'] == true
+                                    ? const Color(0xFF065F46)
+                                    : const Color(0xFF991B1B),
                               ),
                             ),
                           ],
@@ -2991,21 +3265,29 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           const SizedBox(height: 8),
                           Text(
                             'Student: ${(result!['data']['student']?['full_name'] ?? 'Student')}',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           Text(
                             'Route: ${(result!['data']['route']?['route_name'] ?? '--')} • Stop: ${(result!['data']['my_stop_card']?['pickup_stop_name'] ?? '--')}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF475569)),
                           ),
                           if (result!['data']['on_leave_today'] == true)
                             const Padding(
                               padding: EdgeInsets.only(top: 4),
-                              child: Text('Note: Student has approved leave today', style: TextStyle(fontSize: 11, color: Color(0xFFD97706), fontWeight: FontWeight.bold)),
+                              child: Text(
+                                  'Note: Student has approved leave today',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFFD97706),
+                                      fontWeight: FontWeight.bold)),
                             ),
                         ] else if (result!['detail'] != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
-                            child: Text(result!['detail'].toString(), style: const TextStyle(fontSize: 11)),
+                            child: Text(result!['detail'].toString(),
+                                style: const TextStyle(fontSize: 11)),
                           ),
                       ],
                     ),
@@ -3015,7 +3297,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Close')),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF4F46E5),
@@ -3026,7 +3310,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   : () async {
                       final tok = tokenCtrl.text.trim();
                       if (tok.isEmpty) {
-                        setDialogState(() => errorMsg = 'Please enter a QR token.');
+                        setDialogState(
+                            () => errorMsg = 'Please enter a QR token.');
                         return;
                       }
                       setDialogState(() {
@@ -3035,9 +3320,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         result = null;
                       });
                       try {
-                        final res = await ApiService().post('/transport/bus-pass/verify', {
+                        final res = await ApiService()
+                            .post('/transport/bus-pass/verify', {
                           'qr_token': tok,
-                          if (_selectedRouteId != null && _selectedRouteId!.isNotEmpty)
+                          if (_selectedRouteId != null &&
+                              _selectedRouteId!.isNotEmpty)
                             'route_id': _selectedRouteId,
                         });
                         setDialogState(() {
@@ -3052,7 +3339,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       }
                     },
               icon: verifying
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.verified_user_outlined, size: 16),
               label: Text(verifying ? 'Verifying...' : 'Verify Pass'),
             ),
@@ -3094,7 +3385,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("⚠️ Cannot end trip: All route stops must be completed or skipped first!"),
+            content: Text(
+                "⚠️ Cannot end trip: All route stops must be completed or skipped first!"),
             backgroundColor: Colors.red,
             duration: Duration(seconds: 4),
           ),
@@ -3124,7 +3416,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text("🏁 Route trip ended! Vehicle is now offline and invisible on map."),
+            content: Text(
+                "🏁 Route trip ended! Vehicle is now offline and invisible on map."),
             backgroundColor: Colors.indigo),
       );
     }
@@ -3140,7 +3433,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     });
 
     final stopId = _stops[index]['id'];
-    await _batchSyncStopAndStudents(stopId: stopId, currentStopIndex: _currentStopIndex);
+    await _batchSyncStopAndStudents(
+        stopId: stopId, currentStopIndex: _currentStopIndex);
   }
 
   Future<void> _updateStudentStatusBulk(String status) async {
@@ -3158,7 +3452,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       return;
     }
 
-    if (_stops.isEmpty || _selectedStopIndexForChecklist >= _stops.length) return;
+    if (_stops.isEmpty || _selectedStopIndexForChecklist >= _stops.length)
+      return;
     final String selectedStopId = _stops[_selectedStopIndexForChecklist]['id'];
     setState(() {
       for (var st in _students) {
@@ -3185,7 +3480,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             })
         .toList();
 
-    await _batchSyncStopAndStudents(students: studentPayload, currentStopIndex: _currentStopIndex);
+    await _batchSyncStopAndStudents(
+        students: studentPayload, currentStopIndex: _currentStopIndex);
   }
 
   Future<void> _autoCompletePreviousStoppages(int targetStopIndex) async {
@@ -3212,13 +3508,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Future<void> _markAllStudentsStatusAtCurrentStop(String status) async {
-    if (_stops.isEmpty || _selectedStopIndexForChecklist >= _stops.length) return;
+    if (_stops.isEmpty || _selectedStopIndexForChecklist >= _stops.length)
+      return;
     final currentStopId = _stops[_selectedStopIndexForChecklist]['id'];
     final targetStudents = status == 'dropped'
         ? _students
             .where((s) =>
                 s['status'] == 'picked' &&
-                (s['drop_stop_id'] == null || s['drop_stop_id'] == currentStopId || s['stop_id'] == currentStopId))
+                (s['drop_stop_id'] == null ||
+                    s['drop_stop_id'] == currentStopId ||
+                    s['stop_id'] == currentStopId))
             .toList()
         : _getStudentsAtSelectedStop();
     debugPrint(
@@ -3289,9 +3588,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               children: [
                 Icon(Icons.warning, color: Colors.red),
                 SizedBox(width: 10),
-                Text("SOS SIGNAL ACTIVE",
-                    style:
-                        TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                Expanded(
+                  child: Text(
+                    "SOS SIGNAL ACTIVE",
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.red, fontWeight: FontWeight.bold),
+                  ),
+                ),
               ],
             ),
             content: const Text(
@@ -3306,7 +3611,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(res['detail']?.toString() ?? "Failed to send SOS alert."),
+            content:
+                Text(res['detail']?.toString() ?? "Failed to send SOS alert."),
             backgroundColor: Colors.red,
           ),
         );
@@ -3354,7 +3660,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(res['detail']?.toString() ?? "Failed to register route deviation."),
+            content: Text(res['detail']?.toString() ??
+                "Failed to register route deviation."),
             backgroundColor: Colors.red,
           ),
         );
@@ -3377,8 +3684,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     if (_stops.isEmpty) return;
 
     try {
-      final upcomingStops =
-          _stops.where((s) => !_isStopDone(s)).toList();
+      final upcomingStops = _stops.where((s) => !_isStopDone(s)).toList();
       if (upcomingStops.length < 2) return;
 
       final coordsStr = upcomingStops
@@ -3396,8 +3702,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           final legs = data['routes'][0]['legs'] as List<dynamic>;
 
           DateTime baseTime = DateTime.now();
-          final completedStops =
-              _stops.where(_isStopDone).toList();
+          final completedStops = _stops.where(_isStopDone).toList();
           if (completedStops.isNotEmpty) {
             final lastCompleted = completedStops.last;
             final timeStr = lastCompleted['actual_arrival'] ??
@@ -3447,8 +3752,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   void _recalculateETAsFallback() {
     DateTime baseTime = DateTime.now();
-    final completedStops =
-        _stops.where(_isStopDone).toList();
+    final completedStops = _stops.where(_isStopDone).toList();
     if (completedStops.isNotEmpty) {
       final lastCompleted = completedStops.last;
       baseTime = _parseTimeOfDay(lastCompleted['actual_arrival'] ??
@@ -3568,7 +3872,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     final list = _students.where((s) {
       if (s['stop_id'] != selectedStopId) return false;
       final st = (s['status'] ?? 'yet_to_pick').toString();
-      return st == 'yet_to_pick' || st == 'absent' || s['on_leave'] == true || s['availability_status'] == 'not_travelling';
+      return st == 'yet_to_pick' ||
+          st == 'absent' ||
+          s['on_leave'] == true ||
+          s['availability_status'] == 'not_travelling';
     }).toList();
     list.sort((a, b) {
       final aPick = _isStudentPickable(a) ? 0 : 1;
@@ -3606,102 +3913,118 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-                  SizedBox(height: 16),
-                  Text("Loading trip data...",
+                  CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(height: 16),
+                  const Text("Loading trip data...",
                       style: TextStyle(color: Color(0xFF64748B), fontSize: 14)),
                 ],
               ),
             )
-          : Column(
-              children: [
-                _buildHeader(driverName, avatarUrl),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20.0, vertical: 16.0),
-                    child: Column(
-                      children: [
-                        _buildStatsCardsRow(),
-                        const SizedBox(height: 16.0),
-                        if (isDesktop) ...[
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(flex: 3, child: _buildMapViewCard()),
-                              const SizedBox(width: 16.0),
-                              Expanded(
-                                flex: 1,
-                                child: Column(
-                                  children: [
-                                    _buildRouteProgressCard(),
-                                    const SizedBox(height: 16.0),
-                                    _buildQuickActionsCard(),
-                                  ],
-                                ),
-                              )
-                            ],
-                          ),
-                          const SizedBox(height: 16.0),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                  flex: 3, child: _buildRouteStopsTableCard()),
-                              const SizedBox(width: 16.0),
-                              Expanded(
-                                  flex: 2, child: _buildStudentsChecklistCard())
-                            ],
-                          ),
-                        ] else ...[
-                          _buildMapViewCard(),
-                          const SizedBox(height: 16.0),
-                          _buildRouteProgressCard(),
-                          const SizedBox(height: 16.0),
-                          _buildQuickActionsCard(),
-                          const SizedBox(height: 16.0),
-                          _buildRouteStopsTableCard(),
-                          const SizedBox(height: 16.0),
-                          _buildStudentsChecklistCard(),
-                        ]
-                      ],
+          : SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  _buildHeader(driverName, avatarUrl),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 20.0 : 12.0,
+                        vertical: isDesktop ? 16.0 : 10.0,
+                      ),
+                      child: Column(
+                        children: [
+                          _buildStatsCardsRow(),
+                          SizedBox(height: isDesktop ? 16.0 : 10.0),
+                          if (isDesktop) ...[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 3, child: _buildMapViewCard()),
+                                const SizedBox(width: 16.0),
+                                Expanded(
+                                  flex: 1,
+                                  child: Column(
+                                    children: [
+                                      _buildRouteProgressCard(),
+                                      const SizedBox(height: 16.0),
+                                      _buildQuickActionsCard(),
+                                    ],
+                                  ),
+                                )
+                              ],
+                            ),
+                            const SizedBox(height: 16.0),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                    flex: 3,
+                                    child: _buildRouteStopsTableCard()),
+                                const SizedBox(width: 16.0),
+                                Expanded(
+                                    flex: 2,
+                                    child: _buildStudentsChecklistCard())
+                              ],
+                            ),
+                          ] else ...[
+                            _buildMapViewCard(),
+                            const SizedBox(height: 16.0),
+                            _buildRouteProgressCard(),
+                            const SizedBox(height: 16.0),
+                            _buildQuickActionsCard(),
+                            const SizedBox(height: 16.0),
+                            _buildRouteStopsTableCard(),
+                            const SizedBox(height: 16.0),
+                            _buildStudentsChecklistCard(),
+                          ]
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                _buildBottomControlPanel(),
-              ],
+                  _buildBottomControlPanel(),
+                ],
+              ),
             ),
     );
   }
 
   Widget _buildHeader(String driverName, String? avatarUrl) {
+    final hasDrawer = hasAccessibleLeftDrawer(context);
+    final shellTopBar = hasShellTopBar(context);
     return LayoutBuilder(builder: (context, constraints) {
       final bool isMobile = constraints.maxWidth < 800;
 
       if (isMobile) {
         return Container(
           color: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
+          padding: EdgeInsets.fromLTRB(
+              !shellTopBar && hasDrawer ? 88.0 : 12.0, 8.0, 12.0, 8.0),
           child: Row(
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
-                  borderRadius: BorderRadius.circular(8.0),
+              if (!shellTopBar) ...[
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(8.0),
+                  ),
+                  padding: const EdgeInsets.all(5.0),
+                  child: const Icon(Icons.directions_bus,
+                      color: Color(0xFF4F46E5), size: 18),
                 ),
-                padding: const EdgeInsets.all(5.0),
-                child: const Icon(Icons.directions_bus, color: Color(0xFF4F46E5), size: 18),
-              ),
-              const SizedBox(width: 6),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: _buildActiveRouteBanner(),
               ),
-              const SizedBox(width: 6),
-              InkWell(
-                onTap: () => context.go('/admin/my-profile'),
-                borderRadius: BorderRadius.circular(8),
-                child: _buildUserAvatar(avatarUrl, driverName, radius: 14),
-              ),
+              if (!shellTopBar) ...[
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => context.go('/admin/my-profile'),
+                  borderRadius: BorderRadius.circular(8),
+                  child: _buildUserAvatar(avatarUrl, driverName, radius: 14),
+                ),
+              ],
             ],
           ),
         );
@@ -3717,76 +4040,95 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEEF2FF),
-                      borderRadius: BorderRadius.circular(8.0),
+                  if (!shellTopBar) ...[
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF2FF),
+                        borderRadius: BorderRadius.circular(8.0),
+                      ),
+                      padding: const EdgeInsets.all(8.0),
+                      child: const Icon(Icons.directions_bus,
+                          color: Color(0xFF4F46E5), size: 24),
                     ),
-                    padding: const EdgeInsets.all(8.0),
-                    child: const Icon(Icons.directions_bus, color: Color(0xFF4F46E5), size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  const Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          "EduSHAMIIT ERP",
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
-                        ),
-                        Text(
-                          "Driver App",
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.bold),
-                        ),
-                      ],
+                    const SizedBox(width: 12),
+                    const Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            "EduSHAMIIT ERP",
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1E293B)),
+                          ),
+                          Text(
+                            "Driver App",
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
+                    const SizedBox(width: 16),
+                  ],
                   Flexible(child: _buildActiveRouteBanner()),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Badge(
-                    label: Text("3"),
-                    child: Icon(Icons.notifications_none_outlined, color: Color(0xFF475569)),
-                  ),
-                  onPressed: () {},
-                ),
-                const SizedBox(width: 12),
-                InkWell(
-                  onTap: () => context.go('/admin/my-profile'),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildUserAvatar(avatarUrl, driverName, radius: 18),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(driverName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B))),
-                            Text("Driver • $_busNumber", style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
-                          ],
-                        )
-                      ],
+            if (!shellTopBar) ...[
+              const SizedBox(width: 12),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Badge(
+                      label: Text("3"),
+                      child: Icon(Icons.notifications_none_outlined,
+                          color: Color(0xFF475569)),
                     ),
+                    onPressed: () {},
                   ),
-                )
-              ],
-            )
+                  const SizedBox(width: 12),
+                  InkWell(
+                    onTap: () => context.go('/admin/my-profile'),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4.0, vertical: 4.0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildUserAvatar(avatarUrl, driverName, radius: 18),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(driverName,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Color(0xFF1E293B))),
+                              Text("Driver • $_busNumber",
+                                  style: const TextStyle(
+                                      color: Color(0xFF64748B), fontSize: 10)),
+                            ],
+                          )
+                        ],
+                      ),
+                    ),
+                  )
+                ],
+              ),
+            ],
           ],
         ),
       );
@@ -3794,21 +4136,26 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Widget _buildActiveRouteBanner() {
-    if (_selectedRoute == null && _tripState?['route'] == null && _activeTrip == null) {
+    if (_selectedRoute == null &&
+        _tripState?['route'] == null &&
+        _activeTrip == null) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: const Color(0xFFCBD5E1)),
-          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1))],
+          boxShadow: const [
+            BoxShadow(
+                color: Colors.black12, blurRadius: 4, offset: Offset(0, 1))
+          ],
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.hourglass_empty_rounded, size: 14, color: Color(0xFFF59E0B)),
+            const Icon(Icons.hourglass_empty_rounded,
+                size: 14, color: Color(0xFFF59E0B)),
             const SizedBox(width: 6),
-            const Flexible(
+            const Expanded(
               child: Text(
                 "No Scheduled Route • Waiting",
                 overflow: TextOverflow.ellipsis,
@@ -3820,7 +4167,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
@@ -3850,7 +4197,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 onTap: _showRoutePickerDialog,
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFF4F46E5),
                     borderRadius: BorderRadius.circular(8),
@@ -3858,11 +4206,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.play_arrow_rounded, size: 11, color: Colors.white),
+                      Icon(Icons.play_arrow_rounded,
+                          size: 11, color: Colors.white),
                       SizedBox(width: 2),
                       Text(
-                        "Start Route",
-                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white),
+                        "Start",
+                        style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white),
                       ),
                     ],
                   ),
@@ -3874,24 +4226,33 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       );
     }
 
-    final routeName = _selectedRoute?['route_name'] ?? _tripState?['route']?['route_name'] ?? 'Assigned Route';
-    final shift = _selectedRoute?['shift'] ?? _tripState?['route']?['shift'] ?? '';
+    final routeName = _selectedRoute?['route_name'] ??
+        _tripState?['route']?['route_name'] ??
+        'Assigned Route';
+    final shift =
+        _selectedRoute?['shift'] ?? _tripState?['route']?['shift'] ?? '';
     final busLabel = _busNumber.isNotEmpty
         ? _busNumber
-        : (_selectedRoute?['bus_number'] ?? _selectedRoute?['registration_no'] ?? _selectedRoute?['assigned_bus'] ?? 'Assigned Bus');
+        : (_selectedRoute?['bus_number'] ??
+            _selectedRoute?['registration_no'] ??
+            _selectedRoute?['assigned_bus'] ??
+            'Assigned Bus');
 
     String statusText = "Ready to Start";
     Color statusColor = const Color(0xFF6366F1);
     Color statusBg = const Color(0xFFEEF2FF);
 
-    final bool isCompleted = _stops.isNotEmpty && _stops.every(_isStopDone);
+    final bool isCompleted =
+        !_isTripActive && _stops.isNotEmpty && _stops.every(_isStopDone);
 
     if (isCompleted) {
       statusText = "Completed";
       statusColor = const Color(0xFF059669);
       statusBg = const Color(0xFFECFDF5);
     } else if (_isTripActive && !_isTripPaused) {
-      statusText = "In Progress";
+      statusText = (_stops.isNotEmpty && _stops.every(_isStopDone))
+          ? "Ready to End"
+          : "In Progress";
       statusColor = const Color(0xFF10B981);
       statusBg = const Color(0xFFECFDF5);
     } else if (_isTripPaused) {
@@ -3901,7 +4262,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     }
 
     String displayRouteTitle = routeName;
-    if (shift.isNotEmpty && !displayRouteTitle.toLowerCase().contains(shift.toLowerCase())) {
+    if (shift.isNotEmpty &&
+        !displayRouteTitle.toLowerCase().contains(shift.toLowerCase())) {
       displayRouteTitle = "$displayRouteTitle ($shift)";
     }
 
@@ -3910,13 +4272,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.25)),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1))],
+        border:
+            Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.25)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1))
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.directions_bus_rounded, size: 14, color: Color(0xFF4F46E5)),
+          const Icon(Icons.directions_bus_rounded,
+              size: 14, color: Color(0xFF4F46E5)),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -3944,7 +4310,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 Container(
                   width: 5,
                   height: 5,
-                  decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                  decoration:
+                      BoxDecoration(color: statusColor, shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -3989,6 +4356,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       color: Color(0xFF64748B),
                       fontSize: 9,
@@ -4001,11 +4370,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   Expanded(
                     child: Text(
                       value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF1E293B)),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -4013,6 +4383,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               const SizedBox(height: 6),
               Text(
                 subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.bold,
@@ -4031,44 +4403,127 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
     return LayoutBuilder(builder: (context, constraints) {
       final double width = constraints.maxWidth;
-      final bool hasRoute = (_selectedRoute != null || _tripState?['route'] != null || _activeTrip != null);
-      final String busVal = _registrationNo.isNotEmpty ? _registrationNo : (hasRoute ? "Assigned Bus" : "No Bus Assigned");
-      final String busSub = hasRoute ? (_selectedRoute?['vehicle_type'] ?? "School Bus") : "Waiting for Schedule";
+      final bool hasRoute = (_selectedRoute != null ||
+          _tripState?['route'] != null ||
+          _activeTrip != null);
+      final String busVal = _registrationNo.isNotEmpty
+          ? _registrationNo
+          : (hasRoute ? "Assigned Bus" : "No Bus Assigned");
+      final String busSub = hasRoute
+          ? (_selectedRoute?['vehicle_type'] ?? "School Bus")
+          : "Waiting for Schedule";
       final String startVal = _startTime.isNotEmpty ? _startTime : "--:--";
-      final bool isCompleted = (_activeTrip?['status'] == 'completed') || (_stops.isNotEmpty && _stops.every(_isStopDone));
-      final String startSub = isCompleted ? "Completed" : (hasRoute ? (_isTripActive ? "In Progress" : "Scheduled") : "No Schedule");
-      final String locVal = _stops.isNotEmpty ? _currentLocationName : "Waiting";
-      final String locSub = isCompleted ? "Completed" : (_isTripActive ? "Live" : "Standby");
-      final String nextVal = isCompleted ? "Depot / End" : (_stops.isNotEmpty ? _nextStopName : "None Scheduled");
-      final String nextSub = isCompleted ? "Completed" : (_isTripActive ? "ETA: 3 min" : (hasRoute ? "Ready" : "Waiting"));
+      final bool isCompleted = (!_isTripActive &&
+              _activeTrip?['status'] == 'completed') ||
+          (!_isTripActive && _stops.isNotEmpty && _stops.every(_isStopDone));
+      final String startSub = isCompleted
+          ? "Completed"
+          : (hasRoute
+              ? (_isTripActive ? "In Progress" : "Scheduled")
+              : "No Schedule");
+      final String locVal =
+          _stops.isNotEmpty ? _currentLocationName : "Waiting";
+      final String locSub =
+          isCompleted ? "Completed" : (_isTripActive ? "Live" : "Standby");
+      final String nextVal = isCompleted
+          ? "Depot / End"
+          : (_stops.isNotEmpty ? _nextStopName : "None Scheduled");
+      final String nextSub = isCompleted
+          ? "Completed"
+          : (_isTripActive ? "ETA: 3 min" : (hasRoute ? "Ready" : "Waiting"));
+
+      if (width < 750) {
+        final mobileStats = [
+          ("Location", locVal, locSub, Icons.my_location, Colors.green),
+          (
+            "Next Stop",
+            nextVal,
+            nextSub,
+            Icons.location_on_outlined,
+            Colors.purple
+          ),
+          (
+            "Distance",
+            "${_totalDistanceKm.toStringAsFixed(1)} km",
+            "Covered: ${_coveredDistanceKm.toStringAsFixed(1)} km",
+            Icons.timeline,
+            Colors.blue
+          ),
+          (
+            "Total Time",
+            "$_totalTimeMinutes min",
+            "Elapsed: $_elapsedMinutes min",
+            Icons.timer_outlined,
+            Colors.pink
+          ),
+          (
+            "Bus",
+            busVal,
+            busSub,
+            Icons.directions_bus,
+            const Color(0xFF4F46E5)
+          ),
+          (
+            "Start Time",
+            startVal,
+            startSub,
+            Icons.access_time,
+            Colors.amber.shade700
+          ),
+        ];
+        final cardWidth = ((width - 10) / 2).clamp(145.0, 210.0);
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (int i = 0; i < mobileStats.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  _buildSingleWrapStat(
+                    mobileStats[i].$1,
+                    mobileStats[i].$2,
+                    mobileStats[i].$3,
+                    mobileStats[i].$4,
+                    mobileStats[i].$5,
+                    cardWidth,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      }
 
       if (width < 950) {
+        final tabletCardWidth = ((width - 16) / 3).clamp(180.0, 320.0);
         return Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            _buildSingleWrapStat("Bus", busVal, busSub,
-                Icons.directions_bus, const Color(0xFF4F46E5), width),
+            _buildSingleWrapStat("Bus", busVal, busSub, Icons.directions_bus,
+                const Color(0xFF4F46E5), tabletCardWidth),
             _buildSingleWrapStat("Start Time", startVal, startSub,
-                Icons.access_time, Colors.amber.shade700, width),
-            _buildSingleWrapStat("Location", locVal, locSub,
-                Icons.my_location, Colors.green, width),
+                Icons.access_time, Colors.amber.shade700, tabletCardWidth),
+            _buildSingleWrapStat("Location", locVal, locSub, Icons.my_location,
+                Colors.green, tabletCardWidth),
             _buildSingleWrapStat("Next Stop", nextVal, nextSub,
-                Icons.location_on_outlined, Colors.purple, width),
+                Icons.location_on_outlined, Colors.purple, tabletCardWidth),
             _buildSingleWrapStat(
                 "Distance",
                 "${_totalDistanceKm.toStringAsFixed(1)} km",
                 "Covered: ${_coveredDistanceKm.toStringAsFixed(1)} km",
                 Icons.timeline,
                 Colors.blue,
-                width),
+                tabletCardWidth),
             _buildSingleWrapStat(
                 "Total Time",
                 "$_totalTimeMinutes min",
                 "Elapsed: $_elapsedMinutes min",
                 Icons.timer_outlined,
                 Colors.pink,
-                width),
+                tabletCardWidth),
           ],
         );
       }
@@ -4117,38 +4572,64 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Widget _buildSingleWrapStat(String label, String value, String subtitle,
-      IconData icon, Color iconColor, double width) {
+      IconData icon, Color iconColor, double cardWidth) {
     return Container(
-      width: (width - 24) / 2,
+      width: cardWidth,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0xFFF1F5F9), blurRadius: 4, offset: Offset(0, 2)),
+        ],
       ),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 8,
-                  color: Color(0xFF64748B),
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                fontSize: 9.5,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 5),
           Row(
             children: [
-              Icon(icon, color: iconColor, size: 12),
-              const SizedBox(width: 4),
+              Icon(icon, color: iconColor, size: 14),
+              const SizedBox(width: 5),
               Expanded(
-                  child: Text(value,
-                      style: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.bold),
-                      overflow: TextOverflow.ellipsis)),
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1E293B)),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 2),
-          Text(subtitle,
-              style: const TextStyle(fontSize: 8, color: Colors.grey)),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+              color:
+                  subtitle.contains("Live") || subtitle.contains("In Progress")
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF64748B),
+            ),
+          ),
         ],
       ),
     );
@@ -4183,7 +4664,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: isStart
                         ? Colors.green
@@ -4191,7 +4673,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             ? Colors.redAccent
                             : const Color(0xFF1E293B),
                     borderRadius: BorderRadius.circular(6),
-                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 4)
+                    ],
                   ),
                   child: Text(
                     isStart
@@ -4219,7 +4703,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             : const Color(0xFF4F46E5),
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 3)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black38, blurRadius: 3)
+                    ],
                   ),
                 ),
               ],
@@ -4232,10 +4718,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     // Live Student Pin Markers (students sharing location while waiting at stop)
     for (final st in _students) {
       if (st['share_location'] != true) continue;
-      if (st['on_leave'] == true || st['availability_status'] == 'not_travelling') continue;
+      if (st['on_leave'] == true ||
+          st['availability_status'] == 'not_travelling') continue;
       final slat = double.tryParse(st['student_latitude']?.toString() ?? '');
       final slng = double.tryParse(st['student_longitude']?.toString() ?? '');
-      if (slat == null || slng == null || (slat == 0.0 && slng == 0.0)) continue;
+      if (slat == null || slng == null || (slat == 0.0 && slng == 0.0))
+        continue;
       final sName = (st['full_name'] ?? 'Student').toString();
       final sNote = (st['availability_note'] ?? '').toString();
       markers.add(
@@ -4258,20 +4746,27 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFF059669),
                     borderRadius: BorderRadius.circular(8),
-                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 4)
+                    ],
                   ),
                   child: Text(
                     '$sName • At Stop',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
-                const Icon(Icons.person_pin_circle_rounded, color: Color(0xFF10B981), size: 26),
+                const Icon(Icons.person_pin_circle_rounded,
+                    color: Color(0xFF10B981), size: 26),
               ],
             ),
           ),
@@ -4283,94 +4778,108 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     if (_isTripActive) {
       markers.add(
         Marker(
-        point: busLoc,
-        width: 72,
-        height: 72,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.85, end: 1.25),
-              duration: const Duration(seconds: 1),
-              curve: Curves.easeInOut,
-              builder: (context, scale, child) {
-                return Transform.scale(
-                  scale: scale,
-                  child: Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
-                      border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.4), width: 1.5),
-                    ),
-                  ),
-                );
-              },
-            ),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF2563EB).withValues(alpha: 0.25),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x662563EB), blurRadius: 10, spreadRadius: 2),
-                ],
-              ),
-            ),
-            Transform.rotate(
-              angle: _vehicleHeading * math.pi / 180,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
-                  ),
-                  border: Border.all(color: const Color(0xFFF59E0B), width: 2.5),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 3)),
-                  ],
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned(
-                      top: 3,
-                      child: Container(
-                        width: 12,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF38BDF8),
-                          borderRadius: BorderRadius.circular(2),
-                          boxShadow: const [BoxShadow(color: Color(0xFF38BDF8), blurRadius: 6)],
-                        ),
+          point: busLoc,
+          width: 72,
+          height: 72,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.85, end: 1.25),
+                duration: const Duration(seconds: 1),
+                curve: Curves.easeInOut,
+                builder: (context, scale, child) {
+                  return Transform.scale(
+                    scale: scale,
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                        border: Border.all(
+                            color:
+                                const Color(0xFF3B82F6).withValues(alpha: 0.4),
+                            width: 1.5),
                       ),
                     ),
-                    const Icon(
-                      Icons.navigation_rounded,
-                      color: Colors.white,
-                      size: 24,
-                    ),
+                  );
+                },
+              ),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x662563EB),
+                        blurRadius: 10,
+                        spreadRadius: 2),
                   ],
                 ),
               ),
-            ),
-          ],
+              Transform.rotate(
+                angle: _vehicleHeading * math.pi / 180,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                    ),
+                    border:
+                        Border.all(color: const Color(0xFFF59E0B), width: 2.5),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Colors.black45,
+                          blurRadius: 8,
+                          offset: Offset(0, 3)),
+                    ],
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned(
+                        top: 3,
+                        child: Container(
+                          width: 12,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF38BDF8),
+                            borderRadius: BorderRadius.circular(2),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0xFF38BDF8), blurRadius: 6)
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.navigation_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
     }
 
     for (final poi in _poiMarkersData) {
       final lat = (poi['lat'] as num).toDouble();
       final lon = (poi['lon'] as num).toDouble();
       final title = (poi['primary_title'] ?? poi['name'] ?? 'Place').toString();
-      final distKm = poi['distance_km'] != null ? "${(poi['distance_km'] as double).toStringAsFixed(1)} km" : "";
+      final distKm = poi['distance_km'] != null
+          ? "${(poi['distance_km'] as double).toStringAsFixed(1)} km"
+          : "";
 
       IconData categoryIcon = Icons.place;
       Color categoryColor = Colors.orange;
@@ -4393,7 +4902,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       }
 
       final String detourInfo = (poi['detour_text'] ?? '').toString();
-      final String badgeSubtitle = detourInfo.isNotEmpty ? "$distKm • $detourInfo" : distKm;
+      final String badgeSubtitle =
+          detourInfo.isNotEmpty ? "$distKm • $detourInfo" : distKm;
 
       markers.add(
         Marker(
@@ -4404,7 +4914,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             onTap: () {
               setState(() {
                 _searchedMarkerLoc = LatLng(lat, lon);
-                _searchedLocationName = (poi['display_name'] ?? title).toString();
+                _searchedLocationName =
+                    (poi['display_name'] ?? title).toString();
                 _showDestinationCard = true;
               });
               _calculateDirections();
@@ -4413,17 +4924,25 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: categoryColor,
                     borderRadius: BorderRadius.circular(6),
-                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 4)
+                    ],
                   ),
                   child: Text(
-                    badgeSubtitle.isNotEmpty ? "$title ($badgeSubtitle)" : title,
+                    badgeSubtitle.isNotEmpty
+                        ? "$title ($badgeSubtitle)"
+                        : title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
                 Icon(categoryIcon, color: categoryColor, size: 24),
@@ -4450,20 +4969,27 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFF0F172A),
                     borderRadius: BorderRadius.circular(6),
-                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 4)
+                    ],
                   ),
                   child: Text(
                     _searchedLocationName.length > 20
                         ? "${_searchedLocationName.substring(0, 20)}..."
                         : _searchedLocationName,
-                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
-                const Icon(Icons.location_on, color: Colors.redAccent, size: 28),
+                const Icon(Icons.location_on,
+                    color: Colors.redAccent, size: 28),
               ],
             ),
           ),
@@ -4479,7 +5005,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
         final midIdx = (path.length / 2).floor().clamp(0, path.length - 1);
         final midPoint = path[midIdx];
-        final info = rIdx < _navigationRouteInfos.length ? _navigationRouteInfos[rIdx] : {'label': 'Route $rIdx', 'duration_mins': 10, 'distance_km': 5.0};
+        final info = rIdx < _navigationRouteInfos.length
+            ? _navigationRouteInfos[rIdx]
+            : {'label': 'Route $rIdx', 'duration_mins': 10, 'distance_km': 5.0};
         final bool isSelected = _selectedRouteIndex == rIdx;
 
         markers.add(
@@ -4500,13 +5028,20 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF1E293B),
+                  color: isSelected
+                      ? const Color(0xFF2563EB)
+                      : const Color(0xFF1E293B),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isSelected ? Colors.white : const Color(0xFF94A3B8),
                     width: isSelected ? 2.0 : 1.0,
                   ),
-                  boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 2))],
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Colors.black38,
+                        blurRadius: 6,
+                        offset: Offset(0, 2))
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -4523,7 +5058,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: isSelected ? Colors.white : const Color(0xFFE2E8F0),
+                        color:
+                            isSelected ? Colors.white : const Color(0xFFE2E8F0),
                       ),
                     ),
                   ],
@@ -4547,27 +5083,42 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: _isCustomDestinationLocked ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                  color: _isCustomDestinationLocked
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFFEF4444),
                   borderRadius: BorderRadius.circular(12),
-                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 6,
+                        offset: Offset(0, 2))
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      _isCustomDestinationLocked ? Icons.lock_rounded : Icons.pin_drop_rounded,
+                      _isCustomDestinationLocked
+                          ? Icons.lock_rounded
+                          : Icons.pin_drop_rounded,
                       size: 11,
                       color: Colors.white,
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      _isCustomDestinationLocked ? "DESTINATION LOCKED" : "DESTINATION PIN",
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                      _isCustomDestinationLocked
+                          ? "DESTINATION LOCKED"
+                          : "DESTINATION PIN",
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.location_on_rounded, color: Color(0xFFEF4444), size: 30),
+              const Icon(Icons.location_on_rounded,
+                  color: Color(0xFFEF4444), size: 30),
             ],
           ),
         ),
@@ -4585,7 +5136,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final bool isMobile = constraints.maxWidth < 750;
-        final double mapCanvasHeight = isMobile ? 460.0 : 620.0;
+        final double mapCanvasHeight = isMobile
+            ? (MediaQuery.sizeOf(context).height * 0.50).clamp(390.0, 500.0)
+            : 620.0;
 
         return Container(
           height: mapCanvasHeight,
@@ -4593,7 +5146,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             color: Colors.white,
             borderRadius: BorderRadius.circular(16.0),
             border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: const [BoxShadow(color: Color(0xFFF1F5F9), blurRadius: 8, offset: Offset(0, 4))],
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0xFFF1F5F9), blurRadius: 8, offset: Offset(0, 4))
+            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -4634,7 +5190,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   if (_navigationRoutePaths.isNotEmpty)
                     PolylineLayer(
                       polylines: [
-                        for (int rIdx = 0; rIdx < _navigationRoutePaths.length; rIdx++)
+                        for (int rIdx = 0;
+                            rIdx < _navigationRoutePaths.length;
+                            rIdx++)
                           if (rIdx != _selectedRouteIndex)
                             Polyline(
                               points: _navigationRoutePaths[rIdx],
@@ -4642,7 +5200,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               color: const Color(0xFF94A3B8),
                             ),
                         Polyline(
-                          points: _navigationRoutePaths[_selectedRouteIndex.clamp(0, _navigationRoutePaths.length - 1)],
+                          points: _navigationRoutePaths[_selectedRouteIndex
+                              .clamp(0, _navigationRoutePaths.length - 1)],
                           strokeWidth: 6.0,
                           color: const Color(0xFF2563EB),
                           borderColor: const Color(0xFF1E40AF),
@@ -4676,8 +5235,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   child: InkWell(
                     onTap: () {
                       setState(() {
-                        _enableClickToSetDestination = !_enableClickToSetDestination;
-                        if (!_enableClickToSetDestination && !_isCustomDestinationLocked) {
+                        _enableClickToSetDestination =
+                            !_enableClickToSetDestination;
+                        if (!_enableClickToSetDestination &&
+                            !_isCustomDestinationLocked) {
                           _selectedDestinationLatLng = null;
                         }
                       });
@@ -4685,30 +5246,44 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     borderRadius: BorderRadius.circular(12),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4.5),
                       decoration: BoxDecoration(
                         color: _enableClickToSetDestination
                             ? const Color(0xFF10B981)
                             : const Color(0xFF0F172A).withValues(alpha: 0.88),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: _enableClickToSetDestination ? const Color(0xFFA7F3D0) : Colors.white24,
+                          color: _enableClickToSetDestination
+                              ? const Color(0xFFA7F3D0)
+                              : Colors.white24,
                           width: 1,
                         ),
-                        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 4)
+                        ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            _enableClickToSetDestination ? Icons.touch_app_rounded : Icons.touch_app_outlined,
-                            color: _enableClickToSetDestination ? Colors.white : Colors.amberAccent,
+                            _enableClickToSetDestination
+                                ? Icons.touch_app_rounded
+                                : Icons.touch_app_outlined,
+                            color: _enableClickToSetDestination
+                                ? Colors.white
+                                : Colors.amberAccent,
                             size: 12,
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            _enableClickToSetDestination ? "Tap Map Destination: ON" : "Tap Map Destination: OFF",
-                            style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                            _enableClickToSetDestination
+                                ? "Tap Map Destination: ON"
+                                : "Tap Map Destination: OFF",
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -4723,7 +5298,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               Positioned(
                 left: 12,
                 top: 12,
-                right: _showMapTypeMenu ? 140 : 120,
+                right: isMobile
+                    ? (_showMapTypeMenu ? 156 : 148)
+                    : (_showMapTypeMenu ? 148 : 138),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -4735,27 +5312,39 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(10),
-                              boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2))],
+                              boxShadow: const [
+                                BoxShadow(
+                                    color: Colors.black12,
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2))
+                              ],
                             ),
                             child: TextField(
                               controller: _searchController,
                               onChanged: _onSearchChanged,
                               onSubmitted: _searchLocation,
                               decoration: InputDecoration(
-                                hintText: _isSearchingLocation ? "Searching..." : "Search map...",
-                                hintStyle: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                                hintText: _isSearchingLocation
+                                    ? "Searching..."
+                                    : "Search map...",
+                                hintStyle: const TextStyle(
+                                    fontSize: 11, color: Color(0xFF94A3B8)),
                                 prefixIcon: _isSearchingLocation
                                     ? const Padding(
                                         padding: EdgeInsets.all(9.0),
                                         child: SizedBox(
                                           width: 14,
                                           height: 14,
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF4F46E5)),
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Color(0xFF4F46E5)),
                                         ),
                                       )
-                                    : const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
+                                    : const Icon(Icons.search,
+                                        size: 16, color: Color(0xFF94A3B8)),
                                 border: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 6),
                               ),
                             ),
                           ),
@@ -4773,41 +5362,70 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
                               height: 36,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
                               decoration: BoxDecoration(
                                 color: _showPoiFilterMenu
                                     ? const Color(0xFF2563EB)
-                                    : (_activePoiCategory != null ? const Color(0xFF4F46E5) : Colors.white),
+                                    : (_activePoiCategory != null
+                                        ? const Color(0xFF4F46E5)
+                                        : Colors.white),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: _showPoiFilterMenu || _activePoiCategory != null ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0),
+                                  color: _showPoiFilterMenu ||
+                                          _activePoiCategory != null
+                                      ? const Color(0xFF2563EB)
+                                      : const Color(0xFFE2E8F0),
                                 ),
-                                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2))],
+                                boxShadow: const [
+                                  BoxShadow(
+                                      color: Colors.black12,
+                                      blurRadius: 6,
+                                      offset: Offset(0, 2))
+                                ],
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    _isEmergencySearchMode ? Icons.emergency : Icons.tune_rounded,
+                                    _isEmergencySearchMode
+                                        ? Icons.emergency
+                                        : Icons.tune_rounded,
                                     size: 14,
-                                    color: _showPoiFilterMenu || _activePoiCategory != null ? Colors.white : const Color(0xFF2563EB),
+                                    color: _showPoiFilterMenu ||
+                                            _activePoiCategory != null
+                                        ? Colors.white
+                                        : const Color(0xFF2563EB),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _activePoiCategory != null
-                                        ? _activePoiCategory!.toUpperCase()
-                                        : (_isEmergencySearchMode ? "🚨 Emergency" : "Places"),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: _showPoiFilterMenu || _activePoiCategory != null ? Colors.white : const Color(0xFF1E293B),
+                                  if (!isMobile ||
+                                      _activePoiCategory != null) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      _activePoiCategory != null
+                                          ? _activePoiCategory!.toUpperCase()
+                                          : (_isEmergencySearchMode
+                                              ? "🚨 Emergency"
+                                              : "Places"),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: _showPoiFilterMenu ||
+                                                _activePoiCategory != null
+                                            ? Colors.white
+                                            : const Color(0xFF1E293B),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                   const SizedBox(width: 2),
                                   Icon(
-                                    _showPoiFilterMenu ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                                    _showPoiFilterMenu
+                                        ? Icons.keyboard_arrow_up
+                                        : Icons.keyboard_arrow_down,
                                     size: 14,
-                                    color: _showPoiFilterMenu || _activePoiCategory != null ? Colors.white : const Color(0xFF64748B),
+                                    color: _showPoiFilterMenu ||
+                                            _activePoiCategory != null
+                                        ? Colors.white
+                                        : const Color(0xFF64748B),
                                   ),
                                 ],
                               ),
@@ -4816,63 +5434,106 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         ),
                       ],
                     ),
-
                     if (_showPoiFilterMenu) ...[
                       const SizedBox(height: 6),
                       _buildPoiCategoryChips(),
                     ],
-
                     if (_searchResults.isNotEmpty) _buildAutocompleteDropdown(),
                   ],
                 ),
               ),
 
-              // 2. Top-Right Floating Map Type Layers FAB
+              // 2. Top-Right Floating Map Type Layers + Fullscreen FABs
               Positioned(
                 right: 12,
                 top: 12,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          setState(() {
-                            _showMapTypeMenu = !_showMapTypeMenu;
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _showMapTypeMenu ? const Color(0xFF0F172A) : Colors.white,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () =>
+                                _openFullscreenDriverMap(busLoc, markers),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.layers_rounded,
-                                size: 16,
-                                color: _showMapTypeMenu ? Colors.white : const Color(0xFF2563EB),
+                            child: Container(
+                              height: 34,
+                              width: 34,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: const Color(0xFFE2E8F0)),
+                                boxShadow: const [
+                                  BoxShadow(
+                                      color: Colors.black26,
+                                      blurRadius: 6,
+                                      offset: Offset(0, 2))
+                                ],
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _mapType,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: _showMapTypeMenu ? Colors.white : const Color(0xFF1E293B),
-                                ),
-                              ),
-                            ],
+                              child: const Icon(Icons.fullscreen_rounded,
+                                  size: 19, color: Color(0xFF2563EB)),
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () {
+                              setState(() {
+                                _showMapTypeMenu = !_showMapTypeMenu;
+                              });
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: _showMapTypeMenu
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: const Color(0xFFE2E8F0)),
+                                boxShadow: const [
+                                  BoxShadow(
+                                      color: Colors.black26,
+                                      blurRadius: 6,
+                                      offset: Offset(0, 2))
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.layers_rounded,
+                                    size: 16,
+                                    color: _showMapTypeMenu
+                                        ? Colors.white
+                                        : const Color(0xFF2563EB),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isMobile ? 'OSM' : _mapType,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: _showMapTypeMenu
+                                          ? Colors.white
+                                          : const Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     if (_showMapTypeMenu) ...[
                       const SizedBox(height: 6),
@@ -4882,7 +5543,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
-                          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10, offset: Offset(0, 4))],
+                          boxShadow: const [
+                            BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 10,
+                                offset: Offset(0, 4))
+                          ],
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Column(
@@ -4891,32 +5557,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               Icons.traffic_rounded,
                               "Traffic",
                               _showTraffic,
-                              () => setState(() => _showTraffic = !_showTraffic),
-                            ),
-                            _buildMapSidebarControl(
-                              Icons.layers_outlined,
-                              "Satellite",
-                              _mapType == "Satellite",
-                              () => setState(() {
-                                _mapType = "Satellite";
-                                _showMapTypeMenu = false;
-                              }),
-                            ),
-                            _buildMapSidebarControl(
-                              Icons.terrain_rounded,
-                              "Terrain",
-                              _mapType == "Terrain",
-                              () => setState(() {
-                                _mapType = "Terrain";
-                                _showMapTypeMenu = false;
-                              }),
+                              () =>
+                                  setState(() => _showTraffic = !_showTraffic),
                             ),
                             _buildMapSidebarControl(
                               Icons.map_rounded,
-                              "Standard",
-                              _mapType == "Standard",
+                              "OSM Map",
+                              true,
                               () => setState(() {
-                                _mapType = "Standard";
+                                _mapType = "OSM Map";
                                 _showMapTypeMenu = false;
                               }),
                             ),
@@ -4954,9 +5603,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             color: Colors.white.withValues(alpha: 0.9),
                             shape: BoxShape.circle,
                             border: Border.all(color: const Color(0xFFCBD5E1)),
-                            boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
+                            boxShadow: const [
+                              BoxShadow(
+                                  color: Colors.black12,
+                                  blurRadius: 4,
+                                  offset: Offset(0, 2))
+                            ],
                           ),
-                          child: const Icon(Icons.tune_rounded, size: 14, color: Color(0xFF2563EB)),
+                          child: const Icon(Icons.tune_rounded,
+                              size: 14, color: Color(0xFF2563EB)),
                         ),
                       )
                     : Column(
@@ -4964,7 +5619,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         children: [
                           // Hide Toggle Button
                           InkWell(
-                            onTap: () => setState(() => _hideMapControls = true),
+                            onTap: () =>
+                                setState(() => _hideMapControls = true),
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
                               width: 26,
@@ -4972,10 +5628,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.9),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
-                                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)],
+                                border:
+                                    Border.all(color: const Color(0xFFE2E8F0)),
+                                boxShadow: const [
+                                  BoxShadow(
+                                      color: Colors.black12, blurRadius: 2)
+                                ],
                               ),
-                              child: const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: Color(0xFF64748B)),
+                              child: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 14,
+                                  color: Color(0xFF64748B)),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -4993,12 +5656,21 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: _isAutoFollowVehicle ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                                color: _isAutoFollowVehicle
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFF2563EB),
                                 shape: BoxShape.circle,
-                                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
+                                boxShadow: const [
+                                  BoxShadow(
+                                      color: Colors.black26,
+                                      blurRadius: 4,
+                                      offset: Offset(0, 2))
+                                ],
                               ),
                               child: Icon(
-                                _isAutoFollowVehicle ? Icons.my_location_rounded : Icons.gps_fixed_rounded,
+                                _isAutoFollowVehicle
+                                    ? Icons.my_location_rounded
+                                    : Icons.gps_fixed_rounded,
                                 size: 14,
                                 color: Colors.white,
                               ),
@@ -5011,35 +5683,50 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.95),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFFCBD5E1)),
-                              boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 3, offset: Offset(0, 1))],
+                              border:
+                                  Border.all(color: const Color(0xFFCBD5E1)),
+                              boxShadow: const [
+                                BoxShadow(
+                                    color: Colors.black12,
+                                    blurRadius: 3,
+                                    offset: Offset(0, 1))
+                              ],
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 InkWell(
                                   onTap: () {
-                                    _zoomLevel = (_zoomLevel + 1.0).clamp(1.0, 18.5);
+                                    _zoomLevel =
+                                        (_zoomLevel + 1.0).clamp(1.0, 18.5);
                                     _mapController.move(busLoc, _zoomLevel);
                                   },
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+                                  borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(5)),
                                   child: const SizedBox(
                                     width: 24,
                                     height: 20,
-                                    child: Icon(Icons.add, size: 11, color: Color(0xFF1E293B)),
+                                    child: Icon(Icons.add,
+                                        size: 11, color: Color(0xFF1E293B)),
                                   ),
                                 ),
-                                Container(height: 1, color: const Color(0xFFE2E8F0), width: 14),
+                                Container(
+                                    height: 1,
+                                    color: const Color(0xFFE2E8F0),
+                                    width: 14),
                                 InkWell(
                                   onTap: () {
-                                    _zoomLevel = (_zoomLevel - 1.0).clamp(1.0, 18.5);
+                                    _zoomLevel =
+                                        (_zoomLevel - 1.0).clamp(1.0, 18.5);
                                     _mapController.move(busLoc, _zoomLevel);
                                   },
-                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(5)),
+                                  borderRadius: const BorderRadius.vertical(
+                                      bottom: Radius.circular(5)),
                                   child: const SizedBox(
                                     width: 24,
                                     height: 20,
-                                    child: Icon(Icons.remove, size: 11, color: Color(0xFF1E293B)),
+                                    child: Icon(Icons.remove,
+                                        size: 11, color: Color(0xFF1E293B)),
                                   ),
                                 ),
                               ],
@@ -5052,6 +5739,233 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           ),
         );
       },
+    );
+  }
+
+  void _openFullscreenDriverMap(LatLng busLoc, List<Marker> markers) {
+    final fsMapCtrl = MapController();
+    double fsZoom = _zoomLevel.clamp(12.0, 18.0);
+    final routeName = _selectedRoute?['route_name'] ??
+        _tripState?['route']?['route_name'] ??
+        'Route Navigation';
+    final busLabel = _busNumber.isNotEmpty
+        ? _busNumber
+        : (_registrationNo.isNotEmpty ? _registrationNo : 'School Bus');
+
+    showDialog(
+      context: context,
+      useSafeArea: false,
+      builder: (ctx) => Dialog(
+        insetPadding: EdgeInsets.zero,
+        backgroundColor: const Color(0xFF0F172A),
+        child: Stack(
+          children: [
+            FlutterMap(
+              mapController: fsMapCtrl,
+              options: MapOptions(
+                initialCenter: busLoc,
+                initialZoom: fsZoom,
+                minZoom: 1.0,
+                maxZoom: 18.5,
+                onTap: (tapPosition, point) => _onMapTapped(point),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: _getMapTileUrl(),
+                  userAgentPackageName: "com.edushamiit.admin",
+                  maxNativeZoom: 18,
+                  maxZoom: 19,
+                ),
+                if (_routePoints.isNotEmpty)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: _routePoints,
+                        strokeWidth: 4.5,
+                        color: const Color(0xFF4F46E5).withValues(alpha: 0.85),
+                      ),
+                    ],
+                  ),
+                if (_navigationRoutePaths.isNotEmpty)
+                  PolylineLayer(
+                    polylines: [
+                      for (int rIdx = 0;
+                          rIdx < _navigationRoutePaths.length;
+                          rIdx++)
+                        if (rIdx != _selectedRouteIndex)
+                          Polyline(
+                            points: _navigationRoutePaths[rIdx],
+                            strokeWidth: 4.0,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                      Polyline(
+                        points: _navigationRoutePaths[_selectedRouteIndex.clamp(
+                            0, _navigationRoutePaths.length - 1)],
+                        strokeWidth: 6.0,
+                        color: const Color(0xFF2563EB),
+                      ),
+                    ],
+                  )
+                else if (_navigationPolylinePoints.isNotEmpty)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: _navigationPolylinePoints,
+                        strokeWidth: 6.0,
+                        color: const Color(0xFF2563EB),
+                      ),
+                    ],
+                  ),
+                MarkerLayer(markers: markers),
+              ],
+            ),
+
+            // Top Floating Navigation Bar
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 10,
+                            offset: Offset(0, 4))
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.arrow_back_rounded,
+                              color: Color(0xFF1E293B), size: 20),
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 34, minHeight: 34),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$routeName • $busLabel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF1E293B)),
+                              ),
+                              Text(
+                                _isTripActive
+                                    ? 'Next: $_nextStopName • ${_currentSpeedKmh.toStringAsFixed(0)} km/h'
+                                    : 'Standby • ${_stops.length} stops',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF64748B)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: _isTripActive
+                                ? const Color(0xFFECFDF5)
+                                : const Color(0xFFEEF2FF),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _isTripActive ? 'LIVE' : 'OSM',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: _isTripActive
+                                  ? const Color(0xFF059669)
+                                  : const Color(0xFF4F46E5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Bottom-Left Speedometer
+            Positioned(
+              left: 12,
+              bottom: 16,
+              child: SafeArea(
+                top: false,
+                child: _buildSpeedometerHud(),
+              ),
+            ),
+
+            // Bottom-Right Map Controls
+            Positioned(
+              right: 12,
+              bottom: 16,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FloatingActionButton.small(
+                      heroTag: 'drvFsRecenter',
+                      onPressed: () {
+                        fsZoom = 17.5;
+                        fsMapCtrl.move(busLoc, fsZoom);
+                      },
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      child: const Icon(Icons.my_location_rounded, size: 18),
+                    ),
+                    const SizedBox(height: 8),
+                    FloatingActionButton.small(
+                      heroTag: 'drvFsZoomIn',
+                      onPressed: () {
+                        fsZoom = (fsZoom + 1.0).clamp(1.0, 18.5);
+                        fsMapCtrl.move(fsMapCtrl.camera.center, fsZoom);
+                      },
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF1E293B),
+                      child: const Icon(Icons.add, size: 18),
+                    ),
+                    const SizedBox(height: 6),
+                    FloatingActionButton.small(
+                      heroTag: 'drvFsZoomOut',
+                      onPressed: () {
+                        fsZoom = (fsZoom - 1.0).clamp(1.0, 18.5);
+                        fsMapCtrl.move(fsMapCtrl.camera.center, fsZoom);
+                      },
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF1E293B),
+                      child: const Icon(Icons.remove, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -5074,11 +5988,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 color: Colors.white.withValues(alpha: 0.96),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _isCustomDestinationLocked ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                  color: _isCustomDestinationLocked
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF2563EB),
                   width: 1.5,
                 ),
                 boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
+                  BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 8,
+                      offset: Offset(0, 3)),
                 ],
               ),
               child: Row(
@@ -5086,12 +6005,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   Container(
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
-                      color: _isCustomDestinationLocked ? const Color(0xFFECFDF5) : const Color(0xFFEFF6FF),
+                      color: _isCustomDestinationLocked
+                          ? const Color(0xFFECFDF5)
+                          : const Color(0xFFEFF6FF),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      _isCustomDestinationLocked ? Icons.lock_rounded : Icons.pin_drop_rounded,
-                      color: _isCustomDestinationLocked ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                      _isCustomDestinationLocked
+                          ? Icons.lock_rounded
+                          : Icons.pin_drop_rounded,
+                      color: _isCustomDestinationLocked
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF2563EB),
                       size: 14,
                     ),
                   ),
@@ -5102,14 +6027,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _isGeocodingSelectedPoint ? "Locating..." : _selectedDestinationName,
+                          _isGeocodingSelectedPoint
+                              ? "Locating..."
+                              : _selectedDestinationName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF1E293B)),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              color: Color(0xFF1E293B)),
                         ),
                         Text(
                           "${_selectedDestinationDistanceKm.toStringAsFixed(1)} km • $_selectedDestinationDurationMins mins away",
-                          style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                              fontSize: 9.5,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -5119,21 +6052,31 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     height: 28,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _isCustomDestinationLocked ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                        backgroundColor: _isCustomDestinationLocked
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFF10B981),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         elevation: 1,
                       ),
-                      onPressed: _isCustomDestinationLocked ? _clearCustomDestination : _lockCustomDestination,
+                      onPressed: _isCustomDestinationLocked
+                          ? _clearCustomDestination
+                          : _lockCustomDestination,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_isCustomDestinationLocked ? Icons.lock_open_rounded : Icons.navigation_rounded, size: 12),
+                          Icon(
+                              _isCustomDestinationLocked
+                                  ? Icons.lock_open_rounded
+                                  : Icons.navigation_rounded,
+                              size: 12),
                           const SizedBox(width: 3),
                           Text(
                             _isCustomDestinationLocked ? "Reset" : "Lock & Go",
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 10),
                           ),
                         ],
                       ),
@@ -5145,7 +6088,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     borderRadius: BorderRadius.circular(12),
                     child: const Padding(
                       padding: EdgeInsets.all(2.0),
-                      child: Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                      child: Icon(Icons.close_rounded,
+                          size: 16, color: Color(0xFF94A3B8)),
                     ),
                   ),
                 ],
@@ -5233,25 +6177,28 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   Widget _buildProgressIndicatorRow(Color color, String label, String value) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-                width: 8,
-                height: 8,
-                decoration:
-                    BoxDecoration(color: color, shape: BoxShape.circle)),
-            const SizedBox(width: 8),
-            Text(label,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF475569))),
-          ],
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF475569))),
         ),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B))),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E293B))),
+        ),
       ],
     );
   }
@@ -5276,39 +6223,48 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1E293B))),
           const SizedBox(height: 16),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.4,
-            children: [
-              _buildQuickActionBtn(
-                  Icons.check_box_outlined,
-                  Colors.green,
-                  "Mark All Picked",
-                  "At Current Stop",
-                  () => _markAllStudentsStatusAtCurrentStop('picked')),
-              _buildQuickActionBtn(
-                  Icons.assignment_turned_in_outlined,
-                  Colors.blue,
-                  "Mark All Dropped",
-                  "At Current Stop",
-                  () => _markAllStudentsStatusAtCurrentStop('dropped')),
-              _buildQuickActionBtn(
-                  Icons.qr_code_scanner_rounded,
-                  const Color(0xFF4F46E5),
-                  "Verify Bus Pass",
-                  "Check QR Token",
-                  _openVerifyBusPassDialog),
-              _buildQuickActionBtn(Icons.reorder, Colors.purple,
-                  "Reorder Stops", "Drag to Reorder", _reorderStops),
-              _buildQuickActionBtn(Icons.share_outlined, Colors.indigo,
-                  "Share ETA", "With School", _shareETA),
-              _buildQuickActionBtn(Icons.sync_rounded, const Color(0xFF059669),
-                  "Refresh Sync", "Leaves & Pins", _refreshLiveStudentAndStopContext),
-            ],
+          LayoutBuilder(
+            builder: (context, qConstraints) {
+              final ratio = qConstraints.maxWidth < 340 ? 1.15 : 1.35;
+              return GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: ratio,
+                children: [
+                  _buildQuickActionBtn(
+                      Icons.check_box_outlined,
+                      Colors.green,
+                      "Mark All Picked",
+                      "At Current Stop",
+                      () => _markAllStudentsStatusAtCurrentStop('picked')),
+                  _buildQuickActionBtn(
+                      Icons.assignment_turned_in_outlined,
+                      Colors.blue,
+                      "Mark All Dropped",
+                      "At Current Stop",
+                      () => _markAllStudentsStatusAtCurrentStop('dropped')),
+                  _buildQuickActionBtn(
+                      Icons.qr_code_scanner_rounded,
+                      const Color(0xFF4F46E5),
+                      "Verify Bus Pass",
+                      "Check QR Token",
+                      _openVerifyBusPassDialog),
+                  _buildQuickActionBtn(Icons.reorder, Colors.purple,
+                      "Reorder Stops", "Drag to Reorder", _reorderStops),
+                  _buildQuickActionBtn(Icons.share_outlined, Colors.indigo,
+                      "Share ETA", "With School", _shareETA),
+                  _buildQuickActionBtn(
+                      Icons.sync_rounded,
+                      const Color(0xFF059669),
+                      "Refresh Sync",
+                      "Leaves & Pins",
+                      _refreshLiveStudentAndStopContext),
+                ],
+              );
+            },
           )
         ],
       ),
@@ -5319,26 +6275,38 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       String subtitle, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
       child: Container(
         decoration: BoxDecoration(
           color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: const Color(0xFFF1F5F9)),
         ),
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, color: color, size: 20),
-            const SizedBox(height: 6),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E293B))),
+            const SizedBox(height: 5),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1E293B)),
+            ),
             const SizedBox(height: 2),
-            Text(subtitle,
-                style: const TextStyle(fontSize: 8, color: Color(0xFF64748B))),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 8.5, color: Color(0xFF64748B)),
+            ),
           ],
         ),
       ),
@@ -5361,7 +6329,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final bool isMobile = constraints.maxWidth < 650;
+              final bool isMobile = constraints.maxWidth < 800;
               if (isMobile) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -5369,11 +6337,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text("Route Stops (${_stops.length})",
-                            style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF1E293B))),
+                        Expanded(
+                          child: Text("Route Stops (${_stops.length})",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1E293B))),
+                        ),
+                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFEEF2FF),
@@ -5455,7 +6428,6 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             },
           ),
           const SizedBox(height: 16),
-
           if (_stops.isEmpty)
             Container(
               width: double.infinity,
@@ -5469,7 +6441,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       color: Color(0xFFF8FAFC),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.schedule_rounded, size: 32, color: Color(0xFF94A3B8)),
+                    child: const Icon(Icons.schedule_rounded,
+                        size: 32, color: Color(0xFF94A3B8)),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -5495,14 +6468,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF4F46E5),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
                       ),
                       onPressed: _showRoutePickerDialog,
                       icon: const Icon(Icons.play_arrow_rounded, size: 18),
                       label: const Text(
                         "Start Assigned Route",
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
@@ -5520,131 +6496,125 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   children: [
                     // Table Header Row
                     Container(
-                      padding:
-                          const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 12),
                       decoration: const BoxDecoration(
                         border: Border(
-                            bottom:
-                                BorderSide(color: Color(0xFFF1F5F9), width: 1.5)),
+                            bottom: BorderSide(
+                                color: Color(0xFFF1F5F9), width: 1.5)),
                       ),
                       child: const Row(
                         children: [
-                        SizedBox(
-                            width: 50,
-                            child: Text("#",
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B)))),
-                        SizedBox(
-                            width: 230,
-                            child: Text("Stop Name",
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B)))),
-                        SizedBox(
-                            width: 100,
-                            child: Text("Pick / Drop",
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B)))),
-                        SizedBox(
-                            width: 90,
-                            child: Text("Students",
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B)))),
-                        SizedBox(
-                            width: 100,
-                            child: Text("ETA / Time",
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B)))),
-                        SizedBox(
-                            width: 90,
-                            child: Text("Status",
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B)))),
-                        SizedBox(
-                            width: 80,
-                            child: Text("Action",
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B)))),
-                      ],
+                          SizedBox(
+                              width: 50,
+                              child: Text("#",
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B)))),
+                          SizedBox(
+                              width: 230,
+                              child: Text("Stop Name",
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B)))),
+                          SizedBox(
+                              width: 100,
+                              child: Text("Pick / Drop",
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B)))),
+                          SizedBox(
+                              width: 90,
+                              child: Text("Students",
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B)))),
+                          SizedBox(
+                              width: 100,
+                              child: Text("ETA / Time",
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B)))),
+                          SizedBox(
+                              width: 90,
+                              child: Text("Status",
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B)))),
+                          SizedBox(
+                              width: 80,
+                              child: Text("Action",
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF64748B)))),
+                        ],
+                      ),
                     ),
-                  ),
 
-                  // REORDERABLE LIST VIEW FOR UPCOMING STOPS
-                  SizedBox(
-                    width: 830,
-                    child: ReorderableListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _stops.length,
-                      buildDefaultDragHandles:
-                          false, // drag handle enabled *only* for upcoming stops
-                      onReorder: (oldIdx, newIdx) async {
-                        // REORDERING CAN'T HAPPEN FOR COMPLETED STOPS
-                        if (oldIdx < _currentStopIndex ||
-                            newIdx <= _currentStopIndex) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content:
-                                    Text("Cannot reorder completed stops!"),
-                                backgroundColor: Colors.red),
-                          );
-                          return;
-                        }
-
-                        if (oldIdx < newIdx) {
-                          newIdx -= 1;
-                        }
-
-                        setState(() {
-                          final Map<String, dynamic> item =
-                              _stops.removeAt(oldIdx);
-                          _stops.insert(newIdx, item);
-
-                          _syncCurrentStopIndex();
-                        });
-
-                        try {
-                          if (_activeTrip != null) {
-                            final stopIds =
-                                _stops.map((s) => s['id'] as String).toList();
-                            await ApiService().post(
-                                '/transport/driver/trips/${_activeTrip!['id']}/reorder',
-                                {"stop_ids": stopIds});
+                    // REORDERABLE LIST VIEW FOR UPCOMING STOPS
+                    SizedBox(
+                      width: 830,
+                      child: ReorderableListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _stops.length,
+                        buildDefaultDragHandles:
+                            false, // drag handle enabled *only* for upcoming stops
+                        onReorder: (oldIdx, newIdx) async {
+                          // REORDERING CAN'T HAPPEN FOR COMPLETED STOPS
+                          if (oldIdx < _currentStopIndex ||
+                              newIdx <= _currentStopIndex) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content:
+                                      Text("Cannot reorder completed stops!"),
+                                  backgroundColor: Colors.red),
+                            );
+                            return;
                           }
-                        } catch (e) {
-                          debugPrint("Reorder DB update error: $e");
-                        }
 
-                        // ON REORDER ETA AUTOMATICALLY UPDATES WITH OSM DIRECTION API
-                        await _recalculateETAsWithOSRM();
-                      },
-                      itemBuilder: (context, index) {
-                        final s = _stops[index];
-                        if (!_shouldShowStop(index)) {
-                          return Container(key: ValueKey(s['id']));
-                        }
+                          if (oldIdx < newIdx) {
+                            newIdx -= 1;
+                          }
 
-                        final isCompleted = _isStopDone(s);
+                          setState(() {
+                            final Map<String, dynamic> item =
+                                _stops.removeAt(oldIdx);
+                            _stops.insert(newIdx, item);
 
-                        return ReorderableDragStartListener(
-                          key: ValueKey(s['id']),
-                          index: index,
-                          enabled:
-                              !isCompleted, // Disabled dragging for completed stops
-                          child: InkWell(
+                            _syncCurrentStopIndex();
+                          });
+
+                          try {
+                            if (_activeTrip != null) {
+                              final stopIds =
+                                  _stops.map((s) => s['id'] as String).toList();
+                              await ApiService().post(
+                                  '/transport/driver/trips/${_activeTrip!['id']}/reorder',
+                                  {"stop_ids": stopIds});
+                            }
+                          } catch (e) {
+                            debugPrint("Reorder DB update error: $e");
+                          }
+
+                          // ON REORDER ETA AUTOMATICALLY UPDATES WITH OSM DIRECTION API
+                          await _recalculateETAsWithOSRM();
+                        },
+                        itemBuilder: (context, index) {
+                          final s = _stops[index];
+                          if (!_shouldShowStop(index)) {
+                            return Container(key: ValueKey(s['id']));
+                          }
+
+                          return InkWell(
+                            key: ValueKey(s['id']),
                             onTap: () {
                               setState(() {
                                 _selectedStopIndexForChecklist = index;
@@ -5660,34 +6630,38 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                                   _buildStopExpandedDetailsRow(index, s),
                               ],
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceAround,
+                spacing: 16,
+                runSpacing: 10,
+                children: [
+                  _buildTableFooterTotal(Icons.people_outline, "Total Students",
+                      "${_students.length}"),
+                  _buildTableFooterTotal(Icons.check_box_outlined, "Picked",
+                      "${_getOnBoardCount() + _getDroppedCount()}"),
+                  _buildTableFooterTotal(Icons.archive_outlined, "Dropped",
+                      "${_getDroppedCount()}"),
+                  _buildTableFooterTotal(Icons.cancel_presentation_outlined,
+                      "Yet to Pick", "${_getYetToPickCount()}"),
                 ],
               ),
             ),
-          ),
-
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildTableFooterTotal(Icons.people_outline, "Total Students",
-                  "${_students.length}"),
-              _buildTableFooterTotal(Icons.check_box_outlined, "Picked",
-                  "${_getOnBoardCount() + _getDroppedCount()}"),
-              _buildTableFooterTotal(
-                  Icons.archive_outlined, "Dropped", "${_getDroppedCount()}"),
-              _buildTableFooterTotal(Icons.cancel_presentation_outlined,
-                  "Yet to Pick", "${_getYetToPickCount()}"),
-            ],
-          ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
   }
 
   Widget _buildStopRowContainer(int index, Map<String, dynamic> s) {
@@ -5736,8 +6710,14 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             child: Row(
               children: [
                 if (!isDone && _isTripActive)
-                  const Icon(Icons.drag_indicator,
-                      size: 14, color: Color(0xFF94A3B8))
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Icon(Icons.drag_indicator,
+                          size: 14, color: Color(0xFF94A3B8)),
+                    ),
+                  )
                 else
                   const SizedBox(width: 14),
                 const SizedBox(width: 4),
@@ -5801,17 +6781,49 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8)),
                 ),
                 if (!isDone && isAllAbsent)
-                  Container(
-                    margin: const EdgeInsets.only(top: 3),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: const Color(0xFFFCD34D)),
-                    ),
-                    child: const Text(
-                      "All Absent • Can Skip",
-                      style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: const Color(0xFFFCD34D)),
+                          ),
+                          child: const Text(
+                            "All Absent • Can Skip",
+                            style: TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFB45309)),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => _skipStopAtIndex(index),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD97706),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              "Skip Stop",
+                              style: TextStyle(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -5913,14 +6925,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 ? TextButton(
                     onPressed: () => _skipStopAtIndex(index),
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       backgroundColor: const Color(0xFFFEF3C7),
                     ),
                     child: const Text(
                       "Skip Stop",
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                      style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFB45309)),
                     ),
                   )
                 : Icon(
@@ -5936,7 +6952,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   Widget _buildStopExpandedDetailsRow(int index, Map<String, dynamic> s) {
     final stopKey = s['id']?.toString() ?? 'idx_$index';
-    final TextEditingController etaEditController = _stopEtaControllers.putIfAbsent(
+    final TextEditingController etaEditController =
+        _stopEtaControllers.putIfAbsent(
       stopKey,
       () => TextEditingController(text: s['estimated_arrival'] ?? "07:00 AM"),
     );
@@ -5964,8 +6981,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF6B21A8))),
-                Text("Arrival: ${s['estimated_arrival'] ?? 'Scheduled'} • Order #${s['stop_order'] ?? (index + 1)}",
-                    style: const TextStyle(fontSize: 9, color: Color(0xFF64748B))),
+                Text(
+                    "Arrival: ${s['estimated_arrival'] ?? 'Scheduled'} • Order #${s['stop_order'] ?? (index + 1)}",
+                    style:
+                        const TextStyle(fontSize: 9, color: Color(0xFF64748B))),
                 const SizedBox(height: 8),
                 const Text("Next Stop Point",
                     style: TextStyle(
@@ -6050,14 +7069,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       Text(isSkipped ? "Stop Skipped" : "ETA Update Locked",
                           style: TextStyle(
                               fontSize: 9,
-                              color: isSkipped ? const Color(0xFFD97706) : Colors.green,
+                              color: isSkipped
+                                  ? const Color(0xFFD97706)
+                                  : Colors.green,
                               fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
                       Text(
                           isSkipped
                               ? "This stop was skipped."
                               : "This stop has already been completed.",
-                          style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                          style:
+                              const TextStyle(fontSize: 9, color: Colors.grey)),
                     ],
                   ),
           ),
@@ -6102,14 +7124,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       Text(isSkipped ? "Stop Skipped" : "Actions Locked",
                           style: TextStyle(
                               fontSize: 9,
-                              color: isSkipped ? const Color(0xFFD97706) : Colors.green,
+                              color: isSkipped
+                                  ? const Color(0xFFD97706)
+                                  : Colors.green,
                               fontWeight: FontWeight.bold)),
                       const SizedBox(height: 4),
                       Text(
                           isSkipped
                               ? "Skipped (students absent)."
                               : "Stoppage tasks completed.",
-                          style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                          style:
+                              const TextStyle(fontSize: 9, color: Colors.grey)),
                     ],
                   ),
           ),
@@ -6144,7 +7169,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
               child: const Column(
                 children: [
-                  Icon(Icons.schedule_rounded, size: 32, color: Color(0xFF94A3B8)),
+                  Icon(Icons.schedule_rounded,
+                      size: 32, color: Color(0xFF94A3B8)),
                   SizedBox(height: 8),
                   Text("Waiting for Scheduled Trips",
                       style: TextStyle(
@@ -6195,11 +7221,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Students at Selected Stop",
+              const Expanded(
+                child: Text(
+                  "Students at Selected Stop",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF1E293B))),
+                      color: Color(0xFF1E293B)),
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -6311,23 +7344,49 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               ),
             )
           else if (_studentTabController.index == 0)
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_stops[_selectedStopIndexForChecklist]
+                        ['all_students_absent'] ==
+                    true) ...[
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFD97706),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () =>
+                        _skipStopAtIndex(_selectedStopIndexForChecklist),
+                    icon: const Icon(Icons.fast_forward_rounded, size: 16),
+                    label: const Text("Skip Stop (All Absent)",
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () => _updateStudentStatusBulk('picked'),
+                    icon: const Icon(Icons.check_circle_outline, size: 16),
+                    label: Text("Mark $selectedCount Picked",
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
                 ),
-                onPressed: () => _updateStudentStatusBulk('picked'),
-                icon: const Icon(Icons.check_circle_outline, size: 16),
-                label: Text("Mark $selectedCount Picked",
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 12)),
-              ),
+              ],
             )
           else if (_studentTabController.index == 1)
             SizedBox(
@@ -6365,7 +7424,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         ? (initials.length > 2 ? initials.substring(0, 2) : initials)
         : "?";
 
-    final hasUrl = url != null && url.trim().isNotEmpty && url.trim() != "null" && url.trim() != "—";
+    final hasUrl = url != null &&
+        url.trim().isNotEmpty &&
+        url.trim() != "null" &&
+        url.trim() != "—";
 
     if (hasUrl) {
       return CircleAvatar(
@@ -6408,7 +7470,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               style: TextStyle(fontSize: 11, color: Color(0xFF64748B))));
     }
 
-    final pickableInTab = isToPick ? students.where(_isStudentPickable).toList() : students;
+    final pickableInTab =
+        isToPick ? students.where(_isStudentPickable).toList() : students;
 
     return Column(
       children: [
@@ -6446,10 +7509,13 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   _stops.indexWhere((st) => st['id'] == s['stop_id']);
               final onLeave = s['on_leave'] == true;
               final avail = (s['availability_status'] ?? 'going').toString();
-              final isNotTravelling = !onLeave && (avail == 'not_travelling' || s['status'] == 'absent');
-              final isAtStop = !onLeave && !isNotTravelling && avail == 'at_stop';
+              final isNotTravelling = !onLeave &&
+                  (avail == 'not_travelling' || s['status'] == 'absent');
+              final isAtStop =
+                  !onLeave && !isNotTravelling && avail == 'at_stop';
               final hasLivePin = isAtStop && s['share_location'] == true;
-              final canCheck = isSelectable && (!isToPick || _isStudentPickable(s));
+              final canCheck =
+                  isSelectable && (!isToPick || _isStudentPickable(s));
 
               return Container(
                 decoration: BoxDecoration(
@@ -6483,7 +7549,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     else if (isSelectable)
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Icon(Icons.block_rounded, size: 16, color: Color(0xFFD97706)),
+                        child: Icon(Icons.block_rounded,
+                            size: 16, color: Color(0xFFD97706)),
                       ),
                     const SizedBox(width: 4),
                     _buildUserAvatar(s['avatar_url'], s['full_name'] ?? "",
@@ -6507,41 +7574,58 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                               ),
                               if (onLeave)
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFEF3C7),
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: const Color(0xFFF59E0B)),
+                                    border: Border.all(
+                                        color: const Color(0xFFF59E0B)),
                                   ),
                                   child: const Text(
                                     "On Leave • Skip",
-                                    style: TextStyle(color: Color(0xFFB45309), fontSize: 8.5, fontWeight: FontWeight.w800),
+                                    style: TextStyle(
+                                        color: Color(0xFFB45309),
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w800),
                                   ),
                                 )
                               else if (isNotTravelling)
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFEDD5),
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: const Color(0xFFFB923C)),
+                                    border: Border.all(
+                                        color: const Color(0xFFFB923C)),
                                   ),
                                   child: const Text(
                                     "Not Travelling",
-                                    style: TextStyle(color: Color(0xFFC2410C), fontSize: 8.5, fontWeight: FontWeight.w800),
+                                    style: TextStyle(
+                                        color: Color(0xFFC2410C),
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w800),
                                   ),
                                 )
                               else if (isAtStop)
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFD1FAE5),
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: const Color(0xFF10B981)),
+                                    border: Border.all(
+                                        color: const Color(0xFF10B981)),
                                   ),
                                   child: Text(
-                                    hasLivePin ? "At Stop • Live Pin" : "At Stop",
-                                    style: const TextStyle(color: Color(0xFF065F46), fontSize: 8.5, fontWeight: FontWeight.w800),
+                                    hasLivePin
+                                        ? "At Stop • Live Pin"
+                                        : "At Stop",
+                                    style: const TextStyle(
+                                        color: Color(0xFF065F46),
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w800),
                                   ),
                                 )
                               else if (stopIndex >= 0)
@@ -6565,20 +7649,38 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             ],
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            onLeave && (s['leave_reason'] ?? '').toString().isNotEmpty
+                          Builder(builder: (_) {
+                            final rawClass =
+                                (s['class_name'] ?? '').toString().trim();
+                            final classText = rawClass.isEmpty
+                                ? ''
+                                : (rawClass.toLowerCase().startsWith('class')
+                                    ? rawClass
+                                    : 'Class $rawClass');
+                            final subText = onLeave &&
+                                    (s['leave_reason'] ?? '')
+                                        .toString()
+                                        .isNotEmpty
                                 ? "Leave: ${s['leave_reason']}"
                                 : (stopIndex >= 0
-                                    ? "${_stops[stopIndex]['stop_name'] ?? ''} • Class ${s['class_name'] ?? ''}"
-                                    : "Class ${s['class_name'] ?? ''} • Roll ${s['roll_number'] ?? ''}"),
-                            style: const TextStyle(
-                                color: Color(0xFF64748B), fontSize: 9),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if ((s['availability_note'] ?? '').toString().isNotEmpty)
+                                    ? "${_stops[stopIndex]['stop_name'] ?? ''}${classText.isNotEmpty ? ' • $classText' : ''}"
+                                    : "${classText.isNotEmpty ? '$classText • ' : ''}Roll ${s['roll_number'] ?? ''}");
+                            return Text(
+                              subText,
+                              style: const TextStyle(
+                                  color: Color(0xFF64748B), fontSize: 9),
+                              overflow: TextOverflow.ellipsis,
+                            );
+                          }),
+                          if ((s['availability_note'] ?? '')
+                              .toString()
+                              .isNotEmpty)
                             Text(
                               "Note: ${s['availability_note']}",
-                              style: const TextStyle(color: Color(0xFF059669), fontSize: 9, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                  color: Color(0xFF059669),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600),
                               overflow: TextOverflow.ellipsis,
                             ),
                           Text(s['phone'] ?? "",
@@ -6623,13 +7725,19 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 color:
                     active ? const Color(0xFF4F46E5) : const Color(0xFF64748B)),
             const SizedBox(width: 8),
-            Text(label,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: 10,
                     fontWeight: active ? FontWeight.bold : FontWeight.normal,
                     color: active
                         ? const Color(0xFF4F46E5)
-                        : const Color(0xFF64748B))),
+                        : const Color(0xFF64748B)),
+              ),
+            ),
           ],
         ),
       ),
@@ -6668,20 +7776,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   Widget _buildTableFooterTotal(IconData icon, String label, String value) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 14, color: const Color(0xFF64748B)),
         const SizedBox(width: 6),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(label,
                 style: const TextStyle(
-                    fontSize: 8,
+                    fontSize: 8.5,
                     color: Color(0xFF94A3B8),
                     fontWeight: FontWeight.bold)),
             Text(value,
                 style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1E293B))),
           ],
@@ -6717,61 +7827,83 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   Widget _buildBottomControlPanel() {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.0, vertical: _hideBottomControls ? 4.0 : 6.0),
+      padding: EdgeInsets.symmetric(
+          horizontal: 10.0, vertical: _hideBottomControls ? 4.0 : 6.0),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, -2))],
+        boxShadow: [
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, -2))
+        ],
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final bool isMobile = constraints.maxWidth < 750;
+          final bool isMobile = constraints.maxWidth < 960;
 
           final statusRow = Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
+              Flexible(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.wifi_rounded,
+                              color: Color(0xFF059669), size: 10),
+                          SizedBox(width: 3),
+                          Text("Connected",
+                              style: TextStyle(
+                                  color: Color(0xFF059669),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 9)),
+                        ],
+                      ),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.wifi_rounded, color: Color(0xFF059669), size: 10),
-                        SizedBox(width: 3),
-                        Text("Connected", style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.bold, fontSize: 9)),
-                      ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.gps_fixed_rounded,
+                              color: Color(0xFF059669), size: 10),
+                          SizedBox(width: 3),
+                          Text("GPS Strong",
+                              style: TextStyle(
+                                  color: Color(0xFF059669),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 9)),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.gps_fixed_rounded, color: Color(0xFF059669), size: 10),
-                        SizedBox(width: 3),
-                        Text("GPS: Signal Strong", style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.bold, fontSize: 9)),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 6),
               InkWell(
-                onTap: () => setState(() => _hideBottomControls = !_hideBottomControls),
+                onTap: () =>
+                    setState(() => _hideBottomControls = !_hideBottomControls),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(10),
@@ -6782,11 +7914,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     children: [
                       Text(
                         _hideBottomControls ? "Controls" : "Hide",
-                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                        style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF475569)),
                       ),
                       const SizedBox(width: 2),
                       Icon(
-                        _hideBottomControls ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                        _hideBottomControls
+                            ? Icons.keyboard_arrow_up
+                            : Icons.keyboard_arrow_down,
                         size: 14,
                         color: const Color(0xFF475569),
                       ),
@@ -6801,8 +7938,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             return statusRow;
           }
 
-          final bool isCompleted = _stops.isNotEmpty && _stops.every(_isStopDone);
-          final bool hasSched = (_isTripActive || _activeTrip != null || _selectedRoute != null);
+          final bool isCompleted =
+              !_isTripActive && _stops.isNotEmpty && _stops.every(_isStopDone);
+          final bool hasSched =
+              (_isTripActive || _activeTrip != null || _selectedRoute != null);
 
           final String startBtnText = isCompleted
               ? "Trip Completed"
@@ -6813,12 +7952,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               ? const Color(0xFF059669)
               : (_isTripActive
                   ? const Color(0xFFEF4444)
-                  : (hasSched ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8)));
+                  : (hasSched
+                      ? const Color(0xFF4F46E5)
+                      : const Color(0xFF94A3B8)));
           final IconData startBtnIcon = isCompleted
               ? Icons.check_circle_rounded
               : (_isTripActive
                   ? Icons.stop_circle_rounded
-                  : (hasSched ? Icons.play_arrow_rounded : Icons.schedule_rounded));
+                  : (hasSched
+                      ? Icons.play_arrow_rounded
+                      : Icons.schedule_rounded));
           final VoidCallback? startBtnAction = isCompleted
               ? null
               : (_isTripActive
@@ -6836,20 +7979,28 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     Expanded(
                       flex: 2,
                       child: SizedBox(
-                        height: 32,
+                        height: 34,
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: startBtnColor,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                             elevation: 1.5,
                           ),
                           onPressed: startBtnAction,
                           icon: Icon(startBtnIcon, size: 14),
-                          label: Text(
-                            startBtnText,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10.5),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              startBtnText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 10.5),
+                            ),
                           ),
                         ),
                       ),
@@ -6859,18 +8010,33 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       Expanded(
                         flex: 1,
                         child: SizedBox(
-                          height: 32,
+                          height: 34,
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _isTripPaused ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                              backgroundColor: _isTripPaused
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFFF59E0B),
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 4),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                               elevation: 1.5,
                             ),
                             onPressed: _togglePauseTrip,
-                            icon: Icon(_isTripPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 13),
-                            label: Text(_isTripPaused ? "Resume" : "Pause", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 9.5)),
+                            icon: Icon(
+                                _isTripPaused
+                                    ? Icons.play_arrow_rounded
+                                    : Icons.pause_rounded,
+                                size: 13),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(_isTripPaused ? "Resume" : "Pause",
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 9.5)),
+                            ),
                           ),
                         ),
                       ),
@@ -6879,23 +8045,34 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     Expanded(
                       flex: 1,
                       child: SizedBox(
-                        height: 32,
+                        height: 34,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFFEF4444),
                             backgroundColor: const Color(0xFFFEF2F2),
-                            side: const BorderSide(color: Color(0xFFFCA5A5), width: 1.2),
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            side: const BorderSide(
+                                color: Color(0xFFFCA5A5), width: 1.2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 4),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                           onPressed: _triggerEmergency,
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.warning_amber_rounded, size: 13, color: Color(0xFFEF4444)),
-                              SizedBox(width: 2),
-                              Text("SOS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 9.5, color: Color(0xFFEF4444))),
-                            ],
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.warning_amber_rounded,
+                                    size: 13, color: Color(0xFFEF4444)),
+                                SizedBox(width: 2),
+                                Text("SOS",
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 9.5,
+                                        color: Color(0xFFEF4444))),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -6909,12 +8086,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFF4F46E5),
-                              side: const BorderSide(color: Color(0xFF4F46E5), width: 1.2),
+                              side: const BorderSide(
+                                  color: Color(0xFF4F46E5), width: 1.2),
                               padding: const EdgeInsets.symmetric(vertical: 4),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                             onPressed: _triggerDeviation,
-                            child: const Icon(Icons.alt_route, size: 14, color: Color(0xFF4F46E5)),
+                            child: const Icon(Icons.alt_route,
+                                size: 14, color: Color(0xFF4F46E5)),
                           ),
                         ),
                       ),
@@ -6928,72 +8108,106 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           return Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              statusRow,
-              Row(
-                children: [
-                  SizedBox(
-                    height: 32,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: startBtnColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        elevation: 1.5,
-                      ),
-                      onPressed: startBtnAction,
-                      icon: Icon(startBtnIcon, size: 14),
-                      label: Text(startBtnText, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10.5)),
-                    ),
-                  ),
-                  if (_isTripActive) ...[
-                    const SizedBox(width: 5),
+              Expanded(child: statusRow),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.end,
+                  children: [
                     SizedBox(
                       height: 32,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _isTripPaused ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                          backgroundColor: startBtnColor,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          elevation: 1.5,
                         ),
-                        onPressed: _togglePauseTrip,
-                        icon: Icon(_isTripPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 13),
-                        label: Text(_isTripPaused ? "Resume" : "Pause", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
+                        onPressed: startBtnAction,
+                        icon: Icon(startBtnIcon, size: 14),
+                        label: Text(startBtnText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 10.5)),
+                      ),
+                    ),
+                    if (_isTripActive)
+                      SizedBox(
+                        height: 32,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _isTripPaused
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFF59E0B),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 4),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: _togglePauseTrip,
+                          icon: Icon(
+                              _isTripPaused
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded,
+                              size: 13),
+                          label: Text(_isTripPaused ? "Resume" : "Pause",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 10)),
+                        ),
+                      ),
+                    SizedBox(
+                      height: 32,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFEF4444),
+                          side: const BorderSide(
+                              color: Color(0xFFFCA5A5), width: 1.2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        onPressed: _triggerEmergency,
+                        icon: const Icon(Icons.warning_amber_rounded, size: 13),
+                        label: const Text("Emergency SOS",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 10)),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 32,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF4F46E5),
+                          side: const BorderSide(
+                              color: Color(0xFF4F46E5), width: 1.2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        onPressed: _isTripActive ? _triggerDeviation : null,
+                        icon: const Icon(Icons.alt_route, size: 13),
+                        label: const Text("Route Deviation",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 10)),
                       ),
                     ),
                   ],
-                  const SizedBox(width: 5),
-                  SizedBox(
-                    height: 32,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFEF4444),
-                        side: const BorderSide(color: Color(0xFFFCA5A5), width: 1.2),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: _triggerEmergency,
-                      icon: const Icon(Icons.warning_amber_rounded, size: 13),
-                      label: const Text("Emergency SOS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  SizedBox(
-                    height: 32,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF4F46E5),
-                        side: const BorderSide(color: Color(0xFF4F46E5), width: 1.2),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: _isTripActive ? _triggerDeviation : null,
-                      icon: const Icon(Icons.alt_route, size: 13),
-                      label: const Text("Route Deviation", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           );
@@ -7002,4 +8216,3 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     );
   }
 }
-

@@ -60,7 +60,7 @@ class StudentMyBusTab extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 112,
+                width: MediaQuery.sizeOf(context).width < 360 ? 88 : 112,
                 height: 76,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
@@ -141,7 +141,7 @@ class StudentMyBusTab extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if ((overview?.assignment?.seatNo ?? '').isNotEmpty)
+                        if ((overview?.assignment?.seatNo ?? '').trim().isNotEmpty)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
@@ -149,7 +149,9 @@ class StudentMyBusTab extends StatelessWidget {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              'Seat ${overview!.assignment!.seatNo}',
+                              (overview?.assignment?.seatNo ?? '').trim().toLowerCase().startsWith('seat')
+                                  ? (overview?.assignment?.seatNo ?? '').trim()
+                                  : 'Seat ${(overview?.assignment?.seatNo ?? '').trim()}',
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -226,22 +228,31 @@ class StudentMyBusTab extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Route & Stops',
-                    style: GoogleFonts.inter(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: TransportTheme.textPrimary,
+                  Expanded(
+                    child: Text(
+                      'Route & Stops',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: TransportTheme.textPrimary,
+                      ),
                     ),
                   ),
-                  InkWell(
-                    onTap: onViewFullRoute,
-                    child: Text(
-                      'View Full Route >',
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: TransportTheme.primary,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: InkWell(
+                      onTap: onViewFullRoute,
+                      child: Text(
+                        'View Full Route >',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: TransportTheme.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -276,6 +287,7 @@ class StudentMyBusTab extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       Expanded(
+                        flex: 3,
                         child: Text(
                           isFirst
                               ? '${s.stopName} (Departure)'
@@ -293,16 +305,23 @@ class StudentMyBusTab extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        s.isMyStop && overview?.eta.etaMyStopMinutes != null
-                            ? '${s.scheduledTime ?? '--'} (ETA)'
-                            : (s.scheduledTime ?? '--'),
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          fontWeight: s.isMyStop ? FontWeight.w700 : FontWeight.w600,
-                          color: s.isMyStop
-                              ? TransportTheme.primary
-                              : TransportTheme.textPrimary,
+                      const SizedBox(width: 6),
+                      Flexible(
+                        flex: 2,
+                        child: Text(
+                          s.isMyStop && overview?.eta.etaMyStopMinutes != null
+                              ? '${s.scheduledTime ?? '--'} (ETA)'
+                              : (s.scheduledTime ?? '--'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: s.isMyStop ? FontWeight.w700 : FontWeight.w600,
+                            color: s.isMyStop
+                                ? TransportTheme.primary
+                                : TransportTheme.textPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -540,7 +559,7 @@ class StudentMyBusTab extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Class ${pass.className}${pass.rollNumber.isNotEmpty ? ' • Roll ${pass.rollNumber}' : ''}',
+                      '${pass.className.trim().toLowerCase().startsWith('class') ? pass.className.trim() : 'Class ${pass.className.trim()}'}${pass.rollNumber.isNotEmpty ? ' • Roll ${pass.rollNumber}' : ''}',
                       style: GoogleFonts.inter(fontSize: 12, color: TransportTheme.textSecondary),
                     ),
                     const SizedBox(height: 14),
@@ -634,7 +653,7 @@ class _QuickTile extends StatelessWidget {
       child: Opacity(
         opacity: enabled ? 1.0 : 0.45,
         child: Container(
-          height: 82,
+          constraints: const BoxConstraints(minHeight: 86),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           decoration: BoxDecoration(
             color: Colors.white,

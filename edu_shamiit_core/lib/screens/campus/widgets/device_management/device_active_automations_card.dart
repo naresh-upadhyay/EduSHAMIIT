@@ -21,7 +21,8 @@ class DeviceActiveAutomationsCard extends StatelessWidget {
             const ActiveAutomationItem(
               id: '1',
               name: 'Auto off lights (Unoccupied)',
-              description: 'Turn off classroom lights after 2 minutes of no occupancy',
+              description:
+                  'Turn off classroom lights after 2 minutes of no occupancy',
               triggerType: 'occupancy',
               isActive: true,
             ),
@@ -57,7 +58,8 @@ class DeviceActiveAutomationsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               children: [
-                Icon(Icons.auto_mode_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                Icon(Icons.auto_mode_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -81,14 +83,18 @@ class DeviceActiveAutomationsCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                          color: isDark
+                              ? const Color(0xFF60A5FA)
+                              : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 2),
                       Icon(
                         Icons.arrow_forward_rounded,
                         size: 13,
-                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                     ],
                   ),
@@ -120,12 +126,17 @@ class DeviceActiveAutomationsCard extends StatelessWidget {
                 }
 
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Row(
@@ -148,7 +159,9 @@ class DeviceActiveAutomationsCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -158,7 +171,9 @@ class DeviceActiveAutomationsCard extends StatelessWidget {
                               item.description,
                               style: TextStyle(
                                 fontSize: 10,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -168,7 +183,8 @@ class DeviceActiveAutomationsCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2.5),
                         decoration: BoxDecoration(
                           color: const Color(0xFFDCFCE7),
                           borderRadius: BorderRadius.circular(4),

@@ -22,7 +22,8 @@ class AllVisitorsTab extends ConsumerStatefulWidget {
 }
 
 class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
-  int _activeInspectorTab = 0; // 0: Overview, 1: Documents (2), 2: Visit History (3)
+  int _activeInspectorTab =
+      0; // 0: Overview, 1: Documents (2), 2: Visit History (3)
   int _docPage = 1;
   static const int _docPageSize = 5;
   int _historyPage = 1;
@@ -35,7 +36,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     final state = ref.watch(visitorsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visits = state.visits;
-    final selectedVisit = state.selectedVisit ?? (visits.isNotEmpty ? visits.first : null);
+    final selectedVisit =
+        state.selectedVisit ?? (visits.isNotEmpty ? visits.first : null);
     final detail = state.selectedDetail;
 
     if (selectedVisit?.id != _lastVisitId) {
@@ -49,7 +51,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24, vertical: isMobile ? 10 : 16),
+      padding: EdgeInsets.symmetric(
+          horizontal: isMobile ? 12 : 24, vertical: isMobile ? 10 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -90,7 +93,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                     onEditVisitor: (visit) {
                       showDialog(
                         context: context,
-                        builder: (ctx) => VisitorRegistrationDialog(existingVisit: visit),
+                        builder: (ctx) =>
+                            VisitorRegistrationDialog(existingVisit: visit),
                       );
                     },
                   ),
@@ -101,7 +105,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // 1. Visitor Details Card
-                  _buildVisitorDetailsCard(context, isDark, state, notifier, selectedVisit, detail),
+                  _buildVisitorDetailsCard(
+                      context, isDark, state, notifier, selectedVisit, detail),
                   const SizedBox(height: 16),
 
                   // 2. Today's Visitors by Location (Bar Chart)
@@ -139,7 +144,6 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     );
   }
 
-
   Widget _buildVisitorDetailsCard(
     BuildContext context,
     bool isDark,
@@ -154,12 +158,16 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: Center(
           child: Text(
             'Select a visitor to view details',
-            style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: TextStyle(
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
         ),
       );
@@ -177,10 +185,14 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     final location = detail?.location ?? visit.location;
     final host = detail?.hostName ?? visit.hostName;
     final checkIn = detail?.checkInAt ?? visit.checkInAt;
-    final expectedOut = detail?.expectedOutAt ?? visit.expectedOutAt ?? '12 May 2024, 11:00 AM';
+    final expectedOut =
+        detail?.expectedOutAt ?? visit.expectedOutAt ?? '12 May 2024, 11:00 AM';
     final duration = detail?.durationText ?? '1 hr 45 mins (ongoing)';
-    final vehicleNo = detail?.vehicleNumber ?? visit.vehicleNumber ?? 'UP16 AB 1234';
-    final remarks = detail?.remarks ?? visit.remarks ?? 'Meeting regarding academic progress';
+    final vehicleNo =
+        detail?.vehicleNumber ?? visit.vehicleNumber ?? 'UP16 AB 1234';
+    final remarks = detail?.remarks ??
+        visit.remarks ??
+        'Meeting regarding academic progress';
     final docCount = detail?.documents.length ?? 0;
     final histCount = detail?.visitHistory.length ?? 1;
 
@@ -188,7 +200,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -211,17 +224,25 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                   onTap: () {
                     showDialog(
                       context: context,
-                      builder: (ctx) => VisitorRegistrationDialog(existingVisit: visit),
+                      builder: (ctx) =>
+                          VisitorRegistrationDialog(existingVisit: visit),
                     );
                   },
                   borderRadius: BorderRadius.circular(4),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 4),
-                        Text('Edit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                        Icon(Icons.edit_outlined,
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 4),
+                        Text('Edit',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary)),
                       ],
                     ),
                   ),
@@ -259,7 +280,9 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -268,7 +291,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          _buildMiniInfoRow('Type', type, isDark, isBadge: true),
+                          _buildMiniInfoRow('Type', type, isDark,
+                              isBadge: true),
                           const SizedBox(height: 3),
                           _buildMiniInfoRow('Phone', phone, isDark),
                           const SizedBox(height: 3),
@@ -301,7 +325,11 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
             padding: const EdgeInsets.all(16),
             child: _activeInspectorTab == 0
                 ? _buildOverviewTab(
-                    context, isDark, state, notifier, visit,
+                    context,
+                    isDark,
+                    state,
+                    notifier,
+                    visit,
                     purpose: purpose,
                     location: location,
                     host: host,
@@ -314,35 +342,49 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                   )
                 : _activeInspectorTab == 1
                     ? _buildDocumentsTab(context, isDark, detail, visit)
-                    : _buildVisitHistoryTab(context, isDark, detail, visit, state.visits),
+                    : _buildVisitHistoryTab(
+                        context, isDark, detail, visit, state.visits),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMiniInfoRow(String label, String value, bool isDark, {bool isBadge = false}) {
+  Widget _buildMiniInfoRow(String label, String value, bool isDark,
+      {bool isBadge = false}) {
     return Row(
       children: [
         SizedBox(
           width: 55,
           child: Text(
             label,
-            style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: TextStyle(
+                fontSize: 11,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
         ),
         const SizedBox(width: 4),
         if (isBadge)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(4)),
-            child: Text(value, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
+            decoration: BoxDecoration(
+                color: const Color(0xFFDBEAFE),
+                borderRadius: BorderRadius.circular(4)),
+            child: Text(value,
+                style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1D4ED8))),
           )
         else
           Expanded(
             child: Text(
               value,
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -378,8 +420,11 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
-      child: Text(status, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: text)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      child: Text(status,
+          style: TextStyle(
+              fontSize: 10.5, fontWeight: FontWeight.bold, color: text)),
     );
   }
 
@@ -393,7 +438,9 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.transparent,
                 width: 2,
               ),
             ),
@@ -404,7 +451,9 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF64748B),
             ),
           ),
         ),
@@ -437,18 +486,24 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
         const SizedBox(height: 10),
         _buildDetailRow(Icons.person_outline, 'Host', host, isDark),
         const SizedBox(height: 10),
-        _buildDetailRow(Icons.login_rounded, 'Check In', _formatDateTime(checkIn), isDark),
+        _buildDetailRow(
+            Icons.login_rounded, 'Check In', _formatDateTime(checkIn), isDark),
         const SizedBox(height: 10),
-        _buildDetailRow(Icons.logout_rounded, 'Expected Out', _formatDateTime(expectedOut), isDark),
+        _buildDetailRow(Icons.logout_rounded, 'Expected Out',
+            _formatDateTime(expectedOut), isDark),
         const SizedBox(height: 10),
-        _buildDetailRow(Icons.access_time_rounded, 'Duration', duration, isDark),
+        _buildDetailRow(
+            Icons.access_time_rounded, 'Duration', duration, isDark),
         const SizedBox(height: 10),
-        _buildDetailRow(Icons.directions_car_outlined, 'Vehicle No.', vehicleNo, isDark),
+        _buildDetailRow(
+            Icons.directions_car_outlined, 'Vehicle No.', vehicleNo, isDark),
         const SizedBox(height: 10),
-        _buildDetailRow(Icons.sticky_note_2_outlined, 'Remarks', remarks, isDark),
-
+        _buildDetailRow(
+            Icons.sticky_note_2_outlined, 'Remarks', remarks, isDark),
         const SizedBox(height: 20),
-        if (status.toLowerCase() == 'blocked' || status.toLowerCase() == 'blacklisted' || status.toLowerCase() == 'restricted') ...[
+        if (status.toLowerCase() == 'blocked' ||
+            status.toLowerCase() == 'blacklisted' ||
+            status.toLowerCase() == 'restricted') ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -463,7 +518,10 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 Expanded(
                   child: Text(
                     'Visitor is blocked / blacklisted. Gate pass issuance and campus entry are prohibited.',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB91C1C)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFB91C1C)),
                   ),
                 ),
               ],
@@ -484,36 +542,50 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                         Text('Lift Restriction / Unblock'),
                       ],
                     ),
-                    content: Text('Lift security restriction and restore campus access for ${visit.visitorName}?'),
+                    content: Text(
+                        'Lift security restriction and restore campus access for ${visit.visitorName}?'),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx),
                         child: const Text('Cancel'),
                       ),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A)),
                         onPressed: () async {
                           Navigator.pop(ctx);
-                          final ok = await notifier.unblockVisitor(visit.visitorId.isNotEmpty ? visit.visitorId : visit.id);
+                          final ok = await notifier.unblockVisitor(
+                              visit.visitorId.isNotEmpty
+                                  ? visit.visitorId
+                                  : visit.id);
                           if (ctx.mounted && ok) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Security restriction lifted for ${visit.visitorName}')),
+                              SnackBar(
+                                  content: Text(
+                                      'Security restriction lifted for ${visit.visitorName}')),
                             );
                           }
                         },
-                        child: const Text('Confirm Unblock', style: TextStyle(color: Colors.white)),
+                        child: const Text('Confirm Unblock',
+                            style: TextStyle(color: Colors.white)),
                       ),
                     ],
                   ),
                 );
               },
-              icon: const Icon(Icons.lock_open_rounded, size: 16, color: Colors.white),
-              label: const Text('Unblock Visitor', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+              icon: const Icon(Icons.lock_open_rounded,
+                  size: 16, color: Colors.white),
+              label: const Text('Unblock Visitor',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF16A34A),
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ),
@@ -526,13 +598,19 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                   onPressed: () async {
                     await notifier.checkOutVisit(visit.id);
                   },
-                  icon: const Icon(Icons.check_circle_outline_rounded, size: 16, color: Colors.white),
-                  label: const Text('Check Out', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                  icon: const Icon(Icons.check_circle_outline_rounded,
+                      size: 16, color: Colors.white),
+                  label: const Text('Check Out',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
@@ -545,13 +623,19 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                       builder: (ctx) => VisitorExtendDialog(visit: visit),
                     );
                   },
-                  icon: const Icon(Icons.more_time_rounded, size: 16, color: Colors.white),
-                  label: const Text('Extend Visit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                  icon: const Icon(Icons.more_time_rounded,
+                      size: 16, color: Colors.white),
+                  label: const Text('Extend Visit',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
@@ -566,12 +650,25 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 builder: (ctx) => VisitorGatePassDialog(visit: visit),
               );
             },
-            icon: Icon(Icons.print_outlined, size: 16, color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
-            label: Text('Print Gate Pass', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155))),
+            icon: Icon(Icons.print_outlined,
+                size: 16,
+                color:
+                    isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+            label: Text('Print Gate Pass',
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFF334155))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              side: BorderSide(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              side: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF475569)
+                      : const Color(0xFFCBD5E1)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
           ),
         ],
@@ -579,7 +676,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value, bool isDark) {
+  Widget _buildDetailRow(
+      IconData icon, String label, String value, bool isDark) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -595,7 +693,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
             ),
           ),
         ),
-        const Text(': ', style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+        const Text(': ',
+            style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
         Expanded(
           child: Text(
             value,
@@ -610,14 +709,17 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     );
   }
 
-  Widget _buildDocumentsTab(BuildContext context, bool isDark, VisitorDetail360? detail, VisitorItem? visit) {
+  Widget _buildDocumentsTab(BuildContext context, bool isDark,
+      VisitorDetail360? detail, VisitorItem? visit) {
     final docs = detail?.documents ?? [];
     final totalDocs = docs.length;
     final totalPages = (totalDocs / _docPageSize).ceil().clamp(1, 999999);
     final currentPage = _docPage.clamp(1, totalPages);
     final startIndex = (currentPage - 1) * _docPageSize;
     final endIndex = (startIndex + _docPageSize).clamp(0, totalDocs);
-    final pagedDocs = docs.isNotEmpty ? docs.sublist(startIndex, endIndex) : <Map<String, dynamic>>[];
+    final pagedDocs = docs.isNotEmpty
+        ? docs.sublist(startIndex, endIndex)
+        : <Map<String, dynamic>>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -649,13 +751,20 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                     ),
                   );
                 },
-                icon: const Icon(Icons.add_rounded, size: 14, color: Colors.white),
-                label: const Text('Upload Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                icon: const Icon(Icons.add_rounded,
+                    size: 14, color: Colors.white),
+                label: const Text('Upload Document',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
               ),
           ],
@@ -669,17 +778,23 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFF1F5F9),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.folder_open_rounded, size: 32, color: Color(0xFF94A3B8)),
+                  child: const Icon(Icons.folder_open_rounded,
+                      size: 32, color: Color(0xFF94A3B8)),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -694,7 +809,11 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 Text(
                   'Aadhaar, Driving License, or ID proofs uploaded will show here.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 if (visit != null) ...[
                   const SizedBox(height: 14),
@@ -702,12 +821,20 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       ElevatedButton.icon(
-                        icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
-                        label: const Text('Upload Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                        icon: const Icon(Icons.upload_file_rounded,
+                            size: 14, color: Colors.white),
+                        label: const Text('Upload Document',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                         onPressed: () {
                           showDialog(
@@ -722,17 +849,25 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        icon: Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                        label: Text('Full Form Edit', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                        icon: Icon(Icons.edit_outlined,
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary),
+                        label: Text('Full Form Edit',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.primary)),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Color(0xFF93C5FD)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                         ),
                         onPressed: () {
                           showDialog(
                             context: context,
-                            builder: (ctx) => VisitorRegistrationDialog(existingVisit: visit),
+                            builder: (ctx) =>
+                                VisitorRegistrationDialog(existingVisit: visit),
                           );
                         },
                       ),
@@ -744,109 +879,140 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
           )
         else ...[
           ...pagedDocs.map((d) {
-              final docId = d['id']?.toString();
-              final docName = d['document_name']?.toString() ?? d['name']?.toString() ?? 'Attached Document';
-              final docType = d['document_type']?.toString() ?? d['type']?.toString() ?? 'ID Proof';
-              final status = d['verification_status']?.toString() ?? d['status']?.toString() ?? 'VERIFIED';
-              final fileUrl = d['file_url']?.toString() ?? d['url']?.toString();
-              final isPdf = docName.toLowerCase().endsWith('.pdf');
+            final docId = d['id']?.toString();
+            final docName = d['document_name']?.toString() ??
+                d['name']?.toString() ??
+                'Attached Document';
+            final docType = d['document_type']?.toString() ??
+                d['type']?.toString() ??
+                'ID Proof';
+            final status = d['verification_status']?.toString() ??
+                d['status']?.toString() ??
+                'VERIFIED';
+            final fileUrl = d['file_url']?.toString() ?? d['url']?.toString();
+            final isPdf = docName.toLowerCase().endsWith('.pdf');
 
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      isPdf ? Icons.picture_as_pdf_outlined : Icons.description_outlined,
-                      color: isPdf ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            docName,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            ),
-                            overflow: TextOverflow.ellipsis,
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isPdf
+                        ? Icons.picture_as_pdf_outlined
+                        : Icons.description_outlined,
+                    color: isPdf
+                        ? const Color(0xFFDC2626)
+                        : Theme.of(context).colorScheme.primary,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          docName,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
-                          const SizedBox(height: 2),
-                          Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 6,
-                            runSpacing: 2,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  docType,
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
-                                ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 2,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(4),
                               ),
-                              Text(
-                                '• $status',
-                                style: const TextStyle(fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
+                              child: Text(
+                                docType,
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1D4ED8)),
+                              ),
+                            ),
+                            Text(
+                              '• $status',
+                              style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xFF16A34A),
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.download_rounded,
+                        size: 18, color: Color(0xFF64748B)),
+                    tooltip: 'Download $docName',
+                    onPressed: () {
+                      if (fileUrl != null && fileUrl.isNotEmpty) {
+                        downloadFileWeb(fileUrl, docName);
+                      }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Downloading $docName...')),
+                      );
+                    },
+                  ),
+                  if (docId != null && docId.isNotEmpty && visit != null)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 18, color: Color(0xFFEF4444)),
+                      tooltip: 'Delete $docName',
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Delete Document'),
+                            content: Text(
+                                'Are you sure you want to delete "$docName"?'),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel')),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEF4444)),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Delete',
+                                    style: TextStyle(color: Colors.white)),
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF64748B)),
-                      tooltip: 'Download $docName',
-                      onPressed: () {
-                        if (fileUrl != null && fileUrl.isNotEmpty) {
-                          downloadFileWeb(fileUrl, docName);
-                        }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Downloading $docName...')),
                         );
+                        if (confirm == true) {
+                          ref
+                              .read(visitorsProvider.notifier)
+                              .deleteDocument(docId, visitId: visit.id);
+                        }
                       },
                     ),
-                    if (docId != null && docId.isNotEmpty && visit != null)
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
-                        tooltip: 'Delete $docName',
-                        onPressed: () async {
-                          final confirm = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Delete Document'),
-                              content: Text('Are you sure you want to delete "$docName"?'),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Delete', style: TextStyle(color: Colors.white)),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirm == true) {
-                            ref.read(visitorsProvider.notifier).deleteDocument(docId, visitId: visit.id);
-                          }
-                        },
-                      ),
-                  ],
-                ),
-              );
-            }),
+                ],
+              ),
+            );
+          }),
         ],
         _buildPaginationFooter(
           currentPage: currentPage,
@@ -864,42 +1030,52 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     );
   }
 
-  Widget _buildVisitHistoryTab(BuildContext context, bool isDark, VisitorDetail360? detail, VisitorItem? visit, List<VisitorItem> allVisits) {
+  Widget _buildVisitHistoryTab(
+      BuildContext context,
+      bool isDark,
+      VisitorDetail360? detail,
+      VisitorItem? visit,
+      List<VisitorItem> allVisits) {
     List<Map<String, dynamic>> hist = [];
     if (detail != null && detail.visitHistory.isNotEmpty) {
       hist = List<Map<String, dynamic>>.from(detail.visitHistory);
     } else if (visit != null) {
       // Find matching visits for this visitor from the list
-      final matchingVisits = allVisits.where(
-        (v) => (v.visitorId == visit.visitorId && v.visitorId.isNotEmpty) ||
-               (v.phone == visit.phone && v.phone.isNotEmpty) ||
-               v.visitorName.toLowerCase() == visit.visitorName.toLowerCase()
-      ).toList();
+      final matchingVisits = allVisits
+          .where((v) =>
+              (v.visitorId == visit.visitorId && v.visitorId.isNotEmpty) ||
+              (v.phone == visit.phone && v.phone.isNotEmpty) ||
+              v.visitorName.toLowerCase() == visit.visitorName.toLowerCase())
+          .toList();
 
       if (matchingVisits.isNotEmpty) {
-        hist = matchingVisits.map((v) => {
-          'id': v.id,
-          'visit_number': v.visitNumber,
-          'purpose': v.purpose,
-          'host_name': v.hostName,
-          'destination': v.location,
-          'check_in_at': v.checkInAt,
-          'actual_check_out_at': v.actualCheckOutAt,
-          'status': v.status,
-          'is_current': v.id == visit.id,
-        }).toList();
+        hist = matchingVisits
+            .map((v) => {
+                  'id': v.id,
+                  'visit_number': v.visitNumber,
+                  'purpose': v.purpose,
+                  'host_name': v.hostName,
+                  'destination': v.location,
+                  'check_in_at': v.checkInAt,
+                  'actual_check_out_at': v.actualCheckOutAt,
+                  'status': v.status,
+                  'is_current': v.id == visit.id,
+                })
+            .toList();
       } else {
-        hist = [{
-          'id': visit.id,
-          'visit_number': visit.visitNumber,
-          'purpose': visit.purpose,
-          'host_name': visit.hostName,
-          'destination': visit.location,
-          'check_in_at': visit.checkInAt,
-          'actual_check_out_at': visit.actualCheckOutAt,
-          'status': visit.status,
-          'is_current': true,
-        }];
+        hist = [
+          {
+            'id': visit.id,
+            'visit_number': visit.visitNumber,
+            'purpose': visit.purpose,
+            'host_name': visit.hostName,
+            'destination': visit.location,
+            'check_in_at': visit.checkInAt,
+            'actual_check_out_at': visit.actualCheckOutAt,
+            'status': visit.status,
+            'is_current': true,
+          }
+        ];
       }
     }
 
@@ -909,7 +1085,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
         alignment: Alignment.center,
         child: Column(
           children: [
-            const Icon(Icons.history_rounded, size: 36, color: Color(0xFF94A3B8)),
+            const Icon(Icons.history_rounded,
+                size: 36, color: Color(0xFF94A3B8)),
             const SizedBox(height: 8),
             Text(
               'No visit history available',
@@ -940,7 +1117,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
           final destination = h['destination']?.toString() ?? 'Main Gate';
           final host = h['host_name']?.toString() ?? '-';
           final checkIn = _formatDateTime(h['check_in_at']?.toString());
-          final isCurrent = h['is_current'] == true || (visit != null && h['id'] == visit.id);
+          final isCurrent =
+              h['is_current'] == true || (visit != null && h['id'] == visit.id);
 
           Color statusColor = const Color(0xFF15803D);
           Color statusBg = const Color(0xFFDCFCE7);
@@ -970,7 +1148,9 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
               border: Border.all(
                 color: isCurrent
                     ? const Color(0xFF3B82F6)
-                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
                 width: isCurrent ? 1.5 : 1.0,
               ),
             ),
@@ -989,7 +1169,9 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -997,14 +1179,18 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                           if (isCurrent) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
                                 color: Theme.of(context).colorScheme.primary,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text(
                                 'Current',
-                                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                                style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white),
                               ),
                             ),
                           ],
@@ -1012,11 +1198,17 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(4)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: statusBg,
+                          borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         status,
-                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: statusColor),
+                        style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                            color: statusColor),
                       ),
                     ),
                   ],
@@ -1024,12 +1216,20 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 const SizedBox(height: 4),
                 Text(
                   'Destination: $destination • Host: $host',
-                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   'Check-In: $checkIn',
-                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -1070,7 +1270,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1081,7 +1282,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -1097,15 +1299,22 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 color: currentPage > 1
                     ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                    : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                onPressed: currentPage > 1 ? () => onPageChanged(currentPage - 1) : null,
+                    : (isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                onPressed: currentPage > 1
+                    ? () => onPageChanged(currentPage - 1)
+                    : null,
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: Text(
                   '$currentPage/$totalPages',
@@ -1123,8 +1332,12 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 color: currentPage < totalPages
                     ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                    : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                onPressed: currentPage < totalPages ? () => onPageChanged(currentPage + 1) : null,
+                    : (isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                onPressed: currentPage < totalPages
+                    ? () => onPageChanged(currentPage + 1)
+                    : null,
               ),
             ],
           ),
@@ -1137,7 +1350,20 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     if (raw == null || raw.isEmpty) return '-';
     try {
       final dt = DateTime.parse(raw).toLocal();
-      final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      final months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
+      ];
       final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
       final ampm = dt.hour >= 12 ? 'PM' : 'AM';
       final min = dt.minute.toString().padLeft(2, '0');

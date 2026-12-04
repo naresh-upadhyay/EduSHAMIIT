@@ -42,15 +42,23 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
   int? _getItemSortColumnIndex(String sortBy) {
     switch (sortBy.toLowerCase()) {
       case 'item_name':
-      case 'name': return 2;
-      case 'category': return 3;
-      case 'unit': return 4;
-      case 'current_stock': return 5;
-      case 'min_stock': return 6;
-      case 'status': return 7;
-      default: return null;
+      case 'name':
+        return 2;
+      case 'category':
+        return 3;
+      case 'unit':
+        return 4;
+      case 'current_stock':
+        return 5;
+      case 'min_stock':
+        return 6;
+      case 'status':
+        return 7;
+      default:
+        return null;
     }
   }
+
   String _timeRange = 'Last 6 Months';
   bool _isGridView = false;
   final Set<String> _selectedItemIds = {};
@@ -175,8 +183,22 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
       }
     } else {
       months = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6'];
-      totalStockSpots = const [FlSpot(0, 0), FlSpot(1, 0), FlSpot(2, 0), FlSpot(3, 0), FlSpot(4, 0), FlSpot(5, 0)];
-      issuedSpots = const [FlSpot(0, 0), FlSpot(1, 0), FlSpot(2, 0), FlSpot(3, 0), FlSpot(4, 0), FlSpot(5, 0)];
+      totalStockSpots = const [
+        FlSpot(0, 0),
+        FlSpot(1, 0),
+        FlSpot(2, 0),
+        FlSpot(3, 0),
+        FlSpot(4, 0),
+        FlSpot(5, 0)
+      ];
+      issuedSpots = const [
+        FlSpot(0, 0),
+        FlSpot(1, 0),
+        FlSpot(2, 0),
+        FlSpot(3, 0),
+        FlSpot(4, 0),
+        FlSpot(5, 0)
+      ];
     }
 
     return Container(
@@ -208,7 +230,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                  color: isDark
+                      ? const Color(0xFFF8FAFC)
+                      : const Color(0xFF0F172A),
                   fontFamily: 'Inter',
                 ),
               ),
@@ -216,10 +240,14 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 height: 30,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0),
+                    color: isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
                 child: DropdownButtonHideUnderline(
@@ -230,7 +258,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     icon: Icon(
                       Icons.keyboard_arrow_down,
                       size: 16,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     items: ['Last 6 Months', 'Last 30 Days', 'Last 1 Year']
                         .map((e) => DropdownMenuItem(
@@ -239,7 +269,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                                 e,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                                  color: isDark
+                                      ? const Color(0xFFF1F5F9)
+                                      : const Color(0xFF1E293B),
                                   fontFamily: 'Inter',
                                 ),
                               ),
@@ -251,7 +283,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         String intervalKey = '6m';
                         if (val == 'Last 30 Days') intervalKey = '30d';
                         if (val == 'Last 1 Year') intervalKey = '1y';
-                        ref.read(inventoryProvider.notifier).setOverviewInterval(intervalKey);
+                        ref
+                            .read(inventoryProvider.notifier)
+                            .setOverviewInterval(intervalKey);
                       }
                     },
                   ),
@@ -265,7 +299,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              _buildLegendDot(Theme.of(context).colorScheme.primary, 'Total Stock', isDark),
+              _buildLegendDot(
+                  Theme.of(context).colorScheme.primary, 'Total Stock', isDark),
               const SizedBox(width: 14),
               _buildLegendDot(const Color(0xFF10B981), 'Issued', isDark),
             ],
@@ -281,21 +316,38 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                   drawVerticalLine: false,
                   horizontalInterval: 1,
                   getDrawingHorizontalLine: (value) => FlLine(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFF1F5F9),
                     strokeWidth: 1,
                   ),
                 ),
                 titlesData: FlTitlesData(
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 28,
                       interval: maxY > 4 ? (maxY / 3).roundToDouble() : 1.0,
                       getTitlesWidget: (val, meta) {
-                        if (val == 0) return Text('0', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)));
-                        return Text('${val.toStringAsFixed(val % 1 == 0 ? 0 : 1)}$unit', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8), fontFamily: 'Inter'));
+                        if (val == 0)
+                          return Text('0',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF64748B)
+                                      : const Color(0xFF94A3B8)));
+                        return Text(
+                            '${val.toStringAsFixed(val % 1 == 0 ? 0 : 1)}$unit',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8),
+                                fontFamily: 'Inter'));
                       },
                     ),
                   ),
@@ -311,7 +363,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                             months[idx],
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8),
                               fontFamily: 'Inter',
                             ),
                           );
@@ -337,16 +391,21 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     isStrokeCapRound: true,
                     dotData: FlDotData(
                       show: true,
-                      getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+                      getDotPainter: (spot, percent, barData, index) =>
+                          FlDotCirclePainter(
                         radius: 3.5,
                         color: Theme.of(context).colorScheme.primary,
                         strokeWidth: 2,
-                        strokeColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        strokeColor:
+                            isDark ? const Color(0xFF1E293B) : Colors.white,
                       ),
                     ),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.08),
                     ),
                   ),
                   // Issued Line (Green)
@@ -359,11 +418,13 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     isStrokeCapRound: true,
                     dotData: FlDotData(
                       show: true,
-                      getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+                      getDotPainter: (spot, percent, barData, index) =>
+                          FlDotCirclePainter(
                         radius: 3.5,
                         color: const Color(0xFF10B981),
                         strokeWidth: 2,
-                        strokeColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        strokeColor:
+                            isDark ? const Color(0xFF1E293B) : Colors.white,
                       ),
                     ),
                     belowBarData: BarAreaData(
@@ -382,7 +443,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
 
   Widget _buildCategoryDonutCard(InventoryState state, bool isDark) {
     final categories = state.overview?.categoryStock ?? [];
-    final topPct = categories.isNotEmpty ? '${categories.first.percentage.toStringAsFixed(0)}%' : '0%';
+    final topPct = categories.isNotEmpty
+        ? '${categories.first.percentage.toStringAsFixed(0)}%'
+        : '0%';
 
     final List<PieChartSectionData> sections = [];
     if (categories.isNotEmpty) {
@@ -463,7 +526,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                          color: isDark
+                              ? const Color(0xFFF8FAFC)
+                              : const Color(0xFF0F172A),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -480,7 +545,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                             'No items in stock',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8),
                               fontFamily: 'Inter',
                             ),
                           ),
@@ -495,7 +562,11 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                             } catch (_) {}
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 8.0),
-                              child: _buildDonutLegendRow(secColor, c.category, '${c.percentage.toStringAsFixed(0)}%', isDark),
+                              child: _buildDonutLegendRow(
+                                  secColor,
+                                  c.category,
+                                  '${c.percentage.toStringAsFixed(0)}%',
+                                  isDark),
                             );
                           }).toList(),
                         ),
@@ -508,7 +579,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     );
   }
 
-  Widget _buildDonutLegendRow(Color color, String label, String pct, bool isDark) {
+  Widget _buildDonutLegendRow(
+      Color color, String label, String pct, bool isDark) {
     return Row(
       children: [
         Container(
@@ -555,7 +627,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                   currentStock: i.currentStock,
                   minStock: i.minStock,
                   unit: i.uomCode,
-                  alertText: i.isOutOfStock ? 'Out of Stock' : 'Only ${i.currentStock.toInt()} ${i.uomCode} Left',
+                  alertText: i.isOutOfStock
+                      ? 'Out of Stock'
+                      : 'Only ${i.currentStock.toInt()} ${i.uomCode} Left',
                   sku: i.sku,
                   severity: i.isOutOfStock ? 'critical' : 'warning',
                 ))
@@ -590,18 +664,23 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                  color: isDark
+                      ? const Color(0xFFF8FAFC)
+                      : const Color(0xFF0F172A),
                   fontFamily: 'Inter',
                 ),
               ),
               InkWell(
                 onTap: () {
-                  ref.read(inventoryProvider.notifier).setItemStatus('LOW_STOCK');
+                  ref
+                      .read(inventoryProvider.notifier)
+                      .setItemStatus('LOW_STOCK');
                   widget.onViewAllLowStock?.call();
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Row(
                     children: [
                       Text(
@@ -613,8 +692,10 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                           fontFamily: 'Inter',
                         ),
                       ),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -629,7 +710,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                       'All stock levels healthy. No alerts.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                         fontFamily: 'Inter',
                       ),
                     ),
@@ -648,16 +731,23 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     );
   }
 
-  Widget _buildLowStockRow(InventoryState state, InventoryLowStockAlert alert, bool isDark) {
+  Widget _buildLowStockRow(
+      InventoryState state, InventoryLowStockAlert alert, bool isDark) {
     final isCritical = alert.isOutOfStock || alert.severity == 'critical';
-    final alertColor = isCritical ? const Color(0xFFEF4444) : const Color(0xFFF59E0B);
-    final alertBg = isCritical ? const Color(0xFFFEF2F2) : const Color(0xFFFFFBEB);
+    final alertColor =
+        isCritical ? const Color(0xFFEF4444) : const Color(0xFFF59E0B);
+    final alertBg =
+        isCritical ? const Color(0xFFFEF2F2) : const Color(0xFFFFFBEB);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
-          final match = state.items.where((it) => it.id == alert.id || it.name.toLowerCase() == alert.itemName.toLowerCase()).firstOrNull;
+          final match = state.items
+              .where((it) =>
+                  it.id == alert.id ||
+                  it.name.toLowerCase() == alert.itemName.toLowerCase())
+              .firstOrNull;
           if (match != null) {
             widget.onViewItem?.call(match);
           } else {
@@ -668,7 +758,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.4) : const Color(0xFFF8FAFC),
+            color: isDark
+                ? const Color(0xFF0F172A).withValues(alpha: 0.4)
+                : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
@@ -685,7 +777,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
-                  isCritical ? Icons.warning_amber_rounded : Icons.inventory_2_outlined,
+                  isCritical
+                      ? Icons.warning_amber_rounded
+                      : Icons.inventory_2_outlined,
                   color: alertColor,
                   size: 20,
                 ),
@@ -701,7 +795,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                        color: isDark
+                            ? const Color(0xFFF1F5F9)
+                            : const Color(0xFF1E293B),
                         fontFamily: 'Inter',
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -725,7 +821,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                             ' • Min: ${alert.minStock}',
                             style: TextStyle(
                               fontSize: 10,
-                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8),
                               fontFamily: 'Inter',
                             ),
                           ),
@@ -738,7 +836,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               Icon(
                 Icons.chevron_right_rounded,
                 size: 16,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               ),
             ],
           ),
@@ -772,7 +871,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
   // -------------------------------------------------------------
   // LEFT WORKSPACE: Filter Toolbar, Table, Pagination
   // -------------------------------------------------------------
-  Widget _buildItemsWorkspace(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildItemsWorkspace(
+      BuildContext context, InventoryState state, bool isDark) {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -807,11 +907,15 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.primary, size: 18),
+                  Icon(Icons.check_circle_outline,
+                      color: Theme.of(context).colorScheme.primary, size: 18),
                   const SizedBox(width: 8),
                   Text(
                     '${_selectedItemIds.length} items selected',
-                    style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF1E40AF), fontSize: 13),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1E40AF),
+                        fontSize: 13),
                   ),
                   const Spacer(),
                   TextButton.icon(
@@ -819,14 +923,19 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     label: const Text('Export Selected'),
                     onPressed: () async {
                       try {
-                        final csvContent = await ref.read(inventoryApiServiceProvider).exportCsv('items', selectedIds: _selectedItemIds.toList());
+                        final csvContent = await ref
+                            .read(inventoryApiServiceProvider)
+                            .exportCsv('items',
+                                selectedIds: _selectedItemIds.toList());
                         await getDownloadHelper().downloadBytes(
                           utf8.encode(csvContent),
                           'inventory_selected_items.csv',
                         );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Exported ${_selectedItemIds.length} items successfully.')),
+                            SnackBar(
+                                content: Text(
+                                    'Exported ${_selectedItemIds.length} items successfully.')),
                           );
                         }
                       } catch (e) {
@@ -865,7 +974,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     );
   }
 
-  Widget _buildFilterToolbar(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildFilterToolbar(
+      BuildContext context, InventoryState state, bool isDark) {
     final metadata = state.metadata;
 
     return Padding(
@@ -883,10 +993,14 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 width: isNarrow ? constraints.maxWidth : 260,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: TextField(
@@ -897,12 +1011,16 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     prefixIcon: Icon(
                       Icons.search,
                       size: 18,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     hintText: 'Search items by name, category...',
                     hintStyle: TextStyle(
                       fontSize: 12.5,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                       fontFamily: 'Inter',
                     ),
                     border: InputBorder.none,
@@ -916,10 +1034,13 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 label: 'All Categories',
                 value: state.selectedCategory,
                 items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All Categories')),
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Categories')),
                   ...?metadata?.itemCategories.map(
                     (c) {
-                      final text = c.lookupValue.isNotEmpty ? c.lookupValue : c.lookupCode;
+                      final text = c.lookupValue.isNotEmpty
+                          ? c.lookupValue
+                          : c.lookupCode;
                       return DropdownMenuItem<String?>(
                         value: text,
                         child: Text(text),
@@ -927,7 +1048,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     },
                   ),
                 ],
-                onChanged: (val) => ref.read(inventoryProvider.notifier).setItemCategory(val),
+                onChanged: (val) =>
+                    ref.read(inventoryProvider.notifier).setItemCategory(val),
                 isDark: isDark,
               ),
 
@@ -936,7 +1058,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 label: 'All Stores',
                 value: state.selectedStoreId,
                 items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All Stores')),
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Stores')),
                   ...?metadata?.stores.map(
                     (s) => DropdownMenuItem<String?>(
                       value: s.storeId,
@@ -944,7 +1067,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     ),
                   ),
                 ],
-                onChanged: (val) => ref.read(inventoryProvider.notifier).setItemStore(val),
+                onChanged: (val) =>
+                    ref.read(inventoryProvider.notifier).setItemStore(val),
                 isDark: isDark,
               ),
 
@@ -953,10 +1077,13 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 label: 'All Status',
                 value: state.selectedStatus,
                 items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All Status')),
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Status')),
                   ...?metadata?.itemStatuses.map(
                     (st) {
-                      final text = st.lookupValue.isNotEmpty ? st.lookupValue : st.lookupCode;
+                      final text = st.lookupValue.isNotEmpty
+                          ? st.lookupValue
+                          : st.lookupCode;
                       return DropdownMenuItem<String?>(
                         value: text,
                         child: Text(text),
@@ -964,7 +1091,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     },
                   ),
                 ],
-                onChanged: (val) => ref.read(inventoryProvider.notifier).setItemStatus(val),
+                onChanged: (val) =>
+                    ref.read(inventoryProvider.notifier).setItemStatus(val),
                 isDark: isDark,
               ),
 
@@ -973,7 +1101,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 onPressed: () {
                   ref.read(inventoryProvider.notifier).loadItems();
                 },
-                icon: Icon(Icons.filter_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.filter_alt_outlined,
+                    size: 16, color: Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Filter',
                   style: TextStyle(
@@ -984,10 +1113,13 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                  side:
+                      BorderSide(color: Theme.of(context).colorScheme.primary),
                   minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
 
@@ -995,10 +1127,14 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               Container(
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: Row(
@@ -1008,17 +1144,22 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                       icon: const Icon(Icons.grid_view_rounded, size: 18),
                       color: _isGridView
                           ? Theme.of(context).colorScheme.primary
-                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          : (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                       onPressed: () => setState(() => _isGridView = true),
                       padding: const EdgeInsets.all(8),
                       constraints: const BoxConstraints(),
                       tooltip: 'Grid View',
                     ),
                     IconButton(
-                      icon: const Icon(Icons.format_list_bulleted_rounded, size: 18),
+                      icon: const Icon(Icons.format_list_bulleted_rounded,
+                          size: 18),
                       color: !_isGridView
                           ? Theme.of(context).colorScheme.primary
-                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          : (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                       onPressed: () => setState(() => _isGridView = false),
                       padding: const EdgeInsets.all(8),
                       constraints: const BoxConstraints(),
@@ -1048,8 +1189,18 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     final safeItems = uniqueItems.values.toList();
     final matchedValue = safeItems.any((i) => i.value == value)
         ? value
-        : (safeItems.any((i) => i.value != null && value != null && i.value.toString().toLowerCase() == value.toString().toLowerCase())
-            ? safeItems.firstWhere((i) => i.value != null && value != null && i.value.toString().toLowerCase() == value.toString().toLowerCase()).value
+        : (safeItems.any((i) =>
+                i.value != null &&
+                value != null &&
+                i.value.toString().toLowerCase() ==
+                    value.toString().toLowerCase())
+            ? safeItems
+                .firstWhere((i) =>
+                    i.value != null &&
+                    value != null &&
+                    i.value.toString().toLowerCase() ==
+                        value.toString().toLowerCase())
+                .value
             : null);
 
     return Container(
@@ -1088,7 +1239,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     );
   }
 
-  Widget _buildItemsTable(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildItemsTable(
+      BuildContext context, InventoryState state, bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
@@ -1105,16 +1257,20 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               sortColumnIndex: _getItemSortColumnIndex(state.itemsSortBy),
               sortAscending: state.itemsSortAscending,
               headingRowColor: WidgetStateProperty.all(
-                isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+                isDark
+                    ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                    : const Color(0xFFF8FAFC),
               ),
               columns: [
                 DataColumn(
                   label: Checkbox(
-                    value: _selectedItemIds.length == state.items.length && state.items.isNotEmpty,
+                    value: _selectedItemIds.length == state.items.length &&
+                        state.items.isNotEmpty,
                     onChanged: (val) {
                       setState(() {
                         if (val == true) {
-                          _selectedItemIds.addAll(state.items.map((e) => e.itemId));
+                          _selectedItemIds
+                              .addAll(state.items.map((e) => e.itemId));
                         } else {
                           _selectedItemIds.clear();
                         }
@@ -1125,32 +1281,43 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 const DataColumn(label: Text('#', style: _headerStyle)),
                 DataColumn(
                   label: const Text('Item Name', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortItems('item_name'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortItems('item_name'),
                 ),
                 DataColumn(
                   label: const Text('Category', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortItems('category'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortItems('category'),
                 ),
                 DataColumn(
                   label: const Text('Unit', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortItems('unit'),
+                  onSort: (col, asc) =>
+                      ref.read(inventoryProvider.notifier).sortItems('unit'),
                 ),
                 DataColumn(
                   label: const Text('Current Stock', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortItems('current_stock'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortItems('current_stock'),
                 ),
                 DataColumn(
                   label: const Text('Min Stock', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortItems('min_stock'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortItems('min_stock'),
                 ),
                 DataColumn(
                   label: const Text('Status', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortItems('status'),
+                  onSort: (col, asc) =>
+                      ref.read(inventoryProvider.notifier).sortItems('status'),
                 ),
                 const DataColumn(label: Text('Action', style: _headerStyle)),
               ],
               rows: state.items.asMap().entries.map((entry) {
-                final index = (state.itemPage - 1) * state.itemPageSize + entry.key + 1;
+                final index =
+                    (state.itemPage - 1) * state.itemPageSize + entry.key + 1;
                 final item = entry.value;
                 final isSelected = _selectedItemIds.contains(item.itemId);
 
@@ -1180,7 +1347,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         },
                       ),
                     ),
-                    DataCell(Text('$index', style: const TextStyle(fontSize: 12.5, fontFamily: 'Inter'))),
+                    DataCell(Text('$index',
+                        style: const TextStyle(
+                            fontSize: 12.5, fontFamily: 'Inter'))),
                     DataCell(
                       Row(
                         children: [
@@ -1191,7 +1360,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Icon(Icons.inventory_2_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                            child: Icon(Icons.inventory_2_outlined,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -1199,19 +1370,28 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? const Color(0xFFF1F5F9)
+                                  : const Color(0xFF0F172A),
                               fontFamily: 'Inter',
                             ),
                           ),
                         ],
                       ),
                     ),
-                    DataCell(Text(item.categoryName, style: const TextStyle(fontSize: 12.5, fontFamily: 'Inter'))),
-                    DataCell(Text(item.uomName, style: const TextStyle(fontSize: 12.5, fontFamily: 'Inter'))),
+                    DataCell(Text(item.categoryName,
+                        style: const TextStyle(
+                            fontSize: 12.5, fontFamily: 'Inter'))),
+                    DataCell(Text(item.uomName,
+                        style: const TextStyle(
+                            fontSize: 12.5, fontFamily: 'Inter'))),
                     DataCell(
                       Text(
                         '${item.currentStock.toInt()}',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Inter'),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter'),
                       ),
                     ),
                     DataCell(
@@ -1219,7 +1399,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         '${item.minStockLevel.toInt()}',
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -1230,7 +1412,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: Icon(Icons.remove_red_eye_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
+                            icon: Icon(Icons.remove_red_eye_outlined,
+                                size: 17,
+                                color: Theme.of(context).colorScheme.primary),
                             onPressed: () => widget.onViewItem?.call(item),
                             tooltip: 'View Details',
                             padding: const EdgeInsets.all(4),
@@ -1238,7 +1422,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                           ),
                           const SizedBox(width: 8),
                           IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 17, color: Color(0xFF64748B)),
+                            icon: const Icon(Icons.edit_outlined,
+                                size: 17, color: Color(0xFF64748B)),
                             onPressed: () => widget.onEditItem?.call(item),
                             tooltip: 'Edit Item',
                             padding: const EdgeInsets.all(4),
@@ -1246,17 +1431,26 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                           ),
                           const SizedBox(width: 8),
                           PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert, size: 17, color: Color(0xFF64748B)),
+                            icon: const Icon(Icons.more_vert,
+                                size: 17, color: Color(0xFF64748B)),
                             padding: EdgeInsets.zero,
                             itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'adjust', child: Text('Adjust Stock')),
-                              const PopupMenuItem(value: 'transfer', child: Text('Transfer Store')),
-                              const PopupMenuItem(value: 'delete', child: Text('Delete Item', style: TextStyle(color: Colors.red))),
+                              const PopupMenuItem(
+                                  value: 'adjust', child: Text('Adjust Stock')),
+                              const PopupMenuItem(
+                                  value: 'transfer',
+                                  child: Text('Transfer Store')),
+                              const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Delete Item',
+                                      style: TextStyle(color: Colors.red))),
                             ],
                             onSelected: (val) {
                               if (val == 'adjust') widget.onAdjustStock?.call();
-                              if (val == 'transfer') widget.onTransferStock?.call();
-                              if (val == 'delete') _confirmDeleteItem(context, item);
+                              if (val == 'transfer')
+                                widget.onTransferStock?.call();
+                              if (val == 'delete')
+                                _confirmDeleteItem(context, item);
                             },
                           ),
                         ],
@@ -1272,7 +1466,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     );
   }
 
-  Widget _buildItemsGrid(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildItemsGrid(
+      BuildContext context, InventoryState state, bool isDark) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: GridView.builder(
@@ -1290,10 +1485,13 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
           return Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+              color: isDark
+                  ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                  : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             child: Column(
@@ -1309,7 +1507,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                          color: isDark
+                              ? const Color(0xFFF8FAFC)
+                              : const Color(0xFF0F172A),
                           fontFamily: 'Inter',
                         ),
                         maxLines: 1,
@@ -1327,7 +1527,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     fontFamily: 'Inter',
                   ),
                 ),
@@ -1340,13 +1542,18 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                       children: [
                         Text(
                           'Stock: ${item.currentStock.toInt()} ${item.uomCode}',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, fontFamily: 'Inter'),
+                          style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'Inter'),
                         ),
                         Text(
                           'Price: ₹${item.purchasePrice}',
                           style: TextStyle(
                             fontSize: 11,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                             fontFamily: 'Inter',
                           ),
                         ),
@@ -1419,7 +1626,10 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
         children: [
-          Icon(Icons.inventory_2_outlined, size: 48, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          Icon(Icons.inventory_2_outlined,
+              size: 48,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
           const SizedBox(height: 12),
           Text(
             'No inventory items found',
@@ -1444,10 +1654,13 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     );
   }
 
-  Widget _buildPaginationBar(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildPaginationBar(
+      BuildContext context, InventoryState state, bool isDark) {
     final start = (state.itemPage - 1) * state.itemPageSize + 1;
-    final end = (state.itemPage * state.itemPageSize).clamp(0, state.totalItemsCount);
-    final totalPages = (state.totalItemsCount / state.itemPageSize).ceil().clamp(1, 9999);
+    final end =
+        (state.itemPage * state.itemPageSize).clamp(0, state.totalItemsCount);
+    final totalPages =
+        (state.totalItemsCount / state.itemPageSize).ceil().clamp(1, 9999);
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -1473,7 +1686,11 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
             children: [
               _buildPageArrow(
                 icon: Icons.keyboard_double_arrow_left,
-                onTap: state.itemPage > 1 ? () => ref.read(inventoryProvider.notifier).setItemPage(state.itemPage - 1) : null,
+                onTap: state.itemPage > 1
+                    ? () => ref
+                        .read(inventoryProvider.notifier)
+                        .setItemPage(state.itemPage - 1)
+                    : null,
                 isDark: isDark,
               ),
               const SizedBox(width: 6),
@@ -1481,7 +1698,11 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               const SizedBox(width: 6),
               _buildPageArrow(
                 icon: Icons.keyboard_double_arrow_right,
-                onTap: state.itemPage < totalPages ? () => ref.read(inventoryProvider.notifier).setItemPage(state.itemPage + 1) : null,
+                onTap: state.itemPage < totalPages
+                    ? () => ref
+                        .read(inventoryProvider.notifier)
+                        .setItemPage(state.itemPage + 1)
+                    : null,
                 isDark: isDark,
               ),
             ],
@@ -1495,7 +1716,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 'Rows per page: ',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   fontFamily: 'Inter',
                 ),
               ),
@@ -1504,10 +1727,14 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: DropdownButtonHideUnderline(
@@ -1516,7 +1743,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     icon: Icon(
                       Icons.keyboard_arrow_down,
                       size: 14,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     items: [5, 10, 25, 50]
                         .map((s) => DropdownMenuItem(
@@ -1525,7 +1754,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                                 '$s',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                                  color: isDark
+                                      ? const Color(0xFFF1F5F9)
+                                      : const Color(0xFF1E293B),
                                   fontFamily: 'Inter',
                                 ),
                               ),
@@ -1533,7 +1764,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         .toList(),
                     onChanged: (val) {
                       if (val != null) {
-                        ref.read(inventoryProvider.notifier).setItemPageSize(val);
+                        ref
+                            .read(inventoryProvider.notifier)
+                            .setItemPageSize(val);
                       }
                     },
                   ),
@@ -1563,12 +1796,16 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
             height: 30,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isCurrent
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: isCurrent
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
             ),
             alignment: Alignment.center,
@@ -1579,7 +1816,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                 color: isCurrent
                     ? Colors.white
-                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                    : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF334155)),
                 fontFamily: 'Inter',
               ),
             ),
@@ -1593,12 +1832,17 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
         Container(
           width: 24,
           alignment: Alignment.center,
-          child: Text('...', style: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
+          child: Text('...',
+              style: TextStyle(
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8))),
         ),
       );
       list.add(
         InkWell(
-          onTap: () => ref.read(inventoryProvider.notifier).setItemPage(totalPages),
+          onTap: () =>
+              ref.read(inventoryProvider.notifier).setItemPage(totalPages),
           borderRadius: BorderRadius.circular(6),
           child: Container(
             width: 30,
@@ -1607,14 +1851,16 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             child: Text(
               '$totalPages',
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
                 fontFamily: 'Inter',
               ),
             ),
@@ -1626,7 +1872,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
     return list;
   }
 
-  Widget _buildPageArrow({required IconData icon, VoidCallback? onTap, required bool isDark}) {
+  Widget _buildPageArrow(
+      {required IconData icon, VoidCallback? onTap, required bool isDark}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
@@ -1654,11 +1901,13 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
   // -------------------------------------------------------------
   // RIGHT SIDE PANEL: Recent Activities (Live Audit Feed)
   // -------------------------------------------------------------
-  Widget _buildRightSidePanel(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildRightSidePanel(
+      BuildContext context, InventoryState state, bool isDark) {
     return _buildRecentActivitiesCard(context, state, isDark);
   }
 
-  Widget _buildRecentActivitiesCard(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildRecentActivitiesCard(
+      BuildContext context, InventoryState state, bool isDark) {
     final activities = state.overview?.recentActivities ?? [];
 
     return Container(
@@ -1691,7 +1940,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                      color: isDark
+                          ? const Color(0xFFF8FAFC)
+                          : const Color(0xFF0F172A),
                       fontFamily: 'Inter',
                     ),
                   ),
@@ -1700,7 +1951,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     'Live stock movement feed',
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                       fontFamily: 'Inter',
                     ),
                   ),
@@ -1710,7 +1963,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 onTap: widget.onViewAllActivities,
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Row(
                     children: [
                       Text(
@@ -1722,8 +1976,10 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                           fontFamily: 'Inter',
                         ),
                       ),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -1739,7 +1995,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                   'No recent activity recorded yet.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     fontFamily: 'Inter',
                   ),
                 ),
@@ -1766,7 +2024,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
         Color dotColor;
         try {
           final hex = act.dotColor.replaceAll('#', '');
-          dotColor = Color(int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16));
+          dotColor =
+              Color(int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16));
         } catch (_) {
           dotColor = Theme.of(context).colorScheme.primary;
         }
@@ -1826,7 +2085,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     Container(
                       width: 2,
                       height: 48,
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                 ],
               ),
@@ -1844,7 +2105,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? const Color(0xFFF1F5F9)
+                                  : const Color(0xFF0F172A),
                               fontFamily: 'Inter',
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -1854,7 +2117,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                           activity.timeStr,
                           style: TextStyle(
                             fontSize: 10.5,
-                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8),
                             fontFamily: 'Inter',
                           ),
                         ),
@@ -1865,7 +2130,9 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                       activity.subtitle,
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                         fontFamily: 'Inter',
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -1876,7 +2143,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               Icon(
                 Icons.chevron_right_rounded,
                 size: 16,
-                color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+                color:
+                    isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
               ),
             ],
           ),
@@ -1890,7 +2158,8 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Inventory Item'),
-        content: Text('Are you sure you want to deactivate or delete "${item.name}"?'),
+        content: Text(
+            'Are you sure you want to deactivate or delete "${item.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),

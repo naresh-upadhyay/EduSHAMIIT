@@ -26,7 +26,8 @@ class WorkItemDetailDrawer extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<WorkItemDetailDrawer> createState() => _WorkItemDetailDrawerState();
+  ConsumerState<WorkItemDetailDrawer> createState() =>
+      _WorkItemDetailDrawerState();
 }
 
 class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
@@ -74,10 +75,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   }
 
   void _initEffortControllers(WorkItemModel? item) {
-    _storyPointsController = TextEditingController(text: item?.storyPoints.toString() ?? '0');
-    _estimatedHoursController = TextEditingController(text: item?.estimatedHours.toString() ?? '0');
-    _remainingHoursController = TextEditingController(text: item?.remainingHours.toString() ?? '0');
-    _actualHoursController = TextEditingController(text: item?.actualHours.toString() ?? '0');
+    _storyPointsController =
+        TextEditingController(text: item?.storyPoints.toString() ?? '0');
+    _estimatedHoursController =
+        TextEditingController(text: item?.estimatedHours.toString() ?? '0');
+    _remainingHoursController =
+        TextEditingController(text: item?.remainingHours.toString() ?? '0');
+    _actualHoursController =
+        TextEditingController(text: item?.actualHours.toString() ?? '0');
   }
 
   @override
@@ -169,13 +174,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
 
             _selectedBoardId = detail['board_id']?.toString();
             _selectedSprintId = detail['sprint_id']?.toString();
-            final teamFromDetail = detail['team_name']?.toString() ?? detail['team']?.toString();
-            if (teamFromDetail != null && teamFromDetail.isNotEmpty && teamFromDetail.toLowerCase() != 'null') {
+            final teamFromDetail =
+                detail['team_name']?.toString() ?? detail['team']?.toString();
+            if (teamFromDetail != null &&
+                teamFromDetail.isNotEmpty &&
+                teamFromDetail.toLowerCase() != 'null') {
               _selectedTeamName = teamFromDetail;
               if (!_teamsList.contains(teamFromDetail)) {
                 _teamsList = [..._teamsList, teamFromDetail];
               }
-            } else if (detail.containsKey('team_name') && detail['team_name'] == null) {
+            } else if (detail.containsKey('team_name') &&
+                detail['team_name'] == null) {
               _selectedTeamName = null;
             }
           }
@@ -195,7 +204,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
     ref.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
     ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-    ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
+    ref
+        .read(workSprintDashboardProvider.notifier)
+        .loadSprintDashboard(forceRefresh: true);
     ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
     ref.read(workOverviewProvider.notifier).loadOverview();
   }
@@ -209,13 +220,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
         content: Row(
           children: [
             Icon(
-              isError ? Icons.error_outline_rounded : Icons.check_circle_rounded,
-              color: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+              isError
+                  ? Icons.error_outline_rounded
+                  : Icons.check_circle_rounded,
+              color:
+                  isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
               size: 18,
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(message, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+              child: Text(message,
+                  style: const TextStyle(color: Colors.white, fontSize: 12.5)),
             ),
           ],
         ),
@@ -263,14 +278,16 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     return progress.clamp(0, 100);
   }
 
-  Future<void> _updateFields(Map<String, dynamic> payload, {String? successMessage}) async {
+  Future<void> _updateFields(Map<String, dynamic> payload,
+      {String? successMessage}) async {
     final item = _effectiveItem;
     if (item == null) return;
     final api = ref.read(workApiServiceProvider);
 
     if (payload.containsKey('team_name')) {
       final t = payload['team_name']?.toString();
-      _selectedTeamName = (t == null || t == 'UNASSIGN' || t == 'Unassigned') ? null : t;
+      _selectedTeamName =
+          (t == null || t == 'UNASSIGN' || t == 'Unassigned') ? null : t;
     }
 
     // Optimistically apply updates to local state for zero-latency UI
@@ -316,7 +333,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
           'actual_hours': act,
           'progress_percentage': progress,
         },
-        successMessage: 'Updated effort: $act hrs actual, $rem hrs remaining ($progress% progress)',
+        successMessage:
+            'Updated effort: $act hrs actual, $rem hrs remaining ($progress% progress)',
       );
     } catch (_) {}
 
@@ -361,21 +379,26 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
 
         await _updateFields(
           {'assignee_ids': selectedUserIds},
-          successMessage: 'Updated assignees (${selectedUserIds.length} assigned)',
+          successMessage:
+              'Updated assignees (${selectedUserIds.length} assigned)',
         );
         return true;
       },
     );
   }
 
-  Future<void> _removeSingleAssignee(WorkItemModel item, String userIdToRemove) async {
+  Future<void> _removeSingleAssignee(
+      WorkItemModel item, String userIdToRemove) async {
     final remaining = item.assignees
         .map((a) => a.userId.isNotEmpty ? a.userId : a.id)
         .where((id) => id.isNotEmpty && id != userIdToRemove)
         .toList();
-    final currentAssignees = List<dynamic>.from((_fullDetail?['assignees'] as List<dynamic>?) ?? []);
+    final currentAssignees =
+        List<dynamic>.from((_fullDetail?['assignees'] as List<dynamic>?) ?? []);
     currentAssignees.removeWhere((a) {
-      final id = a is Map ? (a['user_id']?.toString() ?? a['id']?.toString() ?? '') : '';
+      final id = a is Map
+          ? (a['user_id']?.toString() ?? a['id']?.toString() ?? '')
+          : '';
       return id == userIdToRemove;
     });
     final updated = Map<String, dynamic>.from(_fullDetail ?? {});
@@ -401,7 +424,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     if (item == null || text.isEmpty) return;
 
     // Optimistically insert into local state immediately
-    final checklists = List<dynamic>.from((_fullDetail?['checklists'] as List<dynamic>?) ?? []);
+    final checklists = List<dynamic>.from(
+        (_fullDetail?['checklists'] as List<dynamic>?) ?? []);
     checklists.add({
       'id': 'temp_${DateTime.now().millisecondsSinceEpoch}',
       'title': text,
@@ -430,7 +454,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
       _showSnack('Checklist item added');
     } else {
       await _loadDetail(item.id);
-      _showSnack(res['error']?.toString() ?? 'Failed to add checklist item', isError: true);
+      _showSnack(res['error']?.toString() ?? 'Failed to add checklist item',
+          isError: true);
     }
   }
 
@@ -439,7 +464,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     if (item == null) return;
 
     // Optimistic toggle in local state for zero latency
-    final checklists = List<dynamic>.from((_fullDetail?['checklists'] as List<dynamic>?) ?? []);
+    final checklists = List<dynamic>.from(
+        (_fullDetail?['checklists'] as List<dynamic>?) ?? []);
     for (int i = 0; i < checklists.length; i++) {
       final c = checklists[i];
       if (c is Map && c['id']?.toString() == checkId) {
@@ -475,24 +501,32 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(
           backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          title: const Text('Edit Checklist Item', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: const Text('Edit Checklist Item',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           content: TextField(
             controller: ctrl,
             autofocus: true,
-            style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+            style: TextStyle(
+                fontSize: 13, color: isDark ? Colors.white : Colors.black),
             decoration: InputDecoration(
               hintText: 'Checklist title...',
               filled: true,
-              fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              fillColor:
+                  isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB)),
               child: const Text('Save', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -502,7 +536,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
 
     if (confirmed == true && ctrl.text.trim().isNotEmpty) {
       final api = ref.read(workApiServiceProvider);
-      final ok = await api.updateChecklistEntry(checkId, title: ctrl.text.trim());
+      final ok =
+          await api.updateChecklistEntry(checkId, title: ctrl.text.trim());
       if (ok) {
         api.invalidateCache();
         await _loadDetail(item.id, notifyParent: true);
@@ -517,7 +552,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     if (item == null) return;
 
     // Optimistically remove from state
-    final checklists = List<dynamic>.from((_fullDetail?['checklists'] as List<dynamic>?) ?? []);
+    final checklists = List<dynamic>.from(
+        (_fullDetail?['checklists'] as List<dynamic>?) ?? []);
     checklists.removeWhere((c) => c is Map && c['id']?.toString() == checkId);
     final updated = Map<String, dynamic>.from(_fullDetail ?? {});
     updated['checklists'] = checklists;
@@ -542,15 +578,18 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     final text = _newLabelController.text.trim();
     if (text.isEmpty) return;
     final updated = [
-      ...currentLabels.map((l) => l is Map ? (l['name']?.toString() ?? '') : l.toString()),
+      ...currentLabels
+          .map((l) => l is Map ? (l['name']?.toString() ?? '') : l.toString()),
       text,
     ].where((s) => s.isNotEmpty).toSet().toList();
     _newLabelController.clear();
     setState(() => _showAddLabelInput = false);
-    await _updateFields({'labels': updated}, successMessage: 'Label "$text" added');
+    await _updateFields({'labels': updated},
+        successMessage: 'Label "$text" added');
   }
 
-  Future<void> _removeLabel(List<dynamic> currentLabels, String toRemove) async {
+  Future<void> _removeLabel(
+      List<dynamic> currentLabels, String toRemove) async {
     final updated = currentLabels
         .map((l) => l is Map ? (l['name']?.toString() ?? '') : l.toString())
         .where((s) => s.isNotEmpty && s != toRemove)
@@ -583,24 +622,35 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(
           backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: const Row(
             children: [
-              Icon(Icons.delete_forever_rounded, color: Color(0xFFEF4444), size: 22),
+              Icon(Icons.delete_forever_rounded,
+                  color: Color(0xFFEF4444), size: 22),
               SizedBox(width: 8),
-              Text('Delete Work Item?', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+              Text('Delete Work Item?',
+                  style:
+                      TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
             ],
           ),
           content: Text(
             'Are you sure you want to delete "${item.itemNumber}: ${item.title}"? This will archive the work item from active views.',
-            style: TextStyle(fontSize: 13, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+            style: TextStyle(
+                fontSize: 13,
+                color:
+                    isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-              child: const Text('Delete', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444)),
+              child:
+                  const Text('Delete', style: TextStyle(color: Colors.white)),
             ),
           ],
         );
@@ -655,9 +705,11 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     final savedName = prefs.getString('user_name');
     final currentUser = (savedName != null && savedName.isNotEmpty)
         ? savedName
-        : (ref.read(authProvider).userData?['full_name'] as String? ?? 'King Doe');
+        : (ref.read(authProvider).userData?['full_name'] as String? ??
+            'King Doe');
     final now = DateTime.now();
-    final timeStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final timeStr =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final tempComment = {
       'id': 'temp_${now.millisecondsSinceEpoch}',
       'author_name': currentUser,
@@ -668,7 +720,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     };
 
     // Optimistically update comments immediately for 0ms instant display
-    final currentComments = List<dynamic>.from((_fullDetail?['comments'] as List<dynamic>?) ?? []);
+    final currentComments =
+        List<dynamic>.from((_fullDetail?['comments'] as List<dynamic>?) ?? []);
     currentComments.add(tempComment);
 
     final updatedDetail = Map<String, dynamic>.from(_fullDetail ?? {});
@@ -715,7 +768,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
       _updateItemInAllProviders(_effectiveItem!);
     }
 
-    await ref.read(workBoardProvider.notifier).transitionStatus(item.id, newStatus);
+    await ref
+        .read(workBoardProvider.notifier)
+        .transitionStatus(item.id, newStatus);
     ref.read(workApiServiceProvider).invalidateCache();
     await _loadDetail(item.id, notifyParent: true);
     _refreshAllProviders();
@@ -726,7 +781,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     final item = _effectiveItem;
     if (item == null) return;
 
-    final titleController = TextEditingController(text: 'Copy of ${item.title}');
+    final titleController =
+        TextEditingController(text: 'Copy of ${item.title}');
     bool includeChildren = true;
     bool includeAttachments = true;
 
@@ -738,10 +794,12 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             final isDark = Theme.of(ctx).brightness == Brightness.dark;
             return AlertDialog(
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               title: Row(
                 children: [
-                  const Icon(Icons.copy_rounded, color: Color(0xFF2563EB), size: 22),
+                  const Icon(Icons.copy_rounded,
+                      color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 10),
                   Text(
                     'Create Copy of ${item.workType}',
@@ -761,20 +819,36 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   children: [
                     Text(
                       'Clone this work item with its configuration, tags, and effort values.',
-                      style: TextStyle(fontSize: 12.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 16),
-                    Text('New Title', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF334155))),
+                    Text('New Title',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF334155))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: titleController,
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? Colors.white : Colors.black),
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0B0F19)
+                            : const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -783,16 +857,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       dense: true,
-                      title: const Text('Include child tasks / sub-items', style: TextStyle(fontSize: 12.5)),
-                      onChanged: (v) => setDlgState(() => includeChildren = v ?? true),
+                      title: const Text('Include child tasks / sub-items',
+                          style: TextStyle(fontSize: 12.5)),
+                      onChanged: (v) =>
+                          setDlgState(() => includeChildren = v ?? true),
                     ),
                     CheckboxListTile(
                       value: includeAttachments,
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       dense: true,
-                      title: const Text('Include document attachments', style: TextStyle(fontSize: 12.5)),
-                      onChanged: (v) => setDlgState(() => includeAttachments = v ?? true),
+                      title: const Text('Include document attachments',
+                          style: TextStyle(fontSize: 12.5)),
+                      onChanged: (v) =>
+                          setDlgState(() => includeAttachments = v ?? true),
                     ),
                   ],
                 ),
@@ -804,11 +882,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 ),
                 ElevatedButton.icon(
                   onPressed: () => Navigator.pop(ctx, true),
-                  icon: const Icon(Icons.copy_rounded, size: 16, color: Colors.white),
-                  label: const Text('Create Copy', style: TextStyle(color: Colors.white)),
+                  icon: const Icon(Icons.copy_rounded,
+                      size: 16, color: Colors.white),
+                  label: const Text('Create Copy',
+                      style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2563EB),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -831,7 +912,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
 
       if (res['success'] == true) {
         _refreshAllProviders();
-        _showSnack('Successfully created copy: ${res['item_number']} - ${res['title']}');
+        _showSnack(
+            'Successfully created copy: ${res['item_number']} - ${res['title']}');
       }
     }
   }
@@ -840,7 +922,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     final item = _effectiveItem;
     if (item == null || newBoardId == _selectedBoardId) return;
     setState(() => _selectedBoardId = newBoardId);
-    await _updateFields({'board_id': newBoardId}, successMessage: 'Moved to selected board');
+    await _updateFields({'board_id': newBoardId},
+        successMessage: 'Moved to selected board');
   }
 
   Future<void> _moveToSprint(String? newSprintId) async {
@@ -849,7 +932,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     setState(() => _selectedSprintId = newSprintId);
     await _updateFields(
       {'sprint_id': newSprintId},
-      successMessage: newSprintId == null ? 'Moved to Backlog' : 'Moved to selected Sprint',
+      successMessage:
+          newSprintId == null ? 'Moved to Backlog' : 'Moved to selected Sprint',
     );
   }
 
@@ -878,11 +962,15 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF1F293D)
+                        : const Color(0xFFE2E8F0)),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.upload_file_rounded, color: Color(0xFF2563EB), size: 22),
+                  const Icon(Icons.upload_file_rounded,
+                      color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 10),
                   Text(
                     'Attach Document',
@@ -905,23 +993,47 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       children: [
                         Expanded(
                           child: ChoiceChip(
-                            label: const Center(child: Text('Upload Local File', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                            label: const Center(
+                                child: Text('Upload Local File',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600))),
                             selected: !useUrlMode,
                             selectedColor: const Color(0xFF2563EB),
-                            labelStyle: TextStyle(color: !useUrlMode ? Colors.white : (isDark ? Colors.white70 : Colors.black87)),
-                            backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF1F5F9),
-                            onSelected: (_) => setDlgState(() => useUrlMode = false),
+                            labelStyle: TextStyle(
+                                color: !useUrlMode
+                                    ? Colors.white
+                                    : (isDark
+                                        ? Colors.white70
+                                        : Colors.black87)),
+                            backgroundColor: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFF1F5F9),
+                            onSelected: (_) =>
+                                setDlgState(() => useUrlMode = false),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: ChoiceChip(
-                            label: const Center(child: Text('External Link / URL', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                            label: const Center(
+                                child: Text('External Link / URL',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600))),
                             selected: useUrlMode,
                             selectedColor: const Color(0xFF2563EB),
-                            labelStyle: TextStyle(color: useUrlMode ? Colors.white : (isDark ? Colors.white70 : Colors.black87)),
-                            backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF1F5F9),
-                            onSelected: (_) => setDlgState(() => useUrlMode = true),
+                            labelStyle: TextStyle(
+                                color: useUrlMode
+                                    ? Colors.white
+                                    : (isDark
+                                        ? Colors.white70
+                                        : Colors.black87)),
+                            backgroundColor: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFF1F5F9),
+                            onSelected: (_) =>
+                                setDlgState(() => useUrlMode = true),
                           ),
                         ),
                       ],
@@ -933,7 +1045,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         onTap: isUploading
                             ? null
                             : () async {
-                                final result = await FilePicker.platform.pickFiles(
+                                final result =
+                                    await FilePicker.platform.pickFiles(
                                   withData: true,
                                   type: FileType.any,
                                 );
@@ -951,32 +1064,44 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 26, horizontal: 16),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: pickedBytes != null
                                   ? const Color(0xFF10B981)
-                                  : (isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+                                  : (isDark
+                                      ? const Color(0xFF1F293D)
+                                      : const Color(0xFFCBD5E1)),
                               width: 1.4,
                             ),
                           ),
                           child: Column(
                             children: [
                               Icon(
-                                pickedBytes != null ? Icons.check_circle_outline_rounded : Icons.cloud_upload_outlined,
+                                pickedBytes != null
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.cloud_upload_outlined,
                                 size: 36,
-                                color: pickedBytes != null ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                                color: pickedBytes != null
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFF2563EB),
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                pickedFileName ?? 'Click to browse local file from your device',
+                                pickedFileName ??
+                                    'Click to browse local file from your device',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -984,7 +1109,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                 pickedBytes != null
                                     ? '${(pickedSize / 1024).toStringAsFixed(1)} KB • Ready to upload'
                                     : 'Supports PDF, DOCX, XLSX, Images, ZIP (up to 50 MB)',
-                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                                style: const TextStyle(
+                                    fontSize: 11.5, color: Color(0xFF94A3B8)),
                               ),
                             ],
                           ),
@@ -993,26 +1119,36 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     ] else ...[
                       TextField(
                         controller: nameCtrl,
-                        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? Colors.white : Colors.black),
                         decoration: InputDecoration(
                           labelText: 'Document Name *',
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                          fillColor: isDark
+                              ? const Color(0xFF0B0F19)
+                              : const Color(0xFFF8FAFC),
                           isDense: true,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: urlCtrl,
-                        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? Colors.white : Colors.black),
                         decoration: InputDecoration(
                           labelText: 'Document URL *',
                           hintText: 'https://...',
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                          fillColor: isDark
+                              ? const Color(0xFF0B0F19)
+                              : const Color(0xFFF8FAFC),
                           isDense: true,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                     ],
@@ -1021,7 +1157,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               ),
               actions: [
                 TextButton(
-                  onPressed: isUploading ? null : () => Navigator.pop(ctx, false),
+                  onPressed:
+                      isUploading ? null : () => Navigator.pop(ctx, false),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton.icon(
@@ -1030,12 +1167,16 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       : () async {
                           final api = ref.read(workApiServiceProvider);
                           if (!useUrlMode) {
-                            if (pickedBytes == null || pickedFileName == null) return;
+                            if (pickedBytes == null || pickedFileName == null)
+                              return;
                             setDlgState(() => isUploading = true);
-                            final res = await api.uploadAttachment(item.id, pickedBytes!, pickedFileName!);
-                            if (ctx.mounted) Navigator.pop(ctx, res['success'] == true);
+                            final res = await api.uploadAttachment(
+                                item.id, pickedBytes!, pickedFileName!);
+                            if (ctx.mounted)
+                              Navigator.pop(ctx, res['success'] == true);
                           } else {
-                            if (nameCtrl.text.trim().isEmpty || urlCtrl.text.trim().isEmpty) return;
+                            if (nameCtrl.text.trim().isEmpty ||
+                                urlCtrl.text.trim().isEmpty) return;
                             setDlgState(() => isUploading = true);
                             final fname = nameCtrl.text.trim();
                             final res = await api.addAttachment(
@@ -1043,18 +1184,28 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                               fname,
                               urlCtrl.text.trim(),
                               fileSizeBytes: 0,
-                              fileType: fname.toLowerCase().endsWith('.pdf') ? 'pdf' : 'document',
+                              fileType: fname.toLowerCase().endsWith('.pdf')
+                                  ? 'pdf'
+                                  : 'document',
                             );
-                            if (ctx.mounted) Navigator.pop(ctx, res['success'] == true);
+                            if (ctx.mounted)
+                              Navigator.pop(ctx, res['success'] == true);
                           }
                         },
                   icon: isUploading
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Icon(Icons.attach_file_rounded, size: 16, color: Colors.white),
-                  label: Text(isUploading ? 'Uploading...' : 'Attach', style: const TextStyle(color: Colors.white)),
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : const Icon(Icons.attach_file_rounded,
+                          size: 16, color: Colors.white),
+                  label: Text(isUploading ? 'Uploading...' : 'Attach',
+                      style: const TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF2563EB),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -1079,9 +1230,10 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
       return;
     }
 
-    final resolvedUrl = rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
-        ? rawUrl
-        : '${AppConfig.baseUrl}$rawUrl';
+    final resolvedUrl =
+        rawUrl.startsWith('http://') || rawUrl.startsWith('https://')
+            ? rawUrl
+            : '${AppConfig.baseUrl}$rawUrl';
     try {
       await getDownloadHelper().downloadFile(resolvedUrl, fname);
     } catch (e) {
@@ -1123,7 +1275,10 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
 
             if (!fetchedOnce) {
               fetchedOnce = true;
-              ref.read(workApiServiceProvider).getItemsPaged(pageSize: 100).then((res) {
+              ref
+                  .read(workApiServiceProvider)
+                  .getItemsPaged(pageSize: 100)
+                  .then((res) {
                 if (ctx.mounted) {
                   final list = (res['items'] as List<WorkItemModel>? ?? [])
                       .where((w) => w.id != item.id)
@@ -1152,11 +1307,15 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF1F293D)
+                        : const Color(0xFFE2E8F0)),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.add_link_rounded, color: Color(0xFF2563EB), size: 22),
+                  const Icon(Icons.add_link_rounded,
+                      color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 8),
                   Text(
                     'Link Related Work Item',
@@ -1179,27 +1338,39 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white70 : const Color(0xFF475569),
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF475569),
                       ),
                     ),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: linkType,
                       isDense: true,
-                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                      dropdownColor:
+                          isDark ? const Color(0xFF13182C) : Colors.white,
                       decoration: InputDecoration(
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0B0F19)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'RELATED', child: Text('Related')),
-                        DropdownMenuItem(value: 'CHILD', child: Text('Child (Subtask)')),
-                        DropdownMenuItem(value: 'PARENT', child: Text('Parent (Story/Epic)')),
-                        DropdownMenuItem(value: 'BLOCKS', child: Text('Blocks')),
-                        DropdownMenuItem(value: 'BLOCKED_BY', child: Text('Blocked By')),
+                        DropdownMenuItem(
+                            value: 'RELATED', child: Text('Related')),
+                        DropdownMenuItem(
+                            value: 'CHILD', child: Text('Child (Subtask)')),
+                        DropdownMenuItem(
+                            value: 'PARENT',
+                            child: Text('Parent (Story/Epic)')),
+                        DropdownMenuItem(
+                            value: 'BLOCKS', child: Text('Blocks')),
+                        DropdownMenuItem(
+                            value: 'BLOCKED_BY', child: Text('Blocked By')),
                       ],
-                      onChanged: (v) => setDlgState(() => linkType = v ?? 'RELATED'),
+                      onChanged: (v) =>
+                          setDlgState(() => linkType = v ?? 'RELATED'),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -1207,21 +1378,29 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white70 : const Color(0xFF475569),
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF475569),
                       ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: targetNumCtrl,
                       onChanged: (_) => setDlgState(() => errorMessage = null),
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? Colors.white : Colors.black),
                       decoration: InputDecoration(
                         hintText: 'Type WM-1048 or search by title...',
-                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF3B82F6)),
+                        hintStyle: const TextStyle(
+                            fontSize: 12, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            size: 18, color: Color(0xFF3B82F6)),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0B0F19)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         isDense: true,
                       ),
                     ),
@@ -1229,32 +1408,44 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     Container(
                       height: 210,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0B0F19)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                          color: isDark
+                              ? const Color(0xFF1F293D)
+                              : const Color(0xFFE2E8F0),
                         ),
                       ),
                       child: isLoadingCandidates
-                          ? const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB)))
+                          ? const Center(
+                              child: CircularProgressIndicator(
+                                  color: Color(0xFF2563EB)))
                           : filteredCandidates.isEmpty
                               ? const Center(
                                   child: Text(
                                     'No matching items found. You can still type an exact number or UUID.',
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: Color(0xFF94A3B8)),
                                   ),
                                 )
                               : ListView.separated(
                                   itemCount: filteredCandidates.length,
                                   separatorBuilder: (_, __) => Divider(
                                     height: 1,
-                                    color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                                    color: isDark
+                                        ? const Color(0xFF1F293D)
+                                        : const Color(0xFFE2E8F0),
                                   ),
                                   itemBuilder: (context, idx) {
                                     final cand = filteredCandidates[idx];
-                                    final isSelected =
-                                        targetNumCtrl.text.trim().toUpperCase() == cand.itemNumber.toUpperCase() ||
+                                    final isSelected = targetNumCtrl.text
+                                                .trim()
+                                                .toUpperCase() ==
+                                            cand.itemNumber.toUpperCase() ||
                                         targetNumCtrl.text.trim() == cand.id;
                                     final tColor = _getTypeColor(cand.workType);
                                     return InkWell(
@@ -1266,20 +1457,30 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                       },
                                       child: Container(
                                         color: isSelected
-                                            ? const Color(0xFF2563EB).withValues(alpha: 0.16)
+                                            ? const Color(0xFF2563EB)
+                                                .withValues(alpha: 0.16)
                                             : Colors.transparent,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 8),
                                         child: Row(
                                           children: [
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 5,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: tColor.withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(4),
+                                                color: tColor.withValues(
+                                                    alpha: 0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
                                               ),
                                               child: Text(
                                                 cand.workType,
-                                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: tColor),
+                                                style: TextStyle(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: tColor),
                                               ),
                                             ),
                                             const SizedBox(width: 8),
@@ -1297,13 +1498,18 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                                 cand.title,
                                                 style: TextStyle(
                                                   fontSize: 12,
-                                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                  color: isDark
+                                                      ? Colors.white
+                                                      : const Color(0xFF0F172A),
                                                 ),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
                                             if (isSelected)
-                                              const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF2563EB)),
+                                              const Icon(
+                                                  Icons.check_circle_rounded,
+                                                  size: 16,
+                                                  color: Color(0xFF2563EB)),
                                           ],
                                         ),
                                       ),
@@ -1315,7 +1521,10 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       const SizedBox(height: 8),
                       Text(
                         errorMessage!,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444), fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFEF4444),
+                            fontWeight: FontWeight.w600),
                       ),
                     ],
                   ],
@@ -1332,14 +1541,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       : () async {
                           final targetRef = targetNumCtrl.text.trim();
                           if (targetRef.isEmpty) {
-                            setDlgState(() => errorMessage = 'Please select or enter a work item.');
+                            setDlgState(() => errorMessage =
+                                'Please select or enter a work item.');
                             return;
                           }
                           setDlgState(() {
                             isLinking = true;
                             errorMessage = null;
                           });
-                          final res = await ref.read(workApiServiceProvider).linkWorkItemDetailed(
+                          final res = await ref
+                              .read(workApiServiceProvider)
+                              .linkWorkItemDetailed(
                                 item.id,
                                 targetRef,
                                 linkType,
@@ -1350,15 +1562,23 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           } else {
                             setDlgState(() {
                               isLinking = false;
-                              errorMessage = res['error']?.toString() ?? 'Failed to link work item.';
+                              errorMessage = res['error']?.toString() ??
+                                  'Failed to link work item.';
                             });
                           }
                         },
                   icon: isLinking
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Icon(Icons.add_link_rounded, size: 16, color: Colors.white),
-                  label: Text(isLinking ? 'Linking...' : 'Add Link', style: const TextStyle(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : const Icon(Icons.add_link_rounded,
+                          size: 16, color: Colors.white),
+                  label: Text(isLinking ? 'Linking...' : 'Add Link',
+                      style: const TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB)),
                 ),
               ],
             );
@@ -1394,7 +1614,10 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF1F293D)
+                        : const Color(0xFFE2E8F0)),
               ),
               title: Row(
                 children: [
@@ -1404,7 +1627,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       color: const Color(0xFF2563EB).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.add_task_rounded, color: Color(0xFF2563EB), size: 20),
+                    child: const Icon(Icons.add_task_rounded,
+                        color: Color(0xFF2563EB), size: 20),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1416,14 +1640,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         Text(
                           'Under ${parentItem.itemNumber} - ${parentItem.title}',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1439,18 +1666,29 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Title *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                      Text('Title *',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF475569))),
                       const SizedBox(height: 6),
                       TextField(
                         controller: titleCtrl,
                         autofocus: true,
-                        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? Colors.white : Colors.black),
                         decoration: InputDecoration(
                           hintText: 'e.g. Implement user login API endpoint',
                           isDense: true,
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          fillColor: isDark
+                              ? const Color(0xFF0B0F19)
+                              : const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -1460,21 +1698,38 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Work Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                                Text('Work Type',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF475569))),
                                 const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<String>.fromMenuItems(
+                                AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
                                   initialValue: selectedType,
                                   isDense: true,
-                                  dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                                  dropdownColor: isDark
+                                      ? const Color(0xFF13182C)
+                                      : Colors.white,
                                   decoration: InputDecoration(
                                     filled: true,
-                                    fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    fillColor: isDark
+                                        ? const Color(0xFF0B0F19)
+                                        : const Color(0xFFF8FAFC),
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
                                   items: const ['TASK', 'BUG', 'ISSUE']
-                                      .map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12.5))))
+                                      .map((t) => DropdownMenuItem(
+                                          value: t,
+                                          child: Text(t,
+                                              style: const TextStyle(
+                                                  fontSize: 12.5))))
                                       .toList(),
-                                  onChanged: (v) => setDlgState(() => selectedType = v ?? 'TASK'),
+                                  onChanged: (v) => setDlgState(
+                                      () => selectedType = v ?? 'TASK'),
                                 ),
                               ],
                             ),
@@ -1484,21 +1739,43 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Priority', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                                Text('Priority',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF475569))),
                                 const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<String>.fromMenuItems(
+                                AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
                                   initialValue: selectedPriority,
                                   isDense: true,
-                                  dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                                  dropdownColor: isDark
+                                      ? const Color(0xFF13182C)
+                                      : Colors.white,
                                   decoration: InputDecoration(
                                     filled: true,
-                                    fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    fillColor: isDark
+                                        ? const Color(0xFF0B0F19)
+                                        : const Color(0xFFF8FAFC),
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
-                                  items: const ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
-                                      .map((p) => DropdownMenuItem(value: p, child: Text(p, style: const TextStyle(fontSize: 12.5))))
+                                  items: const [
+                                    'CRITICAL',
+                                    'HIGH',
+                                    'MEDIUM',
+                                    'LOW'
+                                  ]
+                                      .map((p) => DropdownMenuItem(
+                                          value: p,
+                                          child: Text(p,
+                                              style: const TextStyle(
+                                                  fontSize: 12.5))))
                                       .toList(),
-                                  onChanged: (v) => setDlgState(() => selectedPriority = v ?? 'MEDIUM'),
+                                  onChanged: (v) => setDlgState(
+                                      () => selectedPriority = v ?? 'MEDIUM'),
                                 ),
                               ],
                             ),
@@ -1513,17 +1790,31 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Est. Hours', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                                Text('Est. Hours',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF475569))),
                                 const SizedBox(height: 6),
                                 TextField(
                                   controller: estCtrl,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true),
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      color:
+                                          isDark ? Colors.white : Colors.black),
                                   decoration: InputDecoration(
                                     isDense: true,
                                     filled: true,
-                                    fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    fillColor: isDark
+                                        ? const Color(0xFF0B0F19)
+                                        : const Color(0xFFF8FAFC),
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
                                 ),
                               ],
@@ -1534,29 +1825,47 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Assignee', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                                Text('Assignee',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF475569))),
                                 const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<String?>.fromMenuItems(
+                                AppSearchableDropdownFormField<
+                                    String?>.fromMenuItems(
                                   initialValue: selectedAssigneeId,
                                   isDense: true,
-                                  dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                                  dropdownColor: isDark
+                                      ? const Color(0xFF13182C)
+                                      : Colors.white,
                                   decoration: InputDecoration(
                                     filled: true,
-                                    fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    fillColor: isDark
+                                        ? const Color(0xFF0B0F19)
+                                        : const Color(0xFFF8FAFC),
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
                                   items: [
-                                    const DropdownMenuItem<String?>(value: null, child: Text('Unassigned', style: TextStyle(fontSize: 12.5))),
-                                    ..._assignableUsers.map((u) => DropdownMenuItem<String?>(
-                                          value: u.id,
-                                          child: Text(
-                                            '${u.fullName} (${u.role})',
-                                            style: const TextStyle(fontSize: 12.5),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        )),
+                                    const DropdownMenuItem<String?>(
+                                        value: null,
+                                        child: Text('Unassigned',
+                                            style: TextStyle(fontSize: 12.5))),
+                                    ..._assignableUsers
+                                        .map((u) => DropdownMenuItem<String?>(
+                                              value: u.id,
+                                              child: Text(
+                                                '${u.fullName} (${u.role})',
+                                                style: const TextStyle(
+                                                    fontSize: 12.5),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            )),
                                   ],
-                                  onChanged: (v) => setDlgState(() => selectedAssigneeId = v),
+                                  onChanged: (v) =>
+                                      setDlgState(() => selectedAssigneeId = v),
                                 ),
                               ],
                             ),
@@ -1564,22 +1873,37 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text('Description', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569))),
+                      Text('Description',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF475569))),
                       const SizedBox(height: 6),
                       TextField(
                         controller: descCtrl,
                         maxLines: 3,
-                        style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : Colors.black),
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            color: isDark ? Colors.white : Colors.black),
                         decoration: InputDecoration(
                           hintText: 'Acceptance criteria or details...',
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          fillColor: isDark
+                              ? const Color(0xFF0B0F19)
+                              : const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                       if (errorMsg != null) ...[
                         const SizedBox(height: 8),
-                        Text(errorMsg!, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(errorMsg!,
+                            style: const TextStyle(
+                                color: Color(0xFFEF4444),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600)),
                       ],
                     ],
                   ),
@@ -1587,7 +1911,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               ),
               actions: [
                 TextButton(
-                  onPressed: isSubmitting ? null : () => Navigator.pop(ctx, false),
+                  onPressed:
+                      isSubmitting ? null : () => Navigator.pop(ctx, false),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton.icon(
@@ -1596,14 +1921,16 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       : () async {
                           final title = titleCtrl.text.trim();
                           if (title.isEmpty) {
-                            setDlgState(() => errorMsg = 'Please enter a title');
+                            setDlgState(
+                                () => errorMsg = 'Please enter a title');
                             return;
                           }
                           setDlgState(() {
                             isSubmitting = true;
                             errorMsg = null;
                           });
-                          final estHours = double.tryParse(estCtrl.text.trim()) ?? 8.0;
+                          final estHours =
+                              double.tryParse(estCtrl.text.trim()) ?? 8.0;
                           final api = ref.read(workApiServiceProvider);
                           final res = await api.createWorkItem({
                             'title': title,
@@ -1616,7 +1943,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             'board_id': parentItem.boardId,
                             'sprint_id': parentItem.sprintId,
                             'estimated_hours': estHours,
-                            if (selectedAssigneeId != null) 'assignee_ids': [selectedAssigneeId],
+                            if (selectedAssigneeId != null)
+                              'assignee_ids': [selectedAssigneeId],
                           });
                           if (!ctx.mounted) return;
                           if (res['success'] == true) {
@@ -1624,15 +1952,24 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           } else {
                             setDlgState(() {
                               isSubmitting = false;
-                              errorMsg = res['error']?.toString() ?? 'Failed to create child item';
+                              errorMsg = res['error']?.toString() ??
+                                  'Failed to create child item';
                             });
                           }
                         },
                   icon: isSubmitting
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.add_task_rounded, size: 16, color: Colors.white),
-                  label: Text(isSubmitting ? 'Creating...' : 'Create Child Item', style: const TextStyle(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.add_task_rounded,
+                          size: 16, color: Colors.white),
+                  label: Text(
+                      isSubmitting ? 'Creating...' : 'Create Child Item',
+                      style: const TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB)),
                 ),
               ],
             );
@@ -1669,11 +2006,15 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF1F293D)
+                        : const Color(0xFFE2E8F0)),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.sync_alt_rounded, color: Color(0xFF2563EB), size: 22),
+                  const Icon(Icons.sync_alt_rounded,
+                      color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 10),
                   Text(
                     'Update Relationship',
@@ -1693,37 +2034,73 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   children: [
                     Text(
                       'Modify relationship with $targetNum - $targetTitle:',
-                      style: TextStyle(fontSize: 12.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569)),
                     ),
                     const SizedBox(height: 16),
                     Text(
                       'Select Relationship Type',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569)),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF475569)),
                     ),
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
-                      initialValue: ['RELATED', 'CHILD', 'PARENT', 'BLOCKS', 'BLOCKED_BY'].contains(selectedRelation)
+                      initialValue: [
+                        'RELATED',
+                        'CHILD',
+                        'PARENT',
+                        'BLOCKS',
+                        'BLOCKED_BY'
+                      ].contains(selectedRelation)
                           ? selectedRelation
                           : 'RELATED',
                       isDense: true,
-                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                      dropdownColor:
+                          isDark ? const Color(0xFF13182C) : Colors.white,
                       decoration: InputDecoration(
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0B0F19)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'RELATED', child: Text('Related (Bidirectional link)')),
-                        DropdownMenuItem(value: 'CHILD', child: Text('Child (Subtask of this item)')),
-                        DropdownMenuItem(value: 'PARENT', child: Text('Parent (Parent story/epic of this item)')),
-                        DropdownMenuItem(value: 'BLOCKS', child: Text('Blocks (This item blocks target)')),
-                        DropdownMenuItem(value: 'BLOCKED_BY', child: Text('Blocked By (This item is blocked by target)')),
+                        DropdownMenuItem(
+                            value: 'RELATED',
+                            child: Text('Related (Bidirectional link)')),
+                        DropdownMenuItem(
+                            value: 'CHILD',
+                            child: Text('Child (Subtask of this item)')),
+                        DropdownMenuItem(
+                            value: 'PARENT',
+                            child: Text(
+                                'Parent (Parent story/epic of this item)')),
+                        DropdownMenuItem(
+                            value: 'BLOCKS',
+                            child: Text('Blocks (This item blocks target)')),
+                        DropdownMenuItem(
+                            value: 'BLOCKED_BY',
+                            child: Text(
+                                'Blocked By (This item is blocked by target)')),
                       ],
-                      onChanged: (v) => setDlgState(() => selectedRelation = v ?? 'RELATED'),
+                      onChanged: (v) =>
+                          setDlgState(() => selectedRelation = v ?? 'RELATED'),
                     ),
                     if (errorMsg != null) ...[
                       const SizedBox(height: 10),
-                      Text(errorMsg!, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(errorMsg!,
+                          style: const TextStyle(
+                              color: Color(0xFFEF4444),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
                     ],
                   ],
                 ),
@@ -1741,7 +2118,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             isSaving = true;
                             errorMsg = null;
                           });
-                          final ok = await ref.read(workApiServiceProvider).updateLinkRelationship(
+                          final ok = await ref
+                              .read(workApiServiceProvider)
+                              .updateLinkRelationship(
                                 sourceItem.id,
                                 targetId,
                                 selectedRelation,
@@ -1756,8 +2135,10 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             });
                           }
                         },
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
-                  child: Text(isSaving ? 'Updating...' : 'Update Relationship', style: const TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB)),
+                  child: Text(isSaving ? 'Updating...' : 'Update Relationship',
+                      style: const TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -1776,7 +2157,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   void _insertMention(String userName) {
     final current = _commentController.text;
     _commentController.text = '$current@$userName ';
-    _commentController.selection = TextSelection.fromPosition(TextPosition(offset: _commentController.text.length));
+    _commentController.selection = TextSelection.fromPosition(
+        TextPosition(offset: _commentController.text.length));
   }
 
   @override
@@ -1786,18 +2168,22 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final authRole = ref.watch(authProvider).role;
-    final isRestricted = authRole == UserRole.student || authRole == UserRole.parent;
+    final isRestricted =
+        authRole == UserRole.student || authRole == UserRole.parent;
     final typeColor = _getTypeColor(item.workType);
 
     final checklists = (_fullDetail?['checklists'] as List<dynamic>?) ?? [];
     final comments = (_fullDetail?['comments'] as List<dynamic>?) ?? [];
-    final activityLogs = (_fullDetail?['activity_logs'] as List<dynamic>?) ?? (_fullDetail?['activity'] as List<dynamic>?) ?? [];
+    final activityLogs = (_fullDetail?['activity_logs'] as List<dynamic>?) ??
+        (_fullDetail?['activity'] as List<dynamic>?) ??
+        [];
     final attachments = (_fullDetail?['attachments'] as List<dynamic>?) ?? [];
     final children = (_fullDetail?['children'] as List<dynamic>?) ?? [];
     final dependencies = (_fullDetail?['dependencies'] as List<dynamic>?) ?? [];
     final labels = (_fullDetail?['labels'] as List<dynamic>?) ?? item.labels;
 
-    final completedChecks = checklists.where((c) => c['is_completed'] == true).length;
+    final completedChecks =
+        checklists.where((c) => c['is_completed'] == true).length;
     final totalChecks = checklists.length;
 
     return LayoutBuilder(
@@ -1806,9 +2192,13 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
         final mediaWidth = MediaQuery.of(context).size.width;
         final screenHeight = MediaQuery.of(context).size.height;
         final fallbackHeight = (screenHeight - 160).clamp(520.0, 850.0);
-        final responsiveWidth = mediaWidth < 600 ? double.infinity : (mediaWidth < 1200 ? 390.0 : 430.0);
+        final responsiveWidth = mediaWidth < 600
+            ? double.infinity
+            : (mediaWidth < 1200 ? 390.0 : 430.0);
         final targetWidth = constraints.hasBoundedWidth
-            ? (constraints.maxWidth < responsiveWidth ? constraints.maxWidth : responsiveWidth)
+            ? (constraints.maxWidth < responsiveWidth
+                ? constraints.maxWidth
+                : responsiveWidth)
             : (mediaWidth < 600 ? mediaWidth : responsiveWidth);
 
         return Container(
@@ -1818,7 +2208,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             color: isDark ? const Color(0xFF13182C) : Colors.white,
             border: Border(
               left: BorderSide(
-                color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
                 width: 1.2,
               ),
             ),
@@ -1857,7 +2248,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: typeColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(6),
@@ -1875,7 +2267,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           ),
                           const SizedBox(height: 6),
                           InkWell(
-                            onTap: isRestricted ? null : () => _editTitleDescDialog(item),
+                            onTap: isRestricted
+                                ? null
+                                : () => _editTitleDescDialog(item),
                             borderRadius: BorderRadius.circular(6),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -1884,7 +2278,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                   height: 1.3,
                                 ),
                               ),
@@ -1900,7 +2296,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         onPressed: () => _editTitleDescDialog(item),
                         tooltip: 'Edit Title / Description',
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                         splashRadius: 18,
                         constraints: const BoxConstraints(),
                         padding: const EdgeInsets.all(6),
@@ -1915,9 +2313,12 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         padding: const EdgeInsets.all(6),
                       ),
                       IconButton(
-                        onPressed: _isDeleting ? null : () => _deleteWorkItemDialog(item),
+                        onPressed: _isDeleting
+                            ? null
+                            : () => _deleteWorkItemDialog(item),
                         tooltip: 'Delete Work Item',
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        icon:
+                            const Icon(Icons.delete_outline_rounded, size: 18),
                         color: const Color(0xFFEF4444),
                         splashRadius: 18,
                         constraints: const BoxConstraints(),
@@ -1928,7 +2329,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       onPressed: widget.onClose,
                       tooltip: 'Close',
                       icon: const Icon(Icons.close_rounded, size: 20),
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                       splashRadius: 18,
                       constraints: const BoxConstraints(),
                       padding: const EdgeInsets.all(6),
@@ -1942,7 +2345,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF1F293D)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                 ),
@@ -1951,15 +2356,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   labelColor: Theme.of(context).colorScheme.primary,
-                  unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  unselectedLabelColor: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   indicatorColor: Theme.of(context).colorScheme.primary,
                   indicatorWeight: 2.5,
-                  labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  labelStyle: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600),
                   tabs: [
                     const Tab(text: 'Details'),
                     Tab(text: 'Comments (${comments.length})'),
                     Tab(text: 'Activity (${activityLogs.length})'),
-                    Tab(text: 'Links (${children.length + dependencies.length})'),
+                    Tab(
+                        text:
+                            'Links (${children.length + dependencies.length})'),
                   ],
                 ),
               ),
@@ -1969,7 +2379,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 LinearProgressIndicator(
                   minHeight: 2,
                   backgroundColor: Colors.transparent,
-                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                      Theme.of(context).colorScheme.primary),
                 ),
               Expanded(
                 child: TabBarView(
@@ -2009,14 +2420,26 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     bool isDark,
   ) {
     final authRole = ref.watch(authProvider).role;
-    final isRestricted = authRole == UserRole.student || authRole == UserRole.parent;
-    final statusList = ['NEW', 'ACTIVE', 'IN PROGRESS', 'RESOLVED', 'COMPLETED'];
+    final isRestricted =
+        authRole == UserRole.student || authRole == UserRole.parent;
+    final statusList = [
+      'NEW',
+      'ACTIVE',
+      'IN PROGRESS',
+      'RESOLVED',
+      'COMPLETED'
+    ];
     final priorityList = ['LOW', 'MEDIUM', 'HIGH', 'URGENT', 'CRITICAL'];
 
-    final double actH = double.tryParse(_actualHoursController.text) ?? item.actualHours;
-    final double remH = double.tryParse(_remainingHoursController.text) ?? item.remainingHours;
+    final double actH =
+        double.tryParse(_actualHoursController.text) ?? item.actualHours;
+    final double remH =
+        double.tryParse(_remainingHoursController.text) ?? item.remainingHours;
     final int dynamicProgress = _calculateEffortProgress(actH, remH);
-    final reporterName = (_fullDetail?['reporter_name']?.toString() ?? item.reporterName ?? 'System').trim();
+    final reporterName = (_fullDetail?['reporter_name']?.toString() ??
+            item.reporterName ??
+            'System')
+        .trim();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -2028,7 +2451,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             label: 'Status:',
             child: DropdownButtonHideUnderline(
               child: AppSearchableDropdown<String>.fromMenuItems(
-                value: statusList.contains(item.status.toUpperCase()) ? item.status.toUpperCase() : 'NEW',
+                value: statusList.contains(item.status.toUpperCase())
+                    ? item.status.toUpperCase()
+                    : 'NEW',
                 isDense: true,
                 style: TextStyle(
                   fontSize: 12.5,
@@ -2070,7 +2495,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             label: 'Priority:',
             child: DropdownButtonHideUnderline(
               child: AppSearchableDropdown<String>.fromMenuItems(
-                value: priorityList.contains(item.priority.toUpperCase()) ? item.priority.toUpperCase() : 'MEDIUM',
+                value: priorityList.contains(item.priority.toUpperCase())
+                    ? item.priority.toUpperCase()
+                    : 'MEDIUM',
                 isDense: true,
                 style: TextStyle(
                   fontSize: 12.5,
@@ -2082,7 +2509,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     ? null
                     : (v) async {
                         if (v != null) {
-                          await _updateFields({'priority': v}, successMessage: 'Priority updated to $v');
+                          await _updateFields({'priority': v},
+                              successMessage: 'Priority updated to $v');
                         }
                       },
                 items: priorityList.map((p) {
@@ -2143,12 +2571,16 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
           Builder(
             builder: (context) {
               final sprintsState = ref.watch(allSprintsProvider);
-              final currentSprints = sprintsState.sprints.isNotEmpty ? sprintsState.sprints : _sprints;
+              final currentSprints = sprintsState.sprints.isNotEmpty
+                  ? sprintsState.sprints
+                  : _sprints;
               return _buildPropertyRow(
                 label: 'Sprint:',
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String?>.fromMenuItems(
-                    value: currentSprints.any((s) => s.id == _selectedSprintId) ? _selectedSprintId : null,
+                    value: currentSprints.any((s) => s.id == _selectedSprintId)
+                        ? _selectedSprintId
+                        : null,
                     isDense: true,
                     isExpanded: true,
                     style: TextStyle(
@@ -2156,17 +2588,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
-                    dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF13182C) : Colors.white,
                     onChanged: isRestricted ? null : (v) => _moveToSprint(v),
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('Backlog (No Sprint)', overflow: TextOverflow.ellipsis),
+                        child: Text('Backlog (No Sprint)',
+                            overflow: TextOverflow.ellipsis),
                       ),
                       ...currentSprints.map((s) {
                         return DropdownMenuItem<String?>(
                           value: s.id,
-                          child: Text(s.displayLabel, overflow: TextOverflow.ellipsis),
+                          child: Text(s.displayLabel,
+                              overflow: TextOverflow.ellipsis),
                         );
                       }),
                     ],
@@ -2186,17 +2621,28 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 builder: (context) {
                   final displayTeams = <String>{
                     ..._teamsList.where((t) => t != 'All'),
-                    if (_selectedTeamName != null && _selectedTeamName!.isNotEmpty && _selectedTeamName != 'Unassigned')
+                    if (_selectedTeamName != null &&
+                        _selectedTeamName!.isNotEmpty &&
+                        _selectedTeamName != 'Unassigned')
                       _selectedTeamName!,
-                    if (item.teamName != null && item.teamName!.isNotEmpty && item.teamName != 'Unassigned')
+                    if (item.teamName != null &&
+                        item.teamName!.isNotEmpty &&
+                        item.teamName != 'Unassigned')
                       item.teamName!,
                   }.toList();
 
-                  final effectiveValue = (_selectedTeamName != null && _selectedTeamName!.isNotEmpty && _selectedTeamName != 'Unassigned')
+                  final effectiveValue = (_selectedTeamName != null &&
+                          _selectedTeamName!.isNotEmpty &&
+                          _selectedTeamName != 'Unassigned')
                       ? _selectedTeamName
-                      : ((item.teamName != null && item.teamName!.isNotEmpty && item.teamName != 'Unassigned') ? item.teamName : null);
+                      : ((item.teamName != null &&
+                              item.teamName!.isNotEmpty &&
+                              item.teamName != 'Unassigned')
+                          ? item.teamName
+                          : null);
 
-                  final dropdownValue = (effectiveValue != null && displayTeams.contains(effectiveValue))
+                  final dropdownValue = (effectiveValue != null &&
+                          displayTeams.contains(effectiveValue))
                       ? effectiveValue
                       : null;
 
@@ -2209,18 +2655,25 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
-                    dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF13182C) : Colors.white,
                     onChanged: isRestricted
                         ? null
                         : (v) async {
                             setState(() => _selectedTeamName = v);
-                            final teamVal = (v == null || v == 'Unassigned') ? 'UNASSIGN' : v;
-                            await _updateFields({'team_name': teamVal}, successMessage: v == null ? 'Team unassigned' : 'Team updated to $v');
+                            final teamVal = (v == null || v == 'Unassigned')
+                                ? 'UNASSIGN'
+                                : v;
+                            await _updateFields({'team_name': teamVal},
+                                successMessage: v == null
+                                    ? 'Team unassigned'
+                                    : 'Team updated to $v');
                           },
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('Unassigned (No Team)', overflow: TextOverflow.ellipsis),
+                        child: Text('Unassigned (No Team)',
+                            overflow: TextOverflow.ellipsis),
                       ),
                       ...displayTeams.map((t) {
                         return DropdownMenuItem<String?>(
@@ -2228,7 +2681,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.groups_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                              Icon(Icons.groups_rounded,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.primary),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(t, overflow: TextOverflow.ellipsis),
@@ -2258,7 +2713,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     'Assignee(s):',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ),
@@ -2277,19 +2734,26 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             'Unassigned',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8),
                             ),
                           )
                         else ...[
                           ...item.assignees.take(3).map((a) {
                             final uid = a.userId.isNotEmpty ? a.userId : a.id;
                             return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 3),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF1F5F9),
+                                color: isDark
+                                    ? const Color(0xFF0B0F19)
+                                    : const Color(0xFFF1F5F9),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1),
+                                  color: isDark
+                                      ? const Color(0xFF1F293D)
+                                      : const Color(0xFFCBD5E1),
                                 ),
                               ),
                               child: Row(
@@ -2297,34 +2761,51 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                 children: [
                                   CircleAvatar(
                                     radius: 9,
-                                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                                    backgroundImage: (a.avatarUrl != null && a.avatarUrl!.isNotEmpty)
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.2),
+                                    backgroundImage: (a.avatarUrl != null &&
+                                            a.avatarUrl!.isNotEmpty)
                                         ? NetworkImage(a.avatarUrl!)
                                         : null,
-                                    child: (a.avatarUrl == null || a.avatarUrl!.isEmpty)
+                                    child: (a.avatarUrl == null ||
+                                            a.avatarUrl!.isEmpty)
                                         ? Text(
-                                            a.fullName.isNotEmpty ? a.fullName[0].toUpperCase() : 'U',
-                                            style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                                            a.fullName.isNotEmpty
+                                                ? a.fullName[0].toUpperCase()
+                                                : 'U',
+                                            style: TextStyle(
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                           )
                                         : null,
                                   ),
                                   const SizedBox(width: 5),
                                   ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 120),
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 120),
                                     child: Text(
                                       a.fullName,
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w500,
-                                        color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                                        color: isDark
+                                            ? const Color(0xFFE2E8F0)
+                                            : const Color(0xFF334155),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
                                   InkWell(
-                                    onTap: () => _removeSingleAssignee(item, uid),
-                                    child: const Icon(Icons.close_rounded, size: 12, color: Color(0xFF94A3B8)),
+                                    onTap: () =>
+                                        _removeSingleAssignee(item, uid),
+                                    child: const Icon(Icons.close_rounded,
+                                        size: 12, color: Color(0xFF94A3B8)),
                                   ),
                                 ],
                               ),
@@ -2334,14 +2815,21 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             InkWell(
                               onTap: () => _openManageAssigneesDialog(item),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   '+${item.assignees.length - 3} more',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF3B82F6)),
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF3B82F6)),
                                 ),
                               ),
                             ),
@@ -2351,20 +2839,32 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             onTap: () => _openManageAssigneesDialog(item),
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
+                                border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.35)),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.edit_outlined, size: 12, color: Color(0xFF3B82F6)),
+                                  Icon(Icons.edit_outlined,
+                                      size: 12, color: Color(0xFF3B82F6)),
                                   SizedBox(width: 4),
                                   Text(
                                     'Change',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF3B82F6)),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF3B82F6)),
                                   ),
                                 ],
                               ),
@@ -2387,10 +2887,18 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               children: [
                 CircleAvatar(
                   radius: 11,
-                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   child: Text(
-                    reporterName.isNotEmpty ? reporterName[0].toUpperCase() : 'S',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                    reporterName.isNotEmpty
+                        ? reporterName[0].toUpperCase()
+                        : 'S',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -2412,19 +2920,26 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
           _buildPropertyRow(
             label: 'Start Date:',
             child: InkWell(
-              onTap: isRestricted ? null : () => _pickAndUpdateDate(isStart: true),
+              onTap:
+                  isRestricted ? null : () => _pickAndUpdateDate(isStart: true),
               borderRadius: BorderRadius.circular(6),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0B0F19)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF1F293D)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.calendar_today_outlined, size: 13, color: Color(0xFF3B82F6)),
+                    const Icon(Icons.calendar_today_outlined,
+                        size: 13, color: Color(0xFF3B82F6)),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -2433,7 +2948,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             : 'Set Start Date',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF334155),
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -2450,19 +2967,27 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
           _buildPropertyRow(
             label: 'Due Date:',
             child: InkWell(
-              onTap: isRestricted ? null : () => _pickAndUpdateDate(isStart: false),
+              onTap: isRestricted
+                  ? null
+                  : () => _pickAndUpdateDate(isStart: false),
               borderRadius: BorderRadius.circular(6),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0B0F19)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF1F293D)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.event_outlined, size: 13, color: Color(0xFF3B82F6)),
+                    const Icon(Icons.event_outlined,
+                        size: 13, color: Color(0xFF3B82F6)),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -2471,7 +2996,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             : 'Set Due Date',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF334155),
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -2493,7 +3020,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
               ),
             ),
             child: Column(
@@ -2501,7 +3029,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               children: [
                 Row(
                   children: [
-                    Icon(Icons.timer_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.timer_outlined,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -2509,16 +3038,21 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -2537,20 +3071,30 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: (dynamicProgress / 100).clamp(0.0, 1.0),
-                    backgroundColor: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                    backgroundColor: isDark
+                        ? const Color(0xFF1F293D)
+                        : const Color(0xFFE2E8F0),
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      dynamicProgress == 100 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                      dynamicProgress == 100
+                          ? const Color(0xFF10B981)
+                          : Theme.of(context).colorScheme.primary,
                     ),
                     minHeight: 6,
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (item.workType.toUpperCase() == 'STORY' || item.workType.toUpperCase() == 'EPIC') ...[
+                if (item.workType.toUpperCase() == 'STORY' ||
+                    item.workType.toUpperCase() == 'EPIC') ...[
                   Row(
                     children: [
                       Text(
                         'Story Points:',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF334155)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF334155)),
                       ),
                       const SizedBox(width: 12),
                       SizedBox(
@@ -2558,12 +3102,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         height: 32,
                         child: TextField(
                           controller: _storyPointsController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : Colors.black),
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: isDark ? Colors.white : Colors.black),
                           decoration: InputDecoration(
                             isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 6),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6)),
                           ),
                         ),
                       ),
@@ -2606,17 +3155,26 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     alignment: Alignment.centerRight,
                     child: ElevatedButton.icon(
                       onPressed: _isSavingEffort ? null : _saveEffort,
-                    icon: _isSavingEffort
-                        ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.save_rounded, size: 14, color: Colors.white),
-                    label: const Text('Save Effort', style: TextStyle(fontSize: 11.5, color: Colors.white)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      icon: _isSavingEffort
+                          ? const SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.save_rounded,
+                              size: 14, color: Colors.white),
+                      label: const Text('Save Effort',
+                          style:
+                              TextStyle(fontSize: 11.5, color: Colors.white)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6)),
+                      ),
                     ),
                   ),
-                ),
                 ],
               ],
             ),
@@ -2635,7 +3193,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     'Labels:',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ),
@@ -2649,14 +3209,25 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       runSpacing: 6,
                       children: [
                         ...labels.map((l) {
-                          final name = l is Map ? (l['name']?.toString() ?? '') : l.toString();
+                          final name = l is Map
+                              ? (l['name']?.toString() ?? '')
+                              : l.toString();
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+                              color: isDark
+                                  ? const Color(0xFF1E3A8A)
+                                      .withValues(alpha: 0.3)
+                                  : const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4) : Color(0xFFBFDBFE),
+                                color: isDark
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.4)
+                                    : const Color(0xFFBFDBFE),
                               ),
                             ),
                             child: Row(
@@ -2667,36 +3238,53 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                                    color: isDark
+                                        ? const Color(0xFF60A5FA)
+                                        : Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
                                 if (!isRestricted)
                                   InkWell(
                                     onTap: () => _removeLabel(labels, name),
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 12,
-                                    color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 12,
+                                      color: isDark
+                                          ? const Color(0xFF60A5FA)
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           );
                         }),
                         if (!isRestricted)
                           InkWell(
-                            onTap: () => setState(() => _showAddLabelInput = !_showAddLabelInput),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+                            onTap: () => setState(
+                                () => _showAddLabelInput = !_showAddLabelInput),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF0B0F19)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                    color: isDark
+                                        ? const Color(0xFF1F293D)
+                                        : const Color(0xFFCBD5E1)),
+                              ),
+                              child: const Text('+ Add Label',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF3B82F6))),
                             ),
-                            child: const Text('+ Add Label', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF3B82F6))),
                           ),
-                        ),
                       ],
                     ),
                     if (_showAddLabelInput) ...[
@@ -2709,14 +3297,21 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                               child: TextField(
                                 controller: _newLabelController,
                                 onSubmitted: (_) => _addLabel(labels),
-                                style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color:
+                                        isDark ? Colors.white : Colors.black),
                                 decoration: InputDecoration(
                                   hintText: 'Enter tag / label...',
                                   isDense: true,
                                   filled: true,
-                                  fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                                  fillColor: isDark
+                                      ? const Color(0xFF0B0F19)
+                                      : const Color(0xFFF8FAFC),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(6)),
                                 ),
                               ),
                             ),
@@ -2725,11 +3320,15 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           ElevatedButton(
                             onPressed: () => _addLabel(labels),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
                               minimumSize: const Size(0, 32),
                             ),
-                            child: const Text('Add', style: TextStyle(fontSize: 11, color: Colors.white)),
+                            child: const Text('Add',
+                                style: TextStyle(
+                                    fontSize: 11, color: Colors.white)),
                           ),
                         ],
                       ),
@@ -2755,19 +3354,27 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               ),
               InkWell(
                 onTap: () => _editTitleDescDialog(item),
-                child: const Text('Edit', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF3B82F6))),
+                child: const Text('Edit',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF3B82F6))),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            item.description.isNotEmpty ? item.description : 'No description added yet. Click Edit to add details.',
+            item.description.isNotEmpty
+                ? item.description
+                : 'No description added yet. Click Edit to add details.',
             style: TextStyle(
               fontSize: 12.5,
               height: 1.45,
               color: item.description.isNotEmpty
                   ? (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155))
-                  : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                  : (isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8)),
             ),
           ),
           const SizedBox(height: 20),
@@ -2791,24 +3398,34 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               if (!isRestricted)
                 InkWell(
                   onTap: () {
-                    setState(() => _showAddChecklistInput = !_showAddChecklistInput);
+                    setState(
+                        () => _showAddChecklistInput = !_showAddChecklistInput);
                   },
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(_showAddChecklistInput ? Icons.close_rounded : Icons.add, size: 16, color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(width: 2),
-                      Text(
-                        _showAddChecklistInput ? 'Cancel' : 'Add Item',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
-                      ),
-                    ],
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                            _showAddChecklistInput
+                                ? Icons.close_rounded
+                                : Icons.add,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 2),
+                        Text(
+                          _showAddChecklistInput ? 'Cancel' : 'Add Item',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           if (_showAddChecklistInput) ...[
@@ -2822,15 +3439,22 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       controller: _newChecklistController,
                       autofocus: true,
                       onSubmitted: (_) => _addChecklistItem(),
-                      style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : Colors.black),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: isDark ? Colors.white : Colors.black),
                       decoration: InputDecoration(
                         hintText: 'Enter checklist step...',
-                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                        hintStyle: const TextStyle(
+                            fontSize: 12, color: Color(0xFF94A3B8)),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                        fillColor: isDark
+                            ? const Color(0xFF0B0F19)
+                            : const Color(0xFFF8FAFC),
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ),
@@ -2840,13 +3464,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   onPressed: _isAddingChecklist ? null : _addChecklistItem,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     minimumSize: const Size(0, 36),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   child: _isAddingChecklist
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Text('Add', style: TextStyle(fontSize: 12, color: Colors.white)),
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : const Text('Add',
+                          style: TextStyle(fontSize: 12, color: Colors.white)),
                 ),
               ],
             ),
@@ -2857,7 +3488,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               'No checklist items yet. Click "Add Item" to create one.',
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               ),
             )
           else
@@ -2873,20 +3505,30 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 final isDone = c['is_completed'] == true;
 
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0B0F19)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF1F293D)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
                       InkWell(
                         onTap: () => _toggleChecklist(checkId, isDone),
                         child: Icon(
-                          isDone ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                          isDone
+                              ? Icons.check_box_rounded
+                              : Icons.check_box_outline_blank_rounded,
                           size: 18,
-                          color: isDone ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                          color: isDone
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF94A3B8),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -2897,10 +3539,15 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             title,
                             style: TextStyle(
                               fontSize: 12.5,
-                              decoration: isDone ? TextDecoration.lineThrough : null,
+                              decoration:
+                                  isDone ? TextDecoration.lineThrough : null,
                               color: isDone
-                                  ? (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))
-                                  : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                                  ? (isDark
+                                      ? const Color(0xFF64748B)
+                                      : const Color(0xFF94A3B8))
+                                  : (isDark
+                                      ? const Color(0xFFCBD5E1)
+                                      : const Color(0xFF334155)),
                             ),
                           ),
                         ),
@@ -2916,7 +3563,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         ),
                         IconButton(
                           onPressed: () => _deleteChecklist(checkId),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 14),
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              size: 14),
                           color: const Color(0xFFEF4444),
                           constraints: const BoxConstraints(),
                           padding: const EdgeInsets.all(4),
@@ -2950,13 +3598,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 onTap: _uploadAttachmentDialog,
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.upload_file_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                      SizedBox(width: 4),
-                      Text('Upload File', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                      Icon(Icons.upload_file_outlined,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 4),
+                      Text('Upload File',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary)),
                     ],
                   ),
                 ),
@@ -2969,7 +3624,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               'No attachments yet. Click "Upload File" to attach a local file.',
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               ),
             )
           else
@@ -3024,11 +3680,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: onChanged,
-            style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+            style: TextStyle(
+                fontSize: 12, color: isDark ? Colors.white : Colors.black),
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
             ),
           ),
         ),
@@ -3118,8 +3777,10 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   // ==========================================
   // TAB 2: COMMENTS & USER TAGGING (@)
   // ==========================================
-  Widget _buildCommentsTab(BuildContext context, List<dynamic> comments, bool isDark) {
-    final mentionNames = _assignableUsers.take(8).map((u) => u.fullName).toList();
+  Widget _buildCommentsTab(
+      BuildContext context, List<dynamic> comments, bool isDark) {
+    final mentionNames =
+        _assignableUsers.take(8).map((u) => u.fullName).toList();
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -3133,7 +3794,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       'No comments yet. Write one below.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8),
                       ),
                     ),
                   )
@@ -3145,20 +3808,33 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     itemBuilder: (context, idx) {
                       final c = comments[idx] as Map<String, dynamic>;
                       final author = c['author_name']?.toString() ?? 'Author';
-                      final content = c['comment_text']?.toString() ?? c['content']?.toString() ?? '';
-                      final avatar = c['author_avatar']?.toString() ?? c['avatar_url']?.toString() ?? '';
+                      final content = c['comment_text']?.toString() ??
+                          c['content']?.toString() ??
+                          '';
+                      final avatar = c['author_avatar']?.toString() ??
+                          c['avatar_url']?.toString() ??
+                          '';
                       final rawTime = c['created_at']?.toString() ?? 'Today';
-                      final timeAgo = rawTime.length > 16 ? rawTime.substring(0, 16) : rawTime;
+                      final timeAgo = rawTime.length > 16
+                          ? rawTime.substring(0, 16)
+                          : rawTime;
 
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           CircleAvatar(
                             radius: 13,
-                            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                            backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.2),
+                            backgroundImage:
+                                avatar.isNotEmpty ? NetworkImage(avatar) : null,
                             child: avatar.isEmpty
-                                ? Text(author.isNotEmpty ? author[0] : 'U', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))
+                                ? Text(author.isNotEmpty ? author[0] : 'U',
+                                    style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold))
                                 : null,
                           ),
                           const SizedBox(width: 10),
@@ -3166,29 +3842,38 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                             child: Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                                color: isDark
+                                    ? const Color(0xFF0B0F19)
+                                    : const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                                  color: isDark
+                                      ? const Color(0xFF1F293D)
+                                      : const Color(0xFFE2E8F0),
                                 ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         author,
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                       ),
                                       Text(
                                         timeAgo,
-                                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8)),
+                                        style: const TextStyle(
+                                            fontSize: 10.5,
+                                            color: Color(0xFF94A3B8)),
                                       ),
                                     ],
                                   ),
@@ -3197,7 +3882,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                     content,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                                      color: isDark
+                                          ? const Color(0xFFCBD5E1)
+                                          : const Color(0xFF334155),
                                     ),
                                   ),
                                 ],
@@ -3210,11 +3897,11 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   ),
           ),
           const SizedBox(height: 8),
-
           if (mentionNames.isNotEmpty) ...[
             Row(
               children: [
-                const Text('Tag user: ', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                const Text('Tag user: ',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                 Expanded(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -3224,9 +3911,17 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           padding: const EdgeInsets.only(right: 6),
                           child: ActionChip(
                             visualDensity: VisualDensity.compact,
-                            backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFEFF6FF),
-                            side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
-                            label: Text('@$name', style: const TextStyle(fontSize: 10.5, color: Color(0xFF3B82F6))),
+                            backgroundColor: isDark
+                                ? const Color(0xFF0B0F19)
+                                : const Color(0xFFEFF6FF),
+                            side: BorderSide(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.3)),
+                            label: Text('@$name',
+                                style: const TextStyle(
+                                    fontSize: 10.5, color: Color(0xFF3B82F6))),
                             onPressed: () => _insertMention(name),
                           ),
                         );
@@ -3238,24 +3933,31 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             ),
             const SizedBox(height: 8),
           ],
-
           Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: _commentController,
                   onSubmitted: (_) => _addComment(),
-                  style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : Colors.black),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: isDark ? Colors.white : Colors.black),
                   decoration: InputDecoration(
                     hintText: 'Write a comment... (use @ to mention)',
-                    hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                    hintStyle:
+                        const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                     filled: true,
-                    fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    fillColor: isDark
+                        ? const Color(0xFF0B0F19)
+                        : const Color(0xFFF8FAFC),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide(
-                        color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1),
+                        color: isDark
+                            ? const Color(0xFF1F293D)
+                            : const Color(0xFFCBD5E1),
                       ),
                     ),
                   ),
@@ -3266,16 +3968,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 onPressed: _isAddingComment ? null : _addComment,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 child: _isAddingComment
                     ? const SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2),
                       )
-                    : const Icon(Icons.send_rounded, size: 16, color: Colors.white),
+                    : const Icon(Icons.send_rounded,
+                        size: 16, color: Colors.white),
               ),
             ],
           ),
@@ -3287,7 +3993,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   // ==========================================
   // TAB 3: AUDIT HISTORY (WHO CHANGED WHAT TO WHAT)
   // ==========================================
-  Widget _buildActivityTab(BuildContext context, List<dynamic> logs, bool isDark) {
+  Widget _buildActivityTab(
+      BuildContext context, List<dynamic> logs, bool isDark) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: logs.isEmpty
@@ -3296,7 +4003,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 'No activity history yet.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
                 ),
               ),
             )
@@ -3306,7 +4015,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
               itemBuilder: (context, idx) {
                 final log = logs[idx] as Map<String, dynamic>;
                 final actor = log['actor_name']?.toString() ?? 'User';
-                final actionType = log['action_type']?.toString().toUpperCase() ?? 'ACTIVITY';
+                final actionType =
+                    log['action_type']?.toString().toUpperCase() ?? 'ACTIVITY';
                 final oldValue = log['old_value']?.toString();
                 final newValue = log['new_value']?.toString();
                 final message = log['message']?.toString() ?? '';
@@ -3315,10 +4025,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 return Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0B0F19)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF1F293D)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Row(
@@ -3326,10 +4040,16 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     children: [
                       CircleAvatar(
                         radius: 12,
-                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15),
                         child: Text(
                           actor.isNotEmpty ? actor[0].toUpperCase() : 'U',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -3345,7 +4065,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -3353,38 +4075,53 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                 const SizedBox(width: 8),
                                 Text(
                                   time,
-                                  style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                                  style: const TextStyle(
+                                      fontSize: 10, color: Color(0xFF94A3B8)),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 4),
-                            if (actionType == 'STATUS_CHANGE' && oldValue != null && newValue != null) ...[
+                            if (actionType == 'STATUS_CHANGE' &&
+                                oldValue != null &&
+                                newValue != null) ...[
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: _getStatusColor(oldValue).withValues(alpha: 0.15),
+                                      color: _getStatusColor(oldValue)
+                                          .withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(
                                       oldValue.toUpperCase(),
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _getStatusColor(oldValue)),
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: _getStatusColor(oldValue)),
                                     ),
                                   ),
                                   const Padding(
-                                    padding: EdgeInsets.symmetric(horizontal: 6),
-                                    child: Icon(Icons.arrow_forward_rounded, size: 12, color: Color(0xFF64748B)),
+                                    padding:
+                                        EdgeInsets.symmetric(horizontal: 6),
+                                    child: Icon(Icons.arrow_forward_rounded,
+                                        size: 12, color: Color(0xFF64748B)),
                                   ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: _getStatusColor(newValue).withValues(alpha: 0.15),
+                                      color: _getStatusColor(newValue)
+                                          .withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(
                                       newValue.toUpperCase(),
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _getStatusColor(newValue)),
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: _getStatusColor(newValue)),
                                     ),
                                   ),
                                 ],
@@ -3392,10 +4129,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                               const SizedBox(height: 4),
                             ],
                             Text(
-                              message.isNotEmpty ? message : '$actor updated $actionType',
+                              message.isNotEmpty
+                                  ? message
+                                  : '$actor updated $actionType',
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                                color: isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF334155),
                               ),
                             ),
                           ],
@@ -3412,7 +4153,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   // ==========================================
   // TAB 4: RELATED ITEMS & CHILDREN HIERARCHY
   // ==========================================
-  Widget _buildLinksTab(BuildContext context, List<dynamic> children, List<dynamic> dependencies, bool isDark) {
+  Widget _buildLinksTab(BuildContext context, List<dynamic> children,
+      List<dynamic> dependencies, bool isDark) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -3434,7 +4176,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 icon: const Icon(Icons.add_link_rounded, size: 14),
                 label: const Text('Add Link', style: TextStyle(fontSize: 11)),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   visualDensity: VisualDensity.compact,
                 ),
               ),
@@ -3446,7 +4189,11 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             children: [
               Text(
                 'CHILD WORK ITEMS (${children.length})',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.5),
+                style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF64748B),
+                    letterSpacing: 0.5),
               ),
               InkWell(
                 onTap: () {
@@ -3455,20 +4202,33 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
-                      SizedBox(width: 4),
+                      Icon(Icons.add_rounded,
+                          size: 13,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 4),
                       Text(
                         'Add Child Item',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ],
                   ),
@@ -3481,11 +4241,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Center(
-                child: Text('No child tasks attached. Click "Add Child Item" or "Add Link" with relation CHILD to attach subtasks.', style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+                child: Text(
+                    'No child tasks attached. Click "Add Child Item" or "Add Link" with relation CHILD to attach subtasks.',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
               ),
             )
           else
@@ -3505,13 +4268,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 return Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0B0F19)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF1F293D)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.subdirectory_arrow_right_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                      Icon(Icons.subdirectory_arrow_right_rounded,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: InkWell(
@@ -3537,7 +4307,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                   title,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF1E293B),
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -3548,24 +4320,34 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: _getStatusColor(status).withValues(alpha: 0.15),
+                          color:
+                              _getStatusColor(status).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           status,
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _getStatusColor(status)),
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: _getStatusColor(status)),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text('$prog%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
+                      Text('$prog%',
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF64748B))),
                       const SizedBox(width: 6),
                       IconButton(
                         onPressed: () {
                           final item = _effectiveItem;
                           if (item != null && childId.isNotEmpty) {
-                            _showEditLinkRelationshipDialog(item, childId, 'CHILD', childNum, title);
+                            _showEditLinkRelationshipDialog(
+                                item, childId, 'CHILD', childNum, title);
                           }
                         },
                         icon: const Icon(Icons.edit_outlined, size: 14),
@@ -3579,7 +4361,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         onPressed: () async {
                           final item = _effectiveItem;
                           if (item != null && childId.isNotEmpty) {
-                            await ref.read(workApiServiceProvider).unlinkWorkItems(item.id, childId);
+                            await ref
+                                .read(workApiServiceProvider)
+                                .unlinkWorkItems(item.id, childId);
                             await _loadDetail(item.id, notifyParent: true);
                             _refreshAllProviders();
                             _showSnack('Unlinked child $childNum');
@@ -3599,18 +4383,24 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
           const SizedBox(height: 18),
           Text(
             'DEPENDENCIES & RELATED LINKS (${dependencies.length})',
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.5),
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B),
+                letterSpacing: 0.5),
           ),
           const SizedBox(height: 8),
           if (dependencies.isEmpty)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Center(
-                child: Text('No related links yet.', style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+                child: Text('No related links yet.',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
               ),
             )
           else
@@ -3629,9 +4419,14 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 return Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0B0F19)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF1F293D)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
@@ -3639,26 +4434,41 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         onTap: () {
                           final item = _effectiveItem;
                           if (item != null && targetId.isNotEmpty) {
-                            _showEditLinkRelationshipDialog(item, targetId, depType, itemNum, title);
+                            _showEditLinkRelationshipDialog(
+                                item, targetId, depType, itemNum, title);
                           }
                         },
                         borderRadius: BorderRadius.circular(4),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                            border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.3)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 depType,
-                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                                style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 3),
-                              Icon(Icons.edit_rounded, size: 10, color: Theme.of(context).colorScheme.primary),
+                              Icon(Icons.edit_rounded,
+                                  size: 10,
+                                  color: Theme.of(context).colorScheme.primary),
                             ],
                           ),
                         ),
@@ -3688,7 +4498,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                   title,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF1E293B),
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -3701,7 +4513,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         onPressed: () {
                           final item = _effectiveItem;
                           if (item != null && targetId.isNotEmpty) {
-                            _showEditLinkRelationshipDialog(item, targetId, depType, itemNum, title);
+                            _showEditLinkRelationshipDialog(
+                                item, targetId, depType, itemNum, title);
                           }
                         },
                         icon: const Icon(Icons.sync_alt_rounded, size: 15),
@@ -3715,7 +4528,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                         onPressed: () async {
                           final item = _effectiveItem;
                           if (item != null && targetId.isNotEmpty) {
-                            await ref.read(workApiServiceProvider).unlinkWorkItems(item.id, targetId);
+                            await ref
+                                .read(workApiServiceProvider)
+                                .unlinkWorkItems(item.id, targetId);
                             await _loadDetail(item.id, notifyParent: true);
                             _refreshAllProviders();
                             _showSnack('Unlinked $itemNum');

@@ -46,7 +46,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
 
     // Load all departments dynamically from Lookup Key-Value table ('DEPARTMENT'), state, and roster
     final Set<String> deptSet = {};
-    final lookupDepts = AcademicLookupHelper.instance.getCachedLookup('DEPARTMENT');
+    final lookupDepts =
+        AcademicLookupHelper.instance.getCachedLookup('DEPARTMENT');
     for (final item in lookupDepts) {
       if (item.label.isNotEmpty && item.label != 'ALL') {
         deptSet.add(item.label);
@@ -57,7 +58,10 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     }
     for (final d in state.insightsAvailableDepartments) {
       final name = d['name']?.toString() ?? d['label']?.toString();
-      if (name != null && name.isNotEmpty && name != 'ALL' && name != 'All Departments') {
+      if (name != null &&
+          name.isNotEmpty &&
+          name != 'ALL' &&
+          name != 'All Departments') {
         deptSet.add(name);
       }
     }
@@ -66,13 +70,15 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         deptSet.add(s.department);
       }
     }
-    if (state.staffDepartmentFilter.isNotEmpty && state.staffDepartmentFilter != 'ALL') {
+    if (state.staffDepartmentFilter.isNotEmpty &&
+        state.staffDepartmentFilter != 'ALL') {
       deptSet.add(state.staffDepartmentFilter);
     }
     final departments = deptSet.toList()..sort();
 
     final staffList = state.staffRoster;
-    final totalCount = state.staffTotalCount > 0 ? state.staffTotalCount : staffList.length;
+    final totalCount =
+        state.staffTotalCount > 0 ? state.staffTotalCount : staffList.length;
 
     // Compute live stats considering draft changes
     int presentCount = 0;
@@ -84,7 +90,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     int notMarkedCount = 0;
 
     for (final s in staffList) {
-      final effectiveStatus = state.draftStaffStatuses[s.employeeId] ?? s.status;
+      final effectiveStatus =
+          state.draftStaffStatuses[s.employeeId] ?? s.status;
       switch (effectiveStatus) {
         case AttendanceStatus.present:
           presentCount++;
@@ -161,7 +168,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     ThemeData theme,
   ) {
     final dateStr = DateFormat('dd MMM yyyy, EEE').format(state.selectedDate);
-    final isDeptValid = state.staffDepartmentFilter == 'ALL' || departments.contains(state.staffDepartmentFilter);
+    final isDeptValid = state.staffDepartmentFilter == 'ALL' ||
+        departments.contains(state.staffDepartmentFilter);
     final effectiveDept = isDeptValid ? state.staffDepartmentFilter : 'ALL';
 
     const validStatuses = [
@@ -183,7 +191,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -206,19 +215,29 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               Container(
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.chevron_left_rounded, size: 20, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                      icon: Icon(Icons.chevron_left_rounded,
+                          size: 20,
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF64748B)),
                       onPressed: () => notifier.prevDay(),
                       tooltip: 'Previous Day',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 40),
                     ),
                     InkWell(
                       onTap: () async {
@@ -232,25 +251,40 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       },
                       borderRadius: BorderRadius.circular(6),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
                         child: Row(
                           children: [
-                            Icon(Icons.calendar_today_rounded, size: 14, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
+                            Icon(Icons.calendar_today_rounded,
+                                size: 14,
+                                color: isDark
+                                    ? const Color(0xFF818CF8)
+                                    : Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 8),
                             Text(
                               dateStr,
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
                             ),
                           ],
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.chevron_right_rounded, size: 20, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                      icon: Icon(Icons.chevron_right_rounded,
+                          size: 20,
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF64748B)),
                       onPressed: () => notifier.nextDay(),
                       tooltip: 'Next Day',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 40),
                     ),
                   ],
                 ),
@@ -260,9 +294,14 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               Container(
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -270,14 +309,27 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     // All Staff Option
                     InkWell(
                       onTap: () => notifier.setStaffManagerOnlyFilter(false),
-                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                      borderRadius: const BorderRadius.horizontal(
+                          left: Radius.circular(9)),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: !state.staffManagerOnlyFilter ? (isDark ? const Color(0xFF334155) : Colors.white) : Colors.transparent,
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                          color: !state.staffManagerOnlyFilter
+                              ? (isDark
+                                  ? const Color(0xFF334155)
+                                  : Colors.white)
+                              : Colors.transparent,
+                          borderRadius: const BorderRadius.horizontal(
+                              left: Radius.circular(9)),
                           boxShadow: !state.staffManagerOnlyFilter
-                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 1))]
+                              ? [
+                                  BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.05),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1))
+                                ]
                               : null,
                         ),
                         child: Row(
@@ -285,15 +337,29 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                             Icon(
                               Icons.business_rounded,
                               size: 15,
-                              color: !state.staffManagerOnlyFilter ? (isDark ? Colors.white : const Color(0xFF0F172A)) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              color: !state.staffManagerOnlyFilter
+                                  ? (isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A))
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                             const SizedBox(width: 6),
                             Text(
                               'All Staff',
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: !state.staffManagerOnlyFilter ? FontWeight.w700 : FontWeight.w500,
-                                color: !state.staffManagerOnlyFilter ? (isDark ? Colors.white : const Color(0xFF0F172A)) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                fontWeight: !state.staffManagerOnlyFilter
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: !state.staffManagerOnlyFilter
+                                    ? (isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A))
+                                    : (isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
                               ),
                             ),
                           ],
@@ -303,14 +369,27 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     // My Direct Reports Option
                     InkWell(
                       onTap: () => notifier.setStaffManagerOnlyFilter(true),
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                      borderRadius: const BorderRadius.horizontal(
+                          right: Radius.circular(9)),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: state.staffManagerOnlyFilter ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                          borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                          color: state.staffManagerOnlyFilter
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.transparent,
+                          borderRadius: const BorderRadius.horizontal(
+                              right: Radius.circular(9)),
                           boxShadow: state.staffManagerOnlyFilter
-                              ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25), blurRadius: 4, offset: Offset(0, 1))]
+                              ? [
+                                  BoxShadow(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.25),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1))
+                                ]
                               : null,
                         ),
                         child: Row(
@@ -318,15 +397,27 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                             Icon(
                               Icons.groups_rounded,
                               size: 15,
-                              color: state.staffManagerOnlyFilter ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              color: state.staffManagerOnlyFilter
+                                  ? Colors.white
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              state.directReportsCount > 0 ? 'My Team (${state.directReportsCount})' : 'My Team (Direct Reports)',
+                              state.directReportsCount > 0
+                                  ? 'My Team (${state.directReportsCount})'
+                                  : 'My Team (Direct Reports)',
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: state.staffManagerOnlyFilter ? FontWeight.w700 : FontWeight.w500,
-                                color: state.staffManagerOnlyFilter ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                fontWeight: state.staffManagerOnlyFilter
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: state.staffManagerOnlyFilter
+                                    ? Colors.white
+                                    : (isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
                               ),
                             ),
                           ],
@@ -342,51 +433,71 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ElevatedButton.icon(
-                    onPressed: () => notifier.markAllStaff(AttendanceStatus.present),
+                    onPressed: () =>
+                        notifier.markAllStaff(AttendanceStatus.present),
                     icon: const Icon(Icons.check_circle_rounded, size: 15),
-                    label: const Text('Mark All Present', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    label: const Text('Mark All Present',
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF10B981),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 13, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
-                    onPressed: () => notifier.markAllStaff(AttendanceStatus.absent),
+                    onPressed: () =>
+                        notifier.markAllStaff(AttendanceStatus.absent),
                     icon: const Icon(Icons.cancel_rounded, size: 15),
-                    label: const Text('Mark All Absent', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    label: const Text('Mark All Absent',
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEF4444),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 13, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
-                    onPressed: () => notifier.markAllStaff(AttendanceStatus.late),
-                    icon: const Icon(Icons.access_time_filled_rounded, size: 15),
-                    label: const Text('Mark All Late', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    onPressed: () =>
+                        notifier.markAllStaff(AttendanceStatus.late),
+                    icon:
+                        const Icon(Icons.access_time_filled_rounded, size: 15),
+                    label: const Text('Mark All Late',
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFF59E0B),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 13, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
                   ),
                   const SizedBox(width: 8),
                   PopupMenuButton<String>(
                     tooltip: 'More Actions',
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                     onSelected: (val) {
-                      if (val == 'ON_LEAVE') notifier.markAllStaff(AttendanceStatus.onLeave);
-                      if (val == 'HALF_DAY') notifier.markAllStaff(AttendanceStatus.halfDay);
-                      if (val == 'WFH') notifier.markAllStaff(AttendanceStatus.workFromHome);
+                      if (val == 'ON_LEAVE')
+                        notifier.markAllStaff(AttendanceStatus.onLeave);
+                      if (val == 'HALF_DAY')
+                        notifier.markAllStaff(AttendanceStatus.halfDay);
+                      if (val == 'WFH')
+                        notifier.markAllStaff(AttendanceStatus.workFromHome);
                       if (val == 'RESET') notifier.resetStaffDrafts();
                     },
                     itemBuilder: (context) => [
@@ -394,9 +505,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         value: 'ON_LEAVE',
                         child: Row(
                           children: [
-                            Icon(Icons.calendar_month_rounded, size: 15, color: Color(0xFF3B82F6)),
+                            Icon(Icons.calendar_month_rounded,
+                                size: 15, color: Color(0xFF3B82F6)),
                             SizedBox(width: 8),
-                            Text('Mark All On Leave', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text('Mark All On Leave',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
@@ -404,9 +518,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         value: 'HALF_DAY',
                         child: Row(
                           children: [
-                            Icon(Icons.pie_chart_rounded, size: 15, color: Color(0xFF8B5CF6)),
+                            Icon(Icons.pie_chart_rounded,
+                                size: 15, color: Color(0xFF8B5CF6)),
                             SizedBox(width: 8),
-                            Text('Mark All Half Day', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text('Mark All Half Day',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
@@ -414,9 +531,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         value: 'WFH',
                         child: Row(
                           children: [
-                            Icon(Icons.home_work_rounded, size: 15, color: Color(0xFF06B6D4)),
+                            Icon(Icons.home_work_rounded,
+                                size: 15, color: Color(0xFF06B6D4)),
                             SizedBox(width: 8),
-                            Text('Mark All Work From Home', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text('Mark All Work From Home',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
@@ -425,9 +545,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         value: 'RESET',
                         child: Row(
                           children: [
-                            Icon(Icons.restart_alt_rounded, size: 15, color: Color(0xFF64748B)),
+                            Icon(Icons.restart_alt_rounded,
+                                size: 15, color: Color(0xFF64748B)),
                             SizedBox(width: 8),
-                            Text('Reset All Drafts', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text('Reset All Drafts',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
@@ -438,13 +561,26 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF1E293B) : Colors.white,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                       ),
                       child: Row(
                         children: [
-                          Text('More Actions', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                          Text('More Actions',
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A))),
                           const SizedBox(width: 4),
-                          Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                          Icon(Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF64748B)),
                         ],
                       ),
                     ),
@@ -467,11 +603,22 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     controller: _searchController,
                     focusNode: _searchFocusNode,
                     onChanged: (q) => notifier.setStaffSearch(q),
-                    style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
                     decoration: InputDecoration(
-                      hintText: 'Search staff name, code, designation, department...',
-                      hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                      prefixIcon: Icon(Icons.search_rounded, size: 17, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      hintText:
+                          'Search staff name, code, designation, department...',
+                      hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8)),
+                      prefixIcon: Icon(Icons.search_rounded,
+                          size: 17,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear_rounded, size: 15),
@@ -481,16 +628,24 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                               },
                             )
                           : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      fillColor: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF8FAFC),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        borderSide: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                        borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 1.5),
                       ),
                     ),
                   ),
@@ -503,9 +658,14 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 width: 160,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
@@ -515,13 +675,27 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     compact: true,
                     isDense: true,
                     itemHeight: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    icon: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
+                    icon: Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
                     items: [
-                      const DropdownMenuItem(value: 'ALL', child: Text('All Departments', style: TextStyle(fontWeight: FontWeight.w600))),
-                      ...departments.map((d) => DropdownMenuItem(value: d, child: Text(d, style: const TextStyle(fontWeight: FontWeight.w600)))),
+                      const DropdownMenuItem(
+                          value: 'ALL',
+                          child: Text('All Departments',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      ...departments.map((d) => DropdownMenuItem(
+                          value: d,
+                          child: Text(d,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600)))),
                     ],
                     onChanged: (val) {
                       if (val != null) notifier.setStaffDepartmentFilter(val);
@@ -536,9 +710,14 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 width: 140,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
@@ -548,19 +727,50 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     compact: true,
                     isDense: true,
                     itemHeight: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    icon: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
+                    icon: Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
                     items: const [
-                      DropdownMenuItem(value: 'ALL', child: Text('All Statuses', style: TextStyle(fontWeight: FontWeight.w600))),
-                      DropdownMenuItem(value: 'PRESENT', child: Text('Present', style: TextStyle(fontWeight: FontWeight.w600))),
-                      DropdownMenuItem(value: 'ABSENT', child: Text('Absent', style: TextStyle(fontWeight: FontWeight.w600))),
-                      DropdownMenuItem(value: 'LATE', child: Text('Late', style: TextStyle(fontWeight: FontWeight.w600))),
-                      DropdownMenuItem(value: 'ON_LEAVE', child: Text('On Leave', style: TextStyle(fontWeight: FontWeight.w600))),
-                      DropdownMenuItem(value: 'HALF_DAY', child: Text('Half Day', style: TextStyle(fontWeight: FontWeight.w600))),
-                      DropdownMenuItem(value: 'WORK_FROM_HOME', child: Text('Work From Home', style: TextStyle(fontWeight: FontWeight.w600))),
-                      DropdownMenuItem(value: 'NOT_MARKED', child: Text('Not Marked', style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'ALL',
+                          child: Text('All Statuses',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'PRESENT',
+                          child: Text('Present',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'ABSENT',
+                          child: Text('Absent',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'LATE',
+                          child: Text('Late',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'ON_LEAVE',
+                          child: Text('On Leave',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'HALF_DAY',
+                          child: Text('Half Day',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'WORK_FROM_HOME',
+                          child: Text('Work From Home',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
+                      DropdownMenuItem(
+                          value: 'NOT_MARKED',
+                          child: Text('Not Marked',
+                              style: TextStyle(fontWeight: FontWeight.w600))),
                     ],
                     onChanged: (val) {
                       if (val != null) notifier.setStaffStatusFilter(val);
@@ -593,22 +803,30 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _buildStatPill('Total Staff: $total', const Color(0xFF64748B), isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+          _buildStatPill('Total Staff: $total', const Color(0xFF64748B),
+              isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
           const SizedBox(width: 8),
-          _buildStatPill('Present: $present', const Color(0xFF15803D), const Color(0xFFECFDF5)),
+          _buildStatPill('Present: $present', const Color(0xFF15803D),
+              const Color(0xFFECFDF5)),
           const SizedBox(width: 8),
-          _buildStatPill('Absent: $absent', const Color(0xFFB91C1C), const Color(0xFFFEF2F2)),
+          _buildStatPill('Absent: $absent', const Color(0xFFB91C1C),
+              const Color(0xFFFEF2F2)),
           const SizedBox(width: 8),
-          _buildStatPill('Late: $late', const Color(0xFFB45309), const Color(0xFFFFFBEB)),
+          _buildStatPill(
+              'Late: $late', const Color(0xFFB45309), const Color(0xFFFFFBEB)),
           const SizedBox(width: 8),
-          _buildStatPill('On Leave: $onLeave', const Color(0xFF1D4ED8), const Color(0xFFEFF6FF)),
+          _buildStatPill('On Leave: $onLeave', const Color(0xFF1D4ED8),
+              const Color(0xFFEFF6FF)),
           const SizedBox(width: 8),
-          _buildStatPill('Half Day: $halfDay', const Color(0xFF6B21A8), const Color(0xFFFAF5FF)),
+          _buildStatPill('Half Day: $halfDay', const Color(0xFF6B21A8),
+              const Color(0xFFFAF5FF)),
           const SizedBox(width: 8),
-          _buildStatPill('WFH: $wfh', const Color(0xFF0E7490), const Color(0xFFECFEFF)),
+          _buildStatPill(
+              'WFH: $wfh', const Color(0xFF0E7490), const Color(0xFFECFEFF)),
           const SizedBox(width: 8),
           if (notMarked > 0)
-            _buildStatPill('Not Marked: $notMarked', const Color(0xFF64748B), isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            _buildStatPill('Not Marked: $notMarked', const Color(0xFF64748B),
+                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ],
       ),
     );
@@ -621,7 +839,9 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         color: bgColor,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(label, style: TextStyle(color: textColor, fontWeight: FontWeight.w700, fontSize: 11.5)),
+      child: Text(label,
+          style: TextStyle(
+              color: textColor, fontWeight: FontWeight.w700, fontSize: 11.5)),
     );
   }
 
@@ -652,10 +872,14 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
           const SizedBox(width: 3),
           Icon(
             isCurrent
-                ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+            color: isCurrent
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -696,31 +920,59 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
             ),
             child: Text(
               '$count Selected',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12),
             ),
           ),
           const SizedBox(width: 12),
-          const Text('Mark Selected As:', style: TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          const Text('Mark Selected As:',
+              style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(width: 8),
 
           // Quick mark selected
           Wrap(
             spacing: 6,
             children: [
-              _buildBulkBtn('Present', const Color(0xFF10B981), () => notifier.markSelectedStaff(AttendanceStatus.present)),
-              _buildBulkBtn('Absent', const Color(0xFFEF4444), () => notifier.markSelectedStaff(AttendanceStatus.absent)),
-              _buildBulkBtn('Late', const Color(0xFFF59E0B), () => notifier.markSelectedStaff(AttendanceStatus.late)),
-              _buildBulkBtn('On Leave', const Color(0xFF3B82F6), () => notifier.markSelectedStaff(AttendanceStatus.onLeave)),
-              _buildBulkBtn('WFH', const Color(0xFF06B6D4), () => notifier.markSelectedStaff(AttendanceStatus.workFromHome)),
-              _buildBulkBtn('Set Check-In', const Color(0xFF059669), () => _showBulkTimePickerDialog(context, isCheckIn: true, notifier: notifier)),
-              _buildBulkBtn('Set Check-Out', const Color(0xFF7C3AED), () => _showBulkTimePickerDialog(context, isCheckIn: false, notifier: notifier)),
+              _buildBulkBtn('Present', const Color(0xFF10B981),
+                  () => notifier.markSelectedStaff(AttendanceStatus.present)),
+              _buildBulkBtn('Absent', const Color(0xFFEF4444),
+                  () => notifier.markSelectedStaff(AttendanceStatus.absent)),
+              _buildBulkBtn('Late', const Color(0xFFF59E0B),
+                  () => notifier.markSelectedStaff(AttendanceStatus.late)),
+              _buildBulkBtn('On Leave', const Color(0xFF3B82F6),
+                  () => notifier.markSelectedStaff(AttendanceStatus.onLeave)),
+              _buildBulkBtn(
+                  'WFH',
+                  const Color(0xFF06B6D4),
+                  () => notifier
+                      .markSelectedStaff(AttendanceStatus.workFromHome)),
+              _buildBulkBtn(
+                  'Set Check-In',
+                  const Color(0xFF059669),
+                  () => _showBulkTimePickerDialog(context,
+                      isCheckIn: true, notifier: notifier)),
+              _buildBulkBtn(
+                  'Set Check-Out',
+                  const Color(0xFF7C3AED),
+                  () => _showBulkTimePickerDialog(context,
+                      isCheckIn: false, notifier: notifier)),
             ],
           ),
           const Spacer(),
           TextButton.icon(
             onPressed: () => notifier.selectAllStaff(false),
-            icon: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
-            label: const Text('Deselect All', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            icon:
+                const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+            label: const Text('Deselect All',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -737,7 +989,11 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
           color: color,
           borderRadius: BorderRadius.circular(6),
         ),
-        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+        child: Text(label,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -759,7 +1015,9 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -776,7 +1034,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               height: 36,
               child: CircularProgressIndicator(
                 strokeWidth: 3,
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                    Theme.of(context).colorScheme.primary),
               ),
             ),
             const SizedBox(height: 16),
@@ -785,7 +1044,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ],
@@ -800,28 +1060,37 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         ),
         child: Column(
           children: [
             const Icon(Icons.badge_outlined, size: 48, color: Colors.grey),
             const SizedBox(height: 12),
             Text(
-              state.staffManagerOnlyFilter ? 'No direct reports found under your manager profile' : 'No staff members found matching filters',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              state.staffManagerOnlyFilter
+                  ? 'No direct reports found under your manager profile'
+                  : 'No staff members found matching filters',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
             ),
           ],
         ),
       );
     }
 
-    final isAllSelected = staffList.isNotEmpty && staffList.every((s) => state.selectedStaffIds.contains(s.employeeId));
+    final isAllSelected = staffList.isNotEmpty &&
+        staffList.every((s) => state.selectedStaffIds.contains(s.employeeId));
 
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -839,13 +1108,16 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               LinearProgressIndicator(
                 minHeight: 2.5,
                 backgroundColor: Colors.transparent,
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                    Theme.of(context).colorScheme.primary),
               ),
 
             // TABLE HEADER
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+              color: isDark
+                  ? const Color(0xFF1E293B).withValues(alpha: 0.5)
+                  : const Color(0xFFF8FAFC),
               child: Row(
                 children: [
                   // Select All Checkbox
@@ -855,44 +1127,87 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       value: isAllSelected,
                       onChanged: (val) => notifier.selectAllStaff(val == true),
                       activeColor: Theme.of(context).colorScheme.primary,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4)),
                     ),
                   ),
-                  SizedBox(width: 70, child: _buildSortableStaffHeader('Code', 'employee_code', state, notifier)),
-                  Expanded(flex: 4, child: _buildSortableStaffHeader('Employee Name', 'full_name', state, notifier)),
-                  Expanded(flex: 2, child: _buildSortableStaffHeader('Department', 'department', state, notifier)),
-                  Expanded(flex: 3, child: _buildSortableStaffHeader('Status', 'status', state, notifier)),
-                  Expanded(flex: 2, child: _buildSortableStaffHeader('Check-In', 'check_in', state, notifier)),
-                  Expanded(flex: 2, child: _buildSortableStaffHeader('Check-Out', 'check_out', state, notifier)),
-                  const Expanded(flex: 2, child: Text('Hours', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5))),
-                  const Expanded(flex: 3, child: Text('Remarks / Comments', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5))),
+                  SizedBox(
+                      width: 70,
+                      child: _buildSortableStaffHeader(
+                          'Code', 'employee_code', state, notifier)),
+                  Expanded(
+                      flex: 4,
+                      child: _buildSortableStaffHeader(
+                          'Employee Name', 'full_name', state, notifier)),
+                  Expanded(
+                      flex: 2,
+                      child: _buildSortableStaffHeader(
+                          'Department', 'department', state, notifier)),
+                  Expanded(
+                      flex: 3,
+                      child: _buildSortableStaffHeader(
+                          'Status', 'status', state, notifier)),
+                  Expanded(
+                      flex: 2,
+                      child: _buildSortableStaffHeader(
+                          'Check-In', 'check_in', state, notifier)),
+                  Expanded(
+                      flex: 2,
+                      child: _buildSortableStaffHeader(
+                          'Check-Out', 'check_out', state, notifier)),
+                  const Expanded(
+                      flex: 2,
+                      child: Text('Hours',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 11.5))),
+                  const Expanded(
+                      flex: 3,
+                      child: Text('Remarks / Comments',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 11.5))),
                 ],
               ),
             ),
-            Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
 
             // TABLE ROWS
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: staffList.length,
-              separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+              separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9)),
               itemBuilder: (context, index) {
                 final emp = staffList[index];
-                final isSelected = state.selectedStaffIds.contains(emp.employeeId);
-                final currentStatus = state.draftStaffStatuses[emp.employeeId] ?? emp.status;
-                final checkIn = state.draftStaffCheckIns[emp.employeeId] ?? emp.checkInTime;
-                final checkOut = state.draftStaffCheckOuts[emp.employeeId] ?? emp.checkOutTime;
-                final remarks = state.draftStaffRemarks[emp.employeeId] ?? emp.remarks;
+                final isSelected =
+                    state.selectedStaffIds.contains(emp.employeeId);
+                final currentStatus =
+                    state.draftStaffStatuses[emp.employeeId] ?? emp.status;
+                final checkIn =
+                    state.draftStaffCheckIns[emp.employeeId] ?? emp.checkInTime;
+                final checkOut = state.draftStaffCheckOuts[emp.employeeId] ??
+                    emp.checkOutTime;
+                final remarks =
+                    state.draftStaffRemarks[emp.employeeId] ?? emp.remarks;
 
                 // Duration Calculation
-                final durationStr = _calculateWorkingDuration(checkIn, checkOut);
+                final durationStr =
+                    _calculateWorkingDuration(checkIn, checkOut);
 
                 return Container(
                   color: isSelected
-                      ? (isDark ? const Color(0xFF1E1B4B).withValues(alpha: 0.5) : const Color(0xFFEEF2FF).withValues(alpha: 0.7))
+                      ? (isDark
+                          ? const Color(0xFF1E1B4B).withValues(alpha: 0.5)
+                          : const Color(0xFFEEF2FF).withValues(alpha: 0.7))
                       : Colors.transparent,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   child: Row(
                     children: [
                       // Row Checkbox
@@ -900,9 +1215,11 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         width: 36,
                         child: Checkbox(
                           value: isSelected,
-                          onChanged: (_) => notifier.toggleStaffSelection(emp.employeeId),
+                          onChanged: (_) =>
+                              notifier.toggleStaffSelection(emp.employeeId),
                           activeColor: Theme.of(context).colorScheme.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
 
@@ -910,8 +1227,15 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       SizedBox(
                         width: 70,
                         child: Text(
-                          emp.employeeCode.isNotEmpty ? emp.employeeCode : 'EMP-${index + 101}',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                          emp.employeeCode.isNotEmpty
+                              ? emp.employeeCode
+                              : 'EMP-${index + 101}',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11.5,
+                              color: isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF334155)),
                         ),
                       ),
 
@@ -925,16 +1249,31 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                               height: 32,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-                                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
+                                border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.2)),
                               ),
                               child: ClipOval(
                                 child: emp.avatarUrl != null
-                                    ? Image.network(emp.avatarUrl!, fit: BoxFit.cover)
+                                    ? Image.network(emp.avatarUrl!,
+                                        fit: BoxFit.cover)
                                     : Center(
                                         child: Text(
-                                          emp.fullName.isNotEmpty ? emp.fullName[0].toUpperCase() : 'E',
-                                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                                          emp.fullName.isNotEmpty
+                                              ? emp.fullName[0].toUpperCase()
+                                              : 'E',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                         ),
                                       ),
                               ),
@@ -946,7 +1285,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                                 children: [
                                   Text(
                                     emp.fullName,
-                                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A)),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -954,19 +1298,33 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                                     children: [
                                       Text(
                                         emp.designation,
-                                        style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                        style: TextStyle(
+                                            fontSize: 10,
+                                            color: isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B)),
                                       ),
-                                      if (emp.managerName != null && emp.managerName!.isNotEmpty) ...[
+                                      if (emp.managerName != null &&
+                                          emp.managerName!.isNotEmpty) ...[
                                         const SizedBox(width: 6),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 5, vertical: 1),
                                           decoration: BoxDecoration(
-                                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                            borderRadius: BorderRadius.circular(4),
+                                            color: isDark
+                                                ? const Color(0xFF1E293B)
+                                                : const Color(0xFFF1F5F9),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
                                           ),
                                           child: Text(
                                             'Mgr: ${emp.managerName}',
-                                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                                            style: TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w600,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                           ),
                                         ),
                                       ],
@@ -983,8 +1341,14 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       Expanded(
                         flex: 2,
                         child: Text(
-                          emp.department.isNotEmpty ? emp.department : 'General',
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                          emp.department.isNotEmpty
+                              ? emp.department
+                              : 'General',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF334155)),
                         ),
                       ),
 
@@ -993,7 +1357,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         flex: 3,
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: _buildStaffStatusPill(emp, currentStatus, notifier, isDark),
+                          child: _buildStaffStatusPill(
+                              emp, currentStatus, notifier, isDark),
                         ),
                       ),
 
@@ -1006,7 +1371,9 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                             context: context,
                             timeStr: checkIn,
                             isCheckIn: true,
-                            onTimePicked: (newTime) => notifier.updateStaffCheckInTime(emp.employeeId, newTime),
+                            onTimePicked: (newTime) =>
+                                notifier.updateStaffCheckInTime(
+                                    emp.employeeId, newTime),
                             isDark: isDark,
                           ),
                         ),
@@ -1021,7 +1388,9 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                             context: context,
                             timeStr: checkOut,
                             isCheckIn: false,
-                            onTimePicked: (newTime) => notifier.updateStaffCheckOutTime(emp.employeeId, newTime),
+                            onTimePicked: (newTime) =>
+                                notifier.updateStaffCheckOutTime(
+                                    emp.employeeId, newTime),
                             isDark: isDark,
                           ),
                         ),
@@ -1033,9 +1402,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1043,7 +1415,13 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: durationStr == '--' ? (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)) : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                                color: durationStr == '--'
+                                    ? (isDark
+                                        ? const Color(0xFF64748B)
+                                        : const Color(0xFF94A3B8))
+                                    : (isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF334155)),
                               ),
                             ),
                           ),
@@ -1053,7 +1431,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       // Inline Remarks / Comments Field
                       Expanded(
                         flex: 3,
-                        child: _buildStaffRemarksCell(emp, remarks, notifier, isDark),
+                        child: _buildStaffRemarksCell(
+                            emp, remarks, notifier, isDark),
                       ),
                     ],
                   ),
@@ -1128,15 +1507,23 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
       tooltip: 'Change Status for ${emp.fullName}',
       offset: const Offset(0, 32),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      onSelected: (newStatus) => notifier.updateStaffStatus(emp.employeeId, newStatus),
+      onSelected: (newStatus) =>
+          notifier.updateStaffStatus(emp.employeeId, newStatus),
       itemBuilder: (context) => [
-        _buildMenuItem(AttendanceStatus.present, 'Present', Icons.check_rounded, const Color(0xFF10B981)),
-        _buildMenuItem(AttendanceStatus.absent, 'Absent', Icons.close_rounded, const Color(0xFFEF4444)),
-        _buildMenuItem(AttendanceStatus.late, 'Late', Icons.access_time_filled_rounded, const Color(0xFFF59E0B)),
-        _buildMenuItem(AttendanceStatus.onLeave, 'On Leave', Icons.calendar_month_rounded, const Color(0xFF3B82F6)),
-        _buildMenuItem(AttendanceStatus.halfDay, 'Half Day', Icons.pie_chart_rounded, const Color(0xFF8B5CF6)),
-        _buildMenuItem(AttendanceStatus.workFromHome, 'Work From Home', Icons.home_work_rounded, const Color(0xFF06B6D4)),
-        _buildMenuItem(AttendanceStatus.notMarked, 'Reset (Not Marked)', Icons.remove_rounded, const Color(0xFF94A3B8)),
+        _buildMenuItem(AttendanceStatus.present, 'Present', Icons.check_rounded,
+            const Color(0xFF10B981)),
+        _buildMenuItem(AttendanceStatus.absent, 'Absent', Icons.close_rounded,
+            const Color(0xFFEF4444)),
+        _buildMenuItem(AttendanceStatus.late, 'Late',
+            Icons.access_time_filled_rounded, const Color(0xFFF59E0B)),
+        _buildMenuItem(AttendanceStatus.onLeave, 'On Leave',
+            Icons.calendar_month_rounded, const Color(0xFF3B82F6)),
+        _buildMenuItem(AttendanceStatus.halfDay, 'Half Day',
+            Icons.pie_chart_rounded, const Color(0xFF8B5CF6)),
+        _buildMenuItem(AttendanceStatus.workFromHome, 'Work From Home',
+            Icons.home_work_rounded, const Color(0xFF06B6D4)),
+        _buildMenuItem(AttendanceStatus.notMarked, 'Reset (Not Marked)',
+            Icons.remove_rounded, const Color(0xFF94A3B8)),
       ],
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1148,7 +1535,9 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(status.label, style: TextStyle(color: text, fontWeight: FontWeight.w700, fontSize: 11.5)),
+            Text(status.label,
+                style: TextStyle(
+                    color: text, fontWeight: FontWeight.w700, fontSize: 11.5)),
             const SizedBox(width: 6),
             Icon(icon, size: 14, color: text),
           ],
@@ -1157,14 +1546,17 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     );
   }
 
-  PopupMenuItem<AttendanceStatus> _buildMenuItem(AttendanceStatus status, String label, IconData icon, Color color) {
+  PopupMenuItem<AttendanceStatus> _buildMenuItem(
+      AttendanceStatus status, String label, IconData icon, Color color) {
     return PopupMenuItem(
       value: status,
       child: Row(
         children: [
           Icon(icon, size: 15, color: color),
           const SizedBox(width: 8),
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(label,
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -1197,13 +1589,19 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: BoxDecoration(
             color: hasTime
-                ? (isCheckIn ? const Color(0xFFECFDF5) : const Color(0xFFEEF2FF))
+                ? (isCheckIn
+                    ? const Color(0xFFECFDF5)
+                    : const Color(0xFFEEF2FF))
                 : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color: hasTime
-                  ? (isCheckIn ? const Color(0xFFA7F3D0) : const Color(0xFFC7D2FE))
-                  : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  ? (isCheckIn
+                      ? const Color(0xFFA7F3D0)
+                      : const Color(0xFFC7D2FE))
+                  : (isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
           child: Row(
@@ -1213,8 +1611,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 Icons.access_time_rounded,
                 size: 13,
                 color: hasTime
-                    ? (isCheckIn ? Color(0xFF059669) : Theme.of(context).colorScheme.primary)
-                    : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                    ? (isCheckIn
+                        ? const Color(0xFF059669)
+                        : Theme.of(context).colorScheme.primary)
+                    : (isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
               ),
               const SizedBox(width: 5),
               Text(
@@ -1223,8 +1625,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                   fontSize: 11,
                   fontWeight: hasTime ? FontWeight.w700 : FontWeight.w500,
                   color: hasTime
-                      ? (isCheckIn ? const Color(0xFF047857) : const Color(0xFF4338CA))
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      ? (isCheckIn
+                          ? const Color(0xFF047857)
+                          : const Color(0xFF4338CA))
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ),
             ],
@@ -1252,24 +1658,37 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
           context: context,
           emp: emp,
           currentRemarks: remarks,
-          onRemarksSaved: (val) => notifier.updateStaffRemarks(emp.employeeId, val),
+          onRemarksSaved: (val) =>
+              notifier.updateStaffRemarks(emp.employeeId, val),
         ),
         borderRadius: BorderRadius.circular(6),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+            color: isDark
+                ? const Color(0xFF1E293B).withValues(alpha: 0.5)
+                : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              color: hasRemarks ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4) : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
+              color: hasRemarks
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
+                  : (isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
           ),
           child: Row(
             children: [
               Icon(
-                hasRemarks ? Icons.chat_bubble_outline_rounded : Icons.edit_note_rounded,
+                hasRemarks
+                    ? Icons.chat_bubble_outline_rounded
+                    : Icons.edit_note_rounded,
                 size: 13,
-                color: hasRemarks ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
+                color: hasRemarks
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1278,7 +1697,11 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                   style: TextStyle(
                     fontSize: 11,
                     fontStyle: hasRemarks ? FontStyle.normal : FontStyle.italic,
-                    color: hasRemarks ? (isDark ? Colors.white : const Color(0xFF0F172A)) : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                    color: hasRemarks
+                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                        : (isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1301,7 +1724,9 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     ThemeData theme,
   ) {
     final hasChanges = state.hasUnsavedStaffChanges;
-    final totalCount = state.staffTotalCount > 0 ? state.staffTotalCount : state.staffRoster.length;
+    final totalCount = state.staffTotalCount > 0
+        ? state.staffTotalCount
+        : state.staffRoster.length;
     final currentPage = state.staffPage;
     final pageSize = state.staffPageSize;
     final calculatedPages = (totalCount / pageSize).ceil();
@@ -1310,14 +1735,17 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         : (calculatedPages > 0 ? calculatedPages : 1);
 
     final startItem = totalCount == 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
-    final endItem = (currentPage * pageSize) > totalCount ? totalCount : (currentPage * pageSize);
+    final endItem = (currentPage * pageSize) > totalCount
+        ? totalCount
+        : (currentPage * pageSize);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -1352,7 +1780,9 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1360,9 +1790,14 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<int>.fromMenuItems(
@@ -1374,7 +1809,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                           },
                     isDense: true,
                     borderRadius: BorderRadius.circular(8),
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
                     icon: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 16,
@@ -1414,7 +1850,10 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 ),
                 child: Text(
                   '$currentPage / $totalPages',
-                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(
@@ -1437,29 +1876,53 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 OutlinedButton(
                   onPressed: () => notifier.resetStaffDrafts(),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B),
-                    side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    foregroundColor: isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF64748B),
+                    side: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: const Text('Cancel Drafts', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  child: const Text('Cancel Drafts',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(width: 10),
               ],
               ElevatedButton.icon(
-                onPressed: state.isSaving ? null : () => notifier.saveStaffAttendance(),
+                onPressed: state.isSaving
+                    ? null
+                    : () => notifier.saveStaffAttendance(),
                 icon: state.isSaving
-                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.check_circle_rounded, size: 15),
                 label: Text(
-                  state.isSaving ? 'Saving...' : (hasChanges ? 'Save Staff Attendance (Drafts Pending)' : 'Save Staff Attendance'),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  state.isSaving
+                      ? 'Saving...'
+                      : (hasChanges
+                          ? 'Save Staff Attendance (Drafts Pending)'
+                          : 'Save Staff Attendance'),
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: hasChanges ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                  backgroundColor: hasChanges
+                      ? const Color(0xFF10B981)
+                      : Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                   elevation: 0,
                 ),
               ),
@@ -1520,7 +1983,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     required String currentRemarks,
     required ValueChanged<String> onRemarksSaved,
   }) {
-    final controller = TextEditingController(text: currentRemarks == '-' ? '' : currentRemarks);
+    final controller = TextEditingController(
+        text: currentRemarks == '-' ? '' : currentRemarks);
 
     final presets = [
       '🏢 Official Duty / Field Work',
@@ -1536,7 +2000,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
           title: Text(
             'Remarks for ${emp.fullName}',
@@ -1548,7 +2013,11 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Quick Presets:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                const Text('Quick Presets:',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B))),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
@@ -1560,13 +2029,21 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       },
                       borderRadius: BorderRadius.circular(6),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
-                        child: Text(p, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        child: Text(p,
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w600)),
                       ),
                     );
                   }).toList(),
@@ -1580,8 +2057,11 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     hintText: 'Enter specific remarks or comments here...',
                     hintStyle: const TextStyle(fontSize: 12),
                     filled: true,
-                    fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    fillColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -1600,7 +2080,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               child: const Text('Save Remark'),
             ),
@@ -1627,7 +2108,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
 
   String _calculateWorkingDuration(String? checkIn, String? checkOut) {
     if (checkIn == null || checkIn.isEmpty || checkIn == '--') return '--';
-    if (checkOut == null || checkOut.isEmpty || checkOut == '--') return 'In Progress';
+    if (checkOut == null || checkOut.isEmpty || checkOut == '--')
+      return 'In Progress';
 
     try {
       final inParts = checkIn.split(':');
@@ -1673,7 +2155,9 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
   void initState() {
     super.initState();
     _selectedTime = _parseTimeOfDay(widget.initialTimeStr) ??
-        (widget.isCheckIn ? const TimeOfDay(hour: 8, minute: 30) : const TimeOfDay(hour: 16, minute: 30));
+        (widget.isCheckIn
+            ? const TimeOfDay(hour: 8, minute: 30)
+            : const TimeOfDay(hour: 16, minute: 30));
   }
 
   TimeOfDay? _parseTimeOfDay(String? timeStr) {
@@ -1681,7 +2165,8 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
     try {
       final parts = timeStr.split(':');
       if (parts.length >= 2) {
-        return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+        return TimeOfDay(
+            hour: int.parse(parts[0]), minute: int.parse(parts[1]));
       }
     } catch (_) {}
     return null;
@@ -1716,7 +2201,8 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-      title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      title: Text(widget.title,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -1727,9 +2213,14 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2FF),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2FF),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.4)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1737,18 +2228,27 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Selected Time', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                      Text('Selected Time',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary)),
                       const SizedBox(height: 2),
                       Text(
                         _selectedTime.format(context),
-                        style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 22, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                            fontFamily: AppFonts.heading,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
                   ElevatedButton.icon(
                     onPressed: () async {
-                      final picked = await showTimePicker(context: context, initialTime: _selectedTime);
-                      if (picked != null) setState(() => _selectedTime = picked);
+                      final picked = await showTimePicker(
+                          context: context, initialTime: _selectedTime);
+                      if (picked != null)
+                        setState(() => _selectedTime = picked);
                     },
                     icon: const Icon(Icons.access_time_rounded, size: 15),
                     label: const Text('Custom Picker'),
@@ -1756,7 +2256,8 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],
@@ -1765,7 +2266,11 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
             const SizedBox(height: 16),
 
             // Quick Presets
-            const Text('Quick Time Presets:', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+            const Text('Quick Time Presets:',
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF64748B))),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -1775,33 +2280,53 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                   onTap: () => setState(() => _selectedTime = TimeOfDay.now()),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: const Color(0xFF10B981).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: const Color(0xFF10B981)),
                     ),
-                    child: const Text('⚡ Now (Current Time)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF059669))),
+                    child: const Text('⚡ Now (Current Time)',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF059669))),
                   ),
                 ),
                 ...presets.map((p) {
-                  final isSelected = p.hour == _selectedTime.hour && p.minute == _selectedTime.minute;
+                  final isSelected = p.hour == _selectedTime.hour &&
+                      p.minute == _selectedTime.minute;
                   return InkWell(
                     onTap: () => setState(() => _selectedTime = p),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFF1F5F9)),
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : (isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1))),
+                        border: Border.all(
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : (isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1))),
                       ),
                       child: Text(
                         p.format(context),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: isSelected ? Colors.white : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                          color: isSelected
+                              ? Colors.white
+                              : (isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                         ),
                       ),
                     ),
@@ -1818,7 +2343,8 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
             widget.onTimeSelected(null);
             Navigator.of(context).pop();
           },
-          child: const Text('Clear Time', style: TextStyle(color: Color(0xFFEF4444))),
+          child: const Text('Clear Time',
+              style: TextStyle(color: Color(0xFFEF4444))),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -1832,7 +2358,8 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           child: const Text('Set Time'),
         ),

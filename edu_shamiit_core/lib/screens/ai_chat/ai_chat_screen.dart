@@ -9,7 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:file_picker/file_picker.dart' show PlatformFile, FilePicker, FileType;
+import 'package:file_picker/file_picker.dart'
+    show PlatformFile, FilePicker, FileType;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
@@ -49,9 +50,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     _searchDebounceTimer = Timer(const Duration(milliseconds: 300), () {
       if (mounted) {
         ref.read(aiChatProvider.notifier).loadSessions(
-          search: query.trim(),
-          archived: ref.read(aiChatProvider).isArchivedView,
-        );
+              search: query.trim(),
+              archived: ref.read(aiChatProvider).isArchivedView,
+            );
       }
     });
   }
@@ -75,20 +76,29 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
   // ── Dynamic Enterprise Theme Palette ─────────────────────
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _darkBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get _darkBg =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
   Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
-  Color get _panelBg => _isDark ? const Color(0xFF131D31) : const Color(0xFFF8FAFC);
-  Color get _inputBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
-  Color get _borderCol => _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-  
+  Color get _panelBg =>
+      _isDark ? const Color(0xFF131D31) : const Color(0xFFF8FAFC);
+  Color get _inputBg =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+  Color get _borderCol =>
+      _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
   // Brand Blue Colors matching Reference UI
   static const _primaryBlue = Color(0xFF2563EB);
-  
-  Color get _userBubble => _isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF);
-  Color get _userBubbleText => _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
+
+  Color get _userBubble => _isDark
+      ? const Color(0xFF1E3A8A).withValues(alpha: 0.5)
+      : const Color(0xFFEFF6FF);
+  Color get _userBubbleText =>
+      _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
   Color get _aiBubble => _isDark ? const Color(0xFF1E293B) : Colors.white;
-  Color get _textPrimary => _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-  Color get _textMuted => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _textPrimary =>
+      _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  Color get _textMuted =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
   static const _accentGreen = Color(0xFF10B981);
   static const _recordRed = Color(0xFFEF4444);
 
@@ -129,7 +139,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       _sttAvailable = await _stt.initialize(
         onError: (e) {
           debugPrint('STT error: $e');
-          if (mounted) setState(() { _isListening = false; });
+          if (mounted)
+            setState(() {
+              _isListening = false;
+            });
         },
         onStatus: (s) {
           if ((s == 'done' || s == 'notListening') && mounted && _isListening) {
@@ -188,11 +201,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       key: _scaffoldKey,
       drawer: Drawer(
         backgroundColor: _cardBg,
-        child: SafeArea(child: _buildConversationsLeftPanel(chatState, isDrawer: true)),
+        child: SafeArea(
+            child: _buildConversationsLeftPanel(chatState, isDrawer: true)),
       ),
       endDrawer: Drawer(
         backgroundColor: _cardBg,
-        child: SafeArea(child: _buildRightContextPanel(chatState, isDrawer: true)),
+        child:
+            SafeArea(child: _buildRightContextPanel(chatState, isDrawer: true)),
       ),
       backgroundColor: _darkBg,
       body: LayoutBuilder(
@@ -224,13 +239,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                             width: 280,
                             child: _buildConversationsLeftPanel(chatState),
                           ),
-                          VerticalDivider(width: 1, thickness: 1, color: _borderCol),
+                          VerticalDivider(
+                              width: 1, thickness: 1, color: _borderCol),
 
                           // Center Panel: Chat Workspace
                           Expanded(
                             child: _buildCenterChatWorkspace(chatState),
                           ),
-                          VerticalDivider(width: 1, thickness: 1, color: _borderCol),
+                          VerticalDivider(
+                              width: 1, thickness: 1, color: _borderCol),
 
                           // Right Panel: Quick Actions & Context
                           SizedBox(
@@ -247,7 +264,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                             width: 260,
                             child: _buildConversationsLeftPanel(chatState),
                           ),
-                          VerticalDivider(width: 1, thickness: 1, color: _borderCol),
+                          VerticalDivider(
+                              width: 1, thickness: 1, color: _borderCol),
                           Expanded(
                             child: _buildCenterChatWorkspace(chatState),
                           ),
@@ -276,10 +294,18 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     bool showLeftMenuButton = false,
     bool showRightMenuButton = false,
   }) {
-    final isLaunchedOverlay = widget.launchedFrom != null && widget.launchedFrom!.trim().isNotEmpty;
-    final showBack = shouldShowScreenBackButton(context, isNestedScreen: isLaunchedOverlay);
+    final isLaunchedOverlay =
+        widget.launchedFrom != null && widget.launchedFrom!.trim().isNotEmpty;
+    final showBack =
+        shouldShowScreenBackButton(context, isNestedScreen: isLaunchedOverlay);
     return Container(
-      padding: EdgeInsets.fromLTRB(16, hasShellTopBar(context) ? 10 : Responsive.headerTopPadding(context) + 4, 16, 12),
+      padding: EdgeInsets.fromLTRB(
+          16,
+          hasShellTopBar(context)
+              ? 10
+              : Responsive.headerTopPadding(context) + 4,
+          16,
+          12),
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border(bottom: BorderSide(color: _borderCol)),
@@ -288,7 +314,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         children: [
           if (showBack) ...[
             IconButton(
-              icon: Icon(Icons.arrow_back_rounded, color: _textPrimary, size: 20),
+              icon:
+                  Icon(Icons.arrow_back_rounded, color: _textPrimary, size: 20),
               onPressed: () => safeGoBack(context, dashboardFallback(context)),
               tooltip: 'Back',
             ),
@@ -301,18 +328,23 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
             ),
             const SizedBox(width: 4),
           ],
-          
+
           // Robot icon inside light blue square
           Container(
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: _isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+              color:
+                  _isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _isDark ? const Color(0xFF334155) : const Color(0xFFBFDBFE)),
+              border: Border.all(
+                  color: _isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFBFDBFE)),
             ),
             child: const Center(
-              child: Icon(Icons.smart_toy_rounded, color: _primaryBlue, size: 24),
+              child:
+                  Icon(Icons.smart_toy_rounded, color: _primaryBlue, size: 24),
             ),
           ),
           const SizedBox(width: 12),
@@ -337,11 +369,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: _isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
+                        color: _isDark
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.4)
+                            : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _isDark ? const Color(0xFF2563EB) : const Color(0xFF93C5FD)),
+                        border: Border.all(
+                            color: _isDark
+                                ? const Color(0xFF2563EB)
+                                : const Color(0xFF93C5FD)),
                       ),
                       child: const Text(
                         'Beta',
@@ -371,7 +409,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
           if (showRightMenuButton)
             IconButton(
-              icon: const Icon(Icons.dashboard_customize_outlined, color: _primaryBlue, size: 22),
+              icon: const Icon(Icons.dashboard_customize_outlined,
+                  color: _primaryBlue, size: 22),
               onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
               tooltip: 'Quick Actions & AI Tools',
             ),
@@ -384,7 +423,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
   //  2. Left Panel: Recent Conversations
   // ─────────────────────────────────────────────────────────
 
-  Widget _buildConversationsLeftPanel(AiChatState chatState, {bool isDrawer = false}) {
+  Widget _buildConversationsLeftPanel(AiChatState chatState,
+      {bool isDrawer = false}) {
     final sessions = chatState.sessions;
 
     return Container(
@@ -448,13 +488,22 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               const Spacer(),
               if (chatState.isArchivedView)
                 GestureDetector(
-                  onTap: () => ref.read(aiChatProvider.notifier).loadSessions(archived: false),
-                  child: const Text('Active', style: TextStyle(color: _primaryBlue, fontSize: 11, fontWeight: FontWeight.bold)),
+                  onTap: () => ref
+                      .read(aiChatProvider.notifier)
+                      .loadSessions(archived: false),
+                  child: const Text('Active',
+                      style: TextStyle(
+                          color: _primaryBlue,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold)),
                 )
               else
                 GestureDetector(
-                  onTap: () => ref.read(aiChatProvider.notifier).loadSessions(archived: true),
-                  child: Text('Archived', style: TextStyle(color: _textMuted, fontSize: 11)),
+                  onTap: () => ref
+                      .read(aiChatProvider.notifier)
+                      .loadSessions(archived: true),
+                  child: Text('Archived',
+                      style: TextStyle(color: _textMuted, fontSize: 11)),
                 ),
             ],
           ),
@@ -500,8 +549,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       final sid = (item['session_id'] ?? '').toString();
                       final isSelected = sid == chatState.sessionId;
                       final title = (item['title'] ?? 'New Chat').toString();
-                      final timeStr = _formatSessionTime(item['last_message_at']);
-                      final snippet = (item['last_message'] ?? item['title'] ?? '').toString();
+                      final timeStr =
+                          _formatSessionTime(item['last_message_at']);
+                      final snippet =
+                          (item['last_message'] ?? item['title'] ?? '')
+                              .toString();
                       final isPinned = item['is_pinned'] == true;
 
                       return _buildConversationListItem(
@@ -512,16 +564,24 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         isPinned: isPinned,
                         onTap: () {
                           ref.read(aiChatProvider.notifier).selectSession(
-                            sid,
-                            title: title,
-                            subtitle: snippet.isNotEmpty ? snippet : 'School management assistance and queries.',
-                          );
+                                sid,
+                                title: title,
+                                subtitle: snippet.isNotEmpty
+                                    ? snippet
+                                    : 'School management assistance and queries.',
+                              );
                           if (isDrawer) Navigator.pop(context);
                         },
                         onMenuSelected: (action) {
                           if (action == 'rename') _showRenameDialog(sid, title);
-                          if (action == 'pin') ref.read(aiChatProvider.notifier).togglePinSession(sid, !isPinned);
-                          if (action == 'archive') ref.read(aiChatProvider.notifier).toggleArchiveSession(sid, true);
+                          if (action == 'pin')
+                            ref
+                                .read(aiChatProvider.notifier)
+                                .togglePinSession(sid, !isPinned);
+                          if (action == 'archive')
+                            ref
+                                .read(aiChatProvider.notifier)
+                                .toggleArchiveSession(sid, true);
                           if (action == 'export') _exportCurrentConversation();
                           if (action == 'delete') _confirmDeleteSession(sid);
                         },
@@ -547,7 +607,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     Color iconColor = _primaryBlue;
 
     final lower = title.toLowerCase();
-    if (lower.contains('fee') || lower.contains('payment') || lower.contains('dues')) {
+    if (lower.contains('fee') ||
+        lower.contains('payment') ||
+        lower.contains('dues')) {
       itemIcon = Icons.description_outlined;
       iconColor = const Color(0xFF2563EB);
     } else if (lower.contains('attendance') || lower.contains('absent')) {
@@ -556,16 +618,22 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     } else if (lower.contains('timetable') || lower.contains('schedule')) {
       itemIcon = Icons.calendar_month_outlined;
       iconColor = const Color(0xFF6366F1);
-    } else if (lower.contains('tc') || lower.contains('certificate') || lower.contains('document')) {
+    } else if (lower.contains('tc') ||
+        lower.contains('certificate') ||
+        lower.contains('document')) {
       itemIcon = Icons.article_outlined;
       iconColor = const Color(0xFF3B82F6);
     } else if (lower.contains('library') || lower.contains('book')) {
       itemIcon = Icons.menu_book_outlined;
       iconColor = const Color(0xFF8B5CF6);
-    } else if (lower.contains('bus') || lower.contains('route') || lower.contains('transport')) {
+    } else if (lower.contains('bus') ||
+        lower.contains('route') ||
+        lower.contains('transport')) {
       itemIcon = Icons.directions_bus_outlined;
       iconColor = const Color(0xFF0284C7);
-    } else if (lower.contains('admission') || lower.contains('statistics') || lower.contains('report')) {
+    } else if (lower.contains('admission') ||
+        lower.contains('statistics') ||
+        lower.contains('report')) {
       itemIcon = Icons.trending_up_rounded;
       iconColor = const Color(0xFF10B981);
     }
@@ -581,7 +649,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           border: isSelected
-              ? Border.all(color: _isDark ? const Color(0xFF2563EB) : const Color(0xFFBFDBFE))
+              ? Border.all(
+                  color: _isDark
+                      ? const Color(0xFF2563EB)
+                      : const Color(0xFFBFDBFE))
               : null,
         ),
         child: Row(
@@ -594,7 +665,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               decoration: BoxDecoration(
                 color: isSelected
                     ? iconColor.withValues(alpha: 0.15)
-                    : (_isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                    : (_isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Icon(itemIcon, color: iconColor, size: 16),
@@ -612,7 +685,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                           style: TextStyle(
                             fontFamily: AppFonts.heading,
                             fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w600,
                             color: _textPrimary,
                           ),
                           maxLines: 1,
@@ -646,11 +720,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               constraints: const BoxConstraints(),
               onSelected: onMenuSelected,
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'pin', child: Text(isPinned ? 'Unpin' : 'Pin')),
+                PopupMenuItem(
+                    value: 'pin', child: Text(isPinned ? 'Unpin' : 'Pin')),
                 const PopupMenuItem(value: 'rename', child: Text('Rename')),
                 const PopupMenuItem(value: 'archive', child: Text('Archive')),
-                const PopupMenuItem(value: 'export', child: Text('Export Chat')),
-                const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.redAccent))),
+                const PopupMenuItem(
+                    value: 'export', child: Text('Export Chat')),
+                const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete',
+                        style: TextStyle(color: Colors.redAccent))),
               ],
             ),
           ],
@@ -680,11 +759,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: _isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+                    color: _isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: _isDark ? const Color(0xFF334155) : const Color(0xFFBFDBFE)),
+                    border: Border.all(
+                        color: _isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFBFDBFE)),
                   ),
-                  child: const Icon(Icons.description_outlined, color: _primaryBlue, size: 18),
+                  child: const Icon(Icons.description_outlined,
+                      color: _primaryBlue, size: 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -717,15 +802,20 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                   onTap: _exportCurrentConversation,
                   borderRadius: BorderRadius.circular(6),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.download_rounded, color: _textMuted, size: 15),
+                        Icon(Icons.download_rounded,
+                            color: _textMuted, size: 15),
                         const SizedBox(width: 4),
                         Text(
                           'Export',
-                          style: TextStyle(fontSize: 11.5, color: _textMuted, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              color: _textMuted,
+                              fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -737,15 +827,20 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                   onTap: _confirmClear,
                   borderRadius: BorderRadius.circular(6),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.delete_outline_rounded, color: _textMuted, size: 15),
+                        Icon(Icons.delete_outline_rounded,
+                            color: _textMuted, size: 15),
                         const SizedBox(width: 4),
                         Text(
                           'Clear Chat',
-                          style: TextStyle(fontSize: 11.5, color: _textMuted, fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              color: _textMuted,
+                              fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -798,7 +893,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               child: SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(_primaryBlue)),
+                child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(_primaryBlue)),
               ),
             ),
           );
@@ -821,7 +918,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
-        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment:
+            isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // AI Robot Avatar on left
@@ -831,42 +929,57 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               height: 32,
               margin: const EdgeInsets.only(right: 10, top: 2),
               decoration: BoxDecoration(
-                color: _isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+                color:
+                    _isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
                 shape: BoxShape.circle,
-                border: Border.all(color: _isDark ? const Color(0xFF334155) : const Color(0xFFBFDBFE)),
+                border: Border.all(
+                    color: _isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFBFDBFE)),
               ),
               child: const Center(
-                child: Icon(Icons.smart_toy_rounded, color: _primaryBlue, size: 18),
+                child: Icon(Icons.smart_toy_rounded,
+                    color: _primaryBlue, size: 18),
               ),
             ),
           ],
 
           Flexible(
             child: Column(
-              crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * (Responsive.isDesktop(context) ? 0.55 : 0.78),
+                    maxWidth: MediaQuery.of(context).size.width *
+                        (Responsive.isDesktop(context) ? 0.55 : 0.78),
                   ),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       color: isUser ? _userBubble : _aiBubble,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(16),
                         topRight: const Radius.circular(16),
-                        bottomLeft: isUser ? const Radius.circular(16) : const Radius.circular(4),
-                        bottomRight: isUser ? const Radius.circular(4) : const Radius.circular(16),
+                        bottomLeft: isUser
+                            ? const Radius.circular(16)
+                            : const Radius.circular(4),
+                        bottomRight: isUser
+                            ? const Radius.circular(4)
+                            : const Radius.circular(16),
                       ),
                       border: Border.all(
                         color: isUser
-                            ? (_isDark ? const Color(0xFF2563EB).withValues(alpha: 0.3) : const Color(0xFFDBEAFE))
+                            ? (_isDark
+                                ? const Color(0xFF2563EB).withValues(alpha: 0.3)
+                                : const Color(0xFFDBEAFE))
                             : _borderCol,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: _isDark ? 0.2 : 0.03),
+                          color: Colors.black
+                              .withValues(alpha: _isDark ? 0.2 : 0.03),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
@@ -880,8 +993,14 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
                             child: kIsWeb
-                                ? Image.network(msg.imagePath!, height: 160, width: double.infinity, fit: BoxFit.cover)
-                                : Image.file(File(msg.imagePath!), height: 160, width: double.infinity, fit: BoxFit.cover),
+                                ? Image.network(msg.imagePath!,
+                                    height: 160,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover)
+                                : Image.file(File(msg.imagePath!),
+                                    height: 160,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover),
                           ),
                           const SizedBox(height: 8),
                         ],
@@ -890,15 +1009,21 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         if (isUser)
                           SelectableText(
                             msg.text,
-                            style: TextStyle(fontSize: 13.5, color: _userBubbleText, height: 1.45),
+                            style: TextStyle(
+                                fontSize: 13.5,
+                                color: _userBubbleText,
+                                height: 1.45),
                           )
                         // Assistant message content with Scratchpad & Cards
                         else ...[
-                          if (msg.scratchpadSteps.isNotEmpty || (msg.isStreaming && msg.text.isEmpty))
+                          if (msg.scratchpadSteps.isNotEmpty ||
+                              (msg.isStreaming && msg.text.isEmpty))
                             _ScratchpadCard(msg: msg, isDark: _isDark),
                           if (msg.text.isNotEmpty)
                             _buildAiResponseContent(msg.text, msg.isStreaming),
-                          if (msg.isStreaming && msg.text.isEmpty && msg.scratchpadSteps.isEmpty)
+                          if (msg.isStreaming &&
+                              msg.text.isEmpty &&
+                              msg.scratchpadSteps.isEmpty)
                             _buildTypingDots(),
                         ],
 
@@ -906,7 +1031,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         // Timestamp and checkmarks for user
                         Row(
                           mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+                          mainAxisAlignment: isUser
+                              ? MainAxisAlignment.end
+                              : MainAxisAlignment.start,
                           children: [
                             Text(
                               msg.formattedTime,
@@ -914,7 +1041,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                             ),
                             if (isUser) ...[
                               const SizedBox(width: 4),
-                              const Icon(Icons.done_all_rounded, size: 13, color: _primaryBlue),
+                              const Icon(Icons.done_all_rounded,
+                                  size: 13, color: _primaryBlue),
                             ],
                           ],
                         ),
@@ -933,16 +1061,23 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         icon: Icons.copy_rounded,
                         tooltip: 'Copy Response',
                         onTap: () {
-                          Clipboard.setData(ClipboardData(text: _cleanMathExpressions(msg.text)));
+                          Clipboard.setData(ClipboardData(
+                              text: _cleanMathExpressions(msg.text)));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Copied to clipboard'), behavior: SnackBarBehavior.floating),
+                            const SnackBar(
+                                content: Text('Copied to clipboard'),
+                                behavior: SnackBarBehavior.floating),
                           );
                         },
                       ),
                       const SizedBox(width: 6),
                       _buildBubbleActionButton(
-                        icon: _currentlySpeakingMsgId == msg.id ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                        tooltip: _currentlySpeakingMsgId == msg.id ? 'Stop Speaking' : 'Read Aloud',
+                        icon: _currentlySpeakingMsgId == msg.id
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
+                        tooltip: _currentlySpeakingMsgId == msg.id
+                            ? 'Stop Speaking'
+                            : 'Read Aloud',
                         onTap: () {
                           if (_currentlySpeakingMsgId == msg.id) {
                             TtsService.instance.stop();
@@ -951,7 +1086,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                             final clean = _cleanMathExpressions(msg.text);
                             setState(() => _currentlySpeakingMsgId = msg.id);
                             TtsService.instance.speak(clean, onComplete: () {
-                              if (mounted) setState(() => _currentlySpeakingMsgId = null);
+                              if (mounted)
+                                setState(() => _currentlySpeakingMsgId = null);
                             });
                           }
                         },
@@ -960,22 +1096,36 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       _buildBubbleActionButton(
                         icon: Icons.refresh_rounded,
                         tooltip: 'Regenerate',
-                        onTap: () => ref.read(aiChatProvider.notifier).regenerateMessage(msg, launchedFrom: _activeContext),
+                        onTap: () => ref
+                            .read(aiChatProvider.notifier)
+                            .regenerateMessage(msg,
+                                launchedFrom: _activeContext),
                       ),
                       const SizedBox(width: 6),
                       // Thumbs Up / Thumbs Down Feedback
                       _buildBubbleActionButton(
-                        icon: msg.feedbackRating == 1 ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
+                        icon: msg.feedbackRating == 1
+                            ? Icons.thumb_up_rounded
+                            : Icons.thumb_up_outlined,
                         tooltip: 'Helpful',
-                        iconColor: msg.feedbackRating == 1 ? _primaryBlue : _textMuted,
-                        onTap: () => ref.read(aiChatProvider.notifier).submitFeedback(msg, 1),
+                        iconColor:
+                            msg.feedbackRating == 1 ? _primaryBlue : _textMuted,
+                        onTap: () => ref
+                            .read(aiChatProvider.notifier)
+                            .submitFeedback(msg, 1),
                       ),
                       const SizedBox(width: 4),
                       _buildBubbleActionButton(
-                        icon: msg.feedbackRating == -1 ? Icons.thumb_down_rounded : Icons.thumb_down_outlined,
+                        icon: msg.feedbackRating == -1
+                            ? Icons.thumb_down_rounded
+                            : Icons.thumb_down_outlined,
                         tooltip: 'Not Helpful',
-                        iconColor: msg.feedbackRating == -1 ? Colors.redAccent : _textMuted,
-                        onTap: () => ref.read(aiChatProvider.notifier).submitFeedback(msg, -1),
+                        iconColor: msg.feedbackRating == -1
+                            ? Colors.redAccent
+                            : _textMuted,
+                        onTap: () => ref
+                            .read(aiChatProvider.notifier)
+                            .submitFeedback(msg, -1),
                       ),
                     ],
                   ),
@@ -989,7 +1139,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
             Builder(
               builder: (ctx) {
                 final authState = ref.watch(authProvider);
-                final name = (authState.userData?['full_name'] as String? ?? '').trim();
+                final name =
+                    (authState.userData?['full_name'] as String? ?? '').trim();
                 final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
                 return Container(
                   width: 32,
@@ -1002,7 +1153,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                   child: Center(
                     child: Text(
                       initial,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13),
                     ),
                   ),
                 );
@@ -1020,7 +1174,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
   Widget _buildAiResponseContent(String text, bool isStreaming) {
     // Check for :::card type="..." title="..." subtitle="..." action="..." url="..." :::
-    final cardRegex = RegExp(r':::card\s+type="([^"]+)"\s+title="([^"]+)"\s+subtitle="([^"]+)"\s+action="([^"]+)"\s+url="([^"]+)"\s*:::');
+    final cardRegex = RegExp(
+        r':::card\s+type="([^"]+)"\s+title="([^"]+)"\s+subtitle="([^"]+)"\s+action="([^"]+)"\s+url="([^"]+)"\s*:::');
 
     if (cardRegex.hasMatch(text)) {
       final List<Widget> items = [];
@@ -1040,7 +1195,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         final url = match.group(5) ?? '/admin/fee-management';
 
         items.add(const SizedBox(height: 10));
-        items.add(_buildEmbeddedCard(title: title, subtitle: subtitle, action: action, url: url));
+        items.add(_buildEmbeddedCard(
+            title: title, subtitle: subtitle, action: action, url: url));
         items.add(const SizedBox(height: 10));
 
         lastPos = match.end;
@@ -1053,7 +1209,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         }
       }
 
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: items);
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: items);
     }
 
     // Standard markdown rendering
@@ -1066,10 +1223,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       data: cleanData,
       selectable: true,
       onTapLink: (t, href, tl) => _handleLinkTap(href),
-      imageBuilder: (Uri uri, String? title, String? alt) => _buildChatImage(uri, title, alt),
+      imageBuilder: (Uri uri, String? title, String? alt) =>
+          _buildChatImage(uri, title, alt),
       styleSheet: MarkdownStyleSheet(
-        p: TextStyle(fontSize: 13.5, color: _textPrimary, height: 1.5, fontFamily: AppFonts.body),
-        strong: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _textPrimary),
+        p: TextStyle(
+            fontSize: 13.5,
+            color: _textPrimary,
+            height: 1.5,
+            fontFamily: AppFonts.body),
+        strong: TextStyle(
+            fontSize: 13.5, fontWeight: FontWeight.w700, color: _textPrimary),
         listBullet: const TextStyle(fontSize: 13.5, color: _primaryBlue),
         a: const TextStyle(
           fontSize: 13.5,
@@ -1081,7 +1244,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         code: TextStyle(
           fontSize: 12,
           fontFamily: 'monospace',
-          backgroundColor: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+          backgroundColor:
+              _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
           color: _primaryBlue,
         ),
       ),
@@ -1098,7 +1262,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       return '${AppConfig.baseUrl}$clean';
     }
     if (clean.startsWith('http://') || clean.startsWith('https://')) {
-      if (clean.contains('/api/chat/media') || clean.contains('/api/chat/image-proxy')) {
+      if (clean.contains('/api/chat/media') ||
+          clean.contains('/api/chat/image-proxy')) {
         return clean;
       }
       return '${AppConfig.apiBaseUrl}/chat/image-proxy?url=${Uri.encodeComponent(clean)}';
@@ -1117,7 +1282,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       padding: const EdgeInsets.symmetric(vertical: 10.0),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final maxWidth = constraints.maxWidth > 520 ? 520.0 : constraints.maxWidth;
+          final maxWidth =
+              constraints.maxWidth > 520 ? 520.0 : constraints.maxWidth;
           return Container(
             constraints: BoxConstraints(maxWidth: maxWidth),
             decoration: BoxDecoration(
@@ -1138,7 +1304,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 GestureDetector(
-                  onTap: () => _showFullscreenImage(displayUrl, alt ?? title ?? 'Generated AI Image'),
+                  onTap: () => _showFullscreenImage(
+                      displayUrl, alt ?? title ?? 'Generated AI Image'),
                   child: MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: Stack(
@@ -1150,12 +1317,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                           loadingBuilder: (context, child, loadingProgress) {
                             if (loadingProgress == null) return child;
                             final total = loadingProgress.expectedTotalBytes;
-                            final loaded = loadingProgress.cumulativeBytesLoaded;
-                            final progress = (total != null && total > 0) ? loaded / total : null;
+                            final loaded =
+                                loadingProgress.cumulativeBytesLoaded;
+                            final progress = (total != null && total > 0)
+                                ? loaded / total
+                                : null;
 
                             return Container(
                               height: 240,
-                              color: _isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                              color: _isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF1F5F9),
                               child: Center(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -1183,7 +1355,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                                       'Generating photorealistic details',
                                       style: TextStyle(
                                         fontSize: 10.5,
-                                        color: _textMuted.withValues(alpha: 0.7),
+                                        color:
+                                            _textMuted.withValues(alpha: 0.7),
                                       ),
                                     ),
                                   ],
@@ -1195,27 +1368,38 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                             return Container(
                               height: 180,
                               padding: const EdgeInsets.all(16),
-                              color: _isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                              color: _isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF8FAFC),
                               child: Center(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.broken_image_outlined, size: 36, color: Colors.amber),
+                                    const Icon(Icons.broken_image_outlined,
+                                        size: 36, color: Colors.amber),
                                     const SizedBox(height: 8),
                                     Text(
                                       'Image loading delayed',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: _textPrimary),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       'Click below to view or reload the image',
-                                      style: TextStyle(fontSize: 11, color: _textMuted),
+                                      style: TextStyle(
+                                          fontSize: 11, color: _textMuted),
                                     ),
                                     const SizedBox(height: 8),
                                     OutlinedButton.icon(
-                                      onPressed: () => launchUrl(Uri.parse(displayUrl), mode: LaunchMode.externalApplication),
-                                      icon: const Icon(Icons.open_in_new, size: 14),
-                                      label: const Text('Open Direct Image', style: TextStyle(fontSize: 11)),
+                                      onPressed: () => launchUrl(
+                                          Uri.parse(displayUrl),
+                                          mode: LaunchMode.externalApplication),
+                                      icon: const Icon(Icons.open_in_new,
+                                          size: 14),
+                                      label: const Text('Open Direct Image',
+                                          style: TextStyle(fontSize: 11)),
                                       style: OutlinedButton.styleFrom(
                                         visualDensity: VisualDensity.compact,
                                         foregroundColor: _primaryBlue,
@@ -1237,20 +1421,27 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                               color: Colors.black.withValues(alpha: 0.55),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 18),
+                            child: const Icon(Icons.fullscreen_rounded,
+                                color: Colors.white, size: 18),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                if ((alt != null && alt.isNotEmpty) || (title != null && title.isNotEmpty))
+                if ((alt != null && alt.isNotEmpty) ||
+                    (title != null && title.isNotEmpty))
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    color: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    color: _isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     child: Row(
                       children: [
-                        Icon(Icons.auto_awesome, size: 14, color: _primaryBlue.withValues(alpha: 0.8)),
+                        Icon(Icons.auto_awesome,
+                            size: 14,
+                            color: _primaryBlue.withValues(alpha: 0.8)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1267,7 +1458,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         IconButton(
                           icon: const Icon(Icons.open_in_new, size: 14),
                           tooltip: 'Open in new tab',
-                          onPressed: () => launchUrl(Uri.parse(displayUrl), mode: LaunchMode.externalApplication),
+                          onPressed: () => launchUrl(Uri.parse(displayUrl),
+                              mode: LaunchMode.externalApplication),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           color: _textMuted,
@@ -1311,8 +1503,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    color: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    color: _isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF1F5F9),
                     child: Row(
                       children: [
                         const Icon(Icons.image, size: 18, color: _primaryBlue),
@@ -1332,7 +1527,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         IconButton(
                           icon: const Icon(Icons.open_in_new, size: 18),
                           tooltip: 'Open in new tab',
-                          onPressed: () => launchUrl(Uri.parse(resolvedUrl), mode: LaunchMode.externalApplication),
+                          onPressed: () => launchUrl(Uri.parse(resolvedUrl),
+                              mode: LaunchMode.externalApplication),
                           color: _textMuted,
                         ),
                         IconButton(
@@ -1354,7 +1550,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                           if (progress == null) return child;
                           return const SizedBox(
                             height: 300,
-                            child: Center(child: CircularProgressIndicator(color: _primaryBlue)),
+                            child: Center(
+                                child: CircularProgressIndicator(
+                                    color: _primaryBlue)),
                           );
                         },
                         errorBuilder: (c, e, s) => Container(
@@ -1409,7 +1607,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                   color: Color(0xFFECFDF5),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.check_circle_rounded, color: _accentGreen, size: 24),
+                child: const Icon(Icons.check_circle_rounded,
+                    color: _accentGreen, size: 24),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1443,14 +1642,20 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: _isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+                color: _isDark
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                    : const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: _isDark ? const Color(0xFF2563EB) : const Color(0xFFBFDBFE)),
+                border: Border.all(
+                    color: _isDark
+                        ? const Color(0xFF2563EB)
+                        : const Color(0xFFBFDBFE)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.description_outlined, size: 15, color: _primaryBlue),
+                  const Icon(Icons.description_outlined,
+                      size: 15, color: _primaryBlue),
                   const SizedBox(width: 6),
                   Text(
                     action,
@@ -1473,12 +1678,18 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
   //  4. Right Panel: Quick Actions, AI Context & Suggestions
   // ─────────────────────────────────────────────────────────
 
-  Widget _buildRightContextPanel(AiChatState chatState, {bool isDrawer = false}) {
+  Widget _buildRightContextPanel(AiChatState chatState,
+      {bool isDrawer = false}) {
     final authState = ref.watch(authProvider);
     final roleState = ref.watch(roleProvider);
-    final userFullName = (authState.userData?['full_name'] as String? ?? '').trim();
-    final userRoleName = roleState.role != UserRole.unknown ? roleState.role.value.toUpperCase() : 'Admin';
-    final greetingTitle = userFullName.isNotEmpty ? 'Hello $userFullName!' : 'Hello $userRoleName!';
+    final userFullName =
+        (authState.userData?['full_name'] as String? ?? '').trim();
+    final userRoleName = roleState.role != UserRole.unknown
+        ? roleState.role.value.toUpperCase()
+        : 'Admin';
+    final greetingTitle = userFullName.isNotEmpty
+        ? 'Hello $userFullName!'
+        : 'Hello $userRoleName!';
 
     return Container(
       color: _panelBg,
@@ -1505,7 +1716,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.smart_toy_rounded, color: _primaryBlue, size: 22),
+                    child: const Icon(Icons.smart_toy_rounded,
+                        color: _primaryBlue, size: 22),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1524,7 +1736,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         const SizedBox(height: 3),
                         Text(
                           "I'm your EduSHAMIIT AI Assistant. I can help you with reports, queries, student information and more.",
-                          style: TextStyle(fontSize: 11.5, color: _textMuted, height: 1.4),
+                          style: TextStyle(
+                              fontSize: 11.5, color: _textMuted, height: 1.4),
                         ),
                       ],
                     ),
@@ -1564,11 +1777,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         ic = Icons.bar_chart_rounded;
                       } else if (iconStr == 'person_search') {
                         ic = Icons.person_search_rounded;
-                      } else if (iconStr == 'event_available' || iconStr == 'fact_check') {
+                      } else if (iconStr == 'event_available' ||
+                          iconStr == 'fact_check') {
                         ic = Icons.fact_check_outlined;
                       } else if (iconStr == 'currency_rupee') {
                         ic = Icons.currency_rupee_rounded;
-                      } else if (iconStr == 'schedule' || iconStr == 'calendar_month') {
+                      } else if (iconStr == 'schedule' ||
+                          iconStr == 'calendar_month') {
                         ic = Icons.calendar_month_outlined;
                       } else if (iconStr == 'campaign') {
                         ic = Icons.campaign_outlined;
@@ -1584,12 +1799,30 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       return _buildQuickActionTile(label, ic, prompt);
                     }).toList()
                   : [
-                      _buildQuickActionTile('Generate Report', Icons.bar_chart_rounded, 'Generate a fee and attendance report.'),
-                      _buildQuickActionTile('Student Search', Icons.person_search_rounded, 'Search for student information.'),
-                      _buildQuickActionTile('Attendance Query', Icons.fact_check_outlined, "Show me today's attendance summary."),
-                      _buildQuickActionTile('Fee Report', Icons.currency_rupee_rounded, 'Show me the fee collection report for this month for all classes.'),
-                      _buildQuickActionTile('Timetable', Icons.calendar_month_outlined, 'Show me class timetable.'),
-                      _buildQuickActionTile('Send Notice', Icons.campaign_outlined, 'Draft a notice for parents.'),
+                      _buildQuickActionTile(
+                          'Generate Report',
+                          Icons.bar_chart_rounded,
+                          'Generate a fee and attendance report.'),
+                      _buildQuickActionTile(
+                          'Student Search',
+                          Icons.person_search_rounded,
+                          'Search for student information.'),
+                      _buildQuickActionTile(
+                          'Attendance Query',
+                          Icons.fact_check_outlined,
+                          "Show me today's attendance summary."),
+                      _buildQuickActionTile(
+                          'Fee Report',
+                          Icons.currency_rupee_rounded,
+                          'Show me the fee collection report for this month for all classes.'),
+                      _buildQuickActionTile(
+                          'Timetable',
+                          Icons.calendar_month_outlined,
+                          'Show me class timetable.'),
+                      _buildQuickActionTile(
+                          'Send Notice',
+                          Icons.campaign_outlined,
+                          'Draft a notice for parents.'),
                     ],
             ),
             _buildConnectedModules(chatState.connectedModules),
@@ -1611,15 +1844,21 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                 ),
                 const Spacer(),
                 GestureDetector(
-                  onTap: () => _showAllSuggestedQuestions(chatState.suggestedQuestions),
-                  child: const Text('View All', style: TextStyle(color: _primaryBlue, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                  onTap: () =>
+                      _showAllSuggestedQuestions(chatState.suggestedQuestions),
+                  child: const Text('View All',
+                      style: TextStyle(
+                          color: _primaryBlue,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
             const SizedBox(height: 10),
 
             // Suggested Questions List
-            ...chatState.suggestedQuestions.map((q) => _buildSuggestedQuestionItem(q)),
+            ...chatState.suggestedQuestions
+                .map((q) => _buildSuggestedQuestionItem(q)),
 
             const SizedBox(height: 22),
 
@@ -1634,7 +1873,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lightbulb_outline_rounded, color: Color(0xFFD97706), size: 20),
+                  Icon(Icons.lightbulb_outline_rounded,
+                      color: Color(0xFFD97706), size: 20),
                   SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -1651,7 +1891,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         SizedBox(height: 2),
                         Text(
                           "Just type your question in simple language. I'm here to help!",
-                          style: TextStyle(fontSize: 11, color: Color(0xFFB45309), height: 1.35),
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFFB45309),
+                              height: 1.35),
                         ),
                       ],
                     ),
@@ -1733,7 +1976,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
         child: Row(
           children: [
-            Icon(Icons.radio_button_unchecked_rounded, size: 13, color: _textMuted),
+            Icon(Icons.radio_button_unchecked_rounded,
+                size: 13, color: _textMuted),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -1810,7 +2054,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               },
               borderRadius: BorderRadius.circular(8),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: _cardBg,
                   borderRadius: BorderRadius.circular(8),
@@ -1847,17 +2092,25 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
         String filter = '';
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            final filtered = questions.where((q) => q.toLowerCase().contains(filter.toLowerCase())).toList();
+            final filtered = questions
+                .where((q) => q.toLowerCase().contains(filter.toLowerCase()))
+                .toList();
             return AlertDialog(
               backgroundColor: _cardBg,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: _borderCol)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: _borderCol)),
               title: Row(
                 children: [
                   const Icon(Icons.auto_awesome, color: _primaryBlue, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     'All Suggested Prompts',
-                    style: TextStyle(fontFamily: AppFonts.heading, fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary),
+                    style: TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary),
                   ),
                 ],
               ),
@@ -1872,10 +2125,13 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       decoration: InputDecoration(
                         hintText: 'Search suggestions...',
                         hintStyle: TextStyle(fontSize: 12, color: _textMuted),
-                        prefixIcon: Icon(Icons.search, size: 16, color: _textMuted),
+                        prefixIcon:
+                            Icon(Icons.search, size: 16, color: _textMuted),
                         filled: true,
                         fillColor: _inputBg,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderCol)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: _borderCol)),
                         contentPadding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
@@ -1883,18 +2139,26 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 320),
                       child: filtered.isEmpty
-                          ? Center(child: Text('No matching suggestions', style: TextStyle(color: _textMuted, fontSize: 12)))
+                          ? Center(
+                              child: Text('No matching suggestions',
+                                  style: TextStyle(
+                                      color: _textMuted, fontSize: 12)))
                           : ListView.separated(
                               shrinkWrap: true,
                               itemCount: filtered.length,
-                              separatorBuilder: (_, __) => Divider(color: _borderCol, height: 1),
+                              separatorBuilder: (_, __) =>
+                                  Divider(color: _borderCol, height: 1),
                               itemBuilder: (c, idx) {
                                 final q = filtered[idx];
                                 return ListTile(
                                   dense: true,
-                                  leading: const Icon(Icons.chat_bubble_outline, size: 16, color: _primaryBlue),
-                                  title: Text(q, style: TextStyle(fontSize: 12.5, color: _textPrimary)),
-                                  trailing: Icon(Icons.arrow_forward_rounded, size: 14, color: _textMuted),
+                                  leading: const Icon(Icons.chat_bubble_outline,
+                                      size: 16, color: _primaryBlue),
+                                  title: Text(q,
+                                      style: TextStyle(
+                                          fontSize: 12.5, color: _textPrimary)),
+                                  trailing: Icon(Icons.arrow_forward_rounded,
+                                      size: 14, color: _textMuted),
                                   onTap: () {
                                     Navigator.pop(ctx);
                                     _controller.text = q;
@@ -1964,7 +2228,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       hintText: 'Ask me anything about your school...',
                       hintStyle: TextStyle(fontSize: 13, color: _textMuted),
                       border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
                     ),
                   ),
                 ),
@@ -1973,7 +2238,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
               // Mic button
               IconButton(
-                icon: Icon(_isListening ? Icons.mic : Icons.mic_none_rounded, color: _isListening ? _recordRed : _textMuted),
+                icon: Icon(_isListening ? Icons.mic : Icons.mic_none_rounded,
+                    color: _isListening ? _recordRed : _textMuted),
                 onPressed: _isListening ? _stopAndSendVoice : _startVoice,
                 tooltip: 'Voice Search',
               ),
@@ -1981,7 +2247,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               // Stop Generation or Solid Blue Send Button
               if (chatState.isTyping)
                 GestureDetector(
-                  onTap: () => ref.read(aiChatProvider.notifier).stopGeneration(),
+                  onTap: () =>
+                      ref.read(aiChatProvider.notifier).stopGeneration(),
                   child: Container(
                     width: 38,
                     height: 38,
@@ -1991,7 +2258,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       border: Border.all(color: Colors.redAccent, width: 1.5),
                     ),
                     child: const Center(
-                      child: Icon(Icons.stop_rounded, color: Colors.redAccent, size: 22),
+                      child: Icon(Icons.stop_rounded,
+                          color: Colors.redAccent, size: 22),
                     ),
                   ),
                 )
@@ -2006,7 +2274,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       shape: BoxShape.circle,
                     ),
                     child: const Center(
-                      child: Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                      child: Icon(Icons.send_rounded,
+                          color: Colors.white, size: 18),
                     ),
                   ),
                 ),
@@ -2089,7 +2358,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
           ),
           TextButton(
             onPressed: _stopAndSendVoice,
-            child: const Text('Send', style: TextStyle(color: _primaryBlue, fontWeight: FontWeight.bold)),
+            child: const Text('Send',
+                style: TextStyle(
+                    color: _primaryBlue, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -2117,30 +2388,38 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
     if (doc != null) {
       ref.read(aiChatProvider.notifier).sendMessageWithDocument(
-        text,
-        doc,
-        imageFile: img,
-        launchedFrom: _activeContext,
-      );
+            text,
+            doc,
+            imageFile: img,
+            launchedFrom: _activeContext,
+          );
     } else if (img != null) {
-      ref.read(aiChatProvider.notifier).sendMessageWithImage(text, img, launchedFrom: _activeContext);
+      ref
+          .read(aiChatProvider.notifier)
+          .sendMessageWithImage(text, img, launchedFrom: _activeContext);
     } else {
-      ref.read(aiChatProvider.notifier).sendMessage(text, launchedFrom: _activeContext);
+      ref
+          .read(aiChatProvider.notifier)
+          .sendMessage(text, launchedFrom: _activeContext);
     }
     _scrollToBottom();
   }
 
   void _scrollToBottom() {
     if (_scrollController.hasClients) {
-      _scrollController.animateTo(0.0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      _scrollController.animateTo(0.0,
+          duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
     }
   }
 
   void _scrollListener() {
     if (!_scrollController.hasClients) return;
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
       final chatState = ref.read(aiChatProvider);
-      if (chatState.hasMoreHistory && !chatState.isLoadingMore && !chatState.isLoading) {
+      if (chatState.hasMoreHistory &&
+          !chatState.isLoadingMore &&
+          !chatState.isLoading) {
         ref.read(aiChatProvider.notifier).loadChatHistory(clearExisting: false);
       }
     }
@@ -2193,13 +2472,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: _inputBg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+          color: _inputBg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.image, size: 16, color: _primaryBlue),
           const SizedBox(width: 6),
-          Text(_selectedImage?.name ?? 'Image', style: TextStyle(fontSize: 11, color: _textPrimary)),
+          Text(_selectedImage?.name ?? 'Image',
+              style: TextStyle(fontSize: 11, color: _textPrimary)),
           const SizedBox(width: 6),
           GestureDetector(
             onTap: () => setState(() => _selectedImage = null),
@@ -2214,13 +2495,15 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: _inputBg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+          color: _inputBg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.description, size: 16, color: _primaryBlue),
           const SizedBox(width: 6),
-          Text(_selectedDocument?.name ?? 'Document', style: TextStyle(fontSize: 11, color: _textPrimary)),
+          Text(_selectedDocument?.name ?? 'Document',
+              style: TextStyle(fontSize: 11, color: _textPrimary)),
           const SizedBox(width: 6),
           GestureDetector(
             onTap: () => setState(() => _selectedDocument = null),
@@ -2240,25 +2523,34 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.chat_bubble_outline_rounded, size: 48, color: _primaryBlue),
+          const Icon(Icons.chat_bubble_outline_rounded,
+              size: 48, color: _primaryBlue),
           const SizedBox(height: 12),
-          Text('Welcome to EduSHAMIIT AI', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Welcome to EduSHAMIIT AI',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 4),
-          Text('Ask any question or pick a quick action to start.', style: TextStyle(fontSize: 12, color: _textMuted)),
+          Text('Ask any question or pick a quick action to start.',
+              style: TextStyle(fontSize: 12, color: _textMuted)),
         ],
       ),
     );
   }
 
   String _cleanMathExpressions(String text) {
-    return text.replaceAll(RegExp(r'\$\$(.*?)\$\$'), r'$1').replaceAll(RegExp(r'\$(.*?)\$'), r'$1');
+    return text
+        .replaceAll(RegExp(r'\$\$(.*?)\$\$'), r'$1')
+        .replaceAll(RegExp(r'\$(.*?)\$'), r'$1');
   }
 
   String _cleanSubtitleText(String text) {
     if (text.isEmpty) return text;
     var cleaned = text;
     // Strip markdown links [label](url) -> label
-    cleaned = cleaned.replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^\)]+\)'), (m) => m.group(1) ?? '');
+    cleaned = cleaned.replaceAllMapped(
+        RegExp(r'\[([^\]]+)\]\([^\)]+\)'), (m) => m.group(1) ?? '');
     // Strip bold/italic/code markers
     cleaned = cleaned.replaceAll(RegExp(r'[*_`#]'), '');
     return cleaned.trim();
@@ -2339,7 +2631,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       final downloadUrl = _resolveDownloadUrl(trimmed);
       final filename = trimmed.split('/').last.split('?').first;
       try {
-        getDownloadHelper().downloadFile(downloadUrl, filename.isNotEmpty ? filename : 'downloaded_file');
+        getDownloadHelper().downloadFile(
+            downloadUrl, filename.isNotEmpty ? filename : 'downloaded_file');
       } catch (_) {
         _launchExternalUrl(downloadUrl);
       }
@@ -2415,7 +2708,20 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
   }
 
   String _monthName(int m) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     return (m >= 1 && m <= 12) ? months[m - 1] : '';
   }
 
@@ -2426,7 +2732,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     final shortSid = sid.length >= 8 ? sid.substring(0, 8) : sid;
     getDownloadHelper().downloadBytes(bytes, 'chat_export_$shortSid.txt');
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Chat exported successfully!'), duration: Duration(seconds: 2)),
+      const SnackBar(
+          content: Text('Chat exported successfully!'),
+          duration: Duration(seconds: 2)),
     );
   }
 
@@ -2436,15 +2744,19 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         title: Text('Clear Chat', style: TextStyle(color: _textPrimary)),
-        content: Text('Are you sure you want to clear current chat messages?', style: TextStyle(color: _textMuted)),
+        content: Text('Are you sure you want to clear current chat messages?',
+            style: TextStyle(color: _textMuted)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: TextStyle(color: _textMuted))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: _textMuted))),
           TextButton(
             onPressed: () {
               ref.read(aiChatProvider.notifier).clearChat();
               Navigator.pop(ctx);
             },
-            child: const Text('Clear', style: TextStyle(color: Colors.redAccent)),
+            child:
+                const Text('Clear', style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),
@@ -2456,16 +2768,21 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
-        title: Text('Delete Conversation', style: TextStyle(color: _textPrimary)),
-        content: Text('Delete this conversation permanently?', style: TextStyle(color: _textMuted)),
+        title:
+            Text('Delete Conversation', style: TextStyle(color: _textPrimary)),
+        content: Text('Delete this conversation permanently?',
+            style: TextStyle(color: _textMuted)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: TextStyle(color: _textMuted))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: _textMuted))),
           TextButton(
             onPressed: () {
               ref.read(aiChatProvider.notifier).deleteSession(sid);
               Navigator.pop(ctx);
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+            child:
+                const Text('Delete', style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),
@@ -2478,18 +2795,23 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
-        title: Text('Rename Conversation', style: TextStyle(color: _textPrimary)),
+        title:
+            Text('Rename Conversation', style: TextStyle(color: _textPrimary)),
         content: TextField(
           controller: c,
           style: TextStyle(color: _textPrimary),
           decoration: const InputDecoration(hintText: 'Enter new title'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: TextStyle(color: _textMuted))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: _textMuted))),
           TextButton(
             onPressed: () {
               if (c.text.trim().isNotEmpty) {
-                ref.read(aiChatProvider.notifier).renameSession(sid, c.text.trim());
+                ref
+                    .read(aiChatProvider.notifier)
+                    .renameSession(sid, c.text.trim());
               }
               Navigator.pop(ctx);
             },
@@ -2509,13 +2831,15 @@ class _AttachButton extends StatelessWidget {
   final ValueChanged<XFile> onImagePicked;
   final ValueChanged<PlatformFile> onDocumentPicked;
 
-  const _AttachButton({required this.onImagePicked, required this.onDocumentPicked});
+  const _AttachButton(
+      {required this.onImagePicked, required this.onDocumentPicked});
 
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       tooltip: 'Attach File',
-      icon: const Icon(Icons.attach_file_rounded, color: Color(0xFF64748B), size: 20),
+      icon: const Icon(Icons.attach_file_rounded,
+          color: Color(0xFF64748B), size: 20),
       onSelected: (v) async {
         if (v == 'image') {
           final picker = ImagePicker();
@@ -2524,7 +2848,15 @@ class _AttachButton extends StatelessWidget {
         } else if (v == 'document') {
           final res = await FilePicker.platform.pickFiles(
             type: FileType.custom,
-            allowedExtensions: ['pdf', 'xlsx', 'xls', 'csv', 'docx', 'doc', 'txt'],
+            allowedExtensions: [
+              'pdf',
+              'xlsx',
+              'xls',
+              'csv',
+              'docx',
+              'doc',
+              'txt'
+            ],
           );
           if (res != null && res.files.isNotEmpty) {
             onDocumentPicked(res.files.first);
@@ -2535,17 +2867,19 @@ class _AttachButton extends StatelessWidget {
         PopupMenuItem(
           value: 'document',
           child: Row(children: [
-            Icon(Icons.description_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-            SizedBox(width: 8),
-            Text('Document (PDF, Excel, Word)'),
+            Icon(Icons.description_outlined,
+                size: 18, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            const Text('Document (PDF, Excel, Word)'),
           ]),
         ),
         PopupMenuItem(
           value: 'image',
           child: Row(children: [
-            Icon(Icons.image_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-            SizedBox(width: 8),
-            Text('Photo or Image'),
+            Icon(Icons.image_outlined,
+                size: 18, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            const Text('Photo or Image'),
           ]),
         ),
       ],
@@ -2594,7 +2928,8 @@ class _ScratchpadCard extends StatefulWidget {
   State<_ScratchpadCard> createState() => _ScratchpadCardState();
 }
 
-class _ScratchpadCardState extends State<_ScratchpadCard> with SingleTickerProviderStateMixin {
+class _ScratchpadCardState extends State<_ScratchpadCard>
+    with SingleTickerProviderStateMixin {
   late bool _expanded;
   late AnimationController _pulseAnim;
 
@@ -2692,12 +3027,15 @@ class _ScratchpadCardState extends State<_ScratchpadCard> with SingleTickerProvi
           ];
 
     final isStreaming = widget.msg.isStreaming;
-    final cardBg = widget.isDark ? const Color(0xFF131D31) : const Color(0xFFF8FAFC);
+    final cardBg =
+        widget.isDark ? const Color(0xFF131D31) : const Color(0xFFF8FAFC);
     final borderColor = widget.isDark
         ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)
         : const Color(0xFFDBEAFE);
-    final textPrimary = widget.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
-    final textMuted = widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textPrimary =
+        widget.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final textMuted =
+        widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -2721,17 +3059,21 @@ class _ScratchpadCardState extends State<_ScratchpadCard> with SingleTickerProvi
                   AnimatedBuilder(
                     animation: _pulseAnim,
                     builder: (context, child) {
-                      final double scale = isStreaming ? 1.0 + (_pulseAnim.value * 0.15) : 1.0;
+                      final double scale =
+                          isStreaming ? 1.0 + (_pulseAnim.value * 0.15) : 1.0;
                       return Transform.scale(
                         scale: scale,
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF3B82F6).withValues(alpha: 0.15),
+                            color:
+                                const Color(0xFF3B82F6).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Icon(
-                            isStreaming ? Icons.psychology_rounded : Icons.auto_awesome_rounded,
+                            isStreaming
+                                ? Icons.psychology_rounded
+                                : Icons.auto_awesome_rounded,
                             size: 15,
                             color: const Color(0xFF3B82F6),
                           ),
@@ -2746,13 +3088,16 @@ class _ScratchpadCardState extends State<_ScratchpadCard> with SingleTickerProvi
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: widget.isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
+                      color: widget.isDark
+                          ? const Color(0xFF93C5FD)
+                          : const Color(0xFF1D4ED8),
                     ),
                   ),
                   const SizedBox(width: 8),
                   // Live Stage Pill
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
                       color: isStreaming
                           ? const Color(0xFF3B82F6).withValues(alpha: 0.12)
@@ -2796,7 +3141,9 @@ class _ScratchpadCardState extends State<_ScratchpadCard> with SingleTickerProvi
                   const Spacer(),
                   // Chevron Icon
                   Icon(
-                    _expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                    _expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
                     size: 17,
                     color: textMuted,
                   ),
@@ -2865,7 +3212,8 @@ class _ScratchpadCardState extends State<_ScratchpadCard> with SingleTickerProvi
                             height: 10,
                             child: CircularProgressIndicator(
                               strokeWidth: 1.5,
-                              valueColor: AlwaysStoppedAnimation<Color>(stageCol),
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(stageCol),
                             ),
                           ),
                         ],

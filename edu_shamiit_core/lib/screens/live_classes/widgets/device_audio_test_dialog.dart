@@ -19,7 +19,8 @@ class DeviceAudioTestDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<DeviceAudioTestDialog> createState() => _DeviceAudioTestDialogState();
+  ConsumerState<DeviceAudioTestDialog> createState() =>
+      _DeviceAudioTestDialogState();
 }
 
 class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
@@ -243,15 +244,17 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
     super.dispose();
   }
 
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF1E222D) : Colors.white;
     final cardBg = isDark ? const Color(0xFF141720) : const Color(0xFFF8FAFC);
-    final borderColor = isDark ? const Color(0xFF2E3852) : const Color(0xFFE2E8F0);
-    final textPrimary = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF2E3852) : const Color(0xFFE2E8F0);
+    final textPrimary =
+        isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Dialog(
       backgroundColor: bg,
@@ -276,7 +279,8 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                       color: const Color(0xFF3B82F6).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.headphones_rounded, color: Color(0xFF3B82F6), size: 22),
+                    child: const Icon(Icons.headphones_rounded,
+                        color: Color(0xFF3B82F6), size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -321,7 +325,9 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                       children: [
                         CircularProgressIndicator(strokeWidth: 2.5),
                         SizedBox(height: 12),
-                        Text('Detecting audio and camera devices...', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text('Detecting audio and camera devices...',
+                            style:
+                                TextStyle(color: Colors.white70, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -337,23 +343,36 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                           cardBg: cardBg,
                           borderColor: borderColor,
                           icon: Icons.mic_rounded,
-                          iconBgColor: _isTestingMic ? const Color(0xFF10B981) : const Color(0xFF64748B),
+                          iconBgColor: _isTestingMic
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF64748B),
                           title: 'Microphone Input',
                           subtitle: _isTestingMic
                               ? 'Input Level: Active (${_currentDecibels.toStringAsFixed(0)} dB)'
                               : 'Microphone is stopped',
-                          subtitleColor: _isTestingMic ? const Color(0xFF10B981) : textSecondary,
+                          subtitleColor: _isTestingMic
+                              ? const Color(0xFF10B981)
+                              : textSecondary,
                           isReady: _isTestingMic,
                           actionWidget: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: _isTestingMic ? Colors.redAccent : Theme.of(context).colorScheme.primary,
-                              side: BorderSide(color: _isTestingMic ? Colors.redAccent.withValues(alpha: 0.5) : const Color(0xFF3B82F6)),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              foregroundColor: _isTestingMic
+                                  ? Colors.redAccent
+                                  : Theme.of(context).colorScheme.primary,
+                              side: BorderSide(
+                                  color: _isTestingMic
+                                      ? Colors.redAccent.withValues(alpha: 0.5)
+                                      : const Color(0xFF3B82F6)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            onPressed: _isTestingMic ? _stopMicTest : _startMicTest,
-                            child: Text(_isTestingMic ? 'Stop Test' : 'Test Mic', style: const TextStyle(fontSize: 11)),
+                            onPressed:
+                                _isTestingMic ? _stopMicTest : _startMicTest,
+                            child: Text(
+                                _isTestingMic ? 'Stop Test' : 'Test Mic',
+                                style: const TextStyle(fontSize: 11)),
                           ),
                           body: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,37 +394,53 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                               const SizedBox(height: 8),
                               // Live VU Meter Waveform
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF0F121A) : Colors.white,
+                                  color: isDark
+                                      ? const Color(0xFF0F121A)
+                                      : Colors.white,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(color: borderColor),
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(
-                                      _isTestingMic ? Icons.graphic_eq_rounded : Icons.mic_off_rounded,
+                                      _isTestingMic
+                                          ? Icons.graphic_eq_rounded
+                                          : Icons.mic_off_rounded,
                                       size: 16,
-                                      color: _isTestingMic ? const Color(0xFF10B981) : Colors.white38,
+                                      color: _isTestingMic
+                                          ? const Color(0xFF10B981)
+                                          : Colors.white38,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: SizedBox(
                                         height: 18,
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                          crossAxisAlignment: CrossAxisAlignment.end,
-                                          children: List.generate(_waveformBars.length, (idx) {
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: List.generate(
+                                              _waveformBars.length, (idx) {
                                             final val = _waveformBars[idx];
                                             final barColor = val > 0.75
                                                 ? const Color(0xFFEF4444)
-                                                : (val > 0.45 ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+                                                : (val > 0.45
+                                                    ? const Color(0xFFF59E0B)
+                                                    : const Color(0xFF10B981));
                                             return Container(
                                               width: 6,
-                                              height: (val * 18).clamp(3.0, 18.0),
+                                              height:
+                                                  (val * 18).clamp(3.0, 18.0),
                                               decoration: BoxDecoration(
-                                                color: _isTestingMic ? barColor : Colors.white12,
-                                                borderRadius: BorderRadius.circular(2),
+                                                color: _isTestingMic
+                                                    ? barColor
+                                                    : Colors.white12,
+                                                borderRadius:
+                                                    BorderRadius.circular(2),
                                               ),
                                             );
                                           }),
@@ -414,11 +449,15 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                                     ),
                                     const SizedBox(width: 10),
                                     Text(
-                                      _isTestingMic ? '${_currentDecibels.toStringAsFixed(0)} dB' : '0 dB',
+                                      _isTestingMic
+                                          ? '${_currentDecibels.toStringAsFixed(0)} dB'
+                                          : '0 dB',
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color: _isTestingMic ? const Color(0xFF10B981) : Colors.white38,
+                                        color: _isTestingMic
+                                            ? const Color(0xFF10B981)
+                                            : Colors.white38,
                                       ),
                                     ),
                                   ],
@@ -434,23 +473,36 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                           cardBg: cardBg,
                           borderColor: borderColor,
                           icon: Icons.videocam_rounded,
-                          iconBgColor: _isTestingCam ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                          iconBgColor: _isTestingCam
+                              ? Theme.of(context).colorScheme.primary
+                              : const Color(0xFF64748B),
                           title: 'HD Webcam Video Feed',
                           subtitle: _isTestingCam
                               ? 'Live Feed: Operational (720p 30fps)'
                               : 'Camera preview is off',
-                          subtitleColor: _isTestingCam ? const Color(0xFF10B981) : textSecondary,
+                          subtitleColor: _isTestingCam
+                              ? const Color(0xFF10B981)
+                              : textSecondary,
                           isReady: _isTestingCam,
                           actionWidget: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: _isTestingCam ? Colors.redAccent : Theme.of(context).colorScheme.primary,
-                              side: BorderSide(color: _isTestingCam ? Colors.redAccent.withValues(alpha: 0.5) : const Color(0xFF3B82F6)),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              foregroundColor: _isTestingCam
+                                  ? Colors.redAccent
+                                  : Theme.of(context).colorScheme.primary,
+                              side: BorderSide(
+                                  color: _isTestingCam
+                                      ? Colors.redAccent.withValues(alpha: 0.5)
+                                      : const Color(0xFF3B82F6)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            onPressed: _isTestingCam ? _stopCamTest : _startCamTest,
-                            child: Text(_isTestingCam ? 'Stop Camera' : 'Start Camera', style: const TextStyle(fontSize: 11)),
+                            onPressed:
+                                _isTestingCam ? _stopCamTest : _startCamTest,
+                            child: Text(
+                                _isTestingCam ? 'Stop Camera' : 'Start Camera',
+                                style: const TextStyle(fontSize: 11)),
                           ),
                           body: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,18 +540,32 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                                               top: 8,
                                               left: 8,
                                               child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3),
                                                 decoration: BoxDecoration(
-                                                  color: Colors.black.withValues(alpha: 0.65),
-                                                  borderRadius: BorderRadius.circular(4),
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.65),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
                                                 ),
                                                 child: const Row(
                                                   children: [
-                                                    Icon(Icons.fiber_manual_record, color: Color(0xFF10B981), size: 10),
+                                                    Icon(
+                                                        Icons
+                                                            .fiber_manual_record,
+                                                        color:
+                                                            Color(0xFF10B981),
+                                                        size: 10),
                                                     SizedBox(width: 4),
                                                     Text(
                                                       'Live Webcam Feed',
-                                                      style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
+                                                      style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 10.5,
+                                                          fontWeight:
+                                                              FontWeight.bold),
                                                     ),
                                                   ],
                                                 ),
@@ -511,18 +577,36 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              const Icon(Icons.videocam_off_rounded, color: Colors.white38, size: 36),
+                                              const Icon(
+                                                  Icons.videocam_off_rounded,
+                                                  color: Colors.white38,
+                                                  size: 36),
                                               const SizedBox(height: 6),
-                                              const Text('Camera preview is turned off', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                                              const Text(
+                                                  'Camera preview is turned off',
+                                                  style: TextStyle(
+                                                      color: Colors.white54,
+                                                      fontSize: 12)),
                                               const SizedBox(height: 8),
                                               ElevatedButton.icon(
                                                 onPressed: _startCamTest,
-                                                icon: const Icon(Icons.play_arrow_rounded, size: 14),
-                                                label: const Text('Start Video Test', style: TextStyle(fontSize: 11)),
+                                                icon: const Icon(
+                                                    Icons.play_arrow_rounded,
+                                                    size: 14),
+                                                label: const Text(
+                                                    'Start Video Test',
+                                                    style: TextStyle(
+                                                        fontSize: 11)),
                                                 style: ElevatedButton.styleFrom(
-                                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                                  backgroundColor:
+                                                      Theme.of(context)
+                                                          .colorScheme
+                                                          .primary,
                                                   foregroundColor: Colors.white,
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4),
                                                   minimumSize: Size.zero,
                                                 ),
                                               ),
@@ -541,23 +625,38 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                           cardBg: cardBg,
                           borderColor: borderColor,
                           icon: Icons.volume_up_rounded,
-                          iconBgColor: _hasHeardChime == true ? const Color(0xFF10B981) : const Color(0xFF64748B),
+                          iconBgColor: _hasHeardChime == true
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF64748B),
                           title: 'Speakers / Headphones',
                           subtitle: _isPlayingChime
                               ? 'Playing test audio chime...'
-                              : (_hasHeardChime == true ? 'Output Verified: Working' : 'Output Test: Ready to test'),
-                          subtitleColor: _hasHeardChime == true ? const Color(0xFF10B981) : textSecondary,
+                              : (_hasHeardChime == true
+                                  ? 'Output Verified: Working'
+                                  : 'Output Test: Ready to test'),
+                          subtitleColor: _hasHeardChime == true
+                              ? const Color(0xFF10B981)
+                              : textSecondary,
                           isReady: _hasHeardChime == true,
                           actionWidget: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            icon: Icon(_isPlayingChime ? Icons.graphic_eq_rounded : Icons.volume_up_rounded, size: 14),
-                            label: Text(_isPlayingChime ? 'Playing...' : 'Play Sound', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            icon: Icon(
+                                _isPlayingChime
+                                    ? Icons.graphic_eq_rounded
+                                    : Icons.volume_up_rounded,
+                                size: 14),
+                            label: Text(
+                                _isPlayingChime ? 'Playing...' : 'Play Sound',
+                                style: const TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.bold)),
                             onPressed: _isPlayingChime ? null : _testAudioSound,
                           ),
                           body: Column(
@@ -576,9 +675,12 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                               const SizedBox(height: 8),
                               // Verification Banner
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF0F121A) : Colors.white,
+                                  color: isDark
+                                      ? const Color(0xFF0F121A)
+                                      : Colors.white,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(color: borderColor),
                                 ),
@@ -589,7 +691,9 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                                           ? Icons.check_circle_rounded
                                           : Icons.info_outline_rounded,
                                       size: 16,
-                                      color: _hasHeardChime == true ? const Color(0xFF10B981) : const Color(0xFF60A5FA),
+                                      color: _hasHeardChime == true
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFF60A5FA),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -599,23 +703,32 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                                             : 'Click "Play Sound" to hear a sample musical chime.',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: _hasHeardChime == true ? const Color(0xFF10B981) : textSecondary,
-                                          fontWeight: _hasHeardChime == true ? FontWeight.bold : FontWeight.normal,
+                                          color: _hasHeardChime == true
+                                              ? const Color(0xFF10B981)
+                                              : textSecondary,
+                                          fontWeight: _hasHeardChime == true
+                                              ? FontWeight.bold
+                                              : FontWeight.normal,
                                         ),
                                       ),
                                     ),
                                     if (_hasHeardChime != true) ...[
                                       TextButton(
                                         style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 2),
                                           minimumSize: Size.zero,
                                           visualDensity: VisualDensity.compact,
-                                          foregroundColor: const Color(0xFF10B981),
+                                          foregroundColor:
+                                              const Color(0xFF10B981),
                                         ),
                                         onPressed: () {
                                           setState(() => _hasHeardChime = true);
                                         },
-                                        child: const Text('Heard It!', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                        child: const Text('Heard It!',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold)),
                                       ),
                                     ],
                                   ],
@@ -636,7 +749,8 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                 children: [
                   TextButton(
                     onPressed: _cleanupAndClose,
-                    child: Text('Cancel', style: TextStyle(color: textSecondary)),
+                    child:
+                        Text('Cancel', style: TextStyle(color: textSecondary)),
                   ),
                   const SizedBox(width: 10),
                   ElevatedButton(
@@ -644,10 +758,14 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('Done & Ready', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    child: const Text('Done & Ready',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13)),
                   ),
                 ],
               ),
@@ -692,15 +810,21 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white)),
-                    Text(subtitle, style: TextStyle(fontSize: 11, color: subtitleColor)),
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white)),
+                    Text(subtitle,
+                        style: TextStyle(fontSize: 11, color: subtitleColor)),
                   ],
                 ),
               ),
               if (isReady)
                 const Padding(
                   padding: EdgeInsets.only(right: 8),
-                  child: Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
+                  child: Icon(Icons.check_circle_rounded,
+                      color: Color(0xFF10B981), size: 18),
                 ),
               actionWidget,
             ],
@@ -732,16 +856,19 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF222838) : Colors.white,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<lk.MediaDevice>.fromMenuItems(
           value: currentVal,
           isExpanded: true,
           dropdownColor: isDark ? const Color(0xFF1E222D) : Colors.white,
-          style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 11.5),
+          style: TextStyle(
+              color: isDark ? Colors.white : Colors.black87, fontSize: 11.5),
           items: list.map((dev) {
-            final display = dev.label.trim().isNotEmpty ? dev.label : placeholder;
+            final display =
+                dev.label.trim().isNotEmpty ? dev.label : placeholder;
             return DropdownMenuItem<lk.MediaDevice>(
               value: dev,
               child: Text(

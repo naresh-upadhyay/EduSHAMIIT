@@ -41,10 +41,12 @@ class InventorySearchableDropdown<T> extends StatefulWidget {
   });
 
   @override
-  State<InventorySearchableDropdown<T>> createState() => _InventorySearchableDropdownState<T>();
+  State<InventorySearchableDropdown<T>> createState() =>
+      _InventorySearchableDropdownState<T>();
 }
 
-class _InventorySearchableDropdownState<T> extends State<InventorySearchableDropdown<T>> {
+class _InventorySearchableDropdownState<T>
+    extends State<InventorySearchableDropdown<T>> {
   bool _manualMode = false;
   late TextEditingController _manualTextCtrl;
   bool _isSavingManual = false;
@@ -71,7 +73,8 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
     for (final it in widget.items) {
       final id = widget.getItemId(it);
       final name = widget.getItemName(it);
-      if (id == widget.value || id.toLowerCase() == widget.value!.toLowerCase()) {
+      if (id == widget.value ||
+          id.toLowerCase() == widget.value!.toLowerCase()) {
         return name;
       }
     }
@@ -84,7 +87,8 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
     super.dispose();
   }
 
-  Future<void> _commitManualText(String text, FormFieldState<String> formState) async {
+  Future<void> _commitManualText(
+      String text, FormFieldState<String> formState) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
       widget.onChanged(null);
@@ -96,7 +100,8 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
     for (final it in widget.items) {
       final id = widget.getItemId(it);
       final name = widget.getItemName(it);
-      if (name.toLowerCase() == trimmed.toLowerCase() || id.toLowerCase() == trimmed.toLowerCase()) {
+      if (name.toLowerCase() == trimmed.toLowerCase() ||
+          id.toLowerCase() == trimmed.toLowerCase()) {
         widget.onChanged(id);
         formState.didChange(id);
         return;
@@ -130,7 +135,9 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
       for (final it in widget.items) {
         final id = widget.getItemId(it);
         final name = widget.getItemName(it);
-        if (id == widget.value || name.toLowerCase() == widget.value!.toLowerCase() || id.toLowerCase() == widget.value!.toLowerCase()) {
+        if (id == widget.value ||
+            name.toLowerCase() == widget.value!.toLowerCase() ||
+            id.toLowerCase() == widget.value!.toLowerCase()) {
           selectedItem = it;
           break;
         }
@@ -139,15 +146,20 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
 
     final displayText = selectedItem != null
         ? widget.getItemName(selectedItem)
-        : (widget.value != null && widget.value!.isNotEmpty ? widget.value! : widget.hint);
+        : (widget.value != null && widget.value!.isNotEmpty
+            ? widget.value!
+            : widget.hint);
 
-    final isPlaceholder = selectedItem == null && (widget.value == null || widget.value!.isEmpty);
+    final isPlaceholder =
+        selectedItem == null && (widget.value == null || widget.value!.isEmpty);
 
     return FormField<String>(
       initialValue: widget.value,
       validator: widget.validator ??
           (widget.isRequired
-              ? (v) => (v == null || v.trim().isEmpty) ? '${widget.label} is required' : null
+              ? (v) => (v == null || v.trim().isEmpty)
+                  ? '${widget.label} is required'
+                  : null
               : null),
       builder: (formFieldState) {
         final hasError = formFieldState.hasError;
@@ -160,13 +172,17 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
               children: [
                 Expanded(
                   child: Text(
-                    widget.isRequired && !widget.label.endsWith('*') ? '${widget.label} *' : widget.label,
+                    widget.isRequired && !widget.label.endsWith('*')
+                        ? '${widget.label} *'
+                        : widget.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                      color: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155),
                       fontFamily: 'Inter',
                     ),
                   ),
@@ -186,12 +202,15 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
                     },
                     borderRadius: BorderRadius.circular(6),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 2),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            _manualMode ? Icons.list_alt_rounded : Icons.edit_note_rounded,
+                            _manualMode
+                                ? Icons.list_alt_rounded
+                                : Icons.edit_note_rounded,
                             size: 15,
                             color: Theme.of(context).colorScheme.primary,
                           ),
@@ -220,34 +239,48 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
                 controller: _manualTextCtrl,
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                  color: isDark
+                      ? const Color(0xFFF8FAFC)
+                      : const Color(0xFF0F172A),
                   fontWeight: FontWeight.w500,
                   fontFamily: 'Inter',
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Type new ${widget.label.replaceAll('*', '').trim().toLowerCase()}...',
-                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), fontFamily: 'Inter'),
-                  prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon, size: 18, color: const Color(0xFF64748B)) : null,
+                  hintText:
+                      'Type new ${widget.label.replaceAll('*', '').trim().toLowerCase()}...',
+                  hintStyle: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF94A3B8),
+                      fontFamily: 'Inter'),
+                  prefixIcon: widget.prefixIcon != null
+                      ? Icon(widget.prefixIcon,
+                          size: 18, color: const Color(0xFF64748B))
+                      : null,
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (_isSavingManual)
                         Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                         )
                       else ...[
                         IconButton(
-                          icon: const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF10B981)),
+                          icon: const Icon(Icons.check_circle_rounded,
+                              size: 18, color: Color(0xFF10B981)),
                           tooltip: 'Save to Lookups & Select',
-                          onPressed: () => _commitManualText(_manualTextCtrl.text, formFieldState),
+                          onPressed: () => _commitManualText(
+                              _manualTextCtrl.text, formFieldState),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF94A3B8)),
+                          icon: const Icon(Icons.close_rounded,
+                              size: 18, color: Color(0xFF94A3B8)),
                           tooltip: 'Cancel & Switch to List',
                           onPressed: () => setState(() => _manualMode = false),
                         ),
@@ -256,27 +289,39 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
                   ),
                   filled: true,
                   fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: hasError ? const Color(0xFFEF4444) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      color: hasError
+                          ? const Color(0xFFEF4444)
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       width: 1.2,
                     ),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: hasError ? const Color(0xFFEF4444) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      color: hasError
+                          ? const Color(0xFFEF4444)
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       width: 1.2,
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                    borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.5),
                   ),
                 ),
-                onFieldSubmitted: (text) => _commitManualText(text, formFieldState),
+                onFieldSubmitted: (text) =>
+                    _commitManualText(text, formFieldState),
                 onChanged: (text) {
                   formFieldState.didChange(text);
                   widget.onChanged(text);
@@ -288,21 +333,25 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
                 onTap: () => _openSearchDialog(context, isDark, formFieldState),
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF0F172A) : Colors.white,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: hasError
                           ? const Color(0xFFEF4444)
-                          : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       width: 1.2,
                     ),
                   ),
                   child: Row(
                     children: [
                       if (widget.prefixIcon != null) ...[
-                        Icon(widget.prefixIcon, size: 18, color: const Color(0xFF64748B)),
+                        Icon(widget.prefixIcon,
+                            size: 18, color: const Color(0xFF64748B)),
                         const SizedBox(width: 10),
                       ],
                       Expanded(
@@ -312,8 +361,12 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
                             fontSize: 13.5,
                             color: isPlaceholder
                                 ? const Color(0xFF94A3B8)
-                                : (isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A)),
-                            fontWeight: isPlaceholder ? FontWeight.w400 : FontWeight.w600,
+                                : (isDark
+                                    ? const Color(0xFFF8FAFC)
+                                    : const Color(0xFF0F172A)),
+                            fontWeight: isPlaceholder
+                                ? FontWeight.w400
+                                : FontWeight.w600,
                             fontFamily: 'Inter',
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -328,7 +381,8 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
                           borderRadius: BorderRadius.circular(12),
                           child: const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 4),
-                            child: Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                            child: Icon(Icons.close_rounded,
+                                size: 16, color: Color(0xFF94A3B8)),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -336,7 +390,9 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
                       Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 20,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
                     ],
                   ),
@@ -348,7 +404,10 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
               const SizedBox(height: 5),
               Text(
                 formFieldState.errorText ?? '',
-                style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12, fontFamily: 'Inter'),
+                style: const TextStyle(
+                    color: Color(0xFFEF4444),
+                    fontSize: 12,
+                    fontFamily: 'Inter'),
               ),
             ],
           ],
@@ -357,7 +416,8 @@ class _InventorySearchableDropdownState<T> extends State<InventorySearchableDrop
     );
   }
 
-  void _openSearchDialog(BuildContext context, bool isDark, FormFieldState<String> formState) {
+  void _openSearchDialog(
+      BuildContext context, bool isDark, FormFieldState<String> formState) {
     showDialog(
       context: context,
       builder: (ctx) => _SearchablePickerModal<T>(
@@ -417,7 +477,8 @@ class _SearchablePickerModal<T> extends StatefulWidget {
   });
 
   @override
-  State<_SearchablePickerModal<T>> createState() => _SearchablePickerModalState<T>();
+  State<_SearchablePickerModal<T>> createState() =>
+      _SearchablePickerModalState<T>();
 }
 
 class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
@@ -467,7 +528,9 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
       final name = widget.getItemName(it).toLowerCase();
       final id = widget.getItemId(it).toLowerCase();
       final sub = widget.getItemSubtitle?.call(it)?.toLowerCase() ?? '';
-      return name.contains(cleanQuery) || id.contains(cleanQuery) || sub.contains(cleanQuery);
+      return name.contains(cleanQuery) ||
+          id.contains(cleanQuery) ||
+          sub.contains(cleanQuery);
     }).toList();
 
     // Check if query is exact match with any existing item
@@ -498,10 +561,14 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                   Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.tune_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                    child: Icon(Icons.tune_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -513,7 +580,9 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                            color: isDark
+                                ? const Color(0xFFF8FAFC)
+                                : const Color(0xFF0F172A),
                             fontFamily: 'Inter',
                           ),
                         ),
@@ -521,7 +590,9 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                           'Select from lookups or type a custom value to add on the fly',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                             fontFamily: 'Inter',
                           ),
                         ),
@@ -547,13 +618,20 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                 onSubmitted: (_) => _handleEnterOrAdd(),
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                  color: isDark
+                      ? const Color(0xFFF8FAFC)
+                      : const Color(0xFF0F172A),
                   fontFamily: 'Inter',
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Search or type new ${widget.title.toLowerCase()} (Press Enter to add)...',
-                  hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontFamily: 'Inter'),
-                  prefixIcon: Icon(Icons.search_rounded, size: 19, color: Theme.of(context).colorScheme.primary),
+                  hintText:
+                      'Search or type new ${widget.title.toLowerCase()} (Press Enter to add)...',
+                  hintStyle: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF94A3B8),
+                      fontFamily: 'Inter'),
+                  prefixIcon: Icon(Icons.search_rounded,
+                      size: 19, color: Theme.of(context).colorScheme.primary),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 17),
@@ -564,45 +642,71 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                         )
                       : null,
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                    borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.5),
                   ),
                 ),
               ),
             ),
 
             // Tip Banner when query is empty
-            if (_query.trim().isEmpty && widget.allowManualEntry && widget.onQuickAdd != null)
+            if (_query.trim().isEmpty &&
+                widget.allowManualEntry &&
+                widget.onQuickAdd != null)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
+                    border: Border.all(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.2)),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.lightbulb_outline_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                      Icon(Icons.lightbulb_outline_rounded,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Can\'t find what you need? Type in search above to add a new ${widget.title.toLowerCase()} to Lookups.',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
+                            color: isDark
+                                ? const Color(0xFF93C5FD)
+                                : const Color(0xFF1D4ED8),
                             fontFamily: 'Inter',
                           ),
                         ),
@@ -615,7 +719,8 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
             // Quick Add Option (When user typed a new name not in list)
             if (showAddOption)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: InkWell(
                   onTap: _isAdding
                       ? null
@@ -629,11 +734,20 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                         },
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5), width: 1.5),
+                      border: Border.all(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.5),
+                          width: 1.5),
                     ),
                     child: Row(
                       children: [
@@ -641,10 +755,14 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                           SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).colorScheme.primary),
                           )
                         else
-                          Icon(Icons.add_circle_rounded, size: 22, color: Theme.of(context).colorScheme.primary),
+                          Icon(Icons.add_circle_rounded,
+                              size: 22,
+                              color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -660,10 +778,13 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                                 ),
                               ),
                               Text(
-                                widget.quickAddLabel ?? 'Save to Lookup Management key-value table and select',
+                                widget.quickAddLabel ??
+                                    'Save to Lookup Management key-value table and select',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                   fontFamily: 'Inter',
                                 ),
                               ),
@@ -671,14 +792,18 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
                             'Add & Select',
-                            style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -698,14 +823,19 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                       fontFamily: 'Inter',
                     ),
                   ),
                   if (widget.initialValue != null)
                     Text(
                       'Tap to select',
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontFamily: 'Inter'),
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.primary,
+                          fontFamily: 'Inter'),
                     ),
                 ],
               ),
@@ -718,20 +848,29 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.inbox_rounded, size: 36, color: const Color(0xFF94A3B8).withValues(alpha: 0.5)),
+                          Icon(Icons.inbox_rounded,
+                              size: 36,
+                              color: const Color(0xFF94A3B8)
+                                  .withValues(alpha: 0.5)),
                           const SizedBox(height: 8),
                           Text(
                             'No matching ${widget.title.toLowerCase()} found',
-                            style: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), fontFamily: 'Inter'),
+                            style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF94A3B8),
+                                fontFamily: 'Inter'),
                           ),
-                          if (widget.allowManualEntry && widget.onQuickAdd != null && _query.trim().isNotEmpty) ...[
+                          if (widget.allowManualEntry &&
+                              widget.onQuickAdd != null &&
+                              _query.trim().isNotEmpty) ...[
                             const SizedBox(height: 12),
                             ElevatedButton.icon(
                               onPressed: () => _handleEnterOrAdd(),
                               icon: const Icon(Icons.add_rounded, size: 16),
                               label: Text('Add "${_query.trim()}" to Lookups'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.primary,
                                 foregroundColor: Colors.white,
                               ),
                             ),
@@ -740,9 +879,11 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFF334155)),
+                      separatorBuilder: (_, __) =>
+                          const Divider(height: 1, color: Color(0xFF334155)),
                       itemBuilder: (context, idx) {
                         final it = filtered[idx];
                         final id = widget.getItemId(it);
@@ -752,17 +893,23 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
 
                         final isSelected = widget.initialValue != null &&
                             (widget.initialValue == id ||
-                                widget.initialValue!.toLowerCase() == name.toLowerCase() ||
-                                widget.initialValue!.toLowerCase() == id.toLowerCase());
+                                widget.initialValue!.toLowerCase() ==
+                                    name.toLowerCase() ||
+                                widget.initialValue!.toLowerCase() ==
+                                    id.toLowerCase());
 
                         return InkWell(
                           onTap: () => widget.onSelected(id),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08)
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: isDark ? 0.2 : 0.08)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -770,26 +917,36 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         name,
                                         style: TextStyle(
                                           fontSize: 13.5,
-                                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
                                           color: isSelected
-                                              ? Theme.of(context).colorScheme.primary
-                                              : (isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A)),
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                              : (isDark
+                                                  ? const Color(0xFFF8FAFC)
+                                                  : const Color(0xFF0F172A)),
                                           fontFamily: 'Inter',
                                         ),
                                       ),
-                                      if (subtitle != null && subtitle.isNotEmpty) ...[
+                                      if (subtitle != null &&
+                                          subtitle.isNotEmpty) ...[
                                         const SizedBox(height: 3),
                                         Text(
                                           subtitle,
                                           style: TextStyle(
                                             fontSize: 11.5,
-                                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                            color: isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B),
                                             fontFamily: 'Inter',
                                           ),
                                         ),
@@ -800,9 +957,12 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                                 if (badge != null && badge.isNotEmpty) ...[
                                   const SizedBox(width: 8),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2.5),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFE2E8F0),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
@@ -810,7 +970,9 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                                        color: isDark
+                                            ? const Color(0xFFCBD5E1)
+                                            : const Color(0xFF475569),
                                         fontFamily: 'Inter',
                                       ),
                                     ),
@@ -818,7 +980,11 @@ class _SearchablePickerModalState<T> extends State<_SearchablePickerModal<T>> {
                                 ],
                                 if (isSelected) ...[
                                   const SizedBox(width: 8),
-                                  Icon(Icons.check_circle_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                                  Icon(Icons.check_circle_rounded,
+                                      size: 18,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                 ],
                               ],
                             ),

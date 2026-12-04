@@ -338,12 +338,12 @@ DECLARE
     v_route_id UUID;
     v_pickup_stop_id UUID;
     v_drop_stop_id UUID;
-    v_route RECORD;
-    v_vehicle RECORD;
+    v_route public.transport_routes%ROWTYPE;
+    v_vehicle public.vehicles%ROWTYPE;
     v_has_vehicle BOOLEAN := FALSE;
-    v_driver RECORD;
+    v_driver public.drivers%ROWTYPE;
     v_has_driver BOOLEAN := FALSE;
-    v_trip RECORD;
+    v_trip public.vehicle_trips%ROWTYPE;
     v_has_trip BOOLEAN := FALSE;
     v_direction TEXT := 'pickup';
     v_lat NUMERIC;
@@ -356,8 +356,8 @@ DECLARE
     v_is_stale BOOLEAN := TRUE;
     v_gps_warning TEXT;
     v_stu_log_status TEXT := 'yet_to_pick';
-    v_avail RECORD;
-    v_leave RECORD;
+    v_avail public.student_transport_availability%ROWTYPE;
+    v_leave public.leave_applications%ROWTYPE;
     v_on_leave BOOLEAN := FALSE;
     v_stops JSONB := '[]'::JSONB;
     v_stop_rec RECORD;
@@ -1340,10 +1340,10 @@ DECLARE
     v_route_id UUID;
     v_pickup_stop_id UUID;
     v_drop_stop_id UUID;
-    v_route RECORD;
-    v_vehicle RECORD;
+    v_route public.transport_routes%ROWTYPE;
+    v_vehicle public.vehicles%ROWTYPE;
     v_has_vehicle BOOLEAN := FALSE;
-    v_driver RECORD;
+    v_driver public.drivers%ROWTYPE;
     v_has_driver BOOLEAN := FALSE;
     v_student RECORD;
     v_d DATE;
@@ -1351,10 +1351,10 @@ DECLARE
     v_holiday RECORD;
     v_special RECORD;
     v_exam RECORD;
-    v_trip RECORD;
-    v_leave RECORD;
-    v_avail RECORD;
-    v_change_req RECORD;
+    v_trip public.vehicle_trips%ROWTYPE;
+    v_leave public.leave_applications%ROWTYPE;
+    v_avail public.student_transport_availability%ROWTYPE;
+    v_change_req public.student_transport_change_requests%ROWTYPE;
     v_day_status TEXT;
     v_academic_label TEXT;
     v_is_operational BOOLEAN;
@@ -1616,13 +1616,13 @@ SECURITY DEFINER
 AS $$
 DECLARE
     v_overview JSONB;
-    v_assign RECORD;
-    v_vehicle RECORD;
+    v_assign public.student_transport%ROWTYPE;
+    v_vehicle public.vehicles%ROWTYPE;
     v_has_vehicle BOOLEAN := FALSE;
-    v_driver RECORD;
+    v_driver public.drivers%ROWTYPE;
     v_has_driver BOOLEAN := FALSE;
-    v_route RECORD;
-    v_school RECORD;
+    v_route public.transport_routes%ROWTYPE;
+    v_school public.schools%ROWTYPE;
 BEGIN
     v_overview := public.fn_get_student_transport_overview(p_school_id, p_student_id, NULL);
     IF NOT COALESCE((v_overview->>'assigned')::BOOLEAN, FALSE) THEN

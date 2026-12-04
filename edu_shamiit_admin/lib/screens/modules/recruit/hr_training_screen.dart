@@ -41,9 +41,18 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
   String _filterCategory = 'All';
   String _filterDepartment = 'All';
   String _filterMode = 'All';
-  List<String> _categoryFilterOptions = ['All', ...HRLookupHelper.instance.getCachedLabels('TRAINING_CATEGORY')];
-  List<String> _departmentFilterOptions = ['All', ...HRLookupHelper.instance.getCachedLabels('DEPARTMENT')];
-  List<String> _modeFilterOptions = ['All', ...HRLookupHelper.instance.getCachedLabels('TRAINING_MODE')];
+  List<String> _categoryFilterOptions = [
+    'All',
+    ...HRLookupHelper.instance.getCachedLabels('TRAINING_CATEGORY')
+  ];
+  List<String> _departmentFilterOptions = [
+    'All',
+    ...HRLookupHelper.instance.getCachedLabels('DEPARTMENT')
+  ];
+  List<String> _modeFilterOptions = [
+    'All',
+    ...HRLookupHelper.instance.getCachedLabels('TRAINING_MODE')
+  ];
 
   // Chart interactivity state
   int? _hoveredTrendIndex;
@@ -161,22 +170,72 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       'status': 'Upcoming',
     },
   ];
-  DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _calendarMonth =
+      DateTime(DateTime.now().year, DateTime.now().month, 1);
   List<dynamic> _allCalendarSessions = [];
   List<dynamic> _topEmployees = [
-    {'name': 'Ananya Sharma', 'code': 'Emp1267', 'department': 'Academics', 'completion_rate': 100},
-    {'name': 'Rahul Verma', 'code': 'Emp1268', 'department': 'Academics', 'completion_rate': 95},
-    {'name': 'Neha Singh', 'code': 'Emp1269', 'department': 'Administration', 'completion_rate': 92},
-    {'name': 'Vikram Patel', 'code': 'Emp1270', 'department': 'Finance', 'completion_rate': 88},
-    {'name': 'Pooja Mehta', 'code': 'Emp1271', 'department': 'Transport', 'completion_rate': 85},
+    {
+      'name': 'Ananya Sharma',
+      'code': 'Emp1267',
+      'department': 'Academics',
+      'completion_rate': 100
+    },
+    {
+      'name': 'Rahul Verma',
+      'code': 'Emp1268',
+      'department': 'Academics',
+      'completion_rate': 95
+    },
+    {
+      'name': 'Neha Singh',
+      'code': 'Emp1269',
+      'department': 'Administration',
+      'completion_rate': 92
+    },
+    {
+      'name': 'Vikram Patel',
+      'code': 'Emp1270',
+      'department': 'Finance',
+      'completion_rate': 88
+    },
+    {
+      'name': 'Pooja Mehta',
+      'code': 'Emp1271',
+      'department': 'Transport',
+      'completion_rate': 85
+    },
   ];
   List<dynamic> _recentActivities = [
-    {'text': 'Ananya Sharma completed "Advanced Excel"', 'time': '2 hours ago', 'icon': Icons.check_circle_outline},
-    {'text': 'Rahul Verma enrolled in "Digital Marketing Basics"', 'time': '4 hours ago', 'icon': Icons.assignment_ind_outlined},
-    {'text': 'Neha Singh attended "Classroom Management"', 'time': '1 day ago', 'icon': Icons.how_to_reg_outlined},
-    {'text': 'Vikram Patel completed "Cybersecurity Awareness"', 'time': '1 day ago', 'icon': Icons.check_circle_outline},
-    {'text': 'Pooja Mehta joined "Leadership Development Program"', 'time': '2 days ago', 'icon': Icons.group_add_outlined},
-    {'text': 'Amit Kumar assigned to "Smart Classroom Tools"', 'time': '3 days ago', 'icon': Icons.person_add_alt_outlined},
+    {
+      'text': 'Ananya Sharma completed "Advanced Excel"',
+      'time': '2 hours ago',
+      'icon': Icons.check_circle_outline
+    },
+    {
+      'text': 'Rahul Verma enrolled in "Digital Marketing Basics"',
+      'time': '4 hours ago',
+      'icon': Icons.assignment_ind_outlined
+    },
+    {
+      'text': 'Neha Singh attended "Classroom Management"',
+      'time': '1 day ago',
+      'icon': Icons.how_to_reg_outlined
+    },
+    {
+      'text': 'Vikram Patel completed "Cybersecurity Awareness"',
+      'time': '1 day ago',
+      'icon': Icons.check_circle_outline
+    },
+    {
+      'text': 'Pooja Mehta joined "Leadership Development Program"',
+      'time': '2 days ago',
+      'icon': Icons.group_add_outlined
+    },
+    {
+      'text': 'Amit Kumar assigned to "Smart Classroom Tools"',
+      'time': '3 days ago',
+      'icon': Icons.person_add_alt_outlined
+    },
   ];
   List<dynamic> _programs = [
     {
@@ -274,9 +333,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
   }
 
   Future<void> _loadFilterLookups([bool forceRefresh = true]) async {
-    final cats = await HRLookupHelper.instance.getLookupLabels('TRAINING_CATEGORY', forceRefresh: forceRefresh);
-    final depts = await HRLookupHelper.instance.getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
-    final modes = await HRLookupHelper.instance.getLookupLabels('TRAINING_MODE', forceRefresh: forceRefresh);
+    final cats = await HRLookupHelper.instance
+        .getLookupLabels('TRAINING_CATEGORY', forceRefresh: forceRefresh);
+    final depts = await HRLookupHelper.instance
+        .getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
+    final modes = await HRLookupHelper.instance
+        .getLookupLabels('TRAINING_MODE', forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _categoryFilterOptions = ['All', ...cats];
@@ -312,8 +374,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
         'sort_order=${_sortAsc ? 'asc' : 'desc'}',
       ];
       if (_searchQuery.isNotEmpty) params.add('search=$_searchQuery');
-      if (_filterCategory != 'All') params.add('category_name=$_filterCategory');
-      if (_filterDepartment != 'All') params.add('department=$_filterDepartment');
+      if (_filterCategory != 'All')
+        params.add('category_name=$_filterCategory');
+      if (_filterDepartment != 'All')
+        params.add('department=$_filterDepartment');
       if (_filterMode != 'All') params.add('mode=$_filterMode');
 
       final qStr = '?${params.join('&')}';
@@ -357,13 +421,25 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     );
   }
 
-  void _onCalendarDayTapped(int dayNum, List<dynamic> dateSessions, DateTime selectedDate) {
+  void _onCalendarDayTapped(
+      int dayNum, List<dynamic> dateSessions, DateTime selectedDate) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
-    final dateFormatted = '$dayNum ${monthNames[selectedDate.month - 1]} ${selectedDate.year}';
+    final dateFormatted =
+        '$dayNum ${monthNames[selectedDate.month - 1]} ${selectedDate.year}';
 
     showDialog(
       context: context,
@@ -375,10 +451,14 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.calendar_today_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+              child: Icon(Icons.calendar_today_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -387,7 +467,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                 children: [
                   Text(
                     dateFormatted,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Outfit'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        fontFamily: 'Outfit'),
                   ),
                   Text(
                     dateSessions.isEmpty
@@ -412,17 +495,22 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.event_busy_rounded, size: 48, color: Colors.grey.shade400),
+                      Icon(Icons.event_busy_rounded,
+                          size: 48, color: Colors.grey.shade400),
                       const SizedBox(height: 12),
                       Text(
                         'No training sessions on this date',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : Colors.black87),
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white70 : Colors.black87),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         'You can view all upcoming programs in the full calendar or schedule a new training program.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade500),
                       ),
                     ],
                   ),
@@ -435,9 +523,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, i) {
                       final s = dateSessions[i];
-                      final title = s['session_title'] ?? s['title'] ?? 'Training Session';
+                      final title = s['session_title'] ??
+                          s['title'] ??
+                          'Training Session';
                       final progTitle = s['program_title'] ?? '';
-                      final trainer = s['trainer_name'] ?? s['trainer'] ?? 'Faculty Lead';
+                      final trainer =
+                          s['trainer_name'] ?? s['trainer'] ?? 'Faculty Lead';
                       final startTime = s['start_time'] ?? '';
                       final endTime = s['end_time'] ?? '';
                       final time = (startTime.isNotEmpty && endTime.isNotEmpty)
@@ -449,16 +540,25 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                       final programId = s['program_id']?.toString();
 
                       Color statColor = const Color(0xFF4F46E5);
-                      if (stat.toUpperCase() == 'COMPLETED') statColor = const Color(0xFF10B981);
-                      if (stat.toUpperCase() == 'IN_PROGRESS') statColor = const Color(0xFF0284C7);
-                      if (stat.toUpperCase() == 'UPCOMING' || stat.toUpperCase() == 'SCHEDULED') statColor = const Color(0xFFF59E0B);
+                      if (stat.toUpperCase() == 'COMPLETED')
+                        statColor = const Color(0xFF10B981);
+                      if (stat.toUpperCase() == 'IN_PROGRESS')
+                        statColor = const Color(0xFF0284C7);
+                      if (stat.toUpperCase() == 'UPCOMING' ||
+                          stat.toUpperCase() == 'SCHEDULED')
+                        statColor = const Color(0xFFF59E0B);
 
                       return Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,19 +568,27 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                                 Expanded(
                                   child: Text(
                                     title,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13),
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
                                     color: statColor.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: statColor.withValues(alpha: 0.4)),
+                                    border: Border.all(
+                                        color:
+                                            statColor.withValues(alpha: 0.4)),
                                   ),
                                   child: Text(
                                     stat.replaceAll('_', ' '),
-                                    style: TextStyle(color: statColor, fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                        color: statColor,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold),
                                   ),
                                 ),
                               ],
@@ -489,7 +597,11 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 progTitle,
-                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.w500),
                               ),
                             ],
                             const SizedBox(height: 8),
@@ -500,34 +612,51 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.access_time_rounded, size: 12, color: Colors.grey.shade500),
+                                    Icon(Icons.access_time_rounded,
+                                        size: 12, color: Colors.grey.shade500),
                                     const SizedBox(width: 4),
-                                    Text(time, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                    Text(time,
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey.shade600)),
                                   ],
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.person_outline_rounded, size: 12, color: Colors.grey.shade500),
+                                    Icon(Icons.person_outline_rounded,
+                                        size: 12, color: Colors.grey.shade500),
                                     const SizedBox(width: 4),
-                                    Text(trainer, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                    Text(trainer,
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey.shade600)),
                                   ],
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.videocam_outlined, size: 12, color: Colors.grey.shade500),
+                                    Icon(Icons.videocam_outlined,
+                                        size: 12, color: Colors.grey.shade500),
                                     const SizedBox(width: 4),
-                                    Text(mode, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                    Text(mode,
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey.shade600)),
                                   ],
                                 ),
                                 if (location.isNotEmpty)
                                   Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.location_on_outlined, size: 12, color: Colors.grey.shade500),
+                                      Icon(Icons.location_on_outlined,
+                                          size: 12,
+                                          color: Colors.grey.shade500),
                                       const SizedBox(width: 4),
-                                      Text(location, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                      Text(location,
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.grey.shade600)),
                                     ],
                                   ),
                               ],
@@ -538,16 +667,20 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                                 alignment: Alignment.centerRight,
                                 child: TextButton.icon(
                                   style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 4),
                                     minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   onPressed: () {
                                     Navigator.of(ctx).pop();
                                     _openTrainingDetail(programId);
                                   },
-                                  icon: const Icon(Icons.arrow_outward_rounded, size: 13),
-                                  label: const Text('View Program Details', style: TextStyle(fontSize: 11)),
+                                  icon: const Icon(Icons.arrow_outward_rounded,
+                                      size: 13),
+                                  label: const Text('View Program Details',
+                                      style: TextStyle(fontSize: 11)),
                                 ),
                               ),
                             ],
@@ -571,7 +704,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Close'),
@@ -629,43 +763,67 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
 
   Future<void> _changeProgramStatus(String programId, String newStatus) async {
     try {
-      final res = await _api.patch('/training/programs/$programId/status', {'status': newStatus});
+      final res = await _api
+          .patch('/training/programs/$programId/status', {'status': newStatus});
       if (res['success'] == true) {
         _loadAllData();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Status updated to $newStatus!'), backgroundColor: const Color(0xFF10B981)),
+            SnackBar(
+                content: Text('Status updated to $newStatus!'),
+                backgroundColor: const Color(0xFF10B981)),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating status: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error updating status: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
   }
 
-  void _openStatusChangeDialog(String programId, String currentStatus, String title) {
+  void _openStatusChangeDialog(
+      String programId, String currentStatus, String title) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Change Status: $title'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: ['DRAFT', 'SCHEDULED', 'UPCOMING', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED', 'CANCELLED'].map((s) {
+          children: [
+            'DRAFT',
+            'SCHEDULED',
+            'UPCOMING',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'ARCHIVED',
+            'CANCELLED'
+          ].map((s) {
             final isCurrent = s == currentStatus.toUpperCase();
             Color col = const Color(0xFF4F46E5);
             if (s == 'COMPLETED') col = const Color(0xFF10B981);
             if (s == 'IN_PROGRESS') col = const Color(0xFF0284C7);
-            if (s == 'UPCOMING' || s == 'SCHEDULED') col = const Color(0xFFF59E0B);
+            if (s == 'UPCOMING' || s == 'SCHEDULED')
+              col = const Color(0xFFF59E0B);
             if (s == 'CANCELLED' || s == 'ARCHIVED') col = Colors.grey;
 
             return ListTile(
-              leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
-              title: Text(s.replaceAll('_', ' '), style: TextStyle(fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal)),
-              trailing: isCurrent ? const Icon(Icons.check, color: Color(0xFF10B981)) : null,
+              leading: Container(
+                  width: 10,
+                  height: 10,
+                  decoration:
+                      BoxDecoration(color: col, shape: BoxShape.circle)),
+              title: Text(s.replaceAll('_', ' '),
+                  style: TextStyle(
+                      fontWeight:
+                          isCurrent ? FontWeight.bold : FontWeight.normal)),
+              trailing: isCurrent
+                  ? const Icon(Icons.check, color: Color(0xFF10B981))
+                  : null,
               onTap: () {
                 Navigator.pop(ctx);
                 _changeProgramStatus(programId, s);
@@ -674,7 +832,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           }).toList(),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         ],
       ),
     );
@@ -685,9 +844,11 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Training Program'),
-        content: Text('Are you sure you want to permanently delete "$title"? This action cannot be undone.'),
+        content: Text(
+            'Are you sure you want to permanently delete "$title"? This action cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
@@ -697,14 +858,19 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   _loadAllData();
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Program "$title" deleted successfully.'), backgroundColor: const Color(0xFF10B981)),
+                      SnackBar(
+                          content:
+                              Text('Program "$title" deleted successfully.'),
+                          backgroundColor: const Color(0xFF10B981)),
                     );
                   }
                 }
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error deleting program: $e'), backgroundColor: Colors.red),
+                    SnackBar(
+                        content: Text('Error deleting program: $e'),
+                        backgroundColor: Colors.red),
                   );
                 }
               }
@@ -723,7 +889,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF090D1A) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF090D1A) : const Color(0xFFF8FAFC),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -731,47 +898,70 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           HRManagementHeader(
             activeTab: HRTab.training,
             title: 'Training & Learning',
-            subtitle: 'Facilitate teacher development, professional upskilling, and compliance certifications.',
+            subtitle:
+                'Facilitate teacher development, professional upskilling, and compliance certifications.',
             icon: Icons.school_rounded,
             onRefresh: _loadAllData,
             isRefreshing: _isLoading,
             actions: [
               OutlinedButton.icon(
                 onPressed: _openCalendarDialog,
-                icon: Icon(Icons.calendar_month_outlined, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.calendar_month_outlined,
+                    size: 16,
+                    color: isDark
+                        ? const Color(0xFF818CF8)
+                        : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Training Calendar',
                   style: TextStyle(
-                    color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                    color: isDark
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFF334155),
                     fontWeight: FontWeight.w500,
                     fontFamily: 'Inter',
                     fontSize: 13,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  backgroundColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               OutlinedButton.icon(
                 onPressed: _openReportsDialog,
-                icon: Icon(Icons.analytics_outlined, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.analytics_outlined,
+                    size: 16,
+                    color: isDark
+                        ? const Color(0xFF818CF8)
+                        : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Reports',
                   style: TextStyle(
-                    color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                    color: isDark
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFF334155),
                     fontWeight: FontWeight.w500,
                     fontFamily: 'Inter',
                     fontSize: 13,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  backgroundColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               ElevatedButton.icon(
@@ -779,14 +969,19 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                 icon: const Icon(Icons.add, size: 16, color: Colors.white),
                 label: const Text(
                   'Create Training Program',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontFamily: 'Inter', fontSize: 13),
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontFamily: 'Inter',
+                      fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               PopupMenuButton<String>(
@@ -794,11 +989,20 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   height: 38,
                   width: 38,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
                   ),
-                  child: Icon(Icons.more_vert_rounded, size: 18, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  child: Icon(Icons.more_vert_rounded,
+                      size: 18,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 onSelected: (val) {
                   if (val == 'certs') _openCertificatesDialog();
@@ -806,9 +1010,27 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   if (val == 'reports') _openReportsDialog();
                 },
                 itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'certs', child: Row(children: [Icon(Icons.workspace_premium_outlined, size: 16), SizedBox(width: 8), Text('Certificates Registry')])),
-                  PopupMenuItem(value: 'gaps', child: Row(children: [Icon(Icons.psychology_alt_outlined, size: 16), SizedBox(width: 8), Text('Skill Gaps & Training Needs')])),
-                  PopupMenuItem(value: 'reports', child: Row(children: [Icon(Icons.download_rounded, size: 16), SizedBox(width: 8), Text('Export All Data (CSV)')])),
+                  PopupMenuItem(
+                      value: 'certs',
+                      child: Row(children: [
+                        Icon(Icons.workspace_premium_outlined, size: 16),
+                        SizedBox(width: 8),
+                        Text('Certificates Registry')
+                      ])),
+                  PopupMenuItem(
+                      value: 'gaps',
+                      child: Row(children: [
+                        Icon(Icons.psychology_alt_outlined, size: 16),
+                        SizedBox(width: 8),
+                        Text('Skill Gaps & Training Needs')
+                      ])),
+                  PopupMenuItem(
+                      value: 'reports',
+                      child: Row(children: [
+                        Icon(Icons.download_rounded, size: 16),
+                        SizedBox(width: 8),
+                        Text('Export All Data (CSV)')
+                      ])),
                 ],
               ),
             ],
@@ -819,48 +1041,48 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             child: Stack(
               children: [
                 SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        // 6 KPI Cards
-                        _buildKpiRow(isDark),
-                        const SizedBox(height: 24),
+                      // 6 KPI Cards
+                      _buildKpiRow(isDark),
+                      const SizedBox(height: 24),
 
-                        // Middle Section: Learning Paths + Trend Chart + Upcoming Sessions
-                        _buildMiddleSection(isDark),
-                        const SizedBox(height: 24),
+                      // Middle Section: Learning Paths + Trend Chart + Upcoming Sessions
+                      _buildMiddleSection(isDark),
+                      const SizedBox(height: 24),
 
-                        // Lower Section: Programs Table + Top Employees
-                        _buildProgramsAndTopEmployees(isDark),
-                        const SizedBox(height: 24),
+                      // Lower Section: Programs Table + Top Employees
+                      _buildProgramsAndTopEmployees(isDark),
+                      const SizedBox(height: 24),
 
-                        // Bottom Row: Recent Activity + Mini Calendar + Banner
-                        _buildBottomRow(isDark),
-                        const SizedBox(height: 32),
-                      ],
+                      // Bottom Row: Recent Activity + Mini Calendar + Banner
+                      _buildBottomRow(isDark),
+                      const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+                if (_isLoading)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: LinearProgressIndicator(
+                      minHeight: 2.5,
+                      backgroundColor: Colors.transparent,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                          Theme.of(context).colorScheme.primary),
                     ),
                   ),
-                  if (_isLoading)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: LinearProgressIndicator(
-                        minHeight: 2.5,
-                        backgroundColor: Colors.transparent,
-                        valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
+          ),
         ],
       ),
     );
   }
-
-
 
   // =========================================================================
   // 6 KPI CARDS
@@ -874,42 +1096,94 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     final compRate = _kpis['avg_completion_rate'] ?? 0.0;
     final hours = _kpis['training_hours'] ?? 0;
 
-    final totalTrend = _kpis['total_programs_trend']?.toString() ?? '0% vs last month';
-    final completedTrend = _kpis['completed_programs_trend']?.toString() ?? '0% vs last month';
-    final inProgTrend = _kpis['in_progress_programs_trend']?.toString() ?? '0% vs last month';
-    final partTrend = _kpis['total_participants_trend']?.toString() ?? '0% vs last month';
-    final compRateTrend = _kpis['avg_completion_rate_trend']?.toString() ?? '0% vs last month';
-    final hoursTrend = _kpis['training_hours_trend']?.toString() ?? '0% vs last month';
+    final totalTrend =
+        _kpis['total_programs_trend']?.toString() ?? '0% vs last month';
+    final completedTrend =
+        _kpis['completed_programs_trend']?.toString() ?? '0% vs last month';
+    final inProgTrend =
+        _kpis['in_progress_programs_trend']?.toString() ?? '0% vs last month';
+    final partTrend =
+        _kpis['total_participants_trend']?.toString() ?? '0% vs last month';
+    final compRateTrend =
+        _kpis['avg_completion_rate_trend']?.toString() ?? '0% vs last month';
+    final hoursTrend =
+        _kpis['training_hours_trend']?.toString() ?? '0% vs last month';
 
     return LayoutBuilder(
       builder: (ctx, constraints) {
         final isNarrow = constraints.maxWidth < 1000;
-        final cardWidth = isNarrow ? (constraints.maxWidth - 16) / 2 : (constraints.maxWidth - 5 * 12) / 6;
+        final cardWidth = isNarrow
+            ? (constraints.maxWidth - 16) / 2
+            : (constraints.maxWidth - 5 * 12) / 6;
 
         return Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [
-            _buildKpiCard('Total Trainings', '$total', totalTrend, Icons.people_outline, Theme.of(context).colorScheme.primary, cardWidth, isDark),
-            _buildKpiCard('Completed Trainings', '$completed', completedTrend, Icons.task_alt_outlined, const Color(0xFF0284C7), cardWidth, isDark),
-            _buildKpiCard('In Progress', '$inProg', inProgTrend, Icons.access_time_rounded, const Color(0xFFEC4899), cardWidth, isDark),
-            _buildKpiCard('Total Participants', '$part', partTrend, Icons.groups_outlined, const Color(0xFF10B981), cardWidth, isDark),
-            _buildKpiCard('Avg. Training Completion', '${compRate.toStringAsFixed(0)}%', compRateTrend, Icons.star_outline_rounded, const Color(0xFFF59E0B), cardWidth, isDark),
-            _buildKpiCard('Training Hours', '$hours', hoursTrend, Icons.hourglass_empty_rounded, const Color(0xFF7C3AED), cardWidth, isDark),
+            _buildKpiCard(
+                'Total Trainings',
+                '$total',
+                totalTrend,
+                Icons.people_outline,
+                Theme.of(context).colorScheme.primary,
+                cardWidth,
+                isDark),
+            _buildKpiCard(
+                'Completed Trainings',
+                '$completed',
+                completedTrend,
+                Icons.task_alt_outlined,
+                const Color(0xFF0284C7),
+                cardWidth,
+                isDark),
+            _buildKpiCard(
+                'In Progress',
+                '$inProg',
+                inProgTrend,
+                Icons.access_time_rounded,
+                const Color(0xFFEC4899),
+                cardWidth,
+                isDark),
+            _buildKpiCard(
+                'Total Participants',
+                '$part',
+                partTrend,
+                Icons.groups_outlined,
+                const Color(0xFF10B981),
+                cardWidth,
+                isDark),
+            _buildKpiCard(
+                'Avg. Training Completion',
+                '${compRate.toStringAsFixed(0)}%',
+                compRateTrend,
+                Icons.star_outline_rounded,
+                const Color(0xFFF59E0B),
+                cardWidth,
+                isDark),
+            _buildKpiCard(
+                'Training Hours',
+                '$hours',
+                hoursTrend,
+                Icons.hourglass_empty_rounded,
+                const Color(0xFF7C3AED),
+                cardWidth,
+                isDark),
           ],
         );
       },
     );
   }
 
-  Widget _buildKpiCard(String title, String value, String trend, IconData icon, Color color, double width, bool isDark) {
+  Widget _buildKpiCard(String title, String value, String trend, IconData icon,
+      Color color, double width, bool isDark) {
     return Container(
       width: width,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -929,7 +1203,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   title,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     fontWeight: FontWeight.w500,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -960,7 +1236,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             children: [
               Text(
                 trend,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF10B981),
+                    fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -1021,7 +1300,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1033,16 +1313,27 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Learning Paths', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit')),
+                    const Text('Learning Paths',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            fontFamily: 'Outfit')),
                     const SizedBox(height: 2),
-                    Text('Structured learning journeys for professional growth.', style: TextStyle(fontSize: 11, color: Colors.grey.shade600), overflow: TextOverflow.ellipsis),
+                    Text(
+                        'Structured learning journeys for professional growth.',
+                        style: TextStyle(
+                            fontSize: 11, color: Colors.grey.shade600),
+                        overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               TextButton(
                 onPressed: _openLearningPathsDialog,
-                child: const Row(children: [Text('View All', style: TextStyle(fontSize: 12)), Icon(Icons.arrow_forward, size: 14)]),
+                child: const Row(children: [
+                  Text('View All', style: TextStyle(fontSize: 12)),
+                  Icon(Icons.arrow_forward, size: 14)
+                ]),
               ),
             ],
           ),
@@ -1082,13 +1373,15 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         color: color.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Icon(Icons.school_outlined, color: color, size: 16),
+                      child:
+                          Icon(Icons.school_outlined, color: color, size: 16),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         title,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 12),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1104,7 +1397,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         child: LinearProgressIndicator(
                           value: pct / 100,
                           minHeight: 5,
-                          backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                          backgroundColor: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFE2E8F0),
                           color: color,
                         ),
                       ),
@@ -1112,7 +1407,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     const SizedBox(width: 6),
                     Text(
                       '$done/$total',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Colors.grey.shade600),
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey.shade600),
                     ),
                   ],
                 ),
@@ -1138,14 +1436,16 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                      style:
+                          TextStyle(fontSize: 11, color: Colors.grey.shade600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1160,7 +1460,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   child: LinearProgressIndicator(
                     value: pct / 100,
                     minHeight: 5,
-                    backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                    backgroundColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0),
                     color: color,
                   ),
                 ),
@@ -1168,7 +1470,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               const SizedBox(width: 6),
               Text(
                 '$done/$total',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey.shade600),
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.grey.shade600),
               ),
               const SizedBox(width: 2),
               Icon(Icons.chevron_right, size: 16, color: Colors.grey.shade400),
@@ -1180,7 +1485,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
   }
 
   Widget _buildTrendChartCard(bool isDark) {
-    final activeData = _hoveredTrendIndex != null && _hoveredTrendIndex! >= 0 && _hoveredTrendIndex! < _monthlyTrend.length
+    final activeData = _hoveredTrendIndex != null &&
+            _hoveredTrendIndex! >= 0 &&
+            _hoveredTrendIndex! < _monthlyTrend.length
         ? _monthlyTrend[_hoveredTrendIndex!]
         : null;
 
@@ -1189,7 +1496,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1207,20 +1515,32 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      const Text('Training Overview', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit')),
+                      const Text('Training Overview',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              fontFamily: 'Outfit')),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: const Color(0xFF10B981).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                          border: Border.all(
+                              color: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.3)),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.sync_rounded, size: 10, color: Color(0xFF10B981)),
+                            Icon(Icons.sync_rounded,
+                                size: 10, color: Color(0xFF10B981)),
                             SizedBox(width: 3),
-                            Text('LIVE DB', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+                            Text('LIVE DB',
+                                style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF10B981))),
                           ],
                         ),
                       ),
@@ -1248,9 +1568,14 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   Container(
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1261,7 +1586,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                       ],
                     ),
                   ),
-                  _buildLegendDot('Completed', Theme.of(context).colorScheme.primary),
+                  _buildLegendDot(
+                      'Completed', Theme.of(context).colorScheme.primary),
                   _buildLegendDot('In Progress', const Color(0xFF0284C7)),
                 ],
               );
@@ -1299,9 +1625,14 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2FF),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2FF),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: Wrap(
                 spacing: 12,
@@ -1311,21 +1642,32 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.calendar_month_rounded, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
+                      Icon(Icons.calendar_month_rounded,
+                          size: 16,
+                          color: isDark
+                              ? const Color(0xFF818CF8)
+                              : Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 6),
                       Text(
                         '${activeData['month']} 2026:',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12),
                       ),
                     ],
                   ),
                   Text(
                     'Completed: ${_trendMetricMode == 'count' ? activeData['completed_programs'] ?? 0 : '${(activeData['completed_rate'] ?? 0).toStringAsFixed(1)}%'}',
-                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 12),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12),
                   ),
                   Text(
                     'In Progress: ${_trendMetricMode == 'count' ? activeData['in_progress_programs'] ?? 0 : '${(activeData['in_progress_rate'] ?? 0).toStringAsFixed(1)}%'}',
-                    style: const TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.bold, fontSize: 12),
+                    style: const TextStyle(
+                        color: Color(0xFF0284C7),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12),
                   ),
                   Text(
                     'Total Programs: ${activeData['total_programs'] ?? 0} | Staff: ${activeData['total_enrolled'] ?? 0}',
@@ -1346,7 +1688,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     if (n < 2) return;
                     const leftMargin = 38.0;
                     const rightMargin = 16.0;
-                    final plotW = constraints.maxWidth - leftMargin - rightMargin;
+                    final plotW =
+                        constraints.maxWidth - leftMargin - rightMargin;
                     final stepX = plotW / (n - 1);
                     final localX = event.localPosition.dx - leftMargin;
                     final idx = (localX / stepX).round().clamp(0, n - 1);
@@ -1385,7 +1728,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -1393,7 +1738,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           style: TextStyle(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF475569)),
+            color: isSelected
+                ? Colors.white
+                : (isDark ? Colors.white70 : const Color(0xFF475569)),
           ),
         ),
       ),
@@ -1404,9 +1751,13 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+        Text(label,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -1417,7 +1768,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1426,11 +1778,19 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
-                child: Text('Upcoming Training Sessions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit'), overflow: TextOverflow.ellipsis),
+                child: Text('Upcoming Training Sessions',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        fontFamily: 'Outfit'),
+                    overflow: TextOverflow.ellipsis),
               ),
               TextButton(
                 onPressed: _openCalendarDialog,
-                child: const Row(children: [Text('View All', style: TextStyle(fontSize: 12)), Icon(Icons.arrow_forward, size: 14)]),
+                child: const Row(children: [
+                  Text('View All', style: TextStyle(fontSize: 12)),
+                  Icon(Icons.arrow_forward, size: 14)
+                ]),
               ),
             ],
           ),
@@ -1444,15 +1804,19 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.event_available_outlined, size: 36, color: Colors.grey.shade400),
+                    Icon(Icons.event_available_outlined,
+                        size: 36, color: Colors.grey.shade400),
                     const SizedBox(height: 8),
-                    Text('No upcoming sessions scheduled', style: TextStyle(fontSize: 13, color: Colors.grey.shade500)),
+                    Text('No upcoming sessions scheduled',
+                        style: TextStyle(
+                            fontSize: 13, color: Colors.grey.shade500)),
                   ],
                 ),
               ),
             )
           else
-            ..._upcomingSessions.map((s) => _buildUpcomingSessionTile(s, isDark)),
+            ..._upcomingSessions
+                .map((s) => _buildUpcomingSessionTile(s, isDark)),
         ],
       ),
     );
@@ -1461,10 +1825,26 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
   Widget _buildUpcomingSessionTile(Map<String, dynamic> s, bool isDark) {
     final title = s['session_title'] ?? 'Workshop';
     final trainer = s['trainer_name'] ?? 'Faculty Lead';
-    final dateStr = (s['session_date'] ?? DateTime.now().toIso8601String().split('T').first).toString();
-    final parsedDate = DateTime.tryParse(dateStr.split('T').first) ?? DateTime.now();
+    final dateStr =
+        (s['session_date'] ?? DateTime.now().toIso8601String().split('T').first)
+            .toString();
+    final parsedDate =
+        DateTime.tryParse(dateStr.split('T').first) ?? DateTime.now();
     final day = parsedDate.day.toString().padLeft(2, '0');
-    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC'
+    ];
     final month = months[parsedDate.month - 1];
     final time = '${s['start_time'] ?? '10:00'} - ${s['end_time'] ?? '12:00'}';
     final stat = (s['status'] ?? 'Scheduled').toString();
@@ -1485,8 +1865,16 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             ),
             child: Column(
               children: [
-                Text(day, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Theme.of(context).colorScheme.primary)),
-                Text(month, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey)),
+                Text(day,
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Theme.of(context).colorScheme.primary)),
+                Text(month,
+                    style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey)),
               ],
             ),
           ),
@@ -1495,9 +1883,16 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
-                Text('By: $trainer', style: TextStyle(fontSize: 11, color: Colors.grey.shade600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('By: $trainer',
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -1505,21 +1900,38 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(time, style: TextStyle(fontSize: 10, color: Colors.grey.shade600, fontWeight: FontWeight.w500)),
+              Text(time,
+                  style: TextStyle(
+                      fontSize: 10,
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w500)),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isScheduled ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Color(0xFFF59E0B).withValues(alpha: 0.1),
+                  color: isScheduled
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1)
+                      : const Color(0xFFF59E0B).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isScheduled ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: isScheduled
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.3)
+                          : const Color(0xFFF59E0B).withValues(alpha: 0.3)),
                 ),
                 child: Text(
                   stat,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: isScheduled ? Theme.of(context).colorScheme.primary : Color(0xFFF59E0B),
+                    color: isScheduled
+                        ? Theme.of(context).colorScheme.primary
+                        : const Color(0xFFF59E0B),
                   ),
                 ),
               ),
@@ -1571,7 +1983,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1585,7 +1998,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             children: [
               const Text(
                 'Training Programs & Courses',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, fontFamily: 'Outfit'),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    fontFamily: 'Outfit'),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1597,7 +2013,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         hintText: 'Search training programs...',
                         prefixIcon: Icon(Icons.search, size: 18),
                         isDense: true,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         border: OutlineInputBorder(),
                       ),
                       onChanged: (v) {
@@ -1615,7 +2032,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     icon: const Icon(Icons.tune_rounded, size: 16),
                     label: const Text('Filters'),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                     ),
                   ),
                 ],
@@ -1647,7 +2065,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             builder: (ctx, tableConstraints) {
               final availableWidth = tableConstraints.maxWidth;
               const minTableWidth = 860.0;
-              final tableWidth = availableWidth > minTableWidth ? availableWidth : minTableWidth;
+              final tableWidth = availableWidth > minTableWidth
+                  ? availableWidth
+                  : minTableWidth;
 
               // Fixed column widths:
               const typeWidth = 75.0;
@@ -1659,12 +2079,19 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               const horizMargin = 12.0;
 
               // Total non-flexible width (5 fixed columns + 2 margins + 6 column spacings)
-              const fixedWidth = typeWidth + durationWidth + participantsWidth + statusWidth + actionsWidth + (horizMargin * 2) + (colSpacing * 6);
+              const fixedWidth = typeWidth +
+                  durationWidth +
+                  participantsWidth +
+                  statusWidth +
+                  actionsWidth +
+                  (horizMargin * 2) +
+                  (colSpacing * 6);
               final flexWidth = tableWidth - fixedWidth;
 
               // Proportional distribution between Course Name (60%) and Department (40%)
               final courseNameWidth = (flexWidth * 0.60).clamp(240.0, 1000.0);
-              final deptWidth = (flexWidth - courseNameWidth).clamp(120.0, 600.0);
+              final deptWidth =
+                  (flexWidth - courseNameWidth).clamp(120.0, 600.0);
 
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -1681,7 +2108,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     sortAscending: _sortAsc,
                     columns: [
                       DataColumn(
-                        label: SizedBox(width: courseNameWidth, child: const Text('Course Name', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        label: SizedBox(
+                            width: courseNameWidth,
+                            child: const Text('Course Name',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12))),
                         onSort: (idx, asc) {
                           setState(() {
                             _sortColumnIndex = idx;
@@ -1693,7 +2125,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         },
                       ),
                       DataColumn(
-                        label: const SizedBox(width: typeWidth, child: Text('Type', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        label: const SizedBox(
+                            width: typeWidth,
+                            child: Text('Type',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12))),
                         onSort: (idx, asc) {
                           setState(() {
                             _sortColumnIndex = idx;
@@ -1705,7 +2142,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         },
                       ),
                       DataColumn(
-                        label: SizedBox(width: deptWidth, child: const Text('Department', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        label: SizedBox(
+                            width: deptWidth,
+                            child: const Text('Department',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12))),
                         onSort: (idx, asc) {
                           setState(() {
                             _sortColumnIndex = idx;
@@ -1717,7 +2159,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         },
                       ),
                       DataColumn(
-                        label: const SizedBox(width: durationWidth, child: Text('Duration', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        label: const SizedBox(
+                            width: durationWidth,
+                            child: Text('Duration',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12))),
                         onSort: (idx, asc) {
                           setState(() {
                             _sortColumnIndex = idx;
@@ -1729,7 +2176,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         },
                       ),
                       DataColumn(
-                        label: const SizedBox(width: participantsWidth, child: Text('Participants', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        label: const SizedBox(
+                            width: participantsWidth,
+                            child: Text('Participants',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12))),
                         onSort: (idx, asc) {
                           setState(() {
                             _sortColumnIndex = idx;
@@ -1741,7 +2193,12 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         },
                       ),
                       DataColumn(
-                        label: const SizedBox(width: statusWidth, child: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                        label: const SizedBox(
+                            width: statusWidth,
+                            child: Text('Status',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12))),
                         onSort: (idx, asc) {
                           setState(() {
                             _sortColumnIndex = idx;
@@ -1752,7 +2209,13 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                           _fetchPrograms();
                         },
                       ),
-                      const DataColumn(label: SizedBox(width: actionsWidth, child: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)))),
+                      const DataColumn(
+                          label: SizedBox(
+                              width: actionsWidth,
+                              child: Text('Actions',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12)))),
                     ],
                     rows: _programs.map((p) {
                       final id = p['id'].toString();
@@ -1762,19 +2225,24 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                       final dept = p['target_audience'] ?? 'Administration';
                       final duration = p['duration_display'] ?? '2 Hours';
                       final enrolled = p['enrolled_count'] ?? 0;
-                      final stat = (p['status'] ?? 'COMPLETED').toString().toUpperCase();
+                      final stat =
+                          (p['status'] ?? 'COMPLETED').toString().toUpperCase();
 
                       Color badgeColor = const Color(0xFF10B981);
-                      Color badgeBg = const Color(0xFF10B981).withValues(alpha: 0.1);
+                      Color badgeBg =
+                          const Color(0xFF10B981).withValues(alpha: 0.1);
                       if (stat == 'IN_PROGRESS') {
                         badgeColor = const Color(0xFF0284C7);
-                        badgeBg = const Color(0xFF0284C7).withValues(alpha: 0.1);
+                        badgeBg =
+                            const Color(0xFF0284C7).withValues(alpha: 0.1);
                       } else if (stat == 'SCHEDULED') {
                         badgeColor = const Color(0xFF7C3AED);
-                        badgeBg = const Color(0xFF7C3AED).withValues(alpha: 0.1);
+                        badgeBg =
+                            const Color(0xFF7C3AED).withValues(alpha: 0.1);
                       } else if (stat == 'UPCOMING') {
                         badgeColor = const Color(0xFFF59E0B);
-                        badgeBg = const Color(0xFFF59E0B).withValues(alpha: 0.1);
+                        badgeBg =
+                            const Color(0xFFF59E0B).withValues(alpha: 0.1);
                       }
 
                       return DataRow(
@@ -1787,26 +2255,39 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(6),
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Icon(Icons.menu_book_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                                    child: Icon(Icons.menu_book_rounded,
+                                        size: 16,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Text(
                                           title,
-                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         Text(
                                           code,
-                                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.grey.shade600),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -1817,27 +2298,55 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                               ),
                             ),
                           ),
-                          DataCell(SizedBox(width: typeWidth, child: Text(type, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)))),
-                          DataCell(SizedBox(width: deptWidth, child: Text(dept, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)))),
-                          DataCell(SizedBox(width: durationWidth, child: Text(duration, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)))),
-                          DataCell(SizedBox(width: participantsWidth, child: Text('$enrolled', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)))),
+                          DataCell(SizedBox(
+                              width: typeWidth,
+                              child: Text(type,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12)))),
+                          DataCell(SizedBox(
+                              width: deptWidth,
+                              child: Text(dept,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12)))),
+                          DataCell(SizedBox(
+                              width: durationWidth,
+                              child: Text(duration,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12)))),
+                          DataCell(SizedBox(
+                              width: participantsWidth,
+                              child: Text('$enrolled',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12)))),
                           DataCell(
                             SizedBox(
                               width: statusWidth,
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
                                     color: badgeBg,
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
+                                    border: Border.all(
+                                        color:
+                                            badgeColor.withValues(alpha: 0.3)),
                                   ),
                                   child: Text(
                                     stat.replaceAll('_', ' '),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: badgeColor, fontWeight: FontWeight.bold, fontSize: 11),
+                                    style: TextStyle(
+                                        color: badgeColor,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11),
                                   ),
                                 ),
                               ),
@@ -1855,7 +2364,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                                     child: IconButton(
                                       padding: EdgeInsets.zero,
                                       visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.visibility_outlined, size: 18),
+                                      icon: const Icon(
+                                          Icons.visibility_outlined,
+                                          size: 18),
                                       tooltip: 'View Training Details',
                                       onPressed: () => _openTrainingDetail(id),
                                     ),
@@ -1866,42 +2377,81 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                                     height: 36,
                                     child: PopupMenuButton<String>(
                                       padding: EdgeInsets.zero,
-                                      icon: const Icon(Icons.more_vert, size: 18),
+                                      icon:
+                                          const Icon(Icons.more_vert, size: 18),
                                       onSelected: (val) {
-                                      if (val == 'view') {
-                                        _openTrainingDetail(id);
-                                      } else if (val == 'status') {
-                                        _openStatusChangeDialog(id, stat, title);
-                                      } else if (val == 'assign') {
-                                        showDialog(
-                                          context: context,
-                                          builder: (_) => AssignEmployeesDialog(
-                                            programId: id,
-                                            programTitle: title,
-                                            onAssigned: _loadAllData,
-                                          ),
-                                        );
-                                      } else if (val == 'session') {
-                                        showDialog(
-                                          context: context,
-                                          builder: (_) => AddSessionDialog(
-                                            programId: id,
-                                            programTitle: title,
-                                            onSessionAdded: _loadAllData,
-                                          ),
-                                        );
-                                      } else if (val == 'delete') {
-                                        _confirmDeleteProgram(id, title);
-                                      }
-                                    },
-                                    itemBuilder: (_) => const [
-                                      PopupMenuItem(value: 'view', child: Row(children: [Icon(Icons.open_in_new, size: 16), SizedBox(width: 8), Text('Open Drawer')])),
-                                      PopupMenuItem(value: 'status', child: Row(children: [Icon(Icons.published_with_changes_rounded, size: 16), SizedBox(width: 8), Text('Change Status')])),
-                                      PopupMenuItem(value: 'assign', child: Row(children: [Icon(Icons.person_add, size: 16), SizedBox(width: 8), Text('Assign Employees')])),
-                                      PopupMenuItem(value: 'session', child: Row(children: [Icon(Icons.event, size: 16), SizedBox(width: 8), Text('Add Session')])),
-                                      PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, size: 16, color: Colors.red), SizedBox(width: 8), Text('Delete Program', style: TextStyle(color: Colors.red))])),
-                                    ],
-                                  ),
+                                        if (val == 'view') {
+                                          _openTrainingDetail(id);
+                                        } else if (val == 'status') {
+                                          _openStatusChangeDialog(
+                                              id, stat, title);
+                                        } else if (val == 'assign') {
+                                          showDialog(
+                                            context: context,
+                                            builder: (_) =>
+                                                AssignEmployeesDialog(
+                                              programId: id,
+                                              programTitle: title,
+                                              onAssigned: _loadAllData,
+                                            ),
+                                          );
+                                        } else if (val == 'session') {
+                                          showDialog(
+                                            context: context,
+                                            builder: (_) => AddSessionDialog(
+                                              programId: id,
+                                              programTitle: title,
+                                              onSessionAdded: _loadAllData,
+                                            ),
+                                          );
+                                        } else if (val == 'delete') {
+                                          _confirmDeleteProgram(id, title);
+                                        }
+                                      },
+                                      itemBuilder: (_) => const [
+                                        PopupMenuItem(
+                                            value: 'view',
+                                            child: Row(children: [
+                                              Icon(Icons.open_in_new, size: 16),
+                                              SizedBox(width: 8),
+                                              Text('Open Drawer')
+                                            ])),
+                                        PopupMenuItem(
+                                            value: 'status',
+                                            child: Row(children: [
+                                              Icon(
+                                                  Icons
+                                                      .published_with_changes_rounded,
+                                                  size: 16),
+                                              SizedBox(width: 8),
+                                              Text('Change Status')
+                                            ])),
+                                        PopupMenuItem(
+                                            value: 'assign',
+                                            child: Row(children: [
+                                              Icon(Icons.person_add, size: 16),
+                                              SizedBox(width: 8),
+                                              Text('Assign Employees')
+                                            ])),
+                                        PopupMenuItem(
+                                            value: 'session',
+                                            child: Row(children: [
+                                              Icon(Icons.event, size: 16),
+                                              SizedBox(width: 8),
+                                              Text('Add Session')
+                                            ])),
+                                        PopupMenuItem(
+                                            value: 'delete',
+                                            child: Row(children: [
+                                              Icon(Icons.delete_outline,
+                                                  size: 16, color: Colors.red),
+                                              SizedBox(width: 8),
+                                              Text('Delete Program',
+                                                  style: TextStyle(
+                                                      color: Colors.red))
+                                            ])),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1933,33 +2483,49 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     _programs.isEmpty
                         ? 'Showing 0 of $_totalPrograms programs'
                         : 'Showing ${(_currentPage - 1) * _pageSize + 1} to ${((_currentPage - 1) * _pageSize + _programs.length)} of $_totalPrograms programs',
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade600),
                   ),
                   const SizedBox(width: 16),
                   Container(
                     height: 32,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<int>.fromMenuItems(
                         value: _pageSize,
                         isDense: true,
-                        dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        dropdownColor:
+                            isDark ? const Color(0xFF1E293B) : Colors.white,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                          color: isDark
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF1E293B),
                           fontWeight: FontWeight.w600,
                         ),
                         items: const [
                           DropdownMenuItem(value: 5, child: Text('5 per page')),
-                          DropdownMenuItem(value: 10, child: Text('10 per page')),
-                          DropdownMenuItem(value: 20, child: Text('20 per page')),
-                          DropdownMenuItem(value: 50, child: Text('50 per page')),
-                          DropdownMenuItem(value: 100, child: Text('100 per page')),
+                          DropdownMenuItem(
+                              value: 10, child: Text('10 per page')),
+                          DropdownMenuItem(
+                              value: 20, child: Text('20 per page')),
+                          DropdownMenuItem(
+                              value: 50, child: Text('50 per page')),
+                          DropdownMenuItem(
+                              value: 100, child: Text('100 per page')),
                         ],
                         onChanged: (newSize) {
                           if (newSize != null && newSize != _pageSize) {
@@ -1988,7 +2554,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         : null,
                   ),
                   ...(() {
-                    final startPage = (_currentPage - 2).clamp(1, (_totalPages - 4).clamp(1, _totalPages));
+                    final startPage = (_currentPage - 2)
+                        .clamp(1, (_totalPages - 4).clamp(1, _totalPages));
                     final endPage = (startPage + 4).clamp(1, _totalPages);
                     final pages = <int>[];
                     for (var p = startPage; p <= endPage; p++) {
@@ -2003,18 +2570,30 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         },
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isCur ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                            color: isCur
+                                ? Theme.of(context).colorScheme.primary
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: isCur ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Colors.grey.shade300)),
+                            border: Border.all(
+                                color: isCur
+                                    ? Theme.of(context).colorScheme.primary
+                                    : (isDark
+                                        ? const Color(0xFF334155)
+                                        : Colors.grey.shade300)),
                           ),
                           child: Text(
                             '$pNum',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: isCur ? Colors.white : (isDark ? Colors.grey.shade300 : Colors.grey.shade700),
+                              color: isCur
+                                  ? Colors.white
+                                  : (isDark
+                                      ? Colors.grey.shade300
+                                      : Colors.grey.shade700),
                             ),
                           ),
                         ),
@@ -2052,7 +2631,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -2060,7 +2641,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           style: TextStyle(
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
             fontSize: 12,
-            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey.shade600,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Colors.grey.shade600,
           ),
         ),
       ),
@@ -2073,7 +2656,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2082,12 +2666,20 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
-                child: Text('Top Performing Employees', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit'), overflow: TextOverflow.ellipsis),
+                child: Text('Top Performing Employees',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        fontFamily: 'Outfit'),
+                    overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 8),
               TextButton(
                 onPressed: _openLeaderboardDialog,
-                child: const Row(children: [Text('View All', style: TextStyle(fontSize: 12)), Icon(Icons.arrow_forward, size: 14)]),
+                child: const Row(children: [
+                  Text('View All', style: TextStyle(fontSize: 12)),
+                  Icon(Icons.arrow_forward, size: 14)
+                ]),
               ),
             ],
           ),
@@ -2112,10 +2704,13 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+            backgroundColor:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             child: Text(
               name.isNotEmpty ? name[0] : 'E',
-              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(width: 12),
@@ -2123,17 +2718,24 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                Text(code, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                Text(name,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 13)),
+                Text(code,
+                    style:
+                        TextStyle(fontSize: 11, color: Colors.grey.shade600)),
               ],
             ),
           ),
-          Text(dept, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          Text(dept,
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
           const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('$rate%', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              Text('$rate%',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 3),
               SizedBox(
                 width: 60,
@@ -2143,7 +2745,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     value: rate / 100,
                     minHeight: 4,
                     color: const Color(0xFF10B981),
-                    backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                    backgroundColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
               ),
@@ -2196,7 +2800,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2205,12 +2810,20 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
-                child: Text('Recent Activity', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit'), overflow: TextOverflow.ellipsis),
+                child: Text('Recent Activity',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        fontFamily: 'Outfit'),
+                    overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 8),
               TextButton(
                 onPressed: _openActivityLogDialog,
-                child: const Row(children: [Text('View All', style: TextStyle(fontSize: 12)), Icon(Icons.arrow_forward, size: 14)]),
+                child: const Row(children: [
+                  Text('View All', style: TextStyle(fontSize: 12)),
+                  Icon(Icons.arrow_forward, size: 14)
+                ]),
               ),
             ],
           ),
@@ -2222,7 +2835,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             spacing: 16,
             runSpacing: 12,
             children: acts.map((a) {
-              final summary = a['summary'] ?? a['action'] ?? 'Activity recorded';
+              final summary =
+                  a['summary'] ?? a['action'] ?? 'Activity recorded';
               const timeAgo = 'Just now';
               return SizedBox(
                 width: 190,
@@ -2232,19 +2846,30 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Icon(Icons.bolt_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                      child: Icon(Icons.bolt_rounded,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(summary, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          Text(summary,
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w500),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis),
                           const SizedBox(height: 2),
-                          Text(timeAgo, style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+                          Text(timeAgo,
+                              style: TextStyle(
+                                  fontSize: 10, color: Colors.grey.shade500)),
                         ],
                       ),
                     ),
@@ -2263,8 +2888,18 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     final currentYear = _calendarMonth.year;
     final currentMonth = _calendarMonth.month;
     const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
     ];
 
     final firstDay = DateTime(currentYear, currentMonth, 1);
@@ -2273,7 +2908,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     final totalCells = ((daysInMonth + startOffset) / 7).ceil() * 7;
 
     // Combine _allCalendarSessions with _upcomingSessions for comprehensive mapping
-    final sessionsToMap = _allCalendarSessions.isNotEmpty ? _allCalendarSessions : _upcomingSessions;
+    final sessionsToMap = _allCalendarSessions.isNotEmpty
+        ? _allCalendarSessions
+        : _upcomingSessions;
     final Map<int, List<dynamic>> daySessions = {};
     final Map<int, Color> highlightedDays = {};
 
@@ -2293,7 +2930,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           } else if (stat == 'UPCOMING') {
             c = const Color(0xFFF59E0B);
           }
-          if (!highlightedDays.containsKey(d.day) || stat == 'IN_PROGRESS' || (stat == 'UPCOMING' && highlightedDays[d.day] != const Color(0xFF0284C7))) {
+          if (!highlightedDays.containsKey(d.day) ||
+              stat == 'IN_PROGRESS' ||
+              (stat == 'UPCOMING' &&
+                  highlightedDays[d.day] != const Color(0xFF0284C7))) {
             highlightedDays[d.day] = c;
           }
         }
@@ -2307,7 +2947,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2326,9 +2967,17 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Training Calendar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit')),
+                      const Text('Training Calendar',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              fontFamily: 'Outfit')),
                       const SizedBox(width: 5),
-                      Icon(Icons.open_in_new_rounded, size: 14, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
+                      Icon(Icons.open_in_new_rounded,
+                          size: 14,
+                          color: isDark
+                              ? const Color(0xFF818CF8)
+                              : Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -2339,11 +2988,13 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   IconButton(
                     icon: const Icon(Icons.chevron_left_rounded, size: 18),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
                     tooltip: 'Previous Month',
                     onPressed: () {
                       setState(() {
-                        _calendarMonth = DateTime(_calendarMonth.year, _calendarMonth.month - 1, 1);
+                        _calendarMonth = DateTime(
+                            _calendarMonth.year, _calendarMonth.month - 1, 1);
                       });
                     },
                   ),
@@ -2352,17 +3003,21 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
+                      color: isDark
+                          ? const Color(0xFF818CF8)
+                          : Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.chevron_right_rounded, size: 18),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
                     tooltip: 'Next Month',
                     onPressed: () {
                       setState(() {
-                        _calendarMonth = DateTime(_calendarMonth.year, _calendarMonth.month + 1, 1);
+                        _calendarMonth = DateTime(
+                            _calendarMonth.year, _calendarMonth.month + 1, 1);
                       });
                     },
                   ),
@@ -2376,12 +3031,20 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                       },
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text('Today', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                        child: Text('Today',
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary)),
                       ),
                     ),
                   ],
@@ -2397,7 +3060,11 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-                .map((d) => Text(d, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade500)))
+                .map((d) => Text(d,
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey.shade500)))
                 .toList(),
           ),
           const SizedBox(height: 8),
@@ -2434,19 +3101,27 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: () => _onCalendarDayTapped(dayNum, sessionsOnDay, selectedDate),
-                    hoverColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    onTap: () => _onCalendarDayTapped(
+                        dayNum, sessionsOnDay, selectedDate),
+                    hoverColor: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.1),
                     child: Container(
                       alignment: Alignment.center,
                       decoration: dotColor != null
                           ? BoxDecoration(
                               color: dotColor.withValues(alpha: 0.15),
                               shape: BoxShape.circle,
-                              border: Border.all(color: dotColor.withValues(alpha: 0.5)),
+                              border: Border.all(
+                                  color: dotColor.withValues(alpha: 0.5)),
                             )
                           : (isToday
                               ? BoxDecoration(
-                                  border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                                  border: Border.all(
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                      width: 1.5),
                                   shape: BoxShape.circle,
                                 )
                               : null),
@@ -2454,8 +3129,13 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         '$dayNum',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: (dotColor != null || isToday) ? FontWeight.bold : FontWeight.normal,
-                          color: dotColor ?? (isToday ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Colors.black87)),
+                          fontWeight: (dotColor != null || isToday)
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: dotColor ??
+                              (isToday
+                                  ? Theme.of(context).colorScheme.primary
+                                  : (isDark ? Colors.white70 : Colors.black87)),
                         ),
                       ),
                     ),
@@ -2471,7 +3151,8 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             spacing: 12,
             runSpacing: 4,
             children: [
-              _buildLegendDot('Scheduled', Theme.of(context).colorScheme.primary),
+              _buildLegendDot(
+                  'Scheduled', Theme.of(context).colorScheme.primary),
               _buildLegendDot('In Progress', const Color(0xFF0284C7)),
               _buildLegendDot('Completed', const Color(0xFF10B981)),
               _buildLegendDot('Upcoming', const Color(0xFFF59E0B)),
@@ -2494,7 +3175,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2504,20 +3187,31 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.rocket_launch_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                child: Icon(Icons.rocket_launch_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Invest in People', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
-                    Text(
+                    Text('Invest in People',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold)),
+                    const Text(
                       'Build a Stronger Tomorrow',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Outfit'),
                     ),
                   ],
                 ),
@@ -2527,13 +3221,21 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           const SizedBox(height: 14),
           Text(
             'Empower your team with the right skills, training and learning opportunities to achieve institutional academic excellence.',
-            style: TextStyle(fontSize: 12, height: 1.4, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+            style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: isDark ? Colors.white70 : const Color(0xFF334155)),
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: _openSkillGapsDialog,
-            icon: const Icon(Icons.explore_outlined, size: 16, color: Colors.white),
-            label: const Text('Explore Learning Resources', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+            icon: const Icon(Icons.explore_outlined,
+                size: 16, color: Colors.white),
+            label: const Text('Explore Learning Resources',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -2553,26 +3255,45 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             AppSearchableDropdownFormField<String>.fromMenuItems(
-              initialValue: _categoryFilterOptions.contains(_filterCategory) ? _filterCategory : 'All',
+              initialValue: _categoryFilterOptions.contains(_filterCategory)
+                  ? _filterCategory
+                  : 'All',
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
-              items: _categoryFilterOptions.map((c) => DropdownMenuItem(value: c, child: Text(c == 'All' ? 'All Categories' : c))).toList(),
+              decoration: const InputDecoration(
+                  labelText: 'Category', border: OutlineInputBorder()),
+              items: _categoryFilterOptions
+                  .map((c) => DropdownMenuItem(
+                      value: c, child: Text(c == 'All' ? 'All Categories' : c)))
+                  .toList(),
               onChanged: (v) => setState(() => _filterCategory = v ?? 'All'),
             ),
             const SizedBox(height: 12),
             AppSearchableDropdownFormField<String>.fromMenuItems(
-              initialValue: _departmentFilterOptions.contains(_filterDepartment) ? _filterDepartment : 'All',
+              initialValue: _departmentFilterOptions.contains(_filterDepartment)
+                  ? _filterDepartment
+                  : 'All',
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
-              items: _departmentFilterOptions.map((d) => DropdownMenuItem(value: d, child: Text(d == 'All' ? 'All Departments' : d))).toList(),
+              decoration: const InputDecoration(
+                  labelText: 'Department', border: OutlineInputBorder()),
+              items: _departmentFilterOptions
+                  .map((d) => DropdownMenuItem(
+                      value: d,
+                      child: Text(d == 'All' ? 'All Departments' : d)))
+                  .toList(),
               onChanged: (v) => setState(() => _filterDepartment = v ?? 'All'),
             ),
             const SizedBox(height: 12),
             AppSearchableDropdownFormField<String>.fromMenuItems(
-              initialValue: _modeFilterOptions.contains(_filterMode) ? _filterMode : 'All',
+              initialValue: _modeFilterOptions.contains(_filterMode)
+                  ? _filterMode
+                  : 'All',
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Training Mode', border: OutlineInputBorder()),
-              items: _modeFilterOptions.map((m) => DropdownMenuItem(value: m, child: Text(m == 'All' ? 'All Modes' : m))).toList(),
+              decoration: const InputDecoration(
+                  labelText: 'Training Mode', border: OutlineInputBorder()),
+              items: _modeFilterOptions
+                  .map((m) => DropdownMenuItem(
+                      value: m, child: Text(m == 'All' ? 'All Modes' : m)))
+                  .toList(),
               onChanged: (v) => setState(() => _filterMode = v ?? 'All'),
             ),
           ],
@@ -2595,8 +3316,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               Navigator.pop(ctx);
               _fetchPrograms();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-            child: const Text('Apply Filters', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
+            child: const Text('Apply Filters',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -2631,7 +3354,8 @@ class _TrendChartPainter extends CustomPainter {
 
     // Grid paint
     final gridPaint = Paint()
-      ..color = (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)).withValues(alpha: 0.8)
+      ..color = (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))
+          .withValues(alpha: 0.8)
       ..strokeWidth = 1;
 
     // Determine max value for Y-axis scaling
@@ -2650,10 +3374,12 @@ class _TrendChartPainter extends CustomPainter {
     const gridSteps = 4;
     for (int i = 0; i <= gridSteps; i++) {
       final y = topMargin + (plotHeight * (i / gridSteps));
-      canvas.drawLine(Offset(leftMargin, y), Offset(size.width - rightMargin, y), gridPaint);
+      canvas.drawLine(Offset(leftMargin, y),
+          Offset(size.width - rightMargin, y), gridPaint);
 
       final val = maxY - (maxY * (i / gridSteps));
-      final labelText = mode == 'count' ? val.toInt().toString() : '${val.toInt()}%';
+      final labelText =
+          mode == 'count' ? val.toInt().toString() : '${val.toInt()}%';
       final tp = TextPainter(
         text: TextSpan(
           text: labelText,
@@ -2684,16 +3410,25 @@ class _TrendChartPainter extends CustomPainter {
         compVal = ((item['completed_programs'] ?? 0) as num).toDouble();
         inProgVal = ((item['in_progress_programs'] ?? 0) as num).toDouble();
       } else if (mode == 'cumulative') {
-        compVal = ((item['cum_completed_rate'] ?? item['completed_rate'] ?? 0) as num).toDouble();
-        inProgVal = ((item['cum_in_progress_rate'] ?? item['in_progress_rate'] ?? 0) as num).toDouble();
+        compVal =
+            ((item['cum_completed_rate'] ?? item['completed_rate'] ?? 0) as num)
+                .toDouble();
+        inProgVal = ((item['cum_in_progress_rate'] ??
+                item['in_progress_rate'] ??
+                0) as num)
+            .toDouble();
       } else {
         compVal = ((item['completed_rate'] ?? 0) as num).toDouble();
         inProgVal = ((item['in_progress_rate'] ?? 0) as num).toDouble();
       }
 
       final x = leftMargin + (i * stepX);
-      final yComp = topMargin + plotHeight - ((compVal.clamp(0, maxY) / maxY) * plotHeight);
-      final yInProg = topMargin + plotHeight - ((inProgVal.clamp(0, maxY) / maxY) * plotHeight);
+      final yComp = topMargin +
+          plotHeight -
+          ((compVal.clamp(0, maxY) / maxY) * plotHeight);
+      final yInProg = topMargin +
+          plotHeight -
+          ((inProgVal.clamp(0, maxY) / maxY) * plotHeight);
 
       completedPoints.add(Offset(x, yComp));
       inProgressPoints.add(Offset(x, yInProg));
@@ -2714,7 +3449,8 @@ class _TrendChartPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       );
       tp.layout();
-      tp.paint(canvas, Offset(x - tp.width / 2, size.height - bottomMargin + 8));
+      tp.paint(
+          canvas, Offset(x - tp.width / 2, size.height - bottomMargin + 8));
     }
 
     // Helper to build smooth Bezier path
@@ -2748,7 +3484,8 @@ class _TrendChartPainter extends CustomPainter {
         const Color(0xFF4F46E5).withValues(alpha: 0.0),
       ],
     );
-    final compShader = compGradient.createShader(Rect.fromLTWH(leftMargin, topMargin, plotWidth, plotHeight));
+    final compShader = compGradient.createShader(
+        Rect.fromLTWH(leftMargin, topMargin, plotWidth, plotHeight));
     canvas.drawPath(fillPathComp, Paint()..shader = compShader);
 
     // Lines paint
@@ -2774,7 +3511,8 @@ class _TrendChartPainter extends CustomPainter {
         ..color = const Color(0xFF4F46E5).withValues(alpha: 0.4)
         ..strokeWidth = 1.5
         ..style = PaintingStyle.stroke;
-      canvas.drawLine(Offset(hX, topMargin), Offset(hX, topMargin + plotHeight), guidePaint);
+      canvas.drawLine(Offset(hX, topMargin), Offset(hX, topMargin + plotHeight),
+          guidePaint);
     }
 
     // Draw dots
@@ -2785,16 +3523,22 @@ class _TrendChartPainter extends CustomPainter {
 
       if (isHovered) {
         // Outer halo
-        canvas.drawCircle(cPt, 7, Paint()..color = const Color(0xFF4F46E5).withValues(alpha: 0.25));
-        canvas.drawCircle(pPt, 7, Paint()..color = const Color(0xFF0284C7).withValues(alpha: 0.25));
+        canvas.drawCircle(cPt, 7,
+            Paint()..color = const Color(0xFF4F46E5).withValues(alpha: 0.25));
+        canvas.drawCircle(pPt, 7,
+            Paint()..color = const Color(0xFF0284C7).withValues(alpha: 0.25));
       }
 
       // Point dots
-      canvas.drawCircle(cPt, isHovered ? 4.5 : 3.0, Paint()..color = const Color(0xFF4F46E5));
-      canvas.drawCircle(cPt, isHovered ? 2.5 : 1.5, Paint()..color = Colors.white);
+      canvas.drawCircle(
+          cPt, isHovered ? 4.5 : 3.0, Paint()..color = const Color(0xFF4F46E5));
+      canvas.drawCircle(
+          cPt, isHovered ? 2.5 : 1.5, Paint()..color = Colors.white);
 
-      canvas.drawCircle(pPt, isHovered ? 4.5 : 3.0, Paint()..color = const Color(0xFF0284C7));
-      canvas.drawCircle(pPt, isHovered ? 2.5 : 1.5, Paint()..color = Colors.white);
+      canvas.drawCircle(
+          pPt, isHovered ? 4.5 : 3.0, Paint()..color = const Color(0xFF0284C7));
+      canvas.drawCircle(
+          pPt, isHovered ? 2.5 : 1.5, Paint()..color = Colors.white);
     }
   }
 

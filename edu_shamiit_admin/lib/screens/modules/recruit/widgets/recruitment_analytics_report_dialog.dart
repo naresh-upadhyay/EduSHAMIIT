@@ -21,41 +21,52 @@ class RecruitmentAnalyticsReportDialog extends StatefulWidget {
   });
 
   @override
-  State<RecruitmentAnalyticsReportDialog> createState() => _RecruitmentAnalyticsReportDialogState();
+  State<RecruitmentAnalyticsReportDialog> createState() =>
+      _RecruitmentAnalyticsReportDialogState();
 }
 
-class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsReportDialog> {
+class _RecruitmentAnalyticsReportDialogState
+    extends State<RecruitmentAnalyticsReportDialog> {
   int _activeTabIndex = 0; // 0: Funnel, 1: Monthly Trend, 2: Sourcing Channels
 
   void _exportCSV() {
     final buffer = StringBuffer();
     buffer.writeln('=== RECRUITMENT ANALYTICS & INSIGHTS REPORT ===');
-    buffer.writeln('Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}');
+    buffer.writeln(
+        'Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}');
     buffer.writeln('');
 
     // 1. Executive Summary KPIs
-    final totalVacancies = widget.jobs.fold<int>(0, (sum, j) => sum + ((j['vacancies'] ?? 0) as num).toInt());
-    final totalFilled = widget.jobs.fold<int>(0, (sum, j) => sum + ((j['filled_vacancies'] ?? j['hired_count'] ?? 0) as num).toInt());
+    final totalVacancies = widget.jobs
+        .fold<int>(0, (sum, j) => sum + ((j['vacancies'] ?? 0) as num).toInt());
+    final totalFilled = widget.jobs.fold<int>(
+        0,
+        (sum, j) =>
+            sum +
+            ((j['filled_vacancies'] ?? j['hired_count'] ?? 0) as num).toInt());
     final totalOffers = (widget.pipeline['Offer'] ?? 0) as int;
     final totalHired = (widget.pipeline['Hired'] ?? totalFilled) as int;
     final acceptanceRate = totalOffers > 0
         ? ((totalHired / totalOffers) * 100).round()
         : ((widget.analytics['offer_acceptance_rate'] as num?)?.toInt() ?? 92);
-    final timeToHire = (widget.analytics['time_to_hire_days'] as num?)?.toInt() ?? 18;
+    final timeToHire =
+        (widget.analytics['time_to_hire_days'] as num?)?.toInt() ?? 18;
 
     buffer.writeln('--- EXECUTIVE KPIS ---');
     buffer.writeln('Total Applications,${widget.applications.length}');
     buffer.writeln('Active Job Openings,${widget.jobs.length}');
     buffer.writeln('Total Vacancies,$totalVacancies');
     buffer.writeln('Hired Candidates,$totalHired');
-    buffer.writeln('Hiring Fulfillment Rate,${totalVacancies > 0 ? ((totalHired / totalVacancies) * 100).toStringAsFixed(1) : '100'}%');
+    buffer.writeln(
+        'Hiring Fulfillment Rate,${totalVacancies > 0 ? ((totalHired / totalVacancies) * 100).toStringAsFixed(1) : '100'}%');
     buffer.writeln('Offer Acceptance Rate,$acceptanceRate%');
     buffer.writeln('Average Time to Hire,$timeToHire Days');
     buffer.writeln('');
 
     // 2. Pipeline Funnel
     buffer.writeln('--- PIPELINE CONVERSION FUNNEL ---');
-    buffer.writeln('Stage,Candidate Count,Conversion Rate (%),Drop-off Rate (%)');
+    buffer
+        .writeln('Stage,Candidate Count,Conversion Rate (%),Drop-off Rate (%)');
     final pipelineStages = (widget.analytics['pipeline_stages'] as List?) ?? [];
     for (final s in pipelineStages) {
       final stage = (s['stage'] ?? '').replaceAll('"', '""');
@@ -86,12 +97,14 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
       buffer.writeln('"$sourceName",$count,$pct%');
     }
 
-    final filename = 'recruitment_analytics_report_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
+    final filename =
+        'recruitment_analytics_report_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
     downloadFile(buffer.toString(), filename);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Recruitment Analytics Report exported successfully ($filename).'),
+        content: Text(
+            'Recruitment Analytics Report exported successfully ($filename).'),
         backgroundColor: const Color(0xFF10B981),
       ),
     );
@@ -103,14 +116,20 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
     final isDark = theme.brightness == Brightness.dark;
 
     // Metrics calculations
-    final totalVacancies = widget.jobs.fold<int>(0, (sum, j) => sum + ((j['vacancies'] ?? 0) as num).toInt());
-    final totalFilled = widget.jobs.fold<int>(0, (sum, j) => sum + ((j['filled_vacancies'] ?? j['hired_count'] ?? 0) as num).toInt());
+    final totalVacancies = widget.jobs
+        .fold<int>(0, (sum, j) => sum + ((j['vacancies'] ?? 0) as num).toInt());
+    final totalFilled = widget.jobs.fold<int>(
+        0,
+        (sum, j) =>
+            sum +
+            ((j['filled_vacancies'] ?? j['hired_count'] ?? 0) as num).toInt());
     final totalOffers = (widget.pipeline['Offer'] ?? 0) as int;
     final totalHired = (widget.pipeline['Hired'] ?? totalFilled) as int;
     final acceptanceRate = totalOffers > 0
         ? ((totalHired / totalOffers) * 100).round()
         : ((widget.analytics['offer_acceptance_rate'] as num?)?.toInt() ?? 92);
-    final timeToHire = (widget.analytics['time_to_hire_days'] as num?)?.toInt() ?? 18;
+    final timeToHire =
+        (widget.analytics['time_to_hire_days'] as num?)?.toInt() ?? 18;
     final fulfillmentRate = totalVacancies > 0
         ? ((totalHired / totalVacancies) * 100).clamp(0.0, 100.0)
         : 100.0;
@@ -135,10 +154,15 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.analytics_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                        child: Icon(Icons.analytics_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -150,7 +174,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -158,7 +184,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                               'Comprehensive hiring performance, funnel conversion, monthly trends, and candidate source analytics.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                           ],
@@ -176,9 +204,12 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.primary,
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        textStyle: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -247,12 +278,14 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
-                  _buildTabButton(0, 'Pipeline Funnel', Icons.filter_alt_outlined),
+                  _buildTabButton(
+                      0, 'Pipeline Funnel', Icons.filter_alt_outlined),
                   _buildTabButton(1, 'Monthly Trend', Icons.show_chart_rounded),
                   _buildTabButton(2, 'Sourcing Channels', Icons.share_outlined),
                 ],
@@ -286,7 +319,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? (isDark ? const Color(0xFF0F172A) : Colors.white) : Colors.transparent,
+            color: isSelected
+                ? (isDark ? const Color(0xFF0F172A) : Colors.white)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             boxShadow: isSelected
                 ? [
@@ -304,7 +339,11 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
               Icon(
                 icon,
                 size: 16,
-                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               const SizedBox(width: 8),
               Text(
@@ -314,7 +353,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   color: isSelected
                       ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ),
             ],
@@ -325,17 +366,55 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
   }
 
   Widget _buildFunnelTab(bool isDark) {
-    final List pipelineStages = (widget.analytics['pipeline_stages'] as List?) ?? [
-      {"stage": "Job Openings", "count": widget.jobs.length, "conversion_rate": 100.0},
-      {"stage": "Applied", "count": widget.applications.length, "conversion_rate": 100.0},
-      {"stage": "Screening", "count": widget.pipeline['Screening'] ?? 5, "conversion_rate": 88.7},
-      {"stage": "Shortlisted", "count": widget.pipeline['Shortlisted'] ?? 4, "conversion_rate": 60.5},
-      {"stage": "Assessment", "count": widget.pipeline['Assessment'] ?? 3, "conversion_rate": 55.8},
-      {"stage": "Interview", "count": widget.pipeline['Interview'] ?? 3, "conversion_rate": 40.0},
-      {"stage": "Selected", "count": widget.pipeline['Selected'] ?? 2, "conversion_rate": 25.0},
-      {"stage": "Offer", "count": widget.pipeline['Offer'] ?? 1, "conversion_rate": 75.0},
-      {"stage": "Hired", "count": widget.pipeline['Hired'] ?? 1, "conversion_rate": 88.7},
-    ];
+    final List pipelineStages =
+        (widget.analytics['pipeline_stages'] as List?) ??
+            [
+              {
+                "stage": "Job Openings",
+                "count": widget.jobs.length,
+                "conversion_rate": 100.0
+              },
+              {
+                "stage": "Applied",
+                "count": widget.applications.length,
+                "conversion_rate": 100.0
+              },
+              {
+                "stage": "Screening",
+                "count": widget.pipeline['Screening'] ?? 5,
+                "conversion_rate": 88.7
+              },
+              {
+                "stage": "Shortlisted",
+                "count": widget.pipeline['Shortlisted'] ?? 4,
+                "conversion_rate": 60.5
+              },
+              {
+                "stage": "Assessment",
+                "count": widget.pipeline['Assessment'] ?? 3,
+                "conversion_rate": 55.8
+              },
+              {
+                "stage": "Interview",
+                "count": widget.pipeline['Interview'] ?? 3,
+                "conversion_rate": 40.0
+              },
+              {
+                "stage": "Selected",
+                "count": widget.pipeline['Selected'] ?? 2,
+                "conversion_rate": 25.0
+              },
+              {
+                "stage": "Offer",
+                "count": widget.pipeline['Offer'] ?? 1,
+                "conversion_rate": 75.0
+              },
+              {
+                "stage": "Hired",
+                "count": widget.pipeline['Hired'] ?? 1,
+                "conversion_rate": 88.7
+              },
+            ];
 
     // Filter out redundant duplicates (e.g. Applications if Applied exists)
     final filteredStages = pipelineStages.where((s) {
@@ -355,11 +434,45 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
           ),
           child: const Row(
             children: [
-              Expanded(flex: 30, child: Text('Pipeline Stage', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 15, child: Text('Candidates', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 20, child: Text('Conversion Rate', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 20, child: Text('Drop-off Rate', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 15, child: Text('Action', textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 30,
+                  child: Text('Pipeline Stage',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 15,
+                  child: Text('Candidates',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 20,
+                  child: Text('Conversion Rate',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 20,
+                  child: Text('Drop-off Rate',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 15,
+                  child: Text('Action',
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
             ],
           ),
         ),
@@ -369,18 +482,21 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
         Expanded(
           child: ListView.separated(
             itemCount: filteredStages.length,
-            separatorBuilder: (ctx, i) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            separatorBuilder: (ctx, i) =>
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
             itemBuilder: (ctx, idx) {
               final stageData = filteredStages[idx];
               final stageName = stageData['stage']?.toString() ?? 'Stage';
               final count = (stageData['count'] as num?)?.toInt() ?? 0;
-              final conv = (stageData['conversion_rate'] as num?)?.toDouble() ?? 100.0;
+              final conv =
+                  (stageData['conversion_rate'] as num?)?.toDouble() ?? 100.0;
               final drop = (100.0 - conv).clamp(0.0, 100.0);
 
               final stageColor = _getStageColor(stageName);
 
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(
                   children: [
                     // Stage Name & Icon
@@ -394,7 +510,8 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                               color: stageColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Icon(_getStageIcon(stageName), size: 16, color: stageColor),
+                            child: Icon(_getStageIcon(stageName),
+                                size: 16, color: stageColor),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -403,7 +520,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1E293B),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -421,7 +540,8 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -437,15 +557,21 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                           children: [
                             Text(
                               '${conv.toStringAsFixed(1)}%',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: stageColor),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: stageColor),
                             ),
                             const SizedBox(height: 3),
                             ClipRRect(
                               borderRadius: BorderRadius.circular(3),
                               child: LinearProgressIndicator(
                                 value: (conv / 100.0).clamp(0.0, 1.0),
-                                backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                valueColor: AlwaysStoppedAnimation<Color>(stageColor),
+                                backgroundColor: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(stageColor),
                                 minHeight: 5,
                               ),
                             ),
@@ -463,7 +589,11 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: drop > 40 ? const Color(0xFFEF4444) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            color: drop > 40
+                                ? const Color(0xFFEF4444)
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                         ),
                       ),
@@ -499,11 +629,15 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                             }
                           },
                           style: TextButton.styleFrom(
-                            foregroundColor: Theme.of(context).colorScheme.primary,
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            foregroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                             minimumSize: const Size(0, 28),
                           ),
-                          child: const Text('View →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          child: const Text('View →',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
                         ),
                       ),
                     ),
@@ -518,27 +652,29 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
   }
 
   Widget _buildMonthlyTrendTab(bool isDark) {
-    final List monthlyTrend = (widget.analytics['monthly_trend'] as List?) ?? [
-      {"month": "Jan", "hires": 2},
-      {"month": "Feb", "hires": 3},
-      {"month": "Mar", "hires": 5},
-      {"month": "Apr", "hires": 4},
-      {"month": "May", "hires": 8},
-      {"month": "Jun", "hires": 6},
-      {"month": "Jul", "hires": 7},
-      {"month": "Aug", "hires": 5},
-      {"month": "Sep", "hires": 8},
-      {"month": "Oct", "hires": 9},
-      {"month": "Nov", "hires": 7},
-      {"month": "Dec", "hires": 10},
-    ];
+    final List monthlyTrend = (widget.analytics['monthly_trend'] as List?) ??
+        [
+          {"month": "Jan", "hires": 2},
+          {"month": "Feb", "hires": 3},
+          {"month": "Mar", "hires": 5},
+          {"month": "Apr", "hires": 4},
+          {"month": "May", "hires": 8},
+          {"month": "Jun", "hires": 6},
+          {"month": "Jul", "hires": 7},
+          {"month": "Aug", "hires": 5},
+          {"month": "Sep", "hires": 8},
+          {"month": "Oct", "hires": 9},
+          {"month": "Nov", "hires": 7},
+          {"month": "Dec", "hires": 10},
+        ];
 
     final maxHires = monthlyTrend.fold<int>(1, (maxVal, m) {
       final h = (m['hires'] as num?)?.toInt() ?? 0;
       return h > maxVal ? h : maxVal;
     });
 
-    final totalYearHires = monthlyTrend.fold<int>(0, (sum, m) => sum + ((m['hires'] as num?)?.toInt() ?? 0));
+    final totalYearHires = monthlyTrend.fold<int>(
+        0, (sum, m) => sum + ((m['hires'] as num?)?.toInt() ?? 0));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -556,7 +692,10 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
             ),
             Text(
               'Total Hires Recorded: $totalYearHires',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF10B981)),
             ),
           ],
         ),
@@ -571,10 +710,36 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
           ),
           child: const Row(
             children: [
-              Expanded(flex: 20, child: Text('Month', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 15, child: Text('Hires', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 20, child: Text('Share of Total', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 45, child: Text('Monthly Hiring Intensity', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 20,
+                  child: Text('Month',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 15,
+                  child: Text('Hires',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 20,
+                  child: Text('Share of Total',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 45,
+                  child: Text('Monthly Hiring Intensity',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
             ],
           ),
         ),
@@ -583,16 +748,20 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
         Expanded(
           child: ListView.separated(
             itemCount: monthlyTrend.length,
-            separatorBuilder: (ctx, i) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            separatorBuilder: (ctx, i) =>
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
             itemBuilder: (ctx, idx) {
               final m = monthlyTrend[idx];
               final month = m['month']?.toString() ?? '';
               final hires = (m['hires'] as num?)?.toInt() ?? 0;
-              final share = totalYearHires > 0 ? (hires / totalYearHires) * 100.0 : 0.0;
-              final intensityRatio = maxHires > 0 ? (hires / maxHires).clamp(0.0, 1.0) : 0.0;
+              final share =
+                  totalYearHires > 0 ? (hires / totalYearHires) * 100.0 : 0.0;
+              final intensityRatio =
+                  maxHires > 0 ? (hires / maxHires).clamp(0.0, 1.0) : 0.0;
 
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(
                   children: [
                     Expanded(
@@ -602,7 +771,8 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : const Color(0xFF1E293B),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF1E293B),
                         ),
                       ),
                     ),
@@ -611,7 +781,10 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                       child: Text(
                         '$hires',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     Expanded(
@@ -619,7 +792,11 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                       child: Text(
                         '${share.toStringAsFixed(1)}%',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     ),
                     Expanded(
@@ -628,7 +805,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
                           value: intensityRatio,
-                          backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                          backgroundColor: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
                           valueColor: AlwaysStoppedAnimation<Color>(
                             intensityRatio > 0.7
                                 ? const Color(0xFF10B981)
@@ -651,15 +830,17 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
   }
 
   Widget _buildSourcesTab(bool isDark) {
-    final List sources = (widget.analytics['applicants_by_source'] as List?) ?? [
-      {"source": "LinkedIn", "count": 28, "percentage": 42.4},
-      {"source": "Careers Portal", "count": 18, "percentage": 27.3},
-      {"source": "Employee Referrals", "count": 10, "percentage": 15.2},
-      {"source": "Job Boards", "count": 6, "percentage": 9.1},
-      {"source": "Campus / Walk-in", "count": 4, "percentage": 6.0},
-    ];
+    final List sources = (widget.analytics['applicants_by_source'] as List?) ??
+        [
+          {"source": "LinkedIn", "count": 28, "percentage": 42.4},
+          {"source": "Careers Portal", "count": 18, "percentage": 27.3},
+          {"source": "Employee Referrals", "count": 10, "percentage": 15.2},
+          {"source": "Job Boards", "count": 6, "percentage": 9.1},
+          {"source": "Campus / Walk-in", "count": 4, "percentage": 6.0},
+        ];
 
-    final totalApplicants = sources.fold<int>(0, (sum, s) => sum + ((s['count'] as num?)?.toInt() ?? 0));
+    final totalApplicants = sources.fold<int>(
+        0, (sum, s) => sum + ((s['count'] as num?)?.toInt() ?? 0));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,7 +858,10 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
             ),
             Text(
               'Total Sourced: $totalApplicants',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -692,10 +876,36 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
           ),
           child: const Row(
             children: [
-              Expanded(flex: 30, child: Text('Sourcing Channel', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 20, child: Text('Applicants', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 20, child: Text('Share (%)', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-              Expanded(flex: 30, child: Text('Channel Share Bar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 30,
+                  child: Text('Sourcing Channel',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 20,
+                  child: Text('Applicants',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 20,
+                  child: Text('Share (%)',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
+              Expanded(
+                  flex: 30,
+                  child: Text('Channel Share Bar',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF475569)))),
             ],
           ),
         ),
@@ -704,25 +914,30 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
         Expanded(
           child: ListView.separated(
             itemCount: sources.length,
-            separatorBuilder: (ctx, i) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+            separatorBuilder: (ctx, i) =>
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
             itemBuilder: (ctx, idx) {
               final src = sources[idx];
               final sourceName = src['source']?.toString() ?? 'Source';
               final count = (src['count'] as num?)?.toInt() ?? 0;
-              final pct = (src['percentage'] as num?)?.toDouble() ?? (totalApplicants > 0 ? (count / totalApplicants) * 100.0 : 0.0);
+              final pct = (src['percentage'] as num?)?.toDouble() ??
+                  (totalApplicants > 0
+                      ? (count / totalApplicants) * 100.0
+                      : 0.0);
 
               final colors = [
-                Color(0xFF0A66C2), // LinkedIn blue
+                const Color(0xFF0A66C2), // LinkedIn blue
                 Theme.of(context).colorScheme.primary, // Indigo
-                Color(0xFF10B981), // Green
-                Color(0xFFF59E0B), // Amber
-                Color(0xFF8B5CF6), // Purple
-                Color(0xFF0284C7), // Sky blue
+                const Color(0xFF10B981), // Green
+                const Color(0xFFF59E0B), // Amber
+                const Color(0xFF8B5CF6), // Purple
+                const Color(0xFF0284C7), // Sky blue
               ];
               final color = colors[idx % colors.length];
 
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
                     Expanded(
@@ -735,7 +950,8 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                               color: color.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Icon(_getSourceIcon(sourceName), size: 16, color: color),
+                            child: Icon(_getSourceIcon(sourceName),
+                                size: 16, color: color),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -744,7 +960,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1E293B),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -760,7 +978,8 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -772,7 +991,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF475569),
                         ),
                       ),
                     ),
@@ -782,7 +1003,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
                           value: (pct / 100.0).clamp(0.0, 1.0),
-                          backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                          backgroundColor: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
                           valueColor: AlwaysStoppedAnimation<Color>(color),
                           minHeight: 8,
                         ),
@@ -811,7 +1034,8 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
@@ -829,11 +1053,23 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500)),
                 const SizedBox(height: 2),
-                Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                Text(value,
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
                 const SizedBox(height: 1),
-                Text(subtext, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)), overflow: TextOverflow.ellipsis),
+                Text(subtext,
+                    style:
+                        const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -904,10 +1140,13 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
   IconData _getSourceIcon(String source) {
     final lower = source.toLowerCase();
     if (lower.contains('linkedin')) return Icons.share_rounded;
-    if (lower.contains('career') || lower.contains('portal')) return Icons.language_rounded;
+    if (lower.contains('career') || lower.contains('portal'))
+      return Icons.language_rounded;
     if (lower.contains('referral')) return Icons.people_outline_rounded;
-    if (lower.contains('board') || lower.contains('indeed')) return Icons.public_rounded;
-    if (lower.contains('campus') || lower.contains('walk')) return Icons.school_rounded;
+    if (lower.contains('board') || lower.contains('indeed'))
+      return Icons.public_rounded;
+    if (lower.contains('campus') || lower.contains('walk'))
+      return Icons.school_rounded;
     return Icons.source_rounded;
   }
 }

@@ -63,19 +63,26 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
   @override
   void initState() {
     super.initState();
-    _buildingTypes = CampusLookupHelper.instance.getImmediateLabels('BUILDING_TYPE');
-    _statuses = CampusLookupHelper.instance.getImmediateLabels('BUILDING_STATUS');
+    _buildingTypes =
+        CampusLookupHelper.instance.getImmediateLabels('BUILDING_TYPE');
+    _statuses =
+        CampusLookupHelper.instance.getImmediateLabels('BUILDING_STATUS');
     _loadAsyncLookups();
     final b = widget.building;
     _nameCtrl = TextEditingController(text: b?.name ?? '');
     _codeCtrl = TextEditingController(text: b?.code ?? '');
     _descCtrl = TextEditingController(text: b?.description ?? '');
     _purposeCtrl = TextEditingController(text: b?.purpose ?? '');
-    _floorsCtrl = TextEditingController(text: b != null ? '${b.totalFloors}' : '1');
-    _areaCtrl = TextEditingController(text: b != null ? '${b.totalArea}' : '0.0');
-    _yearCtrl = TextEditingController(text: b?.constructionYear != null ? '${b!.constructionYear}' : '2022');
-    _entrancesCtrl = TextEditingController(text: b != null ? '${b.numEntrances}' : '1');
-    _exitsCtrl = TextEditingController(text: b != null ? '${b.numEmergencyExits}' : '1');
+    _floorsCtrl =
+        TextEditingController(text: b != null ? '${b.totalFloors}' : '1');
+    _areaCtrl =
+        TextEditingController(text: b != null ? '${b.totalArea}' : '0.0');
+    _yearCtrl = TextEditingController(
+        text: b?.constructionYear != null ? '${b!.constructionYear}' : '2022');
+    _entrancesCtrl =
+        TextEditingController(text: b != null ? '${b.numEntrances}' : '1');
+    _exitsCtrl =
+        TextEditingController(text: b != null ? '${b.numEmergencyExits}' : '1');
     _managerNameCtrl = TextEditingController(text: b?.managerName ?? '');
     _managerPhoneCtrl = TextEditingController(text: b?.managerContact ?? '');
     _deptCtrl = TextEditingController(text: b?.department ?? '');
@@ -84,7 +91,8 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
     _managerNameCtrl.addListener(_onManagerNameChanged);
 
     if (b != null) {
-      if (_buildingTypes.contains(b.buildingType)) _buildingType = b.buildingType;
+      if (_buildingTypes.contains(b.buildingType))
+        _buildingType = b.buildingType;
       if (_statuses.contains(b.status)) _status = b.status;
       _areaUnit = b.areaUnit;
     }
@@ -96,15 +104,26 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
     final matched = _staffUsers.cast<Map<String, dynamic>?>().firstWhere(
       (u) {
         if (u == null) return false;
-        final name = (u['full_name'] ?? u['username'] ?? '').toString().trim().toLowerCase();
+        final name = (u['full_name'] ?? u['username'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
         return name == text;
       },
       orElse: () => null,
     );
     if (matched != null) {
-      final phone = (matched['phone'] ?? matched['mobile'] ?? matched['contact_number'] ?? matched['phone_number'] ?? '').toString().trim();
+      final phone = (matched['phone'] ??
+              matched['mobile'] ??
+              matched['contact_number'] ??
+              matched['phone_number'] ??
+              '')
+          .toString()
+          .trim();
       final email = (matched['email'] ?? '').toString().trim();
-      final contact = phone.isNotEmpty ? phone : (email.isNotEmpty ? email : '+91 98450 12345');
+      final contact = phone.isNotEmpty
+          ? phone
+          : (email.isNotEmpty ? email : '+91 98450 12345');
       if (contact.isNotEmpty) {
         _managerPhoneCtrl.text = contact;
       }
@@ -119,9 +138,17 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
   void _applySelectedManager(Map<String, dynamic> u) {
     final name = (u['full_name'] ?? u['username'] ?? '').toString().trim();
     _managerNameCtrl.text = name;
-    final phone = (u['phone'] ?? u['mobile'] ?? u['contact_number'] ?? u['phone_number'] ?? '').toString().trim();
+    final phone = (u['phone'] ??
+            u['mobile'] ??
+            u['contact_number'] ??
+            u['phone_number'] ??
+            '')
+        .toString()
+        .trim();
     final email = (u['email'] ?? '').toString().trim();
-    final contact = phone.isNotEmpty ? phone : (email.isNotEmpty ? email : '+91 98450 12345');
+    final contact = phone.isNotEmpty
+        ? phone
+        : (email.isNotEmpty ? email : '+91 98450 12345');
     if (contact.isNotEmpty) {
       _managerPhoneCtrl.text = contact;
     }
@@ -133,24 +160,29 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
   }
 
   Future<void> _loadAsyncLookups() async {
-    final bTypes = await CampusLookupHelper.instance.getLookupLabels('BUILDING_TYPE');
-    final stats = await CampusLookupHelper.instance.getLookupLabels('BUILDING_STATUS');
+    final bTypes =
+        await CampusLookupHelper.instance.getLookupLabels('BUILDING_TYPE');
+    final stats =
+        await CampusLookupHelper.instance.getLookupLabels('BUILDING_STATUS');
     final depts = await CampusLookupHelper.instance.getDepartments();
-    final staff = await CampusLookupHelper.instance.getStaffUsers(forceRefresh: true);
+    final staff =
+        await CampusLookupHelper.instance.getStaffUsers(forceRefresh: true);
     if (mounted) {
       setState(() {
         _buildingTypes = bTypes;
         _statuses = stats;
         _departments = depts;
         _staffUsers = staff;
-        if (!_buildingTypes.contains(_buildingType) && _buildingTypes.isNotEmpty) {
+        if (!_buildingTypes.contains(_buildingType) &&
+            _buildingTypes.isNotEmpty) {
           _buildingType = _buildingTypes.first;
         }
         if (!_statuses.contains(_status) && _statuses.isNotEmpty) {
           _status = _statuses.first;
         }
       });
-      if (_managerNameCtrl.text.trim().isNotEmpty && _managerPhoneCtrl.text.trim().isEmpty) {
+      if (_managerNameCtrl.text.trim().isNotEmpty &&
+          _managerPhoneCtrl.text.trim().isEmpty) {
         _onManagerNameChanged();
       }
     }
@@ -218,7 +250,8 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
         _isUploadingImage = true;
       });
 
-      final uploadedUrl = await CampusApiService.instance.uploadImage(imageBytes, filename);
+      final uploadedUrl =
+          await CampusApiService.instance.uploadImage(imageBytes, filename);
       if (mounted) {
         setState(() {
           _isUploadingImage = false;
@@ -228,7 +261,9 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
             // Robust Base64 fallback so image is never lost and preview always displays!
             final b64 = base64Encode(imageBytes!);
             final ext = filename.split('.').last.toLowerCase();
-            final mime = ext == 'png' ? 'image/png' : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
+            final mime = ext == 'png'
+                ? 'image/png'
+                : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
             _imageCtrl.text = 'data:$mime;base64,$b64';
           }
         });
@@ -274,8 +309,10 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
     final payload = {
       'name': _nameCtrl.text.trim(),
       'code': _codeCtrl.text.trim().toUpperCase(),
-      'description': _descCtrl.text.trim().isNotEmpty ? _descCtrl.text.trim() : null,
-      'purpose': _purposeCtrl.text.trim().isNotEmpty ? _purposeCtrl.text.trim() : null,
+      'description':
+          _descCtrl.text.trim().isNotEmpty ? _descCtrl.text.trim() : null,
+      'purpose':
+          _purposeCtrl.text.trim().isNotEmpty ? _purposeCtrl.text.trim() : null,
       'building_type': _buildingType,
       'total_floors': int.tryParse(_floorsCtrl.text) ?? 1,
       'total_area': double.tryParse(_areaCtrl.text) ?? 0.0,
@@ -284,10 +321,16 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
       'num_entrances': int.tryParse(_entrancesCtrl.text) ?? 1,
       'num_emergency_exits': int.tryParse(_exitsCtrl.text) ?? 1,
       'status': _status,
-      'manager_name': _managerNameCtrl.text.trim().isNotEmpty ? _managerNameCtrl.text.trim() : null,
-      'manager_contact': _managerPhoneCtrl.text.trim().isNotEmpty ? _managerPhoneCtrl.text.trim() : null,
-      'department': _deptCtrl.text.trim().isNotEmpty ? _deptCtrl.text.trim() : null,
-      'image_url': _imageCtrl.text.trim().isNotEmpty ? _imageCtrl.text.trim() : null,
+      'manager_name': _managerNameCtrl.text.trim().isNotEmpty
+          ? _managerNameCtrl.text.trim()
+          : null,
+      'manager_contact': _managerPhoneCtrl.text.trim().isNotEmpty
+          ? _managerPhoneCtrl.text.trim()
+          : null,
+      'department':
+          _deptCtrl.text.trim().isNotEmpty ? _deptCtrl.text.trim() : null,
+      'image_url':
+          _imageCtrl.text.trim().isNotEmpty ? _imageCtrl.text.trim() : null,
     };
 
     final res = await CampusApiService.instance.saveBuilding(
@@ -331,12 +374,19 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                 Expanded(
                   child: Row(
                     children: [
-                      Icon(isEdit ? Icons.edit_note_rounded : Icons.add_business_rounded, color: Theme.of(context).colorScheme.primary),
+                      Icon(
+                          isEdit
+                              ? Icons.edit_note_rounded
+                              : Icons.add_business_rounded,
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          isEdit ? 'Edit Building (${widget.building!.code})' : 'Add New Building',
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                          isEdit
+                              ? 'Edit Building (${widget.building!.code})'
+                              : 'Add New Building',
+                          style: const TextStyle(
+                              fontSize: 17, fontWeight: FontWeight.w700),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -360,7 +410,8 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                 ),
-                child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                child: Text(_error!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12)),
               ),
 
             // Form Fields
@@ -376,36 +427,67 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Basic Information
-                          Text('Basic Information', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
+                          Text('Basic Information',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           if (isCompact) ...[
                             TextFormField(
                               controller: _codeCtrl,
-                              decoration: const InputDecoration(labelText: 'Building Code *', hintText: 'e.g. B1'),
-                              validator: (v) => v == null || v.trim().isEmpty ? 'Code is required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Building Code *',
+                                  hintText: 'e.g. B1'),
+                              validator: (v) => v == null || v.trim().isEmpty
+                                  ? 'Code is required'
+                                  : null,
                             ),
                             const SizedBox(height: 10),
                             TextFormField(
                               controller: _nameCtrl,
-                              decoration: const InputDecoration(labelText: 'Building Name *', hintText: 'e.g. Academic Block'),
-                              validator: (v) => v == null || v.trim().isEmpty ? 'Name is required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Building Name *',
+                                  hintText: 'e.g. Academic Block'),
+                              validator: (v) => v == null || v.trim().isEmpty
+                                  ? 'Name is required'
+                                  : null,
                             ),
                             const SizedBox(height: 10),
-                            AppSearchableDropdownFormField<String>.fromMenuItems(
+                            AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: _buildingType,
                               isExpanded: true,
-                              decoration: const InputDecoration(labelText: 'Building Type'),
-                              items: _buildingTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis))).toList(),
-                              onChanged: (v) => setState(() => _buildingType = v ?? _buildingType),
+                              decoration: const InputDecoration(
+                                  labelText: 'Building Type'),
+                              items: _buildingTypes
+                                  .map((t) => DropdownMenuItem(
+                                      value: t,
+                                      child: Text(t,
+                                          style: const TextStyle(fontSize: 13),
+                                          overflow: TextOverflow.ellipsis)))
+                                  .toList(),
+                              onChanged: (v) => setState(
+                                  () => _buildingType = v ?? _buildingType),
                             ),
                             const SizedBox(height: 10),
-                            AppSearchableDropdownFormField<String>.fromMenuItems(
+                            AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: _status,
                               isExpanded: true,
-                              decoration: const InputDecoration(labelText: 'Operational Status'),
-                              items: _statuses.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis))).toList(),
-                              onChanged: (v) => setState(() => _status = v ?? _status),
+                              decoration: const InputDecoration(
+                                  labelText: 'Operational Status'),
+                              items: _statuses
+                                  .map((s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s,
+                                          style: const TextStyle(fontSize: 13),
+                                          overflow: TextOverflow.ellipsis)))
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _status = v ?? _status),
                             ),
                           ] else ...[
                             Row(
@@ -413,8 +495,13 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                 Expanded(
                                   child: TextFormField(
                                     controller: _codeCtrl,
-                                    decoration: const InputDecoration(labelText: 'Building Code *', hintText: 'e.g. B1'),
-                                    validator: (v) => v == null || v.trim().isEmpty ? 'Code is required' : null,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Building Code *',
+                                        hintText: 'e.g. B1'),
+                                    validator: (v) =>
+                                        v == null || v.trim().isEmpty
+                                            ? 'Code is required'
+                                            : null,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -422,8 +509,13 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   flex: 2,
                                   child: TextFormField(
                                     controller: _nameCtrl,
-                                    decoration: const InputDecoration(labelText: 'Building Name *', hintText: 'e.g. Academic Block'),
-                                    validator: (v) => v == null || v.trim().isEmpty ? 'Name is required' : null,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Building Name *',
+                                        hintText: 'e.g. Academic Block'),
+                                    validator: (v) =>
+                                        v == null || v.trim().isEmpty
+                                            ? 'Name is required'
+                                            : null,
                                   ),
                                 ),
                               ],
@@ -432,22 +524,44 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                                  child: AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
                                     initialValue: _buildingType,
                                     isExpanded: true,
-                                    decoration: const InputDecoration(labelText: 'Building Type'),
-                                    items: _buildingTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis))).toList(),
-                                    onChanged: (v) => setState(() => _buildingType = v ?? _buildingType),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Building Type'),
+                                    items: _buildingTypes
+                                        .map((t) => DropdownMenuItem(
+                                            value: t,
+                                            child: Text(t,
+                                                style: const TextStyle(
+                                                    fontSize: 13),
+                                                overflow:
+                                                    TextOverflow.ellipsis)))
+                                        .toList(),
+                                    onChanged: (v) => setState(() =>
+                                        _buildingType = v ?? _buildingType),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                                  child: AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
                                     initialValue: _status,
                                     isExpanded: true,
-                                    decoration: const InputDecoration(labelText: 'Operational Status'),
-                                    items: _statuses.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis))).toList(),
-                                    onChanged: (v) => setState(() => _status = v ?? _status),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Operational Status'),
+                                    items: _statuses
+                                        .map((s) => DropdownMenuItem(
+                                            value: s,
+                                            child: Text(s,
+                                                style: const TextStyle(
+                                                    fontSize: 13),
+                                                overflow:
+                                                    TextOverflow.ellipsis)))
+                                        .toList(),
+                                    onChanged: (v) =>
+                                        setState(() => _status = v ?? _status),
                                   ),
                                 ),
                               ],
@@ -457,54 +571,76 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                           TextFormField(
                             controller: _descCtrl,
                             maxLines: 2,
-                            decoration: const InputDecoration(labelText: 'Description / Purpose', hintText: 'Brief summary of building contents & activities'),
+                            decoration: const InputDecoration(
+                                labelText: 'Description / Purpose',
+                                hintText:
+                                    'Brief summary of building contents & activities'),
                           ),
                           const SizedBox(height: 18),
 
                           // Physical Information
-                          Text('Physical Specifications', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
+                          Text('Physical Specifications',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           if (isCompact) ...[
                             TextFormField(
                               controller: _floorsCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Total Floors', hintText: '1'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Total Floors', hintText: '1'),
                             ),
                             const SizedBox(height: 10),
                             TextFormField(
                               controller: _areaCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(labelText: 'Built-up Area', hintText: '45000'),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
+                              decoration: const InputDecoration(
+                                  labelText: 'Built-up Area',
+                                  hintText: '45000'),
                             ),
                             const SizedBox(height: 10),
-                            AppSearchableDropdownFormField<String>.fromMenuItems(
+                            AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: _areaUnit,
                               isExpanded: true,
-                              decoration: const InputDecoration(labelText: 'Unit'),
+                              decoration:
+                                  const InputDecoration(labelText: 'Unit'),
                               items: const [
-                                DropdownMenuItem(value: 'sq ft', child: Text('sq ft')),
-                                DropdownMenuItem(value: 'sq m', child: Text('sq m')),
+                                DropdownMenuItem(
+                                    value: 'sq ft', child: Text('sq ft')),
+                                DropdownMenuItem(
+                                    value: 'sq m', child: Text('sq m')),
                               ],
-                              onChanged: (v) => setState(() => _areaUnit = v ?? _areaUnit),
+                              onChanged: (v) =>
+                                  setState(() => _areaUnit = v ?? _areaUnit),
                             ),
                             const SizedBox(height: 10),
                             TextFormField(
                               controller: _yearCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Construction Year', hintText: '2020'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Construction Year',
+                                  hintText: '2020'),
                             ),
                             const SizedBox(height: 10),
                             TextFormField(
                               controller: _entrancesCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Entrances', hintText: '2'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Entrances', hintText: '2'),
                             ),
                             const SizedBox(height: 10),
                             TextFormField(
                               controller: _exitsCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Emergency Exits', hintText: '2'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Emergency Exits', hintText: '2'),
                             ),
                           ] else ...[
                             Row(
@@ -513,28 +649,39 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   child: TextFormField(
                                     controller: _floorsCtrl,
                                     keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(labelText: 'Total Floors', hintText: '1'),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Total Floors',
+                                        hintText: '1'),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: TextFormField(
                                     controller: _areaCtrl,
-                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                    decoration: const InputDecoration(labelText: 'Built-up Area', hintText: '45000'),
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                            decimal: true),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Built-up Area',
+                                        hintText: '45000'),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                                  child: AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
                                     initialValue: _areaUnit,
                                     isExpanded: true,
-                                    decoration: const InputDecoration(labelText: 'Unit'),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Unit'),
                                     items: const [
-                                      DropdownMenuItem(value: 'sq ft', child: Text('sq ft')),
-                                      DropdownMenuItem(value: 'sq m', child: Text('sq m')),
+                                      DropdownMenuItem(
+                                          value: 'sq ft', child: Text('sq ft')),
+                                      DropdownMenuItem(
+                                          value: 'sq m', child: Text('sq m')),
                                     ],
-                                    onChanged: (v) => setState(() => _areaUnit = v ?? _areaUnit),
+                                    onChanged: (v) => setState(
+                                        () => _areaUnit = v ?? _areaUnit),
                                   ),
                                 ),
                               ],
@@ -546,7 +693,9 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   child: TextFormField(
                                     controller: _yearCtrl,
                                     keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(labelText: 'Construction Year', hintText: '2020'),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Construction Year',
+                                        hintText: '2020'),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -554,7 +703,8 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   child: TextFormField(
                                     controller: _entrancesCtrl,
                                     keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(labelText: 'Entrances', hintText: '2'),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Entrances', hintText: '2'),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -562,7 +712,9 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   child: TextFormField(
                                     controller: _exitsCtrl,
                                     keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(labelText: 'Emergency Exits', hintText: '2'),
+                                    decoration: const InputDecoration(
+                                        labelText: 'Emergency Exits',
+                                        hintText: '2'),
                                   ),
                                 ),
                               ],
@@ -571,36 +723,58 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                           const SizedBox(height: 18),
 
                           // Management Information
-                          Text('Management & Incharge', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
+                          Text('Management & Incharge',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           // Building Manager Autocomplete (from User Management)
                           RawAutocomplete<Map<String, dynamic>>(
-                            optionsBuilder: (TextEditingValue textEditingValue) {
-                              if (textEditingValue.text.isEmpty) return _staffUsers;
+                            optionsBuilder:
+                                (TextEditingValue textEditingValue) {
+                              if (textEditingValue.text.isEmpty)
+                                return _staffUsers;
                               final q = textEditingValue.text.toLowerCase();
                               return _staffUsers.where((u) {
-                                final name = (u['full_name'] ?? u['username'] ?? '').toString().toLowerCase();
-                                final role = (u['role'] ?? '').toString().toLowerCase();
-                                final dept = (u['department'] ?? '').toString().toLowerCase();
-                                return name.contains(q) || role.contains(q) || dept.contains(q);
+                                final name =
+                                    (u['full_name'] ?? u['username'] ?? '')
+                                        .toString()
+                                        .toLowerCase();
+                                final role =
+                                    (u['role'] ?? '').toString().toLowerCase();
+                                final dept = (u['department'] ?? '')
+                                    .toString()
+                                    .toLowerCase();
+                                return name.contains(q) ||
+                                    role.contains(q) ||
+                                    dept.contains(q);
                               });
                             },
-                            displayStringForOption: (u) => (u['full_name'] ?? u['username'] ?? '').toString(),
+                            displayStringForOption: (u) =>
+                                (u['full_name'] ?? u['username'] ?? '')
+                                    .toString(),
                             focusNode: _managerFocusNode,
                             textEditingController: _managerNameCtrl,
                             onSelected: (u) => _applySelectedManager(u),
-                            fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                            fieldViewBuilder: (context, controller, focusNode,
+                                onFieldSubmitted) {
                               return TextFormField(
                                 controller: controller,
                                 focusNode: focusNode,
                                 decoration: InputDecoration(
                                   labelText: 'Building Manager',
-                                  hintText: 'Select or search user from User Management',
-                                  prefixIcon: const Icon(Icons.person_outline, size: 18),
+                                  hintText:
+                                      'Select or search user from User Management',
+                                  prefixIcon: const Icon(Icons.person_outline,
+                                      size: 18),
                                   suffixIcon: _staffUsers.isNotEmpty
                                       ? IconButton(
-                                          icon: const Icon(Icons.arrow_drop_down, size: 20),
+                                          icon: const Icon(
+                                              Icons.arrow_drop_down,
+                                              size: 20),
                                           onPressed: () {
                                             if (!focusNode.hasFocus) {
                                               focusNode.requestFocus();
@@ -619,11 +793,17 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
                                     width: dialogWidth - 40,
-                                    constraints: const BoxConstraints(maxHeight: 200),
+                                    constraints:
+                                        const BoxConstraints(maxHeight: 200),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                      color: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white,
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                      border: Border.all(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFE2E8F0)),
                                     ),
                                     child: ListView.builder(
                                       padding: EdgeInsets.zero,
@@ -631,15 +811,27 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                       itemCount: options.length,
                                       itemBuilder: (context, idx) {
                                         final u = options.elementAt(idx);
-                                        final name = (u['full_name'] ?? u['username'] ?? '').toString();
-                                        final role = (u['role'] ?? '').toString();
-                                        final dept = (u['department'] ?? '').toString();
+                                        final name = (u['full_name'] ??
+                                                u['username'] ??
+                                                '')
+                                            .toString();
+                                        final role =
+                                            (u['role'] ?? '').toString();
+                                        final dept =
+                                            (u['department'] ?? '').toString();
                                         return ListTile(
                                           dense: true,
-                                          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                          title: Text(name,
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13)),
                                           subtitle: Text(
-                                            [if (role.isNotEmpty) role, if (dept.isNotEmpty) dept].join(' • '),
-                                            style: const TextStyle(fontSize: 11),
+                                            [
+                                              if (role.isNotEmpty) role,
+                                              if (dept.isNotEmpty) dept
+                                            ].join(' • '),
+                                            style:
+                                                const TextStyle(fontSize: 11),
                                           ),
                                           onTap: () => onSelected(u),
                                         );
@@ -659,31 +851,42 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                               decoration: const InputDecoration(
                                 labelText: 'Manager Contact',
                                 hintText: '+91 98450 12345',
-                                prefixIcon: Icon(Icons.phone_outlined, size: 18),
+                                prefixIcon:
+                                    Icon(Icons.phone_outlined, size: 18),
                               ),
                             ),
                             const SizedBox(height: 12),
                             RawAutocomplete<String>(
-                              optionsBuilder: (TextEditingValue textEditingValue) {
-                                if (textEditingValue.text.isEmpty) return _departments;
+                              optionsBuilder:
+                                  (TextEditingValue textEditingValue) {
+                                if (textEditingValue.text.isEmpty)
+                                  return _departments;
                                 final q = textEditingValue.text.toLowerCase();
-                                return _departments.where((d) => d.toLowerCase().contains(q));
+                                return _departments
+                                    .where((d) => d.toLowerCase().contains(q));
                               },
                               focusNode: _deptFocusNode,
                               textEditingController: _deptCtrl,
-                              fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                              fieldViewBuilder: (context, controller, focusNode,
+                                  onFieldSubmitted) {
                                 return TextFormField(
                                   controller: controller,
                                   focusNode: focusNode,
                                   decoration: InputDecoration(
                                     labelText: 'Responsible Department',
                                     hintText: 'Select or type department',
-                                    prefixIcon: const Icon(Icons.business_outlined, size: 18),
-                                    suffixIcon: _departments.isNotEmpty ? const Icon(Icons.arrow_drop_down, size: 20) : null,
+                                    prefixIcon: const Icon(
+                                        Icons.business_outlined,
+                                        size: 18),
+                                    suffixIcon: _departments.isNotEmpty
+                                        ? const Icon(Icons.arrow_drop_down,
+                                            size: 20)
+                                        : null,
                                   ),
                                 );
                               },
-                              optionsViewBuilder: (context, onSelected, options) {
+                              optionsViewBuilder:
+                                  (context, onSelected, options) {
                                 return Align(
                                   alignment: Alignment.topLeft,
                                   child: Material(
@@ -691,11 +894,17 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                     borderRadius: BorderRadius.circular(8),
                                     child: Container(
                                       width: dialogWidth - 40,
-                                      constraints: const BoxConstraints(maxHeight: 180),
+                                      constraints:
+                                          const BoxConstraints(maxHeight: 180),
                                       decoration: BoxDecoration(
-                                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                        color: isDark
+                                            ? const Color(0xFF1E293B)
+                                            : Colors.white,
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                        border: Border.all(
+                                            color: isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFE2E8F0)),
                                       ),
                                       child: ListView.builder(
                                         padding: EdgeInsets.zero,
@@ -705,7 +914,9 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                           final d = options.elementAt(idx);
                                           return ListTile(
                                             dense: true,
-                                            title: Text(d, style: const TextStyle(fontSize: 12.5)),
+                                            title: Text(d,
+                                                style: const TextStyle(
+                                                    fontSize: 12.5)),
                                             onTap: () => onSelected(d),
                                           );
                                         },
@@ -724,55 +935,80 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                     decoration: const InputDecoration(
                                       labelText: 'Manager Contact',
                                       hintText: '+91 98450 12345',
-                                      prefixIcon: Icon(Icons.phone_outlined, size: 18),
+                                      prefixIcon:
+                                          Icon(Icons.phone_outlined, size: 18),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: RawAutocomplete<String>(
-                                    optionsBuilder: (TextEditingValue textEditingValue) {
-                                      if (textEditingValue.text.isEmpty) return _departments;
-                                      final q = textEditingValue.text.toLowerCase();
-                                      return _departments.where((d) => d.toLowerCase().contains(q));
+                                    optionsBuilder:
+                                        (TextEditingValue textEditingValue) {
+                                      if (textEditingValue.text.isEmpty)
+                                        return _departments;
+                                      final q =
+                                          textEditingValue.text.toLowerCase();
+                                      return _departments.where(
+                                          (d) => d.toLowerCase().contains(q));
                                     },
                                     focusNode: _deptFocusNode,
-                              textEditingController: _deptCtrl,
-                                    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                                    textEditingController: _deptCtrl,
+                                    fieldViewBuilder: (context, controller,
+                                        focusNode, onFieldSubmitted) {
                                       return TextFormField(
                                         controller: controller,
                                         focusNode: focusNode,
                                         decoration: InputDecoration(
                                           labelText: 'Responsible Department',
                                           hintText: 'Select or type department',
-                                          prefixIcon: const Icon(Icons.business_outlined, size: 18),
-                                          suffixIcon: _departments.isNotEmpty ? const Icon(Icons.arrow_drop_down, size: 20) : null,
+                                          prefixIcon: const Icon(
+                                              Icons.business_outlined,
+                                              size: 18),
+                                          suffixIcon: _departments.isNotEmpty
+                                              ? const Icon(
+                                                  Icons.arrow_drop_down,
+                                                  size: 20)
+                                              : null,
                                         ),
                                       );
                                     },
-                                    optionsViewBuilder: (context, onSelected, options) {
+                                    optionsViewBuilder:
+                                        (context, onSelected, options) {
                                       return Align(
                                         alignment: Alignment.topLeft,
                                         child: Material(
                                           elevation: 4,
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                           child: Container(
                                             width: (dialogWidth - 52) / 2,
-                                            constraints: const BoxConstraints(maxHeight: 180),
+                                            constraints: const BoxConstraints(
+                                                maxHeight: 180),
                                             decoration: BoxDecoration(
-                                              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                              color: isDark
+                                                  ? const Color(0xFF1E293B)
+                                                  : Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                  color: isDark
+                                                      ? const Color(0xFF334155)
+                                                      : const Color(
+                                                          0xFFE2E8F0)),
                                             ),
                                             child: ListView.builder(
                                               padding: EdgeInsets.zero,
                                               shrinkWrap: true,
                                               itemCount: options.length,
                                               itemBuilder: (context, idx) {
-                                                final d = options.elementAt(idx);
+                                                final d =
+                                                    options.elementAt(idx);
                                                 return ListTile(
                                                   dense: true,
-                                                  title: Text(d, style: const TextStyle(fontSize: 12.5)),
+                                                  title: Text(d,
+                                                      style: const TextStyle(
+                                                          fontSize: 12.5)),
                                                   onTap: () => onSelected(d),
                                                 );
                                               },
@@ -789,42 +1025,69 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                           const SizedBox(height: 18),
 
                           // Building Image Upload & Preview Section
-                          Text('Building Image', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
+                          Text('Building Image',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0),
                               ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                if (_pickedImageBytes != null || _imageCtrl.text.trim().isNotEmpty) ...[
+                                if (_pickedImageBytes != null ||
+                                    _imageCtrl.text.trim().isNotEmpty) ...[
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
                                     child: Container(
                                       height: 130,
                                       width: double.infinity,
-                                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                                      color: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : const Color(0xFFE2E8F0),
                                       child: _pickedImageBytes != null
-                                          ? Image.memory(_pickedImageBytes!, fit: BoxFit.cover)
-                                          : (_imageCtrl.text.trim().startsWith('data:')
+                                          ? Image.memory(_pickedImageBytes!,
+                                              fit: BoxFit.cover)
+                                          : (_imageCtrl.text
+                                                  .trim()
+                                                  .startsWith('data:')
                                               ? Image.memory(
-                                                  base64Decode(_imageCtrl.text.trim().split(',').last),
+                                                  base64Decode(_imageCtrl.text
+                                                      .trim()
+                                                      .split(',')
+                                                      .last),
                                                   fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) => const Center(
-                                                    child: Icon(Icons.broken_image, size: 36, color: Colors.grey),
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Center(
+                                                    child: Icon(
+                                                        Icons.broken_image,
+                                                        size: 36,
+                                                        color: Colors.grey),
                                                   ),
                                                 )
                                               : Image.network(
-                                                  AppConfig.resolveUrl(_imageCtrl.text.trim()),
+                                                  AppConfig.resolveUrl(
+                                                      _imageCtrl.text.trim()),
                                                   fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) => const Center(
-                                                    child: Icon(Icons.broken_image, size: 36, color: Colors.grey),
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Center(
+                                                    child: Icon(
+                                                        Icons.broken_image,
+                                                        size: 36,
+                                                        color: Colors.grey),
                                                   ),
                                                 )),
                                     ),
@@ -832,15 +1095,20 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   const SizedBox(height: 10),
                                   Wrap(
                                     alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     spacing: 6,
                                     runSpacing: 6,
                                     children: [
                                       ConstrainedBox(
-                                        constraints: const BoxConstraints(maxWidth: 160),
+                                        constraints:
+                                            const BoxConstraints(maxWidth: 160),
                                         child: Text(
-                                          _pickedImageName ?? _imageCtrl.text.trim(),
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                          _pickedImageName ??
+                                              _imageCtrl.text.trim(),
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
@@ -849,11 +1117,19 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                         runSpacing: 4,
                                         children: [
                                           OutlinedButton.icon(
-                                            onPressed: _isUploadingImage ? null : _pickImage,
-                                            icon: const Icon(Icons.change_circle_outlined, size: 14),
-                                            label: const Text('Change', style: TextStyle(fontSize: 11)),
+                                            onPressed: _isUploadingImage
+                                                ? null
+                                                : _pickImage,
+                                            icon: const Icon(
+                                                Icons.change_circle_outlined,
+                                                size: 14),
+                                            label: const Text('Change',
+                                                style: TextStyle(fontSize: 11)),
                                             style: OutlinedButton.styleFrom(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4),
                                             ),
                                           ),
                                           TextButton.icon(
@@ -864,10 +1140,19 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                                 _imageCtrl.clear();
                                               });
                                             },
-                                            icon: const Icon(Icons.delete_outline, size: 14, color: Colors.red),
-                                            label: const Text('Remove', style: TextStyle(fontSize: 11, color: Colors.red)),
+                                            icon: const Icon(
+                                                Icons.delete_outline,
+                                                size: 14,
+                                                color: Colors.red),
+                                            label: const Text('Remove',
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: Colors.red)),
                                             style: TextButton.styleFrom(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 4),
                                             ),
                                           ),
                                         ],
@@ -876,36 +1161,69 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                   ),
                                 ] else ...[
                                   InkWell(
-                                    onTap: _isUploadingImage ? null : _pickImage,
+                                    onTap:
+                                        _isUploadingImage ? null : _pickImage,
                                     borderRadius: BorderRadius.circular(8),
                                     child: Container(
                                       height: 100,
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
-                                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.35),
                                           style: BorderStyle.solid,
                                         ),
-                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.04),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.04),
                                       ),
                                       child: Center(
                                         child: _isUploadingImage
                                             ? const Column(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+                                                  SizedBox(
+                                                      width: 24,
+                                                      height: 24,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                              strokeWidth: 2)),
                                                   SizedBox(height: 8),
-                                                  Text('Uploading image...', style: TextStyle(fontSize: 12)),
+                                                  Text('Uploading image...',
+                                                      style: TextStyle(
+                                                          fontSize: 12)),
                                                 ],
                                               )
                                             : Column(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Icon(Icons.add_photo_alternate_outlined, size: 32, color: Theme.of(context).colorScheme.primary),
-                                                  SizedBox(height: 6),
-                                                  Text('Click to upload building photo', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
-                                                  SizedBox(height: 2),
-                                                  Text('PNG, JPG, WEBP supported', style: TextStyle(fontSize: 10.5, color: Colors.grey)),
+                                                  Icon(
+                                                      Icons
+                                                          .add_photo_alternate_outlined,
+                                                      size: 32,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary),
+                                                  const SizedBox(height: 6),
+                                                  Text(
+                                                      'Click to upload building photo',
+                                                      style: TextStyle(
+                                                          fontSize: 12.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .primary)),
+                                                  const SizedBox(height: 2),
+                                                  const Text(
+                                                      'PNG, JPG, WEBP supported',
+                                                      style: TextStyle(
+                                                          fontSize: 10.5,
+                                                          color: Colors.grey)),
                                                 ],
                                               ),
                                       ),
@@ -916,11 +1234,20 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton(
-                                    onPressed: () => setState(() => _showDirectUrl = !_showDirectUrl),
-                                    style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                                    onPressed: () => setState(
+                                        () => _showDirectUrl = !_showDirectUrl),
+                                    style: TextButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact),
                                     child: Text(
-                                      _showDirectUrl ? 'Hide direct image URL' : 'Or specify direct image URL',
-                                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary),
+                                      _showDirectUrl
+                                          ? 'Hide direct image URL'
+                                          : 'Or specify direct image URL',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                     ),
                                   ),
                                 ),
@@ -963,10 +1290,15 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
                   ),
                   child: _isSaving
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
                       : Text(isEdit ? 'Save Changes' : 'Create Building'),
                 ),
               ],

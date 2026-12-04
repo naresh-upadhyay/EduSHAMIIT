@@ -15,12 +15,15 @@ class ExamPaperBuilderScreen extends ConsumerStatefulWidget {
   const ExamPaperBuilderScreen({super.key, this.examId});
 
   @override
-  ConsumerState<ExamPaperBuilderScreen> createState() => _ExamPaperBuilderScreenState();
+  ConsumerState<ExamPaperBuilderScreen> createState() =>
+      _ExamPaperBuilderScreenState();
 }
 
-class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen> {
+class _ExamPaperBuilderScreenState
+    extends ConsumerState<ExamPaperBuilderScreen> {
   final ExamsApiService _apiService = ExamsApiService.instance;
-  final QuestionBankLookupHelper _lookupHelper = QuestionBankLookupHelper.instance;
+  final QuestionBankLookupHelper _lookupHelper =
+      QuestionBankLookupHelper.instance;
 
   TeacherExam? _exam;
   List<TeacherExam> _allExams = [];
@@ -63,13 +66,19 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
   // Dynamic Theme Helpers
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
-  Color get _bgCol => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get _bgCol =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
   Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
-  Color get _innerCardBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-  Color get _cardBorder => _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-  Color get _textPrimary => _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-  Color get _textSecondary => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  Color get _inputBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get _innerCardBg =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get _cardBorder =>
+      _isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+  Color get _textPrimary =>
+      _isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  Color get _textSecondary =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _inputBg =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
   TextStyle _font({
     double fontSize = 13,
@@ -146,7 +155,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
     try {
       final exams = await _apiService.getExams();
-      exams.sort((a, b) => (b.createdAt ?? DateTime(2000)).compareTo(a.createdAt ?? DateTime(2000)));
+      exams.sort((a, b) => (b.createdAt ?? DateTime(2000))
+          .compareTo(a.createdAt ?? DateTime(2000)));
 
       if (exams.isEmpty) {
         setState(() {
@@ -165,7 +175,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       } else {
         // Look for flagship Annual Examination 2025-26 or first exam
         targetExam = exams.firstWhere(
-          (e) => e.title.contains('Annual Examination') || e.title.contains('2025-26'),
+          (e) =>
+              e.title.contains('Annual Examination') ||
+              e.title.contains('2025-26'),
           orElse: () => exams.first,
         );
       }
@@ -174,10 +186,14 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       _exam = targetExam;
 
       // Initialize paper details
-      _paperType = _exam?.examCategory.isNotEmpty == true ? _exam!.examCategory : 'Final Exam';
+      _paperType = _exam?.examCategory.isNotEmpty == true
+          ? _exam!.examCategory
+          : 'Final Exam';
       _paperStatus = _exam?.status.isNotEmpty == true ? _exam!.status : 'Draft';
       _totalMarks = _exam?.totalMarks ?? 100;
-      final parsedDuration = int.tryParse(_exam?.duration.replaceAll(RegExp(r'[^0-9]'), '') ?? '120') ?? 120;
+      final parsedDuration = int.tryParse(
+              _exam?.duration.replaceAll(RegExp(r'[^0-9]'), '') ?? '120') ??
+          120;
       _durationMinutes = parsedDuration > 0 ? parsedDuration : 120;
       _instructions = _exam?.syllabus ?? '';
 
@@ -209,8 +225,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       final rawSections = (data['sections'] as List? ?? []);
       final unassigned = (data['unassigned_questions'] as List? ?? []);
 
-      final parsedSections = rawSections.map((s) => Map<String, dynamic>.from(s as Map)).toList();
-      final parsedUnassigned = unassigned.map((q) => Map<String, dynamic>.from(q as Map)).toList();
+      final parsedSections =
+          rawSections.map((s) => Map<String, dynamic>.from(s as Map)).toList();
+      final parsedUnassigned =
+          unassigned.map((q) => Map<String, dynamic>.from(q as Map)).toList();
 
       if (mounted) {
         setState(() {
@@ -234,7 +252,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       if (_selectedType != 'All Types') {
         final match = _questionTypes.firstWhere(
           (it) => it.name == _selectedType,
-          orElse: () => QuestionBankLookupItem(code: _selectedType.toLowerCase(), name: _selectedType),
+          orElse: () => QuestionBankLookupItem(
+              code: _selectedType.toLowerCase(), name: _selectedType),
         );
         qType = match.code.toLowerCase();
       }
@@ -252,7 +271,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       final result = await _apiService.getQuestionBankPaged(
         page: _qbPage,
         pageSize: _qbPageSize,
-        search: _searchController.text.trim().isNotEmpty ? _searchController.text.trim() : null,
+        search: _searchController.text.trim().isNotEmpty
+            ? _searchController.text.trim()
+            : null,
         questionType: qType,
         difficulty: diff,
         chapter: chapter,
@@ -317,7 +338,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
     return false;
   }
 
-  Future<void> _addSingleQuestionToSection(QuestionBankItem q, {String? targetSectionId}) async {
+  Future<void> _addSingleQuestionToSection(QuestionBankItem q,
+      {String? targetSectionId}) async {
     if (_exam == null) return;
 
     if (_isQuestionAlreadyInPaper(q.id)) {
@@ -335,7 +357,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
     }
 
     String? finalSectionId = targetSectionId;
-    if (_sections.isEmpty && (finalSectionId == null || finalSectionId.isEmpty)) {
+    if (_sections.isEmpty &&
+        (finalSectionId == null || finalSectionId.isEmpty)) {
       try {
         final newSec = await _apiService.createExamSection(
           _exam!.id,
@@ -365,15 +388,17 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
       if (mounted) {
         final secName = _sections.firstWhere(
-          (s) => s['id']?.toString() == finalSectionId,
-          orElse: () => {'name': 'Section A'},
-        )['name'] ?? 'Section';
+              (s) => s['id']?.toString() == finalSectionId,
+              orElse: () => {'name': 'Section A'},
+            )['name'] ??
+            'Section';
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+                const Icon(Icons.check_circle_rounded,
+                    color: Colors.white, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -408,7 +433,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
     final targetSec = _sections.firstWhere(
       (s) => s['id'] == _targetSectionId,
-      orElse: () => _sections.isNotEmpty ? _sections.first : <String, dynamic>{},
+      orElse: () =>
+          _sections.isNotEmpty ? _sections.first : <String, dynamic>{},
     );
 
     int? defaultMarks;
@@ -498,7 +524,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Question paper configuration saved successfully!'),
+            content:
+                const Text('Question paper configuration saved successfully!'),
             backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
@@ -531,7 +558,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+              CircularProgressIndicator(
+                  color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 16),
               Text(
                 'Loading Question Paper Builder...',
@@ -547,7 +575,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       return Scaffold(
         backgroundColor: _bgCol,
         appBar: AppBar(
-          title: Text('Build Question Paper', style: _headingFont(color: Colors.white, fontSize: 16)),
+          title: Text('Build Question Paper',
+              style: _headingFont(color: Colors.white, fontSize: 16)),
           backgroundColor: Theme.of(context).colorScheme.primary,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back, color: Colors.white),
@@ -566,22 +595,30 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.warning_amber_rounded, size: 48, color: Colors.orange),
+                const Icon(Icons.warning_amber_rounded,
+                    size: 48, color: Colors.orange),
                 const SizedBox(height: 16),
                 Text(
                   _errorMessage ?? 'No examinations found.',
-                  style: _font(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary),
+                  style: _font(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton.icon(
                   onPressed: _loadInitialData,
-                  icon: const Icon(Icons.refresh, color: Colors.white, size: 16),
-                  label: const Text('Try Again', style: TextStyle(color: Colors.white)),
+                  icon:
+                      const Icon(Icons.refresh, color: Colors.white, size: 16),
+                  label: const Text('Try Again',
+                      style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -668,14 +705,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             borderRadius: BorderRadius.circular(10),
             boxShadow: [
               BoxShadow(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.25),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
             ],
           ),
           child: const Center(
-            child: Icon(Icons.assignment_outlined, color: Colors.white, size: 24),
+            child:
+                Icon(Icons.assignment_outlined, color: Colors.white, size: 24),
           ),
         ),
         const SizedBox(width: 14),
@@ -686,7 +727,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             children: [
               Text(
                 'Build Question Paper',
-                style: _headingFont(fontSize: 20, fontWeight: FontWeight.w800, color: _textPrimary),
+                style: _headingFont(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: _textPrimary),
               ),
               const SizedBox(height: 2),
               Text(
@@ -700,12 +744,14 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
         OutlinedButton.icon(
           onPressed: () => safeGoBack(context, getExamsBaseRoute(context)),
           icon: Icon(Icons.arrow_back, size: 16, color: _textPrimary),
-          label: Text('Back to Exams', style: _font(fontWeight: FontWeight.w600, color: _textPrimary)),
+          label: Text('Back to Exams',
+              style: _font(fontWeight: FontWeight.w600, color: _textPrimary)),
           style: OutlinedButton.styleFrom(
             backgroundColor: _cardBg,
             side: BorderSide(color: _cardBorder),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             elevation: 0,
           ),
         ),
@@ -716,7 +762,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               ? const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
                 )
               : const Icon(Icons.save_outlined, size: 16, color: Colors.white),
           label: Text(
@@ -726,7 +773,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             elevation: 0,
           ),
         ),
@@ -739,9 +787,13 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
   // ==========================================================================
 
   Widget _buildExamInfoCards(double screenWidth) {
-    final examDateStr = _exam?.examDate != null ? '(${_formatDate(_exam!.examDate)})' : '(Mar 15, 2026)';
-    final className = _exam?.class_.isNotEmpty == true ? _exam!.class_ : 'Class 10';
-    final subjectName = _exam?.subject.isNotEmpty == true ? _exam!.subject : 'Mathematics';
+    final examDateStr = _exam?.examDate != null
+        ? '(${_formatDate(_exam!.examDate)})'
+        : '(Mar 15, 2026)';
+    final className =
+        _exam?.class_.isNotEmpty == true ? _exam!.class_ : 'Class 10';
+    final subjectName =
+        _exam?.subject.isNotEmpty == true ? _exam!.subject : 'Mathematics';
 
     final cards = [
       // 1. Exam
@@ -801,13 +853,22 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
     if (screenWidth >= 1200) {
       return Row(
-        children: cards.map((c) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: c))).toList(),
+        children: cards
+            .map((c) => Expanded(
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: c)))
+            .toList(),
       );
     } else {
       return Wrap(
         spacing: 10,
         runSpacing: 10,
-        children: cards.map((c) => SizedBox(width: (screenWidth - 60) / (screenWidth >= 600 ? 3 : 2), child: c)).toList(),
+        children: cards
+            .map((c) => SizedBox(
+                width: (screenWidth - 60) / (screenWidth >= 600 ? 3 : 2),
+                child: c))
+            .toList(),
       );
     }
   }
@@ -844,7 +905,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: _isDark ? iconColor.withValues(alpha: 0.18) : iconBgColor,
+                color:
+                    _isDark ? iconColor.withValues(alpha: 0.18) : iconBgColor,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Center(
@@ -859,12 +921,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 children: [
                   Text(
                     label,
-                    style: _font(fontSize: 11, color: _textSecondary, fontWeight: FontWeight.w500),
+                    style: _font(
+                        fontSize: 11,
+                        color: _textSecondary,
+                        fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     value,
-                    style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                    style: _font(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _textPrimary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -889,7 +957,20 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
   }
 
   String _formatDate(DateTime dt) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
   }
 
@@ -920,23 +1001,33 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             children: [
               Text(
                 'Question Bank',
-                style: _headingFont(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
+                style: _headingFont(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary),
               ),
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   '$_qbTotalCount Available',
-                  style: _font(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                  style: _font(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
               const Spacer(),
               IconButton(
-                icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary, size: 20),
+                icon: Icon(Icons.add_circle_outline,
+                    color: Theme.of(context).colorScheme.primary, size: 20),
                 tooltip: 'Add New Question to Bank',
                 onPressed: _showCreateQuestionInlineDialog,
               ),
@@ -971,8 +1062,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     decoration: InputDecoration(
                       hintText: 'Search questions...',
                       hintStyle: _font(fontSize: 12, color: _textSecondary),
-                      prefixIcon: Icon(Icons.search, size: 18, color: _textSecondary),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                      prefixIcon:
+                          Icon(Icons.search, size: 18, color: _textSecondary),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 0),
                       filled: true,
                       fillColor: _inputBg,
                       border: OutlineInputBorder(
@@ -985,7 +1078,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+                        borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ),
@@ -998,11 +1092,17 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   _fetchQbQuestions();
                 },
                 icon: const Icon(Icons.search, size: 15, color: Colors.white),
-                label: Text('Search', style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                label: Text('Search',
+                    style: _font(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   elevation: 0,
                 ),
               ),
@@ -1076,15 +1176,25 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: _isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
                   Text(
                     '${_selectedQbIds.length} Selected',
-                    style: _font(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF3B82F6)),
+                    style: _font(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF3B82F6)),
                   ),
                   const Spacer(),
                   if (_sections.isNotEmpty) ...[
@@ -1093,12 +1203,16 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       dropdownColor: _cardBg,
                       underline: const SizedBox(),
                       isDense: true,
-                      style: _font(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary),
+                      style: _font(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary),
                       items: _sections.map((s) {
                         final code = s['section_code'] ?? 'A';
                         return DropdownMenuItem<String>(
                           value: s['id']?.toString(),
-                          child: Text('Section $code', style: TextStyle(color: _textPrimary)),
+                          child: Text('Section $code',
+                              style: TextStyle(color: _textPrimary)),
                         );
                       }).toList(),
                       onChanged: (v) => setState(() => _targetSectionId = v),
@@ -1109,12 +1223,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     onPressed: _addSelectedQuestionsToPaper,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
-                    child: Text('+ Add', style: _font(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+                    child: Text('+ Add',
+                        style: _font(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white)),
                   ),
                 ],
               ),
@@ -1125,8 +1245,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           // Question Items List
           if (_qbLoading)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary)),
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Theme.of(context).colorScheme.primary)),
             )
           else if (_qbQuestions.isEmpty)
             Padding(
@@ -1134,9 +1257,12 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.quiz_outlined, size: 36, color: Colors.grey.shade400),
+                    Icon(Icons.quiz_outlined,
+                        size: 36, color: Colors.grey.shade400),
                     const SizedBox(height: 8),
-                    Text('No matching questions found', style: _font(fontSize: 12, color: Colors.grey.shade600)),
+                    Text('No matching questions found',
+                        style:
+                            _font(fontSize: 12, color: Colors.grey.shade600)),
                   ],
                 ),
               ),
@@ -1146,13 +1272,15 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _qbQuestions.length,
-              separatorBuilder: (_, __) => Divider(height: 1, color: _cardBorder),
+              separatorBuilder: (_, __) =>
+                  Divider(height: 1, color: _cardBorder),
               itemBuilder: (ctx, idx) {
                 final q = _qbQuestions[idx];
                 final isSelected = _selectedQbIds.contains(q.id);
                 final isAlreadyInPaper = _isQuestionAlreadyInPaper(q.id);
 
-                return _buildQbQuestionItemCard(q, isSelected, isAlreadyInPaper);
+                return _buildQbQuestionItemCard(
+                    q, isSelected, isAlreadyInPaper);
               },
             ),
 
@@ -1170,7 +1298,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
     required List<String> items,
     required ValueChanged<String?> onChanged,
   }) {
-    final sanitizedValue = items.contains(value) ? value : (items.isNotEmpty ? items.first : 'All');
+    final sanitizedValue = items.contains(value)
+        ? value
+        : (items.isNotEmpty ? items.first : 'All');
 
     return Container(
       height: 32,
@@ -1186,7 +1316,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           dropdownColor: _cardBg,
           isExpanded: true,
           icon: Icon(Icons.arrow_drop_down, size: 16, color: _textSecondary),
-          style: _font(fontSize: 11, fontWeight: FontWeight.w500, color: _textPrimary),
+          style: _font(
+              fontSize: 11, fontWeight: FontWeight.w500, color: _textPrimary),
           items: items.map((item) {
             return DropdownMenuItem<String>(
               value: item,
@@ -1199,18 +1330,25 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
     );
   }
 
-  Widget _buildQbQuestionItemCard(QuestionBankItem q, bool isSelected, bool isAlreadyInPaper) {
-    Color typeBg = _isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF);
+  Widget _buildQbQuestionItemCard(
+      QuestionBankItem q, bool isSelected, bool isAlreadyInPaper) {
+    Color typeBg = _isDark
+        ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+        : const Color(0xFFEFF6FF);
     Color typeColor = const Color(0xFF3B82F6);
     String typeLabel = 'MCQ';
 
     final t = q.questionType.toLowerCase();
     if (t.contains('short')) {
-      typeBg = _isDark ? const Color(0xFF78350F).withValues(alpha: 0.3) : const Color(0xFFFEF3C7);
+      typeBg = _isDark
+          ? const Color(0xFF78350F).withValues(alpha: 0.3)
+          : const Color(0xFFFEF3C7);
       typeColor = const Color(0xFFF59E0B);
       typeLabel = 'Short';
     } else if (t.contains('long')) {
-      typeBg = _isDark ? const Color(0xFF581C87).withValues(alpha: 0.3) : const Color(0xFFF3E8FF);
+      typeBg = _isDark
+          ? const Color(0xFF581C87).withValues(alpha: 0.3)
+          : const Color(0xFFF3E8FF);
       typeColor = const Color(0xFFA855F7);
       typeLabel = 'Long';
     }
@@ -1221,7 +1359,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       decoration: BoxDecoration(
         color: isSelected
-            ? (_isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
+            ? (_isDark
+                ? const Color(0xFF1E3A8A).withValues(alpha: 0.2)
+                : const Color(0xFFEFF6FF))
             : Colors.transparent,
         borderRadius: BorderRadius.circular(6),
       ),
@@ -1234,7 +1374,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               padding: const EdgeInsets.only(right: 4),
               child: Tooltip(
                 message: 'Drag and drop into any section on the right',
-                child: Icon(Icons.drag_indicator, size: 16, color: _textSecondary.withValues(alpha: 0.5)),
+                child: Icon(Icons.drag_indicator,
+                    size: 16, color: _textSecondary.withValues(alpha: 0.5)),
               ),
             ),
 
@@ -1255,8 +1396,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         }
                       });
                     },
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-              activeColor: isAlreadyInPaper ? Colors.grey : Theme.of(context).colorScheme.primary,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4)),
+              activeColor: isAlreadyInPaper
+                  ? Colors.grey
+                  : Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 6),
@@ -1270,7 +1414,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             ),
             child: Text(
               typeLabel,
-              style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: typeColor),
+              style: _font(
+                  fontSize: 10, fontWeight: FontWeight.bold, color: typeColor),
             ),
           ),
           const SizedBox(width: 8),
@@ -1284,7 +1429,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 q.questionText,
                 style: _font(
                   fontSize: 12,
-                  color: isAlreadyInPaper ? _textSecondary.withValues(alpha: 0.6) : _textPrimary,
+                  color: isAlreadyInPaper
+                      ? _textSecondary.withValues(alpha: 0.6)
+                      : _textPrimary,
                   fontWeight: FontWeight.w500,
                 ),
                 maxLines: 1,
@@ -1305,34 +1452,52 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               ),
               child: Text(
                 'Added',
-                style: _font(fontSize: 10, color: _textSecondary, fontWeight: FontWeight.w600),
+                style: _font(
+                    fontSize: 10,
+                    color: _textSecondary,
+                    fontWeight: FontWeight.w600),
               ),
             )
           else ...[
             Text(
               marksStr,
-              style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: _textSecondary),
+              style: _font(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _textSecondary),
             ),
             const SizedBox(width: 6),
             // Quick Add Button
             InkWell(
-              onTap: () => _addSingleQuestionToSection(q, targetSectionId: _targetSectionId),
+              onTap: () => _addSingleQuestionToSection(q,
+                  targetSectionId: _targetSectionId),
               borderRadius: BorderRadius.circular(4),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add, size: 12, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.add,
+                        size: 12, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 2),
                     Text(
                       'Add',
-                      style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                      style: _font(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ),
@@ -1360,7 +1525,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           decoration: BoxDecoration(
             color: _isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
+            border: Border.all(
+                color: Theme.of(context).colorScheme.primary, width: 1.5),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.25),
@@ -1380,14 +1546,20 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 ),
                 child: Text(
                   typeLabel,
-                  style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: typeColor),
+                  style: _font(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: typeColor),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   q.questionText,
-                  style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary),
+                  style: _font(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _textPrimary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1396,12 +1568,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   marksStr,
-                  style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                  style: _font(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -1421,7 +1599,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
   Widget _buildQbPaginationBar() {
     final startIdx = _qbTotalCount == 0 ? 0 : ((_qbPage - 1) * _qbPageSize) + 1;
-    final endIdx = ((_qbPage * _qbPageSize) > _qbTotalCount) ? _qbTotalCount : (_qbPage * _qbPageSize);
+    final endIdx = ((_qbPage * _qbPageSize) > _qbTotalCount)
+        ? _qbTotalCount
+        : (_qbPage * _qbPageSize);
     final totalPages = (_qbTotalCount / _qbPageSize).ceil().clamp(1, 9999);
 
     return Column(
@@ -1455,13 +1635,19 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<int>.fromMenuItems(
                   value: _qbPageSize,
-                  dropdownColor: _isDark ? const Color(0xFF1E293B) : Colors.white,
-                  style: _font(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary),
-                  icon: Icon(Icons.arrow_drop_down, size: 14, color: _textSecondary),
+                  dropdownColor:
+                      _isDark ? const Color(0xFF1E293B) : Colors.white,
+                  style: _font(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary),
+                  icon: Icon(Icons.arrow_drop_down,
+                      size: 14, color: _textSecondary),
                   items: [10, 25, 50, 100].map((s) {
                     return DropdownMenuItem(
                       value: s,
-                      child: Text('$s', style: TextStyle(color: _textPrimary, fontSize: 11)),
+                      child: Text('$s',
+                          style: TextStyle(color: _textPrimary, fontSize: 11)),
                     );
                   }).toList(),
                   onChanged: (val) {
@@ -1484,7 +1670,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           children: [
             // First page
             IconButton(
-              icon: Icon(Icons.first_page, size: 16, color: _qbPage > 1 ? _textSecondary : _textSecondary.withValues(alpha: 0.3)),
+              icon: Icon(Icons.first_page,
+                  size: 16,
+                  color: _qbPage > 1
+                      ? _textSecondary
+                      : _textSecondary.withValues(alpha: 0.3)),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               tooltip: 'First Page',
@@ -1498,7 +1688,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             const SizedBox(width: 6),
             // Previous
             IconButton(
-              icon: Icon(Icons.chevron_left, size: 16, color: _qbPage > 1 ? _textSecondary : _textSecondary.withValues(alpha: 0.3)),
+              icon: Icon(Icons.chevron_left,
+                  size: 16,
+                  color: _qbPage > 1
+                      ? _textSecondary
+                      : _textSecondary.withValues(alpha: 0.3)),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               tooltip: 'Previous Page',
@@ -1529,19 +1723,25 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       borderRadius: BorderRadius.circular(4),
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 2),
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: isCurrent ? Theme.of(context).colorScheme.primary : _innerCardBg,
+                          color: isCurrent
+                              ? Theme.of(context).colorScheme.primary
+                              : _innerCardBg,
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
-                            color: isCurrent ? Theme.of(context).colorScheme.primary : _cardBorder,
+                            color: isCurrent
+                                ? Theme.of(context).colorScheme.primary
+                                : _cardBorder,
                           ),
                         ),
                         child: Text(
                           '$p',
                           style: _font(
                             fontSize: 11,
-                            fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+                            fontWeight:
+                                isCurrent ? FontWeight.bold : FontWeight.w500,
                             color: isCurrent ? Colors.white : _textPrimary,
                           ),
                         ),
@@ -1556,7 +1756,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             const SizedBox(width: 8),
             // Next
             IconButton(
-              icon: Icon(Icons.chevron_right, size: 16, color: _qbPage < totalPages ? _textSecondary : _textSecondary.withValues(alpha: 0.3)),
+              icon: Icon(Icons.chevron_right,
+                  size: 16,
+                  color: _qbPage < totalPages
+                      ? _textSecondary
+                      : _textSecondary.withValues(alpha: 0.3)),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               tooltip: 'Next Page',
@@ -1570,7 +1774,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             const SizedBox(width: 6),
             // Last page
             IconButton(
-              icon: Icon(Icons.last_page, size: 16, color: _qbPage < totalPages ? _textSecondary : _textSecondary.withValues(alpha: 0.3)),
+              icon: Icon(Icons.last_page,
+                  size: 16,
+                  color: _qbPage < totalPages
+                      ? _textSecondary
+                      : _textSecondary.withValues(alpha: 0.3)),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               tooltip: 'Last Page',
@@ -1616,27 +1824,45 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Icon(Icons.description, color: Theme.of(context).colorScheme.primary, size: 16),
+                child: Icon(Icons.description,
+                    color: Theme.of(context).colorScheme.primary, size: 16),
               ),
               const SizedBox(width: 8),
               Text(
                 'Question Paper Builder',
-                style: _headingFont(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
+                style: _headingFont(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary),
               ),
               const Spacer(),
 
               // Action: Randomize Questions
               OutlinedButton.icon(
                 onPressed: _showRandomizeDialog,
-                icon: Icon(Icons.shuffle, size: 14, color: Theme.of(context).colorScheme.primary),
-                label: Text('Randomize Questions', style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                icon: Icon(Icons.shuffle,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('Randomize Questions',
+                    style: _font(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary)),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  side: BorderSide(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.4)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1644,12 +1870,20 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               // Action: Clear All
               OutlinedButton.icon(
                 onPressed: _showClearAllDialog,
-                icon: const Icon(Icons.delete_outline, size: 14, color: Color(0xFFDC2626)),
-                label: Text('Clear All', style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFFDC2626))),
+                icon: const Icon(Icons.delete_outline,
+                    size: 14, color: Color(0xFFDC2626)),
+                label: Text('Clear All',
+                    style: _font(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFDC2626))),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: const Color(0xFFDC2626).withValues(alpha: 0.4)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  side: BorderSide(
+                      color: const Color(0xFFDC2626).withValues(alpha: 0.4)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1657,19 +1891,31 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               // Action: Preview
               OutlinedButton.icon(
                 onPressed: _showPaperPreviewDialog,
-                icon: Icon(Icons.visibility_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                label: Text('Preview', style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                icon: Icon(Icons.visibility_outlined,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('Preview',
+                    style: _font(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary)),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  side: BorderSide(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.4)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
               ),
               const SizedBox(width: 8),
 
               // Action: Add Section
               IconButton(
-                icon: Icon(Icons.add_box_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
+                icon: Icon(Icons.add_box_outlined,
+                    color: Theme.of(context).colorScheme.primary, size: 22),
                 tooltip: 'Add Section',
                 onPressed: () => _showEditSectionDialog(),
               ),
@@ -1692,11 +1938,15 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: isHovered
-                        ? (_isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.25) : const Color(0xFFEFF6FF))
+                        ? (_isDark
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.25)
+                            : const Color(0xFFEFF6FF))
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: isHovered ? Theme.of(context).colorScheme.primary : _cardBorder.withValues(alpha: 0.6),
+                      color: isHovered
+                          ? Theme.of(context).colorScheme.primary
+                          : _cardBorder.withValues(alpha: 0.6),
                       width: isHovered ? 2.0 : 1.0,
                     ),
                   ),
@@ -1705,12 +1955,20 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       Icon(
                         isHovered ? Icons.add_circle : Icons.layers_outlined,
                         size: 48,
-                        color: isHovered ? Theme.of(context).colorScheme.primary : _textSecondary.withValues(alpha: 0.5),
+                        color: isHovered
+                            ? Theme.of(context).colorScheme.primary
+                            : _textSecondary.withValues(alpha: 0.5),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        isHovered ? 'Drop question here to auto-create Section A' : 'No sections configured in this paper yet.',
-                        style: _font(fontWeight: FontWeight.bold, color: isHovered ? Theme.of(context).colorScheme.primary : _textSecondary),
+                        isHovered
+                            ? 'Drop question here to auto-create Section A'
+                            : 'No sections configured in this paper yet.',
+                        style: _font(
+                            fontWeight: FontWeight.bold,
+                            color: isHovered
+                                ? Theme.of(context).colorScheme.primary
+                                : _textSecondary),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -1722,7 +1980,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         onPressed: () => _showEditSectionDialog(),
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Create First Section'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary),
                       ),
                     ],
                   ),
@@ -1746,14 +2006,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
   }
 
   Widget _buildSectionCard(Map<String, dynamic> section, int sectionIndex) {
-    final questions = (section['questions'] as List? ?? []).map((q) => Map<String, dynamic>.from(q as Map)).toList();
-    final sectionName = section['name']?.toString() ?? 'Section ${sectionIndex + 1}';
+    final questions = (section['questions'] as List? ?? [])
+        .map((q) => Map<String, dynamic>.from(q as Map))
+        .toList();
+    final sectionName =
+        section['name']?.toString() ?? 'Section ${sectionIndex + 1}';
     final qCount = questions.length;
 
     return DragTarget<QuestionBankItem>(
       onWillAcceptWithDetails: (details) => true,
       onAcceptWithDetails: (details) {
-        _addSingleQuestionToSection(details.data, targetSectionId: section['id']?.toString());
+        _addSingleQuestionToSection(details.data,
+            targetSectionId: section['id']?.toString());
       },
       builder: (context, candidateData, rejectedData) {
         final isHovered = candidateData.isNotEmpty;
@@ -1762,17 +2026,24 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
             color: isHovered
-                ? (_isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.25) : const Color(0xFFEFF6FF))
+                ? (_isDark
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.25)
+                    : const Color(0xFFEFF6FF))
                 : _innerCardBg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isHovered ? Theme.of(context).colorScheme.primary : _cardBorder,
+              color: isHovered
+                  ? Theme.of(context).colorScheme.primary
+                  : _cardBorder,
               width: isHovered ? 2.0 : 1.0,
             ),
             boxShadow: isHovered
                 ? [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.25),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -1784,11 +2055,17 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             children: [
               // Section Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: isHovered
-                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
-                      : (_isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.15)
+                      : (_isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9)),
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(9),
                     topRight: Radius.circular(9),
@@ -1802,7 +2079,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                           Flexible(
                             child: Text(
                               sectionName,
-                              style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                              style: _font(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textPrimary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1810,19 +2090,26 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                           const SizedBox(width: 8),
                           Text(
                             '($qCount Question${qCount == 1 ? '' : 's'})',
-                            style: _font(fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500),
+                            style: _font(
+                                fontSize: 12,
+                                color: _textSecondary,
+                                fontWeight: FontWeight.w500),
                           ),
                           if (isHovered) ...[
                             const SizedBox(width: 10),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
                                 color: Theme.of(context).colorScheme.primary,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 'Drop to add here',
-                                style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                                style: _font(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white),
                               ),
                             ),
                           ],
@@ -1831,23 +2118,31 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     ),
                     // Section action buttons: Move up, Move down, Edit, Delete
                     IconButton(
-                      icon: Icon(Icons.arrow_upward, size: 16, color: _textSecondary),
+                      icon: Icon(Icons.arrow_upward,
+                          size: 16, color: _textSecondary),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       tooltip: 'Move Section Up',
-                      onPressed: sectionIndex > 0 ? () => _moveSection(sectionIndex, sectionIndex - 1) : null,
+                      onPressed: sectionIndex > 0
+                          ? () => _moveSection(sectionIndex, sectionIndex - 1)
+                          : null,
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: Icon(Icons.arrow_downward, size: 16, color: _textSecondary),
+                      icon: Icon(Icons.arrow_downward,
+                          size: 16, color: _textSecondary),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       tooltip: 'Move Section Down',
-                      onPressed: sectionIndex < _sections.length - 1 ? () => _moveSection(sectionIndex, sectionIndex + 1) : null,
+                      onPressed: sectionIndex < _sections.length - 1
+                          ? () => _moveSection(sectionIndex, sectionIndex + 1)
+                          : null,
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                      icon: Icon(Icons.edit_outlined,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       tooltip: 'Edit Section',
@@ -1855,11 +2150,13 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFDC2626)),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: Color(0xFFDC2626)),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       tooltip: 'Delete Section',
-                      onPressed: () => _confirmDeleteSection(section['id']?.toString() ?? ''),
+                      onPressed: () => _confirmDeleteSection(
+                          section['id']?.toString() ?? ''),
                     ),
                   ],
                 ),
@@ -1873,7 +2170,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.touch_app_outlined, size: 16, color: _textSecondary),
+                        Icon(Icons.touch_app_outlined,
+                            size: 16, color: _textSecondary),
                         const SizedBox(width: 8),
                         Text(
                           'Drag questions from the left Question Bank or click "+ Add"',
@@ -1890,10 +2188,13 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   physics: const NeverScrollableScrollPhysics(),
                   buildDefaultDragHandles: false,
                   itemCount: questions.length,
-                  onReorderItem: (oldIndex, newIndex) => _reorderQuestionWithinSection(section, oldIndex, newIndex),
+                  onReorderItem: (oldIndex, newIndex) =>
+                      _reorderQuestionWithinSection(
+                          section, oldIndex, newIndex),
                   itemBuilder: (ctx, qIdx) {
                     final q = questions[qIdx];
-                    return _buildQuestionItemRow(q, qIdx + 1, section, key: ValueKey(q['id'] ?? '$sectionIndex-$qIdx'));
+                    return _buildQuestionItemRow(q, qIdx + 1, section,
+                        key: ValueKey(q['id'] ?? '$sectionIndex-$qIdx'));
                   },
                 ),
             ],
@@ -1928,7 +2229,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             index: number - 1,
             child: MouseRegion(
               cursor: SystemMouseCursors.grab,
-              child: Icon(Icons.drag_indicator, size: 18, color: _textSecondary),
+              child:
+                  Icon(Icons.drag_indicator, size: 18, color: _textSecondary),
             ),
           ),
           const SizedBox(width: 8),
@@ -1938,7 +2240,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             width: 22,
             child: Text(
               '$number.',
-              style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: _textSecondary),
+              style: _font(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _textSecondary),
             ),
           ),
           const SizedBox(width: 8),
@@ -1947,7 +2252,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           Expanded(
             child: Text(
               q['question_text']?.toString() ?? '',
-              style: _font(fontSize: 13, fontWeight: FontWeight.w500, color: _textPrimary),
+              style: _font(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: _textPrimary),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1961,13 +2269,23 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: _isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: Text(
                 marksLabel,
-                style: _font(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF3B82F6)),
+                style: _font(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF3B82F6)),
               ),
             ),
           ),
@@ -2011,17 +2329,24 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
             color: isHovered
-                ? (_isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.25) : const Color(0xFFEFF6FF))
+                ? (_isDark
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.25)
+                    : const Color(0xFFEFF6FF))
                 : _innerCardBg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isHovered ? Theme.of(context).colorScheme.primary : _cardBorder,
+              color: isHovered
+                  ? Theme.of(context).colorScheme.primary
+                  : _cardBorder,
               width: isHovered ? 2.0 : 1.0,
             ),
             boxShadow: isHovered
                 ? [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.25),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -2032,11 +2357,17 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: isHovered
-                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
-                      : (_isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.15)
+                      : (_isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9)),
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(9),
                     topRight: Radius.circular(9),
@@ -2046,7 +2377,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   children: [
                     Text(
                       'General Questions (Unassigned)',
-                      style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                      style: _font(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary),
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -2056,14 +2390,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     if (isHovered) ...[
                       const SizedBox(width: 10),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.primary,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           'Drop here as unassigned',
-                          style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: _font(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white),
                         ),
                       ),
                     ],
@@ -2097,7 +2435,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
     } catch (_) {}
   }
 
-  Future<void> _reorderQuestionWithinSection(Map<String, dynamic> section, int oldIndex, int newIndex) async {
+  Future<void> _reorderQuestionWithinSection(
+      Map<String, dynamic> section, int oldIndex, int newIndex) async {
     if (_exam == null) return;
     final qs = (section['questions'] as List? ?? []);
     final item = qs.removeAt(oldIndex);
@@ -2146,7 +2485,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           Row(
             children: [
               // Total Questions
-              Icon(Icons.bar_chart, size: 18, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.bar_chart,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Text(
                 'Total Questions: ',
@@ -2154,7 +2494,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               ),
               Text(
                 '$_totalPaperQuestions',
-                style: _font(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
+                style: _font(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: _textPrimary),
               ),
               const SizedBox(width: 24),
 
@@ -2195,7 +2538,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               ),
               Text(
                 '${(_durationMinutes / 60).toStringAsFixed(0)} Hours',
-                style: _font(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
+                style: _font(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: _textPrimary),
               ),
             ],
           ),
@@ -2205,25 +2551,37 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           // Right buttons: Preview Paper & Save & Continue
           OutlinedButton.icon(
             onPressed: _showPaperPreviewDialog,
-            icon: Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
-            label: Text('Preview Paper', style: _font(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+            icon: Icon(Icons.visibility_outlined,
+                size: 16, color: Theme.of(context).colorScheme.primary),
+            label: Text('Preview Paper',
+                style: _font(
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary)),
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+              side: BorderSide(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.3)),
               backgroundColor: _innerCardBg,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
           ),
           const SizedBox(width: 12),
 
           ElevatedButton.icon(
             onPressed: _savePaperConfiguration,
-            icon: const Icon(Icons.arrow_forward, size: 16, color: Colors.white),
-            label: Text('Save & Continue →', style: _font(fontWeight: FontWeight.bold, color: Colors.white)),
+            icon:
+                const Icon(Icons.arrow_forward, size: 16, color: Colors.white),
+            label: Text('Save & Continue →',
+                style: _font(fontWeight: FontWeight.bold, color: Colors.white)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               elevation: 0,
             ),
           ),
@@ -2254,23 +2612,38 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
     if (_exam == null) return;
     final isEditing = section != null;
 
-    final nameController = TextEditingController(text: section?['name']?.toString() ?? 'Section ${chr(65 + _sections.length)} – Short Answer Questions (2 Marks Each)');
-    final codeController = TextEditingController(text: section?['section_code']?.toString() ?? chr(65 + _sections.length));
-    final marksController = TextEditingController(text: section?['marks_per_question']?.toString() ?? '2');
-    final instructionsController = TextEditingController(text: section?['instructions']?.toString() ?? 'Answer all questions with proper steps.');
+    final nameController = TextEditingController(
+        text: section?['name']?.toString() ??
+            'Section ${chr(65 + _sections.length)} – Short Answer Questions (2 Marks Each)');
+    final codeController = TextEditingController(
+        text:
+            section?['section_code']?.toString() ?? chr(65 + _sections.length));
+    final marksController = TextEditingController(
+        text: section?['marks_per_question']?.toString() ?? '2');
+    final instructionsController = TextEditingController(
+        text: section?['instructions']?.toString() ??
+            'Answer all questions with proper steps.');
 
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _cardBorder)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _cardBorder)),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.view_agenda_outlined, color: Color(0xFF3B82F6), size: 20),
+              decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.view_agenda_outlined,
+                  color: Color(0xFF3B82F6), size: 20),
             ),
             const SizedBox(width: 12),
             Text(
@@ -2285,7 +2658,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Section Name', style: _font(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Section Name',
+                  style: _font(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
               const SizedBox(height: 6),
               TextField(
                 controller: nameController,
@@ -2295,8 +2672,12 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   hintStyle: _font(fontSize: 12, color: _textSecondary),
                   filled: true,
                   fillColor: _inputBg,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _cardBorder)),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _cardBorder)),
                 ),
               ),
               const SizedBox(height: 14),
@@ -2306,18 +2687,27 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Section Code', style: _font(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                        Text('Section Code',
+                            style: _font(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
                         const SizedBox(height: 6),
                         TextField(
                           controller: codeController,
                           style: TextStyle(color: _textPrimary, fontSize: 13),
                           decoration: InputDecoration(
                             hintText: 'e.g. D',
-                            hintStyle: _font(fontSize: 12, color: _textSecondary),
+                            hintStyle:
+                                _font(fontSize: 12, color: _textSecondary),
                             filled: true,
                             fillColor: _inputBg,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _cardBorder)),
+                            enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _cardBorder)),
                           ),
                         ),
                       ],
@@ -2328,7 +2718,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Marks per Question', style: _font(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                        Text('Marks per Question',
+                            style: _font(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
                         const SizedBox(height: 6),
                         TextField(
                           controller: marksController,
@@ -2336,11 +2730,16 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                           style: TextStyle(color: _textPrimary, fontSize: 13),
                           decoration: InputDecoration(
                             hintText: 'e.g. 2',
-                            hintStyle: _font(fontSize: 12, color: _textSecondary),
+                            hintStyle:
+                                _font(fontSize: 12, color: _textSecondary),
                             filled: true,
                             fillColor: _inputBg,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _cardBorder)),
+                            enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _cardBorder)),
                           ),
                         ),
                       ],
@@ -2349,7 +2748,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 ],
               ),
               const SizedBox(height: 14),
-              Text('Section Instructions', style: _font(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Section Instructions',
+                  style: _font(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
               const SizedBox(height: 6),
               TextField(
                 controller: instructionsController,
@@ -2360,8 +2763,12 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   hintStyle: _font(fontSize: 12, color: _textSecondary),
                   filled: true,
                   fillColor: _inputBg,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _cardBorder)),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: _cardBorder)),
                 ),
               ),
             ],
@@ -2378,13 +2785,15 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               final payload = {
                 'name': nameController.text.trim(),
                 'section_code': codeController.text.trim(),
-                'marks_per_question': double.tryParse(marksController.text.trim()) ?? 1.0,
+                'marks_per_question':
+                    double.tryParse(marksController.text.trim()) ?? 1.0,
                 'instructions': instructionsController.text.trim(),
               };
 
               try {
                 if (isEditing) {
-                  await _apiService.updateExamSection(_exam!.id, section['id'], payload);
+                  await _apiService.updateExamSection(
+                      _exam!.id, section['id'], payload);
                 } else {
                   await _apiService.createExamSection(_exam!.id, payload);
                 }
@@ -2392,16 +2801,20 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               } catch (e) {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to save section: $e'), backgroundColor: Colors.red),
+                    SnackBar(
+                        content: Text('Failed to save section: $e'),
+                        backgroundColor: Colors.red),
                   );
                 }
               }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
-            child: Text(isEditing ? 'Update Section' : 'Create Section', style: const TextStyle(color: Colors.white)),
+            child: Text(isEditing ? 'Update Section' : 'Create Section',
+                style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -2418,11 +2831,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _cardBorder)),
-        title: Text('Delete Section', style: _headingFont(fontSize: 16, color: _textPrimary)),
-        content: Text('Are you sure you want to delete this section? Its questions will be moved to unassigned.', style: _font(color: _textSecondary)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _cardBorder)),
+        title: Text('Delete Section',
+            style: _headingFont(fontSize: 16, color: _textPrimary)),
+        content: Text(
+            'Are you sure you want to delete this section? Its questions will be moved to unassigned.',
+            style: _font(color: _textSecondary)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: _font(color: _textSecondary))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Cancel', style: _font(color: _textSecondary))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -2439,7 +2859,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to delete section: $e'), backgroundColor: Colors.red),
+            SnackBar(
+                content: Text('Failed to delete section: $e'),
+                backgroundColor: Colors.red),
           );
         }
       }
@@ -2457,16 +2879,25 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: _cardBg,
           surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _cardBorder)),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: _cardBorder)),
           title: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-                child: const Icon(Icons.shuffle, color: Color(0xFF3B82F6), size: 20),
+                decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8)),
+                child: const Icon(Icons.shuffle,
+                    color: Color(0xFF3B82F6), size: 20),
               ),
               const SizedBox(width: 12),
-              Text('Randomize Questions', style: _headingFont(fontSize: 16, color: _textPrimary)),
+              Text('Randomize Questions',
+                  style: _headingFont(fontSize: 16, color: _textPrimary)),
             ],
           ),
           content: Column(
@@ -2480,8 +2911,13 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               const SizedBox(height: 16),
               CheckboxListTile(
                 value: shuffleOptions,
-                onChanged: (v) => setDialogState(() => shuffleOptions = v ?? false),
-                title: Text('Also shuffle MCQ options', style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary)),
+                onChanged: (v) =>
+                    setDialogState(() => shuffleOptions = v ?? false),
+                title: Text('Also shuffle MCQ options',
+                    style: _font(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _textPrimary)),
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
                 activeColor: Theme.of(context).colorScheme.primary,
@@ -2489,29 +2925,38 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: _font(color: _textSecondary))),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Cancel', style: _font(color: _textSecondary))),
             ElevatedButton(
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(ctx);
                 try {
-                  await _apiService.randomizeExamQuestions(_exam!.id, shuffleOptions: shuffleOptions);
+                  await _apiService.randomizeExamQuestions(_exam!.id,
+                      shuffleOptions: shuffleOptions);
                   await _loadSectionsData();
                   if (mounted) {
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('Questions randomized successfully'), backgroundColor: Color(0xFF16A34A)),
+                      const SnackBar(
+                          content: Text('Questions randomized successfully'),
+                          backgroundColor: Color(0xFF16A34A)),
                     );
                   }
                 } catch (e) {
                   if (mounted) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Randomize failed: $e'), backgroundColor: Colors.red),
+                      SnackBar(
+                          content: Text('Randomize failed: $e'),
+                          backgroundColor: Colors.red),
                     );
                   }
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-              child: const Text('Randomize', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
+              child: const Text('Randomize',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -2527,15 +2972,23 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _cardBorder)),
-        title: Text('Clear All Questions?', style: _headingFont(fontSize: 16, color: _textPrimary)),
-        content: Text('This will remove all questions from this exam paper. You will need to re-add them.', style: _font(color: _textSecondary)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _cardBorder)),
+        title: Text('Clear All Questions?',
+            style: _headingFont(fontSize: 16, color: _textPrimary)),
+        content: Text(
+            'This will remove all questions from this exam paper. You will need to re-add them.',
+            style: _font(color: _textSecondary)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: _font(color: _textSecondary))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Cancel', style: _font(color: _textSecondary))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Clear All', style: TextStyle(color: Colors.white)),
+            child:
+                const Text('Clear All', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -2547,13 +3000,16 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
         await _loadSectionsData();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('All questions cleared from paper'), backgroundColor: Color(0xFF475569)),
+            const SnackBar(
+                content: Text('All questions cleared from paper'),
+                backgroundColor: Color(0xFF475569)),
           );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Clear failed: $e'), backgroundColor: Colors.red),
+            SnackBar(
+                content: Text('Clear failed: $e'), backgroundColor: Colors.red),
           );
         }
       }
@@ -2567,8 +3023,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _cardBorder)),
-        title: Text('Select Paper Type', style: _headingFont(fontSize: 16, color: _textPrimary)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _cardBorder)),
+        title: Text('Select Paper Type',
+            style: _headingFont(fontSize: 16, color: _textPrimary)),
         content: SizedBox(
           width: 320,
           child: Column(
@@ -2576,10 +3035,22 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             children: _paperTypes.map((pt) {
               final isSel = _paperType == pt.name;
               return ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                tileColor: isSel ? Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08) : Colors.transparent,
-                title: Text(pt.name, style: _font(fontWeight: FontWeight.w600, color: isSel ? const Color(0xFF3B82F6) : _textPrimary)),
-                trailing: isSel ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                tileColor: isSel
+                    ? Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: _isDark ? 0.2 : 0.08)
+                    : Colors.transparent,
+                title: Text(pt.name,
+                    style: _font(
+                        fontWeight: FontWeight.w600,
+                        color: isSel ? const Color(0xFF3B82F6) : _textPrimary)),
+                trailing: isSel
+                    ? Icon(Icons.check,
+                        color: Theme.of(context).colorScheme.primary)
+                    : null,
                 onTap: () {
                   setState(() {
                     _paperType = pt.name;
@@ -2604,8 +3075,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _cardBorder)),
-        title: Text('Paper Details', style: _headingFont(fontSize: 16, color: _textPrimary)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _cardBorder)),
+        title: Text('Paper Details',
+            style: _headingFont(fontSize: 16, color: _textPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2618,8 +3092,12 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 labelStyle: _font(color: _textSecondary),
                 filled: true,
                 fillColor: _inputBg,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: _cardBorder)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: _cardBorder)),
               ),
             ),
             const SizedBox(height: 12),
@@ -2632,23 +3110,31 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 labelStyle: _font(color: _textSecondary),
                 filled: true,
                 fillColor: _inputBg,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: _cardBorder)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: _cardBorder)),
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: _font(color: _textSecondary))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: _font(color: _textSecondary))),
           ElevatedButton(
             onPressed: () {
               setState(() {
                 _totalMarks = int.tryParse(marksCtrl.text.trim()) ?? 100;
-                _durationMinutes = int.tryParse(durationCtrl.text.trim()) ?? 120;
+                _durationMinutes =
+                    int.tryParse(durationCtrl.text.trim()) ?? 120;
               });
               Navigator.pop(ctx);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Save', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -2665,8 +3151,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _cardBorder)),
-        title: Text('Edit Question Marks', style: _headingFont(fontSize: 16, color: _textPrimary)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _cardBorder)),
+        title: Text('Edit Question Marks',
+            style: _headingFont(fontSize: 16, color: _textPrimary)),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
@@ -2676,22 +3165,30 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             labelStyle: _font(color: _textSecondary),
             filled: true,
             fillColor: _inputBg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _cardBorder)),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: _cardBorder)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: _cardBorder)),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: _font(color: _textSecondary))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: _font(color: _textSecondary))),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
               final newMarks = int.tryParse(ctrl.text.trim()) ?? 1;
               try {
-                await _apiService.updateExamQuestion(_exam!.id, q['id'], {'marks': newMarks});
+                await _apiService.updateExamQuestion(
+                    _exam!.id, q['id'], {'marks': newMarks});
                 await _loadSectionsData();
               } catch (_) {}
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Update', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -2734,10 +3231,14 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF3B82F6), size: 22),
+                        child: const Icon(Icons.swap_horiz_rounded,
+                            color: Color(0xFF3B82F6), size: 22),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -2746,7 +3247,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                           children: [
                             Text(
                               'Switch Examination',
-                              style: _headingFont(fontSize: 17, fontWeight: FontWeight.bold, color: _textPrimary),
+                              style: _headingFont(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -2757,7 +3261,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         ),
                       ),
                       IconButton(
-                        icon: Icon(Icons.close, size: 20, color: _textSecondary),
+                        icon:
+                            Icon(Icons.close, size: 20, color: _textSecondary),
                         onPressed: () => Navigator.pop(ctx),
                       ),
                     ],
@@ -2773,8 +3278,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       decoration: InputDecoration(
                         hintText: 'Search exams by title, subject or class...',
                         hintStyle: _font(fontSize: 12, color: _textSecondary),
-                        prefixIcon: Icon(Icons.search, size: 18, color: _textSecondary),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                        prefixIcon:
+                            Icon(Icons.search, size: 18, color: _textSecondary),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 0),
                         filled: true,
                         fillColor: _inputBg,
                         border: OutlineInputBorder(
@@ -2787,7 +3294,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ),
@@ -2799,13 +3307,15 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         ? Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
-                              child: Text('No matching examinations found', style: _font(color: _textSecondary)),
+                              child: Text('No matching examinations found',
+                                  style: _font(color: _textSecondary)),
                             ),
                           )
                         : ListView.separated(
                             shrinkWrap: true,
                             itemCount: filteredExams.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
                             itemBuilder: (context, idx) {
                               final e = filteredExams[idx];
                               final isCurrent = e.id == _exam?.id;
@@ -2813,19 +3323,28 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                               return InkWell(
                                 onTap: () {
                                   Navigator.pop(ctx);
-                                  context.pushReplacement('${getExamsBaseRoute(context)}/paper-builder?examId=${e.id}');
+                                  context.pushReplacement(
+                                      '${getExamsBaseRoute(context)}/paper-builder?examId=${e.id}');
                                 },
                                 borderRadius: BorderRadius.circular(10),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 12),
                                   decoration: BoxDecoration(
                                     color: isCurrent
-                                        ? Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08)
+                                        ? Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(
+                                                alpha: _isDark ? 0.2 : 0.08)
                                         : _innerCardBg,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
                                       color: isCurrent
-                                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.6)
                                           : _cardBorder,
                                       width: isCurrent ? 1.5 : 1,
                                     ),
@@ -2834,36 +3353,63 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                                     children: [
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               e.title,
                                               style: _font(
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 13,
-                                                color: isCurrent ? const Color(0xFF3B82F6) : _textPrimary,
+                                                color: isCurrent
+                                                    ? const Color(0xFF3B82F6)
+                                                    : _textPrimary,
                                               ),
                                             ),
                                             const SizedBox(height: 4),
                                             Row(
                                               children: [
-                                                Icon(Icons.menu_book_outlined, size: 13, color: _textSecondary),
+                                                Icon(Icons.menu_book_outlined,
+                                                    size: 13,
+                                                    color: _textSecondary),
                                                 const SizedBox(width: 4),
-                                                Text(e.subject, style: _font(fontSize: 11, color: _textSecondary)),
+                                                Text(e.subject,
+                                                    style: _font(
+                                                        fontSize: 11,
+                                                        color: _textSecondary)),
                                                 const SizedBox(width: 10),
-                                                Icon(Icons.people_outline, size: 13, color: _textSecondary),
+                                                Icon(Icons.people_outline,
+                                                    size: 13,
+                                                    color: _textSecondary),
                                                 const SizedBox(width: 4),
-                                                Text(e.class_, style: _font(fontSize: 11, color: _textSecondary)),
+                                                Text(e.class_,
+                                                    style: _font(
+                                                        fontSize: 11,
+                                                        color: _textSecondary)),
                                                 const SizedBox(width: 10),
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1),
                                                   decoration: BoxDecoration(
-                                                    color: _isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9),
-                                                    borderRadius: BorderRadius.circular(4),
+                                                    color: _isDark
+                                                        ? Colors.white
+                                                            .withValues(
+                                                                alpha: 0.08)
+                                                        : const Color(
+                                                            0xFFF1F5F9),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            4),
                                                   ),
                                                   child: Text(
                                                     e.examCategory,
-                                                    style: _font(fontSize: 10, color: _textSecondary, fontWeight: FontWeight.w600),
+                                                    style: _font(
+                                                        fontSize: 10,
+                                                        color: _textSecondary,
+                                                        fontWeight:
+                                                            FontWeight.w600),
                                                   ),
                                                 ),
                                               ],
@@ -2873,14 +3419,21 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                                       ),
                                       if (isCurrent)
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
-                                            color: Theme.of(context).colorScheme.primary,
-                                            borderRadius: BorderRadius.circular(6),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            borderRadius:
+                                                BorderRadius.circular(6),
                                           ),
                                           child: const Text(
                                             'Active',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white),
                                           ),
                                         ),
                                     ],
@@ -2897,7 +3450,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       onPressed: () => Navigator.pop(ctx),
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(color: _cardBorder),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       child: Text('Close', style: _font(color: _textSecondary)),
                     ),
@@ -2926,15 +3480,21 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
     try {
       final results = await Future.wait([
-        qTypes.isNotEmpty ? Future.value(qTypes) : _lookupHelper.getQuestionTypes(),
-        diffs.isNotEmpty ? Future.value(diffs) : _lookupHelper.getDifficultyLevels(),
+        qTypes.isNotEmpty
+            ? Future.value(qTypes)
+            : _lookupHelper.getQuestionTypes(),
+        diffs.isNotEmpty
+            ? Future.value(diffs)
+            : _lookupHelper.getDifficultyLevels(),
         _lookupHelper.getQuestionStatuses(),
         _lookupHelper.getQuestionTags(),
         _lookupHelper.getQuestionSources(),
         _lookupHelper.getQuestionLanguages(),
         _apiService.getSubjects(),
         _apiService.getQuestionBankClasses(),
-        chaps.isNotEmpty ? Future.value(chaps) : _apiService.getQuestionBankChapters(),
+        chaps.isNotEmpty
+            ? Future.value(chaps)
+            : _apiService.getQuestionBankChapters(),
       ]);
 
       qTypes = results[0] as List<QuestionBankLookupItem>;
@@ -2956,7 +3516,8 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
       }
     } catch (_) {}
 
-    final targetClass = (_exam?.class_.isNotEmpty == true) ? _exam!.class_ : null;
+    final targetClass =
+        (_exam?.class_.isNotEmpty == true) ? _exam!.class_ : null;
 
     if (!mounted) return;
 
@@ -2975,13 +3536,15 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
         chapters: chaps,
         initialClass: targetClass,
         initialSubject: _exam?.subject,
-        initialChapter: _selectedChapter != 'All Chapters' ? _selectedChapter : null,
+        initialChapter:
+            _selectedChapter != 'All Chapters' ? _selectedChapter : null,
       ),
     );
 
     if (newQ != null) {
       // Auto-add the newly created question to current paper section and refresh question bank
-      await _addSingleQuestionToSection(newQ, targetSectionId: _targetSectionId);
+      await _addSingleQuestionToSection(newQ,
+          targetSectionId: _targetSectionId);
       await _fetchQbQuestions();
     }
   }
@@ -3004,7 +3567,8 @@ class _PaperPreviewModal extends StatefulWidget {
   State<_PaperPreviewModal> createState() => _PaperPreviewModalState();
 }
 
-class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTickerProviderStateMixin {
+class _PaperPreviewModalState extends State<_PaperPreviewModal>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = true;
   Map<String, dynamic>? _previewData;
@@ -3044,9 +3608,12 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textPrimary =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Dialog(
       backgroundColor: cardBg,
@@ -3067,15 +3634,23 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.print_outlined, color: Color(0xFF3B82F6), size: 22),
+                  child: const Icon(Icons.print_outlined,
+                      color: Color(0xFF3B82F6), size: 22),
                 ),
                 const SizedBox(width: 12),
                 Text(
                   'Examination Paper Preview',
-                  style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18, fontWeight: FontWeight.bold, color: textPrimary),
+                  style: TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary),
                 ),
                 const Spacer(),
                 SizedBox(
@@ -3085,7 +3660,8 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                     indicatorColor: Theme.of(context).colorScheme.primary,
                     labelColor: Theme.of(context).colorScheme.primary,
                     unselectedLabelColor: textSecondary,
-                    labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    labelStyle: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13),
                     tabs: const [
                       Tab(text: 'Student Copy'),
                       Tab(text: 'Teacher Marking Scheme'),
@@ -3104,16 +3680,30 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
             // Content
             Expanded(
               child: _isLoading
-                  ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
+                  ? Center(
+                      child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.primary))
                   : _previewData == null
-                      ? Center(child: Text('Failed to load preview', style: TextStyle(color: textSecondary)))
+                      ? Center(
+                          child: Text('Failed to load preview',
+                              style: TextStyle(color: textSecondary)))
                       : TabBarView(
                           controller: _tabController,
                           children: [
                             // 1. Student Copy
-                            _buildFormattedPaper(isTeacherCopy: false, isDark: isDark, textPrimary: textPrimary, textSecondary: textSecondary, cardBorder: cardBorder),
+                            _buildFormattedPaper(
+                                isTeacherCopy: false,
+                                isDark: isDark,
+                                textPrimary: textPrimary,
+                                textSecondary: textSecondary,
+                                cardBorder: cardBorder),
                             // 2. Teacher Marking Scheme
-                            _buildFormattedPaper(isTeacherCopy: true, isDark: isDark, textPrimary: textPrimary, textSecondary: textSecondary, cardBorder: cardBorder),
+                            _buildFormattedPaper(
+                                isTeacherCopy: true,
+                                isDark: isDark,
+                                textPrimary: textPrimary,
+                                textSecondary: textSecondary,
+                                cardBorder: cardBorder),
                           ],
                         ),
             ),
@@ -3128,7 +3718,8 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                   label: Text('Close', style: TextStyle(color: textSecondary)),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: cardBorder),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -3137,35 +3728,52 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                     final targetId = widget.examId;
                     if (targetId.isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please select or save the exam first.'), backgroundColor: Colors.orange),
+                        const SnackBar(
+                            content:
+                                Text('Please select or save the exam first.'),
+                            backgroundColor: Colors.orange),
                       );
                       return;
                     }
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Preparing printable exam paper PDF...'), backgroundColor: Theme.of(context).colorScheme.primary),
+                      SnackBar(
+                          content: const Text(
+                              'Preparing printable exam paper PDF...'),
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary),
                     );
                     try {
-                      final pdfBytes = await widget.apiService.downloadExamPaperPdf(targetId);
-                      final filename = 'exam_paper_${targetId.length > 8 ? targetId.substring(0, 8) : targetId}.pdf';
-                      await getDownloadHelper().downloadBytes(pdfBytes, filename);
+                      final pdfBytes = await widget.apiService
+                          .downloadExamPaperPdf(targetId);
+                      final filename =
+                          'exam_paper_${targetId.length > 8 ? targetId.substring(0, 8) : targetId}.pdf';
+                      await getDownloadHelper()
+                          .downloadBytes(pdfBytes, filename);
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Exam paper PDF downloaded successfully!'), backgroundColor: Color(0xFF16A34A)),
+                          const SnackBar(
+                              content: Text(
+                                  'Exam paper PDF downloaded successfully!'),
+                              backgroundColor: Color(0xFF16A34A)),
                         );
                       }
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to generate PDF: $e'), backgroundColor: const Color(0xFFDC2626)),
+                          SnackBar(
+                              content: Text('Failed to generate PDF: $e'),
+                              backgroundColor: const Color(0xFFDC2626)),
                         );
                       }
                     }
                   },
                   icon: const Icon(Icons.print, size: 16, color: Colors.white),
-                  label: const Text('Print Paper', style: TextStyle(color: Colors.white)),
+                  label: const Text('Print Paper',
+                      style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -3185,7 +3793,9 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
   }) {
     final institute = _previewData?['institute'] as Map<String, dynamic>? ?? {};
     final exam = _previewData?['exam'] as Map<String, dynamic>? ?? {};
-    final sections = (_previewData?['sections'] as List? ?? []).map((s) => Map<String, dynamic>.from(s as Map)).toList();
+    final sections = (_previewData?['sections'] as List? ?? [])
+        .map((s) => Map<String, dynamic>.from(s as Map))
+        .toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -3195,20 +3805,29 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           border: Border.all(color: cardBorder),
           borderRadius: BorderRadius.circular(8),
-          boxShadow: const [BoxShadow(color: Color(0x08000000), blurRadius: 10)],
+          boxShadow: const [
+            BoxShadow(color: Color(0x08000000), blurRadius: 10)
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // School Header
             Text(
-              institute['name']?.toString().toUpperCase() ?? 'EDUSHAMIIT INTERNATIONAL SCHOOL',
-              style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: textPrimary),
+              institute['name']?.toString().toUpperCase() ??
+                  'EDUSHAMIIT INTERNATIONAL SCHOOL',
+              style: TextStyle(
+                  fontFamily: AppFonts.heading,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                  color: textPrimary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
             Text(
-              institute['address']?.toString() ?? 'Affiliated to CBSE • Examination Division',
+              institute['address']?.toString() ??
+                  'Affiliated to CBSE • Examination Division',
               style: TextStyle(fontSize: 12, color: textSecondary),
               textAlign: TextAlign.center,
             ),
@@ -3217,21 +3836,30 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
                 color: isTeacherCopy
-                    ? (isDark ? const Color(0xFF78350F).withValues(alpha: 0.3) : const Color(0xFFFEF3C7))
-                    : (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF)),
+                    ? (isDark
+                        ? const Color(0xFF78350F).withValues(alpha: 0.3)
+                        : const Color(0xFFFEF3C7))
+                    : (isDark
+                        ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                        : const Color(0xFFEFF6FF)),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 isTeacherCopy
                     ? 'TEACHER MARKING SCHEME & SOLUTION KEY'
-                    : (exam['title']?.toString().toUpperCase() ?? 'EXAMINATION PAPER'),
+                    : (exam['title']?.toString().toUpperCase() ??
+                        'EXAMINATION PAPER'),
                 style: TextStyle(
                   fontFamily: AppFonts.heading,
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: isTeacherCopy
-                      ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFF92400E))
-                      : (isDark ? const Color(0xFF60A5FA) : const Color(0xFF1E40AF)),
+                      ? (isDark
+                          ? const Color(0xFFFBBF24)
+                          : const Color(0xFF92400E))
+                      : (isDark
+                          ? const Color(0xFF60A5FA)
+                          : const Color(0xFF1E40AF)),
                 ),
               ),
             ),
@@ -3240,21 +3868,42 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
             // Metadata row
             Builder(
               builder: (context) {
-                final targetClass = (exam['target_classes'] is List && (exam['target_classes'] as List).isNotEmpty)
+                final targetClass = (exam['target_classes'] is List &&
+                        (exam['target_classes'] as List).isNotEmpty)
                     ? (exam['target_classes'] as List).first.toString()
-                    : (exam['class'] ?? exam['class_name'] ?? 'Class 10').toString();
+                    : (exam['class'] ?? exam['class_name'] ?? 'Class 10')
+                        .toString();
                 final durationNum = (exam['duration_minutes'] is num)
                     ? (exam['duration_minutes'] as num).toDouble()
-                    : (double.tryParse(exam['duration_minutes']?.toString() ?? '120') ?? 120.0);
-                final durationStr = '${(durationNum / 60).toStringAsFixed(durationNum % 60 == 0 ? 0 : 1)} Hours';
+                    : (double.tryParse(
+                            exam['duration_minutes']?.toString() ?? '120') ??
+                        120.0);
+                final durationStr =
+                    '${(durationNum / 60).toStringAsFixed(durationNum % 60 == 0 ? 0 : 1)} Hours';
 
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Class: $targetClass', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textPrimary)),
-                    Text('Subject: ${exam['subject'] ?? 'Mathematics'}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textPrimary)),
-                    Text('Max Marks: ${exam['total_marks'] ?? 100}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textPrimary)),
-                    Text('Time: $durationStr', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: textPrimary)),
+                    Text('Class: $targetClass',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: textPrimary)),
+                    Text('Subject: ${exam['subject'] ?? 'Mathematics'}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: textPrimary)),
+                    Text('Max Marks: ${exam['total_marks'] ?? 100}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: textPrimary)),
+                    Text('Time: $durationStr',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: textPrimary)),
                   ],
                 );
               },
@@ -3267,11 +3916,17 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('General Instructions:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: textPrimary)),
+                  Text('General Instructions:',
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          color: textPrimary)),
                   const SizedBox(height: 4),
                   Text(
-                    exam['instructions']?.toString() ?? '1. All questions are compulsory.\n2. Write clearly.',
-                    style: TextStyle(fontSize: 11, color: textSecondary, height: 1.4),
+                    exam['instructions']?.toString() ??
+                        '1. All questions are compulsory.\n2. Write clearly.',
+                    style: TextStyle(
+                        fontSize: 11, color: textSecondary, height: 1.4),
                   ),
                 ],
               ),
@@ -3282,21 +3937,35 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
             for (final sec in sections) ...[
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   sec['name']?.toString() ?? 'Section',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textPrimary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: textPrimary),
                 ),
               ),
               const SizedBox(height: 10),
 
               // Questions in Section
-              for (int qIdx = 0; qIdx < (sec['questions'] as List? ?? []).length; qIdx++) ...[
-                _buildPrintQuestionRow((sec['questions'] as List)[qIdx], qIdx + 1, isTeacherCopy, isDark, textPrimary, textSecondary),
+              for (int qIdx = 0;
+                  qIdx < (sec['questions'] as List? ?? []).length;
+                  qIdx++) ...[
+                _buildPrintQuestionRow(
+                    (sec['questions'] as List)[qIdx],
+                    qIdx + 1,
+                    isTeacherCopy,
+                    isDark,
+                    textPrimary,
+                    textSecondary),
                 const SizedBox(height: 12),
               ],
               const SizedBox(height: 16),
@@ -3315,7 +3984,9 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
     Color textPrimary,
     Color textSecondary,
   ) {
-    final q = questionData is Map ? Map<String, dynamic>.from(questionData) : <String, dynamic>{};
+    final q = questionData is Map
+        ? Map<String, dynamic>.from(questionData)
+        : <String, dynamic>{};
     final text = q['question_text']?.toString() ?? q['title']?.toString() ?? '';
     final marks = q['marks']?.toString() ?? '1';
     final options = (q['options'] as List? ?? []);
@@ -3328,12 +3999,22 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Q$num. ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: textPrimary)),
+            Text('Q$num. ',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: textPrimary)),
             Expanded(
-              child: Text(text, style: TextStyle(fontSize: 12, height: 1.3, color: textPrimary)),
+              child: Text(text,
+                  style:
+                      TextStyle(fontSize: 12, height: 1.3, color: textPrimary)),
             ),
             const SizedBox(width: 8),
-            Text('[$marks]', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: textPrimary)),
+            Text('[$marks]',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: textPrimary)),
           ],
         ),
         if (options.isNotEmpty) ...[
@@ -3349,12 +4030,18 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                 String optText = '';
 
                 if (opt is Map) {
-                  optId = (opt['id'] ?? opt['label'] ?? String.fromCharCode(65 + optIdx)).toString();
-                  optText = (opt['text'] ?? opt['value'] ?? opt['title'] ?? '').toString();
+                  optId = (opt['id'] ??
+                          opt['label'] ??
+                          String.fromCharCode(65 + optIdx))
+                      .toString();
+                  optText = (opt['text'] ?? opt['value'] ?? opt['title'] ?? '')
+                      .toString();
                 } else if (opt is String) {
                   optText = opt;
                   // If string starts with "A. " or "A) ", extract the letter
-                  final match = RegExp(r'^([A-D])[\.\)]\s*(.*)$', caseSensitive: false).firstMatch(opt.trim());
+                  final match =
+                      RegExp(r'^([A-D])[\.\)]\s*(.*)$', caseSensitive: false)
+                          .firstMatch(opt.trim());
                   if (match != null) {
                     optId = match.group(1)!.toUpperCase();
                     optText = match.group(2)!;
@@ -3364,13 +4051,13 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                 }
 
                 final cleanCorrect = correctAnswer?.trim().toUpperCase() ?? '';
-                final isCorrect = isTeacherCopy && (
-                  cleanCorrect == optId.toUpperCase() ||
-                  cleanCorrect == optText.trim().toUpperCase() ||
-                  cleanCorrect.startsWith('$optId:') ||
-                  cleanCorrect.startsWith('($optId)') ||
-                  (cleanCorrect.length == 1 && cleanCorrect == String.fromCharCode(65 + optIdx))
-                );
+                final isCorrect = isTeacherCopy &&
+                    (cleanCorrect == optId.toUpperCase() ||
+                        cleanCorrect == optText.trim().toUpperCase() ||
+                        cleanCorrect.startsWith('$optId:') ||
+                        cleanCorrect.startsWith('($optId)') ||
+                        (cleanCorrect.length == 1 &&
+                            cleanCorrect == String.fromCharCode(65 + optIdx)));
 
                 return Container(
                   margin: const EdgeInsets.only(right: 8, bottom: 2),
@@ -3379,19 +4066,25 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                       : EdgeInsets.zero,
                   decoration: isCorrect
                       ? BoxDecoration(
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.15),
+                          color:
+                              const Color(0xFF16A34A).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.4)),
+                          border: Border.all(
+                              color: const Color(0xFF16A34A)
+                                  .withValues(alpha: 0.4)),
                         )
                       : null,
                   child: Text(
                     '($optId) $optText',
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: isCorrect ? FontWeight.bold : FontWeight.normal,
+                      fontWeight:
+                          isCorrect ? FontWeight.bold : FontWeight.normal,
                       color: isCorrect
                           ? const Color(0xFF16A34A)
-                          : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                          : (isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF334155)),
                     ),
                   ),
                 );
@@ -3399,26 +4092,40 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
             ),
           ),
         ],
-        if (isTeacherCopy && (correctAnswer != null || explanation != null)) ...[
+        if (isTeacherCopy &&
+            (correctAnswer != null || explanation != null)) ...[
           const SizedBox(height: 6),
           Container(
             margin: const EdgeInsets.only(left: 20, top: 4),
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFF0FDF4),
+              color: isDark
+                  ? const Color(0xFF064E3B).withValues(alpha: 0.3)
+                  : const Color(0xFFF0FDF4),
               borderRadius: BorderRadius.circular(4),
               border: Border.all(
-                color: isDark ? const Color(0xFF059669).withValues(alpha: 0.5) : const Color(0xFFBBF7D0),
+                color: isDark
+                    ? const Color(0xFF059669).withValues(alpha: 0.5)
+                    : const Color(0xFFBBF7D0),
               ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (correctAnswer != null && correctAnswer.isNotEmpty)
-                  Text('Answer: $correctAnswer', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF22C55E))),
+                  Text('Answer: $correctAnswer',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF22C55E))),
                 if (explanation != null && explanation.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text('Step Marks / Explanation: $explanation', style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF166534))),
+                  Text('Step Marks / Explanation: $explanation',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: isDark
+                              ? const Color(0xFF86EFAC)
+                              : const Color(0xFF166534))),
                 ],
               ],
             ),

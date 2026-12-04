@@ -11,10 +11,12 @@ class MemberDetailsDrawer extends ConsumerStatefulWidget {
   const MemberDetailsDrawer({super.key});
 
   @override
-  ConsumerState<MemberDetailsDrawer> createState() => _MemberDetailsDrawerState();
+  ConsumerState<MemberDetailsDrawer> createState() =>
+      _MemberDetailsDrawerState();
 }
 
-class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with SingleTickerProviderStateMixin {
+class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
@@ -40,7 +42,8 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
     if (member == null) return const SizedBox.shrink();
 
     // Dynamically size drawer based on available screen width
-    final drawerWidth = screenWidth < 500 ? screenWidth : (screenWidth < 900 ? 430.0 : 470.0);
+    final drawerWidth =
+        screenWidth < 500 ? screenWidth : (screenWidth < 900 ? 430.0 : 470.0);
 
     return Container(
       width: drawerWidth,
@@ -100,7 +103,8 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
     );
   }
 
-  Widget _buildDrawerHeader(LibraryMemberModel member, MemberNotifier notifier, bool isDark) {
+  Widget _buildDrawerHeader(
+      LibraryMemberModel member, MemberNotifier notifier, bool isDark) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
       decoration: BoxDecoration(
@@ -137,7 +141,9 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
     final dateFormat = DateFormat('dd MMM yyyy');
     final memberSince = member.createdAt != null
         ? dateFormat.format(member.createdAt!)
-        : (member.membershipStartDate != null ? dateFormat.format(member.membershipStartDate!) : '12 Apr 2025');
+        : (member.membershipStartDate != null
+            ? dateFormat.format(member.membershipStartDate!)
+            : '12 Apr 2025');
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,7 +182,8 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
               _buildMetaRow('Member ID', member.memberCode, isDark),
               _buildMetaRow('Member Type', member.membershipType, isDark),
               _buildMetaRow('Class', member.classOrDepartment, isDark),
-              _buildMetaRow('Email', member.email ?? 'aarav.sharma@example.com', isDark),
+              _buildMetaRow(
+                  'Email', member.email ?? 'aarav.sharma@example.com', isDark),
               _buildMetaRow('Phone', member.phone ?? '+91 98765 43210', isDark),
               _buildMetaRow('Member Since', memberSince, isDark),
             ],
@@ -193,28 +200,44 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
         height: 72,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-          image: DecorationImage(image: NetworkImage(member.avatarUrl!), fit: BoxFit.cover),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+          image: DecorationImage(
+              image: NetworkImage(member.avatarUrl!), fit: BoxFit.cover),
         ),
       );
     }
 
     final initials = member.memberName.trim().isNotEmpty
-        ? member.memberName.trim().split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join('').toUpperCase()
+        ? member.memberName
+            .trim()
+            .split(' ')
+            .map((e) => e.isNotEmpty ? e[0] : '')
+            .take(2)
+            .join('')
+            .toUpperCase()
         : 'M';
 
     return Container(
       width: 72,
       height: 72,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.12),
+        color: Theme.of(context)
+            .colorScheme
+            .primary
+            .withValues(alpha: isDark ? 0.2 : 0.12),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: Center(
         child: Text(
           initials,
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
+          style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.primary),
         ),
       ),
     );
@@ -232,7 +255,8 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
               label,
               style: TextStyle(
                 fontSize: 11.5,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ),
@@ -279,29 +303,37 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                   minimumSize: const Size(50, 24),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Text('View All', style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary)),
+                child: Text('View All',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        color: Theme.of(context).colorScheme.primary)),
               ),
           ],
         ),
         const SizedBox(height: 8),
-
         if (books.isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.menu_book_outlined, size: 20, color: Color(0xFF94A3B8)),
+                const Icon(Icons.menu_book_outlined,
+                    size: 20, color: Color(0xFF94A3B8)),
                 const SizedBox(width: 10),
                 Text(
                   'No books currently issued to this member.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -312,17 +344,45 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
             children: [
               // Header Row
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Row(
                   children: [
-                    Expanded(flex: 40, child: Text('Book Title', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)))),
-                    Expanded(flex: 22, child: Text('Issue Date', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)))),
-                    Expanded(flex: 22, child: Text('Due Date', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)))),
-                    SizedBox(width: 48, child: Text('Status', textAlign: TextAlign.right, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)))),
+                    Expanded(
+                        flex: 40,
+                        child: Text('Book Title',
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B)))),
+                    Expanded(
+                        flex: 22,
+                        child: Text('Issue Date',
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B)))),
+                    Expanded(
+                        flex: 22,
+                        child: Text('Due Date',
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B)))),
+                    SizedBox(
+                        width: 48,
+                        child: Text('Status',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B)))),
                   ],
                 ),
               ),
@@ -338,8 +398,11 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
 
   Widget _buildBookItemRow(MemberBorrowItemModel book, bool isDark) {
     final dateFormat = DateFormat('dd MMM yyyy');
-    final issueStr = book.issueDate != null ? dateFormat.format(book.issueDate!) : '16 May 2026';
-    final dueStr = book.dueDate != null ? dateFormat.format(book.dueDate!) : '30 May 2026';
+    final issueStr = book.issueDate != null
+        ? dateFormat.format(book.issueDate!)
+        : '16 May 2026';
+    final dueStr =
+        book.dueDate != null ? dateFormat.format(book.dueDate!) : '30 May 2026';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -348,7 +411,9 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: book.isOverdue ? const Color(0xFFEF4444).withValues(alpha: 0.4) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          color: book.isOverdue
+              ? const Color(0xFFEF4444).withValues(alpha: 0.4)
+              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
       ),
       child: Row(
@@ -358,10 +423,12 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
             width: 28,
             height: 38,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(4),
             ),
-            child: Icon(Icons.auto_stories_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+            child: Icon(Icons.auto_stories_rounded,
+                size: 16, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 8),
 
@@ -384,7 +451,10 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                 if (book.accessionNumber != null)
                   Text(
                     book.accessionNumber!,
-                    style: const TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8), fontFamily: 'monospace'),
+                    style: const TextStyle(
+                        fontSize: 9.5,
+                        color: Color(0xFF94A3B8),
+                        fontFamily: 'monospace'),
                   ),
               ],
             ),
@@ -395,7 +465,11 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
             flex: 22,
             child: Text(
               issueStr,
-              style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+              style: TextStyle(
+                  fontSize: 10.5,
+                  color: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF475569)),
             ),
           ),
 
@@ -406,8 +480,13 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
               dueStr,
               style: TextStyle(
                 fontSize: 10.5,
-                fontWeight: book.isOverdue ? FontWeight.w700 : FontWeight.normal,
-                color: book.isOverdue ? const Color(0xFFEF4444) : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                fontWeight:
+                    book.isOverdue ? FontWeight.w700 : FontWeight.normal,
+                color: book.isOverdue
+                    ? const Color(0xFFEF4444)
+                    : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF475569)),
               ),
             ),
           ),
@@ -430,7 +509,9 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w700,
-                    color: book.isOverdue ? const Color(0xFFEF4444) : const Color(0xFF3B82F6),
+                    color: book.isOverdue
+                        ? const Color(0xFFEF4444)
+                        : const Color(0xFF3B82F6),
                   ),
                 ),
               ),
@@ -441,9 +522,12 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
     );
   }
 
-  Widget _buildOutstandingSection(LibraryMemberModel member, MemberState state, bool isDark) {
-    final currencyFormatter = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
-    final overdueCount = state.selectedMemberBooks.where((b) => b.isOverdue).length;
+  Widget _buildOutstandingSection(
+      LibraryMemberModel member, MemberState state, bool isDark) {
+    final currencyFormatter =
+        NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
+    final overdueCount =
+        state.selectedMemberBooks.where((b) => b.isOverdue).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -457,7 +541,6 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
           ),
         ),
         const SizedBox(height: 10),
-
         Row(
           children: [
             // Total Fine Box
@@ -465,16 +548,25 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Total Fine',
-                      style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -496,9 +588,14 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -508,7 +605,11 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                       children: [
                         Text(
                           'Overdue Books',
-                          style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -516,7 +617,11 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: overdueCount > 0 ? const Color(0xFFEF4444) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                            color: overdueCount > 0
+                                ? const Color(0xFFEF4444)
+                                : (isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)),
                           ),
                         ),
                       ],
@@ -525,10 +630,12 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFFEF4444).withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFEF4444)),
+                        child: const Icon(Icons.warning_amber_rounded,
+                            size: 18, color: Color(0xFFEF4444)),
                       ),
                   ],
                 ),
@@ -537,11 +644,10 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
           ],
         ),
         const SizedBox(height: 8),
-
         InkWell(
           onTap: () {},
           child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
               'View Fine History >',
               style: TextStyle(
@@ -556,7 +662,8 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
     );
   }
 
-  Widget _buildMembershipDetailsSection(BuildContext context, LibraryMemberModel member, bool isDark) {
+  Widget _buildMembershipDetailsSection(
+      BuildContext context, LibraryMemberModel member, bool isDark) {
     final dateFormat = DateFormat('dd MMM yyyy');
     final validTill = member.membershipExpiryDate != null
         ? dateFormat.format(member.membershipExpiryDate!)
@@ -587,11 +694,15 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 4),
+                    Icon(Icons.edit_outlined,
+                        size: 14, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 4),
                     Text(
                       'Edit',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ),
@@ -599,11 +710,12 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
           ],
         ),
         const SizedBox(height: 10),
-
         _buildMetaRow('Membership Type', member.membershipType, isDark),
         _buildMetaRow('Max Books Allowed', '${member.borrowingLimit}', isDark),
-        _buildMetaRow('Issue Duration (Days)', '${member.maxIssueDurationDays}', isDark),
-        _buildMetaRow('Renewal Allowed', member.renewalAllowed ? 'Yes' : 'No', isDark),
+        _buildMetaRow(
+            'Issue Duration (Days)', '${member.maxIssueDurationDays}', isDark),
+        _buildMetaRow(
+            'Renewal Allowed', member.renewalAllowed ? 'Yes' : 'No', isDark),
         _buildMetaRow('Membership Valid Till', validTill, isDark),
       ],
     );
@@ -635,12 +747,18 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
           Expanded(
             child: OutlinedButton.icon(
               icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Edit Member', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              label: const Text('Edit Member',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                foregroundColor:
+                    isDark ? Colors.white : const Color(0xFF334155),
+                side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () {
                 showDialog(
@@ -656,13 +774,15 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
           Expanded(
             child: ElevatedButton.icon(
               icon: const Icon(Icons.autorenew_rounded, size: 17),
-              label: const Text('Renew Member', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              label: const Text('Renew Member',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () {
                 showDialog(

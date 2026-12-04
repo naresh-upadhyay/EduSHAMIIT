@@ -851,10 +851,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         ),
       );
     } else {
-      // Mobile / Tablet Layout: Full Left Navigation Available via Drawer & Bottom Bar
+      String currentLabel = (selected >= 0 && selected < filteredItems.length)
+          ? filteredItems[selected].label
+          : 'Admin Portal';
+      if (locPath == '/driver/dashboard') {
+        currentLabel = 'Driver Console';
+      } else if (locPath == '/driver/timetable') {
+        currentLabel = 'Driver Timetable';
+      } else if (locPath == '/admin/vehicle-dashboard') {
+        currentLabel = 'Live Tracking';
+      }
+
+      // Mobile / Tablet Layout: Dynamic Shell Top Bar + Drawer + Bottom Bar
       return Scaffold(
         key: _scaffoldKey,
         backgroundColor: theme.scaffoldBackgroundColor,
+        drawerEdgeDragWidth: 52,
+        drawerEnableOpenDragGesture: true,
         drawer: Drawer(
           backgroundColor: theme.cardColor,
           width: 285,
@@ -872,66 +885,28 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
           ),
         ),
-        body: Stack(
+        body: Column(
           children: [
-            AppShellNavigationScope(
-              hasLeftDrawer: true,
-              isTopLevelDrawerRoute: isAdminTopLevelRoute,
-              showShellTopBar: false,
-              child: widget.child,
+            _buildMobileTopBar(
+              context: context,
+              isDark: isDark,
+              theme: theme,
+              currentLabel: currentLabel,
+              user: user,
+              userName: userName,
+              role: role,
+              showAlerts: !perm.isLoaded || perm.canAccessRoute('/admin/alerts-notifications'),
             ),
-            // Sleek Floating Drawer Button for 1-Tap Access on Mobile/Tablet
-            Positioned(
-              top: 10,
-              left: 10,
-              child: SafeArea(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF1E293B).withValues(alpha: 0.9)
-                            : Colors.white.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFCBD5E1),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.menu_rounded,
-                              size: 16, color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Menu',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                              fontFamily: 'Outfit',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: AppShellNavigationScope(
+                  hasLeftDrawer: true,
+                  isTopLevelDrawerRoute: isAdminTopLevelRoute,
+                  showShellTopBar: true,
+                  activeScreenLabel: currentLabel,
+                  child: widget.child,
                 ),
               ),
             ),
@@ -948,6 +923,208 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         ),
       );
     }
+  }
+
+  Widget _buildMobileTopBar({
+    required BuildContext context,
+    required bool isDark,
+    required ThemeData theme,
+    required String currentLabel,
+    required Map<String, dynamic>? user,
+    required String userName,
+    required String role,
+    required bool showAlerts,
+  }) {
+    final topPad = MediaQuery.paddingOf(context).top;
+    final width = MediaQuery.sizeOf(context).width;
+    final isTablet = width >= 600;
+    final primaryColor = theme.colorScheme.primary;
+    final avatarUrl = user?['avatar_url']?.toString();
+    final initials = userName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+    final config = ref.watch(systemConfigProvider);
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        isTablet ? 12.0 : 6.0,
+        topPad + (isTablet ? 6.0 : 4.0),
+        isTablet ? 14.0 : 8.0,
+        isTablet ? 6.0 : 4.0,
+      ),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        border: Border(
+          bottom: BorderSide(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+          ),
+        ),
+      ),
+      child: SizedBox(
+        height: isTablet ? 46.0 : 42.0,
+        child: Row(
+          children: [
+            IconButton(
+              icon: Icon(
+                Icons.menu_rounded,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                size: 22,
+              ),
+              tooltip: 'Open Navigation Sidebar',
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.all(6),
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            ),
+            Container(
+              width: isTablet ? 30 : 28,
+              height: isTablet ? 30 : 28,
+              decoration: BoxDecoration(
+                color: primaryColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: config?.systemLogo != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        AppConfig.resolveUrl(config!.systemLogo),
+                        width: isTablet ? 30 : 28,
+                        height: isTablet ? 30 : 28,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Icon(
+                          Icons.admin_panel_settings_rounded,
+                          color: primaryColor,
+                          size: isTablet ? 18 : 16,
+                        ),
+                      ),
+                    )
+                  : Icon(
+                      Icons.admin_panel_settings_rounded,
+                      color: primaryColor,
+                      size: isTablet ? 18 : 16,
+                    ),
+            ),
+            if (width >= 340) ...[
+              const SizedBox(width: 8),
+              Text(
+                'EduSHAMIIT',
+                style: TextStyle(
+                  fontSize: isTablet ? 15 : 14,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontFamily: 'Outfit',
+                ),
+              ),
+            ],
+            const SizedBox(width: 7),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isTablet ? 10 : 8,
+                    vertical: isTablet ? 4 : 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: isDark ? 0.18 : 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    currentLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: isTablet ? 12 : 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : primaryColor,
+                      fontFamily: 'Outfit',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (showAlerts)
+              IconButton(
+                icon: Icon(
+                  Icons.notifications_none_rounded,
+                  size: 20,
+                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                ),
+                tooltip: 'Alerts & Notifications',
+                onPressed: () => context.go('/admin/alerts-notifications'),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              ),
+            const SizedBox(width: 4),
+            InkWell(
+              onTap: () => context.go('/admin/my-profile'),
+              borderRadius: BorderRadius.circular(18),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: isTablet ? 15 : 13,
+                      backgroundColor: primaryColor,
+                      backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
+                          ? NetworkImage(avatarUrl)
+                          : null,
+                      child: (avatarUrl == null || avatarUrl.isEmpty)
+                          ? Text(
+                              initials.isEmpty ? 'A' : initials,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            )
+                          : null,
+                    ),
+                    if (isTablet) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 120),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              userName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              ),
+                            ),
+                            Text(
+                              _roleLabels[role] ?? role.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // Unified Reusable Sidebar Widget Shared across Desktop, Tablet & Mobile Drawer

@@ -3,7 +3,8 @@ import '../../../models/device_management_models.dart';
 
 class AdvancedGroupControlDialog extends StatefulWidget {
   final DeviceGroupItem group;
-  final Function(String commandType, Map<String, dynamic>? params) onExecuteCommand;
+  final Function(String commandType, Map<String, dynamic>? params)
+      onExecuteCommand;
 
   const AdvancedGroupControlDialog({
     super.key,
@@ -12,10 +13,12 @@ class AdvancedGroupControlDialog extends StatefulWidget {
   });
 
   @override
-  State<AdvancedGroupControlDialog> createState() => _AdvancedGroupControlDialogState();
+  State<AdvancedGroupControlDialog> createState() =>
+      _AdvancedGroupControlDialogState();
 }
 
-class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog> with SingleTickerProviderStateMixin {
+class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
+    with SingleTickerProviderStateMixin {
   late bool _masterPower;
   double _brightness = 80;
   double _temperature = 24;
@@ -51,7 +54,8 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
       if (mounted) {
         setState(() {
           _isExecuting = false;
-          _statusMessage = 'Command "$cmd" published to Mosquitto broker for ${widget.group.deviceCount} devices!';
+          _statusMessage =
+              'Command "$cmd" published to Mosquitto broker for ${widget.group.deviceCount} devices!';
         });
       }
     } catch (e) {
@@ -68,7 +72,8 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -89,10 +94,14 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.tune, color: Theme.of(context).colorScheme.primary, size: 22),
+                    child: Icon(Icons.tune,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -101,13 +110,15 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                       children: [
                         Text(
                           'Advanced Group Control: ${widget.group.name}',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold),
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${widget.group.deviceCount} Total Devices • ${widget.group.onlineCount} Online • ${widget.group.groupType}',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -154,13 +165,19 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                   if (_isExecuting)
                     const Padding(
                       padding: EdgeInsets.only(right: 12),
-                      child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
                     ),
                   if (_statusMessage != null)
                     Expanded(
                       child: Text(
                         _statusMessage!,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF16A34A),
+                            fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                     )
@@ -168,7 +185,8 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                     const Expanded(
                       child: Text(
                         'Changes dispatch in real-time across institutional MQTT channels.',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                        style:
+                            TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                       ),
                     ),
                   ElevatedButton(
@@ -176,8 +194,10 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Done'),
                   ),
@@ -212,7 +232,9 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
               children: [
                 Icon(
                   Icons.power_settings_new,
-                  color: _masterPower ? const Color(0xFF16A34A) : const Color(0xFFEF4444),
+                  color: _masterPower
+                      ? const Color(0xFF16A34A)
+                      : const Color(0xFFEF4444),
                   size: 26,
                 ),
                 const SizedBox(width: 14),
@@ -222,13 +244,15 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                     children: [
                       const Text(
                         'Master Group Power',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.bold),
                       ),
                       Text(
                         _masterPower
                             ? 'All eligible group devices are commanded ON'
                             : 'All eligible group devices are commanded OFF',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF64748B)),
                       ),
                     ],
                   ),
@@ -250,7 +274,8 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
           if (gType.contains('light') || gType.contains('composite')) ...[
             _buildControlCard(
               title: 'Group Brightness',
-              subtitle: 'Adjust illumination levels for all group lights (0 - 100%)',
+              subtitle:
+                  'Adjust illumination levels for all group lights (0 - 100%)',
               icon: Icons.wb_sunny_outlined,
               iconColor: const Color(0xFFEAB308),
               valueDisplay: '${_brightness.toInt()}%',
@@ -262,14 +287,17 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                 divisions: 20,
                 activeColor: const Color(0xFFEAB308),
                 onChanged: (v) => setState(() => _brightness = v),
-                onChangeEnd: (v) => _execute('brightness', {'brightness': v.toInt()}),
+                onChangeEnd: (v) =>
+                    _execute('brightness', {'brightness': v.toInt()}),
               ),
             ),
             const SizedBox(height: 18),
           ],
 
           // HVAC Temperature Control
-          if (gType.contains('hvac') || gType.contains('ac') || gType.contains('composite')) ...[
+          if (gType.contains('hvac') ||
+              gType.contains('ac') ||
+              gType.contains('composite')) ...[
             _buildControlCard(
               title: 'Climate Temperature Setpoint',
               subtitle: 'Safe intersection range (18°C – 28°C)',
@@ -286,7 +314,8 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                     divisions: 10,
                     activeColor: const Color(0xFF0284C7),
                     onChanged: (v) => setState(() => _temperature = v),
-                    onChangeEnd: (v) => _execute('set_temperature', {'temperature': v.toInt()}),
+                    onChangeEnd: (v) =>
+                        _execute('set_temperature', {'temperature': v.toInt()}),
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -294,7 +323,10 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                     children: ['Cool', 'Heat', 'Auto', 'Dry'].map((mode) {
                       final isSel = _hvacMode == mode;
                       return ChoiceChip(
-                        label: Text(mode, style: TextStyle(fontSize: 11, color: isSel ? Colors.white : null)),
+                        label: Text(mode,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isSel ? Colors.white : null)),
                         selected: isSel,
                         selectedColor: const Color(0xFF0284C7),
                         onSelected: (sel) {
@@ -313,10 +345,13 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
           ],
 
           // Fan Speed Control
-          if (gType.contains('fan') || gType.contains('environment') || gType.contains('composite')) ...[
+          if (gType.contains('fan') ||
+              gType.contains('environment') ||
+              gType.contains('composite')) ...[
             _buildControlCard(
               title: 'Fan Speed Selection',
-              subtitle: 'Discrete speed settings across all ventilation fixtures',
+              subtitle:
+                  'Discrete speed settings across all ventilation fixtures',
               icon: Icons.toys,
               iconColor: const Color(0xFF10B981),
               valueDisplay: _fanSpeed,
@@ -326,7 +361,9 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                 children: ['Low', 'Medium', 'High', 'Auto'].map((speed) {
                   final isSel = _fanSpeed == speed;
                   return ChoiceChip(
-                    label: Text(speed, style: TextStyle(fontSize: 11, color: isSel ? Colors.white : null)),
+                    label: Text(speed,
+                        style: TextStyle(
+                            fontSize: 11, color: isSel ? Colors.white : null)),
                     selected: isSel,
                     selectedColor: const Color(0xFF10B981),
                     onSelected: (sel) {
@@ -343,7 +380,9 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
           ],
 
           // Audio Volume Control
-          if (gType.contains('audio') || gType.contains('av') || gType.contains('display')) ...[
+          if (gType.contains('audio') ||
+              gType.contains('av') ||
+              gType.contains('display')) ...[
             _buildControlCard(
               title: 'Audio Master Gain',
               subtitle: 'Central PA & auditorium speaker levels',
@@ -358,14 +397,17 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                 divisions: 20,
                 activeColor: const Color(0xFF8B5CF6),
                 onChanged: (v) => setState(() => _audioVolume = v),
-                onChangeEnd: (v) => _execute('set_volume', {'volume': v.toInt()}),
+                onChangeEnd: (v) =>
+                    _execute('set_volume', {'volume': v.toInt()}),
               ),
             ),
             const SizedBox(height: 18),
           ],
 
           // Access Control Lock
-          if (gType.contains('door') || gType.contains('access') || gType.contains('security')) ...[
+          if (gType.contains('door') ||
+              gType.contains('access') ||
+              gType.contains('security')) ...[
             _buildControlCard(
               title: 'Access Control Security State',
               subtitle: 'Campus security gate and door lock status',
@@ -377,9 +419,15 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: ['Locked', 'Unlocked', 'Emergency Open'].map((st) {
                   final isSel = _doorLockState == st;
-                  final col = st == 'Locked' ? Theme.of(context).colorScheme.primary : st == 'Unlocked' ? Color(0xFF16A34A) : Color(0xFFDC2626);
+                  final col = st == 'Locked'
+                      ? Theme.of(context).colorScheme.primary
+                      : st == 'Unlocked'
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFDC2626);
                   return ChoiceChip(
-                    label: Text(st, style: TextStyle(fontSize: 11, color: isSel ? Colors.white : null)),
+                    label: Text(st,
+                        style: TextStyle(
+                            fontSize: 11, color: isSel ? Colors.white : null)),
                     selected: isSel,
                     selectedColor: col,
                     onSelected: (sel) {
@@ -408,7 +456,8 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.devices_other, size: 48, color: Color(0xFF94A3B8)),
+              const Icon(Icons.devices_other,
+                  size: 48, color: Color(0xFF94A3B8)),
               const SizedBox(height: 12),
               const Text(
                 'No heterogeneous subsets detected.',
@@ -451,25 +500,35 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.device_hub, color: Theme.of(context).colorScheme.primary, size: 18),
+                    child: Icon(Icons.device_hub,
+                        color: Theme.of(context).colorScheme.primary, size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('$cat ($count Devices)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                        Text('$online Online • Capabilities: $caps', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                        Text('$cat ($count Devices)',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13.5)),
+                        Text('$online Online • Capabilities: $caps',
+                            style: const TextStyle(
+                                fontSize: 11, color: Color(0xFF64748B))),
                       ],
                     ),
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.power_settings_new, size: 14),
-                    label: const Text('Toggle Subset', style: TextStyle(fontSize: 11)),
-                    onPressed: () => _execute('toggle_subset', {'category': cat}),
+                    label: const Text('Toggle Subset',
+                        style: TextStyle(fontSize: 11)),
+                    onPressed: () =>
+                        _execute('toggle_subset', {'category': cat}),
                   ),
                 ],
               ),
@@ -506,8 +565,12 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                    Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(subtitle,
+                        style: const TextStyle(
+                            fontSize: 11, color: Color(0xFF64748B))),
                   ],
                 ),
               ),
@@ -519,7 +582,10 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                 ),
                 child: Text(
                   valueDisplay,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: iconColor),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: iconColor),
                 ),
               ),
             ],

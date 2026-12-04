@@ -20,7 +20,8 @@ class ScheduleInterviewDialog extends StatefulWidget {
   });
 
   @override
-  State<ScheduleInterviewDialog> createState() => _ScheduleInterviewDialogState();
+  State<ScheduleInterviewDialog> createState() =>
+      _ScheduleInterviewDialogState();
 }
 
 class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
@@ -46,8 +47,10 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
   Timer? _debounceTimer;
   bool _isSubmitting = false;
 
-  List<String> _rounds = HRLookupHelper.instance.getCachedLabels('INTERVIEW_ROUND');
-  List<String> _modes = HRLookupHelper.instance.getCachedLabels('INTERVIEW_MODE');
+  List<String> _rounds =
+      HRLookupHelper.instance.getCachedLabels('INTERVIEW_ROUND');
+  List<String> _modes =
+      HRLookupHelper.instance.getCachedLabels('INTERVIEW_MODE');
 
   @override
   void initState() {
@@ -65,7 +68,9 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
       } else {
         // Delayed check so clicks on suggestion items are processed before the popup is hidden
         Future.delayed(const Duration(milliseconds: 250), () {
-          if (mounted && !_searchFocusNode.hasFocus && !_isHoveringSuggestions) {
+          if (mounted &&
+              !_searchFocusNode.hasFocus &&
+              !_isHoveringSuggestions) {
             setState(() {
               _showSuggestions = false;
             });
@@ -82,8 +87,10 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
   }
 
   Future<void> _loadLookups([bool forceRefresh = true]) async {
-    final rounds = await HRLookupHelper.instance.getLookupLabels('INTERVIEW_ROUND', forceRefresh: forceRefresh);
-    final modes = await HRLookupHelper.instance.getLookupLabels('INTERVIEW_MODE', forceRefresh: forceRefresh);
+    final rounds = await HRLookupHelper.instance
+        .getLookupLabels('INTERVIEW_ROUND', forceRefresh: forceRefresh);
+    final modes = await HRLookupHelper.instance
+        .getLookupLabels('INTERVIEW_MODE', forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _rounds = rounds;
@@ -127,7 +134,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
       if (res['success'] == true && res['data'] is List) {
         if (mounted) {
           setState(() {
-            _interviewerSuggestions = List<Map<String, dynamic>>.from(res['data']);
+            _interviewerSuggestions =
+                List<Map<String, dynamic>>.from(res['data']);
           });
         }
       }
@@ -144,7 +152,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
     final userId = user['id']?.toString();
     if (userId == null) return;
     setState(() {
-      final exists = _selectedInterviewers.any((i) => i['id']?.toString() == userId);
+      final exists =
+          _selectedInterviewers.any((i) => i['id']?.toString() == userId);
       if (exists) {
         _selectedInterviewers.removeWhere((i) => i['id']?.toString() == userId);
       } else {
@@ -181,7 +190,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
         _startTime = picked;
         // Auto bump end time by 45 mins
         final totalMinutes = picked.hour * 60 + picked.minute + 45;
-        _endTime = TimeOfDay(hour: (totalMinutes ~/ 60) % 24, minute: totalMinutes % 60);
+        _endTime = TimeOfDay(
+            hour: (totalMinutes ~/ 60) % 24, minute: totalMinutes % 60);
       });
     }
   }
@@ -251,7 +261,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
       final startTimeStr = _formatTimeOfDay(_startTime);
       final endTimeStr = _formatTimeOfDay(_endTime);
 
-      final panelIds = _selectedInterviewers.map((i) => i['id'].toString()).toList();
+      final panelIds =
+          _selectedInterviewers.map((i) => i['id'].toString()).toList();
 
       final payload = {
         'application_id': widget.applicationId,
@@ -260,10 +271,14 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
         'scheduled_time_start': startTimeStr,
         'scheduled_time_end': endTimeStr,
         'mode': _mode,
-        'meeting_link_or_location': _locationController.text.trim().isEmpty ? null : _locationController.text.trim(),
+        'meeting_link_or_location': _locationController.text.trim().isEmpty
+            ? null
+            : _locationController.text.trim(),
         'interviewer_id': panelIds.isNotEmpty ? panelIds.first : null,
         'panel_member_ids': panelIds,
-        'notes': _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+        'notes': _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
       };
 
       await _apiService.post('/recruitment/interviews', payload);
@@ -285,7 +300,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
         );
         widget.onScheduled();
@@ -332,10 +348,15 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.calendar_today_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                      child: Icon(Icons.calendar_today_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 22),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -344,11 +365,15 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                         children: [
                           const Text(
                             'Schedule Interview',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                            style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF1E293B)),
                           ),
                           Text(
                             '${widget.candidateName} • ${widget.jobTitle}',
-                            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                            style: const TextStyle(
+                                fontSize: 13, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
@@ -365,15 +390,25 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                 Row(
                   children: [
                     Expanded(
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                        initialValue: _rounds.contains(_round) ? _round : (_rounds.isNotEmpty ? _rounds.first : null),
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: _rounds.contains(_round)
+                            ? _round
+                            : (_rounds.isNotEmpty ? _rounds.first : null),
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Interview Round',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
                         ),
-                        items: _rounds.map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis))).toList(),
+                        items: _rounds
+                            .map((r) => DropdownMenuItem(
+                                value: r,
+                                child: Text(r,
+                                    style: const TextStyle(fontSize: 13),
+                                    overflow: TextOverflow.ellipsis)))
+                            .toList(),
                         onChanged: (val) {
                           if (val != null) setState(() => _round = val);
                         },
@@ -381,15 +416,25 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                     ),
                     const SizedBox(width: 14),
                     Expanded(
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                        initialValue: _modes.contains(_mode) ? _mode : (_modes.isNotEmpty ? _modes.first : null),
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: _modes.contains(_mode)
+                            ? _mode
+                            : (_modes.isNotEmpty ? _modes.first : null),
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Interview Mode',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
                         ),
-                        items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis))).toList(),
+                        items: _modes
+                            .map((m) => DropdownMenuItem(
+                                value: m,
+                                child: Text(m,
+                                    style: const TextStyle(fontSize: 13),
+                                    overflow: TextOverflow.ellipsis)))
+                            .toList(),
                         onChanged: (val) {
                           if (val != null) setState(() => _mode = val);
                         },
@@ -408,7 +453,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                       labelText: 'Date',
                       border: OutlineInputBorder(),
                       suffixIcon: Icon(Icons.event_outlined),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     child: Text(
                       DateFormat('EEEE, MMM d, yyyy').format(_scheduledDate),
@@ -430,9 +476,11 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                             labelText: 'Start Time',
                             border: OutlineInputBorder(),
                             suffixIcon: Icon(Icons.access_time_outlined),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
                           ),
-                          child: Text(_startTime.format(context), style: const TextStyle(fontSize: 14)),
+                          child: Text(_startTime.format(context),
+                              style: const TextStyle(fontSize: 14)),
                         ),
                       ),
                     ),
@@ -446,9 +494,11 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                             labelText: 'End Time',
                             border: OutlineInputBorder(),
                             suffixIcon: Icon(Icons.access_time_outlined),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
                           ),
-                          child: Text(_endTime.format(context), style: const TextStyle(fontSize: 14)),
+                          child: Text(_endTime.format(context),
+                              style: const TextStyle(fontSize: 14)),
                         ),
                       ),
                     ),
@@ -464,17 +514,23 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.people_alt_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 6),
-                        Text(
+                        Icon(Icons.people_alt_outlined,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 6),
+                        const Text(
                           'Assign Interviewer(s) / Panel',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF1E293B)),
                         ),
                       ],
                     ),
                     if (_selectedInterviewers.isNotEmpty)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: const Color(0xFFEEF2FF),
                           borderRadius: BorderRadius.circular(12),
@@ -482,7 +538,10 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                         ),
                         child: Text(
                           '${_selectedInterviewers.length} selected',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                   ],
@@ -500,12 +559,16 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                   focusNode: _searchFocusNode,
                   onChanged: (val) {
                     _onSearchChanged(val);
-                    if (!_showSuggestions) setState(() => _showSuggestions = true);
+                    if (!_showSuggestions)
+                      setState(() => _showSuggestions = true);
                   },
                   decoration: InputDecoration(
-                    hintText: 'Type to search staff by name, email, department...',
-                    hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF64748B)),
+                    hintText:
+                        'Type to search staff by name, email, department...',
+                    hintStyle:
+                        const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                    prefixIcon: const Icon(Icons.search,
+                        size: 20, color: Color(0xFF64748B)),
                     suffixIcon: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -520,7 +583,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                           ),
                         if (_searchController.text.isNotEmpty)
                           IconButton(
-                            icon: const Icon(Icons.clear, size: 18, color: Color(0xFF64748B)),
+                            icon: const Icon(Icons.clear,
+                                size: 18, color: Color(0xFF64748B)),
                             tooltip: 'Clear search',
                             onPressed: () {
                               _searchController.clear();
@@ -529,11 +593,15 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                           ),
                         IconButton(
                           icon: Icon(
-                            _showSuggestions ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                            _showSuggestions
+                                ? Icons.keyboard_arrow_up
+                                : Icons.keyboard_arrow_down,
                             size: 22,
                             color: const Color(0xFF64748B),
                           ),
-                          tooltip: _showSuggestions ? 'Hide staff list' : 'View staff list',
+                          tooltip: _showSuggestions
+                              ? 'Hide staff list'
+                              : 'View staff list',
                           onPressed: () {
                             if (_showSuggestions) {
                               setState(() => _showSuggestions = false);
@@ -549,7 +617,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                       ],
                     ),
                     border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                   ),
                 ),
 
@@ -577,29 +646,38 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                         shrinkWrap: true,
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         itemCount: _interviewerSuggestions.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                        separatorBuilder: (_, __) =>
+                            const Divider(height: 1, color: Color(0xFFF1F5F9)),
                         itemBuilder: (context, idx) {
                           final item = _interviewerSuggestions[idx];
                           final itemId = item['id']?.toString() ?? '';
-                          final isAlreadySelected = _selectedInterviewers.any((i) => i['id']?.toString() == itemId);
+                          final isAlreadySelected = _selectedInterviewers
+                              .any((i) => i['id']?.toString() == itemId);
                           final name = item['full_name'] ?? 'Staff Member';
                           final role = item['role'] ?? 'Staff';
-                          final dept = item['department'] ?? item['designation'] ?? '';
+                          final dept =
+                              item['department'] ?? item['designation'] ?? '';
                           final email = item['email'] ?? '';
 
                           return Material(
-                            color: isAlreadySelected ? const Color(0xFFEEF2FF) : Colors.transparent,
+                            color: isAlreadySelected
+                                ? const Color(0xFFEEF2FF)
+                                : Colors.transparent,
                             child: InkWell(
                               onTap: () => _toggleInterviewer(item),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
                                 child: Row(
                                   children: [
                                     CircleAvatar(
                                       radius: 16,
-                                      backgroundColor: _getRoleColor(role).withValues(alpha: 0.15),
+                                      backgroundColor: _getRoleColor(role)
+                                          .withValues(alpha: 0.15),
                                       child: Text(
-                                        name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                                        name.isNotEmpty
+                                            ? name[0].toUpperCase()
+                                            : 'U',
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
@@ -610,7 +688,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Row(
@@ -620,18 +699,31 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                                                   name,
                                                   style: TextStyle(
                                                     fontSize: 13,
-                                                    fontWeight: isAlreadySelected ? FontWeight.bold : FontWeight.w600,
-                                                    color: isAlreadySelected ? const Color(0xFF4338CA) : const Color(0xFF1E293B),
+                                                    fontWeight:
+                                                        isAlreadySelected
+                                                            ? FontWeight.bold
+                                                            : FontWeight.w600,
+                                                    color: isAlreadySelected
+                                                        ? const Color(
+                                                            0xFF4338CA)
+                                                        : const Color(
+                                                            0xFF1E293B),
                                                   ),
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                               const SizedBox(width: 8),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1),
                                                 decoration: BoxDecoration(
-                                                  color: _getRoleColor(role).withValues(alpha: 0.1),
-                                                  borderRadius: BorderRadius.circular(4),
+                                                  color: _getRoleColor(role)
+                                                      .withValues(alpha: 0.1),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
                                                 ),
                                                 child: Text(
                                                   role.toUpperCase(),
@@ -644,11 +736,16 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                                               ),
                                             ],
                                           ),
-                                          if (dept.isNotEmpty || email.isNotEmpty) ...[
+                                          if (dept.isNotEmpty ||
+                                              email.isNotEmpty) ...[
                                             const SizedBox(height: 2),
                                             Text(
-                                              [dept, email].where((s) => s.isNotEmpty).join(' • '),
-                                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                              [dept, email]
+                                                  .where((s) => s.isNotEmpty)
+                                                  .join(' • '),
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF64748B)),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ],
@@ -658,16 +755,23 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                                     const SizedBox(width: 8),
                                     isAlreadySelected
                                         ? Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 4),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                                              color: const Color(0xFF10B981)
+                                                  .withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                  color: const Color(0xFF10B981)
+                                                      .withValues(alpha: 0.3)),
                                             ),
                                             child: const Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
-                                                Icon(Icons.check_circle, color: Color(0xFF10B981), size: 14),
+                                                Icon(Icons.check_circle,
+                                                    color: Color(0xFF10B981),
+                                                    size: 14),
                                                 SizedBox(width: 4),
                                                 Text(
                                                   'Added',
@@ -681,9 +785,14 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                                             ),
                                           )
                                         : IconButton(
-                                            icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary, size: 20),
+                                            icon: Icon(Icons.add_circle_outline,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                                size: 20),
                                             tooltip: 'Add to panel',
-                                            onPressed: () => _toggleInterviewer(item),
+                                            onPressed: () =>
+                                                _toggleInterviewer(item),
                                           ),
                                   ],
                                 ),
@@ -709,7 +818,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                       return Chip(
                         avatar: CircleAvatar(
                           radius: 12,
-                          backgroundColor: _getRoleColor(role).withValues(alpha: 0.2),
+                          backgroundColor:
+                              _getRoleColor(role).withValues(alpha: 0.2),
                           child: Text(
                             name.isNotEmpty ? name[0].toUpperCase() : 'U',
                             style: TextStyle(
@@ -722,11 +832,16 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                         label: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text(name,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
                             const SizedBox(width: 4),
                             Text(
                               '($role)',
-                              style: TextStyle(fontSize: 11, color: _getRoleColor(role), fontWeight: FontWeight.w500),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: _getRoleColor(role),
+                                  fontWeight: FontWeight.w500),
                             ),
                           ],
                         ),
@@ -743,7 +858,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                 else
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(8),
@@ -751,12 +867,14 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.info_outline, size: 16, color: Color(0xFF94A3B8)),
+                        Icon(Icons.info_outline,
+                            size: 16, color: Color(0xFF94A3B8)),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'No interviewers assigned yet. Click the search box above to select panel members.',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                            style: TextStyle(
+                                fontSize: 12, color: Color(0xFF64748B)),
                           ),
                         ),
                       ],
@@ -768,10 +886,17 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                 TextFormField(
                   controller: _locationController,
                   decoration: InputDecoration(
-                    labelText: _mode == 'Online' ? 'Meeting Link (Google Meet / Zoom)' : 'Location / Room No.',
+                    labelText: _mode == 'Online'
+                        ? 'Meeting Link (Google Meet / Zoom)'
+                        : 'Location / Room No.',
                     border: const OutlineInputBorder(),
-                    prefixIcon: Icon(_mode == 'Online' ? Icons.link_rounded : Icons.location_on_outlined, size: 20),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    prefixIcon: Icon(
+                        _mode == 'Online'
+                            ? Icons.link_rounded
+                            : Icons.location_on_outlined,
+                        size: 20),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -781,7 +906,8 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                   controller: _notesController,
                   maxLines: 2,
                   decoration: const InputDecoration(
-                    labelText: 'Notes / Instructions for Candidate & Panel (Optional)',
+                    labelText:
+                        'Notes / Instructions for Candidate & Panel (Optional)',
                     border: OutlineInputBorder(),
                     contentPadding: EdgeInsets.all(12),
                   ),
@@ -799,12 +925,16 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.verified_outlined, size: 18, color: Color(0xFF16A34A)),
+                      Icon(Icons.verified_outlined,
+                          size: 18, color: Color(0xFF16A34A)),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Candidate will automatically receive a professional email with all interview details. An event will also be instantly created in the assigned interviewer\'s calendar schedule.',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF15803D), height: 1.3),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF15803D),
+                              height: 1.3),
                         ),
                       ),
                     ],
@@ -817,23 +947,34 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
-                      onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: const Text('Cancel',
+                          style: TextStyle(color: Color(0xFF64748B))),
                     ),
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
                       onPressed: _isSubmitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: _isSubmitting
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : const Icon(Icons.calendar_month_rounded, size: 18, color: Colors.white),
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2))
+                          : const Icon(Icons.calendar_month_rounded,
+                              size: 18, color: Colors.white),
                       label: Text(
                         _isSubmitting ? 'Scheduling...' : 'Schedule Interview',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],

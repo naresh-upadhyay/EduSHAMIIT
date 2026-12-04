@@ -14,7 +14,8 @@ class DeployDeviceProfileDialog extends StatefulWidget {
   });
 
   @override
-  State<DeployDeviceProfileDialog> createState() => _DeployDeviceProfileDialogState();
+  State<DeployDeviceProfileDialog> createState() =>
+      _DeployDeviceProfileDialogState();
 }
 
 class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
@@ -48,8 +49,11 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
 
-    final typeName = widget.deviceType?.name ?? widget.profile.deviceTypeName ?? 'Selected Device Type';
-    final mappedCount = widget.deviceType?.mappedDevicesCount ?? widget.profile.usageCount;
+    final typeName = widget.deviceType?.name ??
+        widget.profile.deviceTypeName ??
+        'Selected Device Type';
+    final mappedCount =
+        widget.deviceType?.mappedDevicesCount ?? widget.profile.usageCount;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -65,7 +69,11 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
               decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                border: Border(
+                    bottom: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))),
               ),
               child: Row(
                 children: [
@@ -75,7 +83,8 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                       color: primaryColor.withValues(alpha: isDark ? 0.2 : 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.send_to_mobile_rounded, color: primaryColor, size: 22),
+                    child: Icon(Icons.send_to_mobile_rounded,
+                        color: primaryColor, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -84,17 +93,29 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                       children: [
                         Text(
                           'Deploy Control Profile',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                         ),
                         Text(
                           'Push profile configuration to campus devices in real time.',
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : Colors.grey.shade600),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : Colors.grey.shade600),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    icon: Icon(Icons.close_rounded,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -111,13 +132,19 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.tune_rounded, color: primaryColor, size: 24),
+                          Icon(Icons.tune_rounded,
+                              color: primaryColor, size: 24),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -125,11 +152,20 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                               children: [
                                 Text(
                                   widget.profile.name,
-                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                  style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
                                 ),
                                 Text(
                                   'Target: $typeName • Version: ${widget.profile.version} • Status: ${widget.profile.status}',
-                                  style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
                                 ),
                               ],
                             ),
@@ -138,10 +174,14 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                       ),
                     ),
                     const SizedBox(height: 18),
-
-                    Text('Deployment Scope', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155))),
+                    Text('Deployment Scope',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF334155))),
                     const SizedBox(height: 8),
-
                     RadioListTile<String>(
                       value: 'all',
                       groupValue: _targetType,
@@ -149,15 +189,23 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         'All Active Devices ($mappedCount devices)',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                       ),
                       subtitle: Text(
                         'Immediately reconfigures all online devices mapped to this hardware type.',
-                        style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                       onChanged: (v) => setState(() => _targetType = v!),
                     ),
-
                     RadioListTile<String>(
                       value: 'new_only',
                       groupValue: _targetType,
@@ -165,48 +213,99 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         'New & Unassigned Devices Only',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                       ),
                       subtitle: Text(
                         'Applies only to newly provisioned devices that have not yet had a custom profile applied.',
-                        style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                       onChanged: (v) => setState(() => _targetType = v!),
                     ),
-
                     const SizedBox(height: 14),
-                    Text('Audit Notes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155))),
+                    Text('Audit Notes',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF334155))),
                     const SizedBox(height: 6),
                     TextField(
                       controller: _notesController,
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       decoration: InputDecoration(
-                        hintText: 'e.g. Upgrading camera PTZ control parameters for Term 1',
-                        hintStyle: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                        hintText:
+                            'e.g. Upgrading camera PTZ control parameters for Term 1',
+                        hintStyle: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8)),
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1))),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1))),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
                       ),
                     ),
-
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF),
-                        border: Border.all(color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Color(0xFFBFDBFE)),
+                        color: isDark
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15)
+                            : const Color(0xFFEFF6FF),
+                        border: Border.all(
+                            color: isDark
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.3)
+                                : const Color(0xFFBFDBFE)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.sync_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                          Icon(Icons.sync_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 18),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               'Configuration updates will be broadcast to the Mosquitto MQTT broker and applied to connected IoT gateways automatically.',
-                              style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF)),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF93C5FD)
+                                      : const Color(0xFF1E40AF)),
                             ),
                           ),
                         ],
@@ -221,15 +320,24 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                border: Border(
+                    top: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               ),
               child: Row(
                 children: [
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: Text('Cancel', style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    child: Text('Cancel',
+                        style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
@@ -237,16 +345,20 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
                           )
                         : const Icon(Icons.rocket_launch_rounded, size: 16),
-                    label: Text(_isDeploying ? 'Deploying...' : 'Confirm & Deploy'),
+                    label: Text(
+                        _isDeploying ? 'Deploying...' : 'Confirm & Deploy'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
                       elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     onPressed: _isDeploying ? null : _onConfirmDeploy,
                   ),

@@ -16,7 +16,7 @@ class CallScreen extends StatefulWidget {
 class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   final _callService = CallService.instance;
 
-  final RTCVideoRenderer _localRenderer  = RTCVideoRenderer();
+  final RTCVideoRenderer _localRenderer = RTCVideoRenderer();
   final RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
 
   bool _renderersInitialized = false;
@@ -50,7 +50,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     if (!mounted) return;
     setState(() => _renderersInitialized = true);
 
-    _callService.localRenderer  = _localRenderer;
+    _callService.localRenderer = _localRenderer;
     _callService.remoteRenderer = _remoteRenderer;
 
     _callService.onLocalStream = (stream) {
@@ -121,10 +121,11 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     final call = _callService.activeCall.value;
     if (call == null) return const SizedBox.shrink();
 
-    final isVideo   = call.callType == CallType.video;
+    final isVideo = call.callType == CallType.video;
     final isRinging = call.state == CallState.ringing;
-    final isActive  = call.state == CallState.active;
-    final initials  = call.peerName.isNotEmpty ? call.peerName[0].toUpperCase() : '?';
+    final isActive = call.state == CallState.active;
+    final initials =
+        call.peerName.isNotEmpty ? call.peerName[0].toUpperCase() : '?';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0E21),
@@ -140,7 +141,8 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                 ),
               )
             else
-              _buildAudioBackground(isRinging, initials, call.peerName, call.peerAvatarUrl),
+              _buildAudioBackground(
+                  isRinging, initials, call.peerName, call.peerAvatarUrl),
 
             // ── Local Video PiP ────────────────────────────────────────
             if (isVideo && _renderersInitialized && !_callService.isCameraOff)
@@ -201,20 +203,24 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                     ),
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
                         color: isActive
                             ? Colors.green.withValues(alpha: 0.2)
                             : Colors.blue.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: isActive ? Colors.greenAccent : Colors.blueAccent,
+                          color:
+                              isActive ? Colors.greenAccent : Colors.blueAccent,
                           width: 1,
                         ),
                       ),
                       child: Text(
                         isRinging
-                            ? (call.isOutgoing ? 'Calling • Ringing...' : 'Incoming call...')
+                            ? (call.isOutgoing
+                                ? 'Calling • Ringing...'
+                                : 'Incoming call...')
                             : isActive
                                 ? 'Connected • ${_formatDuration(_callDurationSecs)}'
                                 : 'Connecting WebRTC...',
@@ -229,7 +235,8 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                     if (_callService.isScreenSharing) ...[
                       const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
                           color: Colors.blueAccent.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(20),
@@ -238,11 +245,15 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.screen_share, color: Colors.blueAccent, size: 14),
+                            Icon(Icons.screen_share,
+                                color: Colors.blueAccent, size: 14),
                             SizedBox(width: 4),
                             Text(
                               'Screen Sharing Active',
-                              style: TextStyle(color: Colors.blueAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                  color: Colors.blueAccent,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -275,9 +286,13 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                   children: [
                     // Mic Mute / Unmute
                     _buildControlButton(
-                      icon: _callService.isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                      icon: _callService.isMuted
+                          ? Icons.mic_off_rounded
+                          : Icons.mic_rounded,
                       label: _callService.isMuted ? 'Unmute' : 'Mute',
-                      color: _callService.isMuted ? Colors.redAccent : Colors.white,
+                      color: _callService.isMuted
+                          ? Colors.redAccent
+                          : Colors.white,
                       background: _callService.isMuted
                           ? Colors.redAccent.withValues(alpha: 0.25)
                           : Colors.white.withValues(alpha: 0.15),
@@ -286,9 +301,13 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                     if (isVideo) ...[
                       // Camera Toggle
                       _buildControlButton(
-                        icon: _callService.isCameraOff ? Icons.videocam_off_rounded : Icons.videocam_rounded,
+                        icon: _callService.isCameraOff
+                            ? Icons.videocam_off_rounded
+                            : Icons.videocam_rounded,
                         label: _callService.isCameraOff ? 'Cam On' : 'Cam Off',
-                        color: _callService.isCameraOff ? Colors.redAccent : Colors.white,
+                        color: _callService.isCameraOff
+                            ? Colors.redAccent
+                            : Colors.white,
                         background: _callService.isCameraOff
                             ? Colors.redAccent.withValues(alpha: 0.25)
                             : Colors.white.withValues(alpha: 0.15),
@@ -296,9 +315,15 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                       ),
                       // Screen Share
                       _buildControlButton(
-                        icon: _callService.isScreenSharing ? Icons.stop_screen_share_rounded : Icons.screen_share_rounded,
-                        label: _callService.isScreenSharing ? 'Stop Share' : 'Share',
-                        color: _callService.isScreenSharing ? Colors.blueAccent : Colors.white,
+                        icon: _callService.isScreenSharing
+                            ? Icons.stop_screen_share_rounded
+                            : Icons.screen_share_rounded,
+                        label: _callService.isScreenSharing
+                            ? 'Stop Share'
+                            : 'Share',
+                        color: _callService.isScreenSharing
+                            ? Colors.blueAccent
+                            : Colors.white,
                         background: _callService.isScreenSharing
                             ? Colors.blueAccent.withValues(alpha: 0.25)
                             : Colors.white.withValues(alpha: 0.15),
@@ -331,7 +356,8 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAudioBackground(bool isRinging, String initials, String name, String? avatarUrl) {
+  Widget _buildAudioBackground(
+      bool isRinging, String initials, String name, String? avatarUrl) {
     return Positioned.fill(
       child: Container(
         decoration: const BoxDecoration(
@@ -345,24 +371,35 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             ScaleTransition(
-              scale: isRinging ? _pulseAnimation : const AlwaysStoppedAnimation(1.0),
+              scale: isRinging
+                  ? _pulseAnimation
+                  : const AlwaysStoppedAnimation(1.0),
               child: Container(
                 width: 130,
                 height: 130,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
-                    colors: [Theme.of(context).colorScheme.primary, Color(0xFF1E1B4B)],
+                    colors: [
+                      Theme.of(context).colorScheme.primary,
+                      const Color(0xFF1E1B4B)
+                    ],
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.5),
                       blurRadius: 36,
                       spreadRadius: 8,
                     ),
                   ],
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.8),
                     width: 3.5,
                   ),
                 ),
@@ -374,7 +411,10 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                           errorBuilder: (_, __, ___) => Center(
                             child: Text(
                               initials,
-                              style: const TextStyle(fontSize: 48, color: Colors.white, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  fontSize: 48,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
@@ -394,12 +434,16 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
             const SizedBox(height: 24),
             Text(
               name,
-              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               isRinging ? 'Ringing audio call...' : 'Encrypted WebRTC Audio',
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
             ),
           ],
         ),
@@ -465,7 +509,8 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                 ),
               ],
             ),
-            child: const Icon(Icons.call_end_rounded, color: Colors.white, size: 28),
+            child: const Icon(Icons.call_end_rounded,
+                color: Colors.white, size: 28),
           ),
           const SizedBox(height: 6),
           const Text(

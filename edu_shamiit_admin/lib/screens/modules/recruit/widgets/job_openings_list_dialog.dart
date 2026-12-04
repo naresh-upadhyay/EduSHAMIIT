@@ -45,7 +45,8 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
   Future<void> _fetchJobs() async {
     setState(() => _isLoading = true);
     try {
-      final res = await _api.get('/recruitment/jobs?limit=500', useCache: false);
+      final res =
+          await _api.get('/recruitment/jobs?limit=500', useCache: false);
       final List items = res['data'] ?? res['items'] ?? [];
       if (mounted) {
         setState(() {
@@ -67,14 +68,17 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
       if (_selectedStatus == 'Draft' && status != 'Draft') return false;
 
       final dept = (j['department'] ?? '').toString();
-      if (_selectedDepartment != 'All' && dept != _selectedDepartment) return false;
+      if (_selectedDepartment != 'All' && dept != _selectedDepartment)
+        return false;
 
       final query = _searchController.text.trim().toLowerCase();
       if (query.isNotEmpty) {
         final title = (j['job_title'] ?? '').toString().toLowerCase();
         final code = (j['job_code'] ?? '').toString().toLowerCase();
         final deptLower = dept.toLowerCase();
-        if (!title.contains(query) && !code.contains(query) && !deptLower.contains(query)) {
+        if (!title.contains(query) &&
+            !code.contains(query) &&
+            !deptLower.contains(query)) {
           return false;
         }
       }
@@ -91,7 +95,8 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
         jobId: j['id']?.toString(),
         jobTitle: j['job_title']?.toString(),
         jobCode: j['job_code']?.toString(),
-        candidateCount: (j['total_applicants'] ?? j['applicant_count'] ?? 0) as int,
+        candidateCount:
+            (j['total_applicants'] ?? j['applicant_count'] ?? 0) as int,
         onDataChanged: () {
           _fetchJobs();
           widget.onDataChanged();
@@ -107,27 +112,34 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
     // Optimistically update local state immediately so position count and UI remain 100% correct & intact
     setState(() {
       j['is_public'] = newIsPublic;
-      final idx = _jobs.indexWhere((item) => item['id']?.toString() == j['id']?.toString());
+      final idx = _jobs
+          .indexWhere((item) => item['id']?.toString() == j['id']?.toString());
       if (idx != -1) {
         _jobs[idx]['is_public'] = newIsPublic;
       }
     });
 
     try {
-      final res = await _api.post('/recruitment/jobs/${j['id']}/toggle-public', {});
+      final res =
+          await _api.post('/recruitment/jobs/${j['id']}/toggle-public', {});
       if (mounted) {
-        final isNowPublic = res['data']?['is_public'] == true || res['is_public'] == true;
+        final isNowPublic =
+            res['data']?['is_public'] == true || res['is_public'] == true;
         setState(() {
           j['is_public'] = isNowPublic;
-          final idx = _jobs.indexWhere((item) => item['id']?.toString() == j['id']?.toString());
+          final idx = _jobs.indexWhere(
+              (item) => item['id']?.toString() == j['id']?.toString());
           if (idx != -1) {
             _jobs[idx]['is_public'] = isNowPublic;
           }
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isNowPublic ? 'Job published to Public Careers!' : 'Job unpublished from Public Careers.'),
-            backgroundColor: isNowPublic ? const Color(0xFF16A34A) : const Color(0xFF475569),
+            content: Text(isNowPublic
+                ? 'Job published to Public Careers!'
+                : 'Job unpublished from Public Careers.'),
+            backgroundColor:
+                isNowPublic ? const Color(0xFF16A34A) : const Color(0xFF475569),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -138,13 +150,16 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
         // Revert on failure
         setState(() {
           j['is_public'] = originalIsPublic;
-          final idx = _jobs.indexWhere((item) => item['id']?.toString() == j['id']?.toString());
+          final idx = _jobs.indexWhere(
+              (item) => item['id']?.toString() == j['id']?.toString());
           if (idx != -1) {
             _jobs[idx]['is_public'] = originalIsPublic;
           }
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update visibility: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Failed to update visibility: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -155,8 +170,10 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final filtered = _filteredJobs;
-    final activeCount = _jobs.where((j) => j['publishing_status'] == 'Active').length;
-    final draftCount = _jobs.where((j) => j['publishing_status'] == 'Draft').length;
+    final activeCount =
+        _jobs.where((j) => j['publishing_status'] == 'Active').length;
+    final draftCount =
+        _jobs.where((j) => j['publishing_status'] == 'Draft').length;
 
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
@@ -179,10 +196,15 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.work_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                        child: Icon(Icons.work_outline_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -197,14 +219,20 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
                                     fontFamily: 'Outfit',
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
@@ -212,7 +240,8 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ),
@@ -223,7 +252,9 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                               'Complete repository of institutional job postings, vacancies fulfillment, visibility controls and candidate links.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -257,11 +288,15 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Create Job Opening', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      label: const Text('Create Job Opening',
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w600)),
                     ),
                     const SizedBox(width: 8),
                     IconButton(
@@ -278,9 +313,13 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F1426) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F1426) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
@@ -288,7 +327,8 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildStatusPill('Active ($activeCount)', 'Active', isDark),
+                      _buildStatusPill(
+                          'Active ($activeCount)', 'Active', isDark),
                       const SizedBox(width: 8),
                       _buildStatusPill('Draft ($draftCount)', 'Draft', isDark),
                       const SizedBox(width: 8),
@@ -296,7 +336,12 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                     ],
                   ),
                   const SizedBox(width: 16),
-                  Container(height: 24, width: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  Container(
+                      height: 24,
+                      width: 1,
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                   const SizedBox(width: 16),
 
                   // Search input
@@ -306,10 +351,17 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                       child: TextField(
                         controller: _searchController,
                         onChanged: (v) => setState(() {}),
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black87),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white : Colors.black87),
                         decoration: InputDecoration(
-                          hintText: 'Search jobs by title, department, job code...',
-                          hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                          hintText:
+                              'Search jobs by title, department, job code...',
+                          hintStyle: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8)),
                           prefixIcon: const Icon(Icons.search, size: 18),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
@@ -321,12 +373,17 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                 )
                               : null,
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                          fillColor:
+                              isDark ? const Color(0xFF13182C) : Colors.white,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1)),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 0),
                         ),
                       ),
                     ),
@@ -345,20 +402,30 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.work_off_outlined, size: 54, color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              Icon(Icons.work_off_outlined,
+                                  size: 54,
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                               const SizedBox(height: 12),
                               Text(
                                 'No job openings found matching the criteria.',
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                                  color: isDark
+                                      ? const Color(0xFFE2E8F0)
+                                      : const Color(0xFF334155),
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 'Try changing your status tab or clearing search queries.',
-                                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -366,7 +433,10 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                       : Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : const Color(0xFFE2E8F0)),
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(10),
@@ -376,30 +446,70 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                 scrollDirection: Axis.horizontal,
                                 child: DataTable(
                                   headingRowColor: WidgetStateProperty.all(
-                                    isDark ? const Color(0xFF0F1426) : const Color(0xFFF1F5F9),
+                                    isDark
+                                        ? const Color(0xFF0F1426)
+                                        : const Color(0xFFF1F5F9),
                                   ),
                                   columnSpacing: 22,
                                   dataRowMaxHeight: 58,
                                   columns: const [
-                                    DataColumn(label: Text('Job Title & Code', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Department', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Vacancies', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Applicants', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Status & Mode', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Visibility', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Deadline', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Job Title & Code',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Department',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Vacancies',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Applicants',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Status & Mode',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Visibility',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Deadline',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    DataColumn(
+                                        label: Text('Actions',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
                                   ],
                                   rows: filtered.map((job) {
-                                    final title = (job['job_title'] ?? 'Untitled').toString();
-                                    final code = (job['job_code'] ?? '---').toString();
-                                    final dept = (job['department'] ?? '---').toString();
-                                    final vacancies = (job['vacancies'] ?? 1).toString();
-                                    final filledVacancies = (job['filled_vacancies'] ?? 0).toString();
-                                    final applicants = job['total_applicants'] ?? job['applicant_count'] ?? 0;
-                                    final status = (job['publishing_status'] ?? 'Draft').toString();
+                                    final title =
+                                        (job['job_title'] ?? 'Untitled')
+                                            .toString();
+                                    final code =
+                                        (job['job_code'] ?? '---').toString();
+                                    final dept =
+                                        (job['department'] ?? '---').toString();
+                                    final vacancies =
+                                        (job['vacancies'] ?? 1).toString();
+                                    final filledVacancies =
+                                        (job['filled_vacancies'] ?? 0)
+                                            .toString();
+                                    final applicants =
+                                        job['total_applicants'] ??
+                                            job['applicant_count'] ??
+                                            0;
+                                    final status =
+                                        (job['publishing_status'] ?? 'Draft')
+                                            .toString();
                                     final isPublic = job['is_public'] == true;
-                                    final deadline = job['application_deadline']?.toString() ?? 'No deadline';
+                                    final deadline = job['application_deadline']
+                                            ?.toString() ??
+                                        'No deadline';
                                     final slug = job['slug']?.toString() ?? '';
 
                                     return DataRow(
@@ -407,18 +517,24 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                         // Title & Code
                                         DataCell(
                                           Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
                                               Text(
                                                 title,
-                                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 13),
                                               ),
                                               Text(
                                                 code,
                                                 style: TextStyle(
                                                   fontSize: 11,
-                                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                                  color: isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : const Color(0xFF64748B),
                                                 ),
                                               ),
                                             ],
@@ -428,34 +544,55 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                         // Department
                                         DataCell(
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF0284C7).withValues(alpha: 0.1),
-                                              borderRadius: BorderRadius.circular(4),
+                                              color: const Color(0xFF0284C7)
+                                                  .withValues(alpha: 0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                             ),
                                             child: Text(
                                               dept,
-                                              style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF0284C7),
+                                                  fontWeight: FontWeight.w500),
                                             ),
                                           ),
                                         ),
 
                                         // Vacancies
                                         DataCell(
-                                          Text('$filledVacancies / $vacancies', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                          Text('$filledVacancies / $vacancies',
+                                              style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500)),
                                         ),
 
                                         // Applicants (Clickable)
                                         DataCell(
                                           InkWell(
-                                            onTap: () => _openStageDetailsForJob(job),
+                                            onTap: () =>
+                                                _openStageDetailsForJob(job),
                                             child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4),
                                               decoration: BoxDecoration(
                                                 color: applicants > 0
-                                                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
-                                                    : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-                                                borderRadius: BorderRadius.circular(12),
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                        .withValues(alpha: 0.12)
+                                                    : (isDark
+                                                        ? const Color(
+                                                            0xFF1E293B)
+                                                        : const Color(
+                                                            0xFFF1F5F9)),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
                                               ),
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
@@ -463,15 +600,26 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                                   Icon(
                                                     Icons.people_alt_outlined,
                                                     size: 14,
-                                                    color: applicants > 0 ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+                                                    color: applicants > 0
+                                                        ? Theme.of(context)
+                                                            .colorScheme
+                                                            .primary
+                                                        : const Color(
+                                                            0xFF94A3B8),
                                                   ),
                                                   const SizedBox(width: 4),
                                                   Text(
                                                     '$applicants',
                                                     style: TextStyle(
                                                       fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: applicants > 0 ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: applicants > 0
+                                                          ? Theme.of(context)
+                                                              .colorScheme
+                                                              .primary
+                                                          : const Color(
+                                                              0xFF64748B),
                                                     ),
                                                   ),
                                                 ],
@@ -483,14 +631,21 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                         // Status
                                         DataCell(
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
                                               color: status == 'Active'
-                                                  ? const Color(0xFF16A34A).withValues(alpha: 0.1)
+                                                  ? const Color(0xFF16A34A)
+                                                      .withValues(alpha: 0.1)
                                                   : (status == 'Draft'
-                                                      ? const Color(0xFFF59E0B).withValues(alpha: 0.1)
-                                                      : const Color(0xFF64748B).withValues(alpha: 0.1)),
-                                              borderRadius: BorderRadius.circular(4),
+                                                      ? const Color(0xFFF59E0B)
+                                                          .withValues(
+                                                              alpha: 0.1)
+                                                      : const Color(0xFF64748B)
+                                                          .withValues(
+                                                              alpha: 0.1)),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
                                             ),
                                             child: Text(
                                               status,
@@ -499,7 +654,11 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                                 fontWeight: FontWeight.bold,
                                                 color: status == 'Active'
                                                     ? const Color(0xFF16A34A)
-                                                    : (status == 'Draft' ? const Color(0xFFD97706) : const Color(0xFF64748B)),
+                                                    : (status == 'Draft'
+                                                        ? const Color(
+                                                            0xFFD97706)
+                                                        : const Color(
+                                                            0xFF64748B)),
                                               ),
                                             ),
                                           ),
@@ -511,16 +670,28 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Icon(
-                                                isPublic ? Icons.public : Icons.lock_outline,
+                                                isPublic
+                                                    ? Icons.public
+                                                    : Icons.lock_outline,
                                                 size: 14,
-                                                color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+                                                color: isPublic
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                    : const Color(0xFF94A3B8),
                                               ),
                                               const SizedBox(width: 4),
                                               Text(
-                                                isPublic ? 'Public Portal' : 'Internal Only',
+                                                isPublic
+                                                    ? 'Public Portal'
+                                                    : 'Internal Only',
                                                 style: TextStyle(
                                                   fontSize: 11,
-                                                  color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                                                  color: isPublic
+                                                      ? Theme.of(context)
+                                                          .colorScheme
+                                                          .primary
+                                                      : const Color(0xFF64748B),
                                                 ),
                                               ),
                                             ],
@@ -529,7 +700,9 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
 
                                         // Deadline
                                         DataCell(
-                                          Text(deadline, style: const TextStyle(fontSize: 11)),
+                                          Text(deadline,
+                                              style: const TextStyle(
+                                                  fontSize: 11)),
                                         ),
 
                                         // Actions
@@ -540,24 +713,41 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                               Tooltip(
                                                 message: 'View Candidates',
                                                 child: IconButton(
-                                                  icon: const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF64748B)),
-                                                  onPressed: () => _openStageDetailsForJob(job),
+                                                  icon: const Icon(
+                                                      Icons.visibility_outlined,
+                                                      size: 16,
+                                                      color: Color(0xFF64748B)),
+                                                  onPressed: () =>
+                                                      _openStageDetailsForJob(
+                                                          job),
                                                   padding: EdgeInsets.zero,
-                                                  constraints: const BoxConstraints(),
+                                                  constraints:
+                                                      const BoxConstraints(),
                                                 ),
                                               ),
                                               const SizedBox(width: 10),
                                               Tooltip(
-                                                message: isPublic ? 'Make Private' : 'Publish to Careers',
+                                                message: isPublic
+                                                    ? 'Make Private'
+                                                    : 'Publish to Careers',
                                                 child: IconButton(
                                                   icon: Icon(
-                                                    isPublic ? Icons.public : Icons.public_off,
+                                                    isPublic
+                                                        ? Icons.public
+                                                        : Icons.public_off,
                                                     size: 16,
-                                                    color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+                                                    color: isPublic
+                                                        ? Theme.of(context)
+                                                            .colorScheme
+                                                            .primary
+                                                        : const Color(
+                                                            0xFF94A3B8),
                                                   ),
-                                                  onPressed: () => _toggleJobPublic(job),
+                                                  onPressed: () =>
+                                                      _toggleJobPublic(job),
                                                   padding: EdgeInsets.zero,
-                                                  constraints: const BoxConstraints(),
+                                                  constraints:
+                                                      const BoxConstraints(),
                                                 ),
                                               ),
                                               const SizedBox(width: 10),
@@ -565,18 +755,32 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                                                 Tooltip(
                                                   message: 'Copy Public Link',
                                                   child: IconButton(
-                                                    icon: const Icon(Icons.link, size: 16, color: Color(0xFF0D9488)),
+                                                    icon: const Icon(Icons.link,
+                                                        size: 16,
+                                                        color:
+                                                            Color(0xFF0D9488)),
                                                     onPressed: () async {
-                                                      final url = '${Uri.base.origin}/careers/jobs/$slug';
-                                                      await Clipboard.setData(ClipboardData(text: url));
+                                                      final url =
+                                                          '${Uri.base.origin}/careers/jobs/$slug';
+                                                      await Clipboard.setData(
+                                                          ClipboardData(
+                                                              text: url));
                                                       if (context.mounted) {
-                                                        ScaffoldMessenger.of(context).showSnackBar(
-                                                          SnackBar(content: Text('Public link copied: $url'), backgroundColor: const Color(0xFF16A34A)),
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(
+                                                          SnackBar(
+                                                              content: Text(
+                                                                  'Public link copied: $url'),
+                                                              backgroundColor:
+                                                                  const Color(
+                                                                      0xFF16A34A)),
                                                         );
                                                       }
                                                     },
                                                     padding: EdgeInsets.zero,
-                                                    constraints: const BoxConstraints(),
+                                                    constraints:
+                                                        const BoxConstraints(),
                                                   ),
                                                 ),
                                             ],
@@ -607,7 +811,9 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
         decoration: BoxDecoration(
           color: isSelected
               ? Theme.of(context).colorScheme.primary
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0).withValues(alpha: 0.6)),
+              : (isDark
+                  ? const Color(0xFF1E293B)
+                  : const Color(0xFFE2E8F0).withValues(alpha: 0.6)),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -615,7 +821,9 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+            color: isSelected
+                ? Colors.white
+                : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
           ),
         ),
       ),

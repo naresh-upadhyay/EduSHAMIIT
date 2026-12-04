@@ -11,10 +11,12 @@ class DeviceLocationsMappingSubview extends ConsumerStatefulWidget {
   const DeviceLocationsMappingSubview({super.key});
 
   @override
-  ConsumerState<DeviceLocationsMappingSubview> createState() => _DeviceLocationsMappingSubviewState();
+  ConsumerState<DeviceLocationsMappingSubview> createState() =>
+      _DeviceLocationsMappingSubviewState();
 }
 
-class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsMappingSubview> {
+class _DeviceLocationsMappingSubviewState
+    extends ConsumerState<DeviceLocationsMappingSubview> {
   final TextEditingController _treeSearchController = TextEditingController();
   final TextEditingController _deviceSearchController = TextEditingController();
   final Set<String> _selectedDeviceIds = {};
@@ -89,7 +91,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
   // ============================================================================
   // SUB-TAB VIEW DISPATCHER
   // ============================================================================
-  Widget _buildSubTabContent(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildSubTabContent(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     switch (state.locationActiveSubTab) {
       case 'Device Mapping':
         return _buildDeviceMappingFocusedLayout(state, notifier, isDark);
@@ -105,7 +108,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     }
   }
 
-  Widget _buildLocationHierarchySplitLayout(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildLocationHierarchySplitLayout(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 1100) {
@@ -149,7 +153,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildDeviceMappingFocusedLayout(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildDeviceMappingFocusedLayout(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 1000) {
@@ -178,15 +183,76 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildCampusLocationMapView(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildCampusLocationMapView(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final buildings = [
-      {'id': '2af829b6-81a4-469a-a91a-71f2bd390fc4', 'name': 'Academic Block (A)', 'floors': 4, 'rooms': 14, 'devices': 320, 'online': 312, 'offline': 8, 'coverage': 98.4, 'icon': Icons.school_rounded},
-      {'id': 'b102-acad-block-b', 'name': 'Academic Block (B)', 'floors': 3, 'rooms': 12, 'devices': 210, 'online': 208, 'offline': 2, 'coverage': 99.1, 'icon': Icons.apartment_rounded},
-      {'id': 'b103-admin-block', 'name': 'Admin Block', 'floors': 2, 'rooms': 8, 'devices': 95, 'online': 93, 'offline': 2, 'coverage': 97.8, 'icon': Icons.business_rounded},
-      {'id': 'b104-lab-block', 'name': 'Laboratories Block', 'floors': 3, 'rooms': 16, 'devices': 450, 'online': 435, 'offline': 15, 'coverage': 96.5, 'icon': Icons.science_rounded},
-      {'id': 'b105-library-block', 'name': 'Library Block', 'floors': 2, 'rooms': 6, 'devices': 80, 'online': 80, 'offline': 0, 'coverage': 100.0, 'icon': Icons.local_library_rounded},
-      {'id': 'b106-hostel-block', 'name': 'Hostel Block', 'floors': 4, 'rooms': 32, 'devices': 180, 'online': 171, 'offline': 9, 'coverage': 95.0, 'icon': Icons.hotel_rounded},
+      {
+        'id': '2af829b6-81a4-469a-a91a-71f2bd390fc4',
+        'name': 'Academic Block (A)',
+        'floors': 4,
+        'rooms': 14,
+        'devices': 320,
+        'online': 312,
+        'offline': 8,
+        'coverage': 98.4,
+        'icon': Icons.school_rounded
+      },
+      {
+        'id': 'b102-acad-block-b',
+        'name': 'Academic Block (B)',
+        'floors': 3,
+        'rooms': 12,
+        'devices': 210,
+        'online': 208,
+        'offline': 2,
+        'coverage': 99.1,
+        'icon': Icons.apartment_rounded
+      },
+      {
+        'id': 'b103-admin-block',
+        'name': 'Admin Block',
+        'floors': 2,
+        'rooms': 8,
+        'devices': 95,
+        'online': 93,
+        'offline': 2,
+        'coverage': 97.8,
+        'icon': Icons.business_rounded
+      },
+      {
+        'id': 'b104-lab-block',
+        'name': 'Laboratories Block',
+        'floors': 3,
+        'rooms': 16,
+        'devices': 450,
+        'online': 435,
+        'offline': 15,
+        'coverage': 96.5,
+        'icon': Icons.science_rounded
+      },
+      {
+        'id': 'b105-library-block',
+        'name': 'Library Block',
+        'floors': 2,
+        'rooms': 6,
+        'devices': 80,
+        'online': 80,
+        'offline': 0,
+        'coverage': 100.0,
+        'icon': Icons.local_library_rounded
+      },
+      {
+        'id': 'b106-hostel-block',
+        'name': 'Hostel Block',
+        'floors': 4,
+        'rooms': 32,
+        'devices': 180,
+        'online': 171,
+        'offline': 9,
+        'coverage': 95.0,
+        'icon': Icons.hotel_rounded
+      },
     ];
 
     return Container(
@@ -194,9 +260,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -228,19 +298,27 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     const SizedBox(height: 2),
                     Text(
                       'Interactive overview of all institution buildings, mapped floor plans, and real-time device health.',
-                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? Colors.white60
+                              : const Color(0xFF64748B)),
                     ),
                   ],
                 ),
               ),
               OutlinedButton.icon(
                 icon: const Icon(Icons.sync_rounded, size: 14),
-                label: const Text('Refresh Map', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                label: const Text('Refresh Map',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: primaryColor,
                   side: BorderSide(color: primaryColor.withValues(alpha: 0.5)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 onPressed: () => notifier.loadLocationsMappingData(),
               ),
@@ -249,7 +327,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           const SizedBox(height: 20),
           LayoutBuilder(
             builder: (context, constraints) {
-              final crossAxisCount = constraints.maxWidth < 650 ? 1 : (constraints.maxWidth < 1050 ? 2 : 3);
+              final crossAxisCount = constraints.maxWidth < 650
+                  ? 1
+                  : (constraints.maxWidth < 1050 ? 2 : 3);
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -262,20 +342,29 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 itemCount: buildings.length,
                 itemBuilder: (context, idx) {
                   final b = buildings[idx];
-                  final isSelected = state.selectedLocationBuildingId == b['id'];
+                  final isSelected =
+                      state.selectedLocationBuildingId == b['id'];
                   return InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
-                      notifier.selectLocationFloor(buildingId: b['id'] as String, floorId: '8770a0e6-8aa9-4e65-9a85-539eabd5f9a6');
+                      notifier.selectLocationFloor(
+                          buildingId: b['id'] as String,
+                          floorId: '8770a0e6-8aa9-4e65-9a85-539eabd5f9a6');
                       notifier.setLocationSubTab('Location Hierarchy');
                     },
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isSelected ? primaryColor : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          color: isSelected
+                              ? primaryColor
+                              : (isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                           width: isSelected ? 2 : 1,
                         ),
                       ),
@@ -290,7 +379,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                                   color: primaryColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Icon(b['icon'] as IconData, color: primaryColor, size: 18),
+                                child: Icon(b['icon'] as IconData,
+                                    color: primaryColor, size: 18),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -302,26 +392,37 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
                                       '${b['floors']} Floors • ${b['rooms']} Rooms',
-                                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: isDark
+                                              ? Colors.white60
+                                              : const Color(0xFF64748B)),
                                     ),
                                   ],
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                                  color: const Color(0xFF16A34A)
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   '${b['coverage']}% Coverage',
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                                  style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF16A34A)),
                                 ),
                               ),
                             ],
@@ -333,10 +434,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Devices Mapped', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                  const Text('Devices Mapped',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF64748B))),
                                   Text(
                                     '${b['devices']}',
-                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A)),
                                   ),
                                 ],
                               ),
@@ -350,17 +459,37 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle)),
+                                        Container(
+                                            width: 7,
+                                            height: 7,
+                                            decoration: const BoxDecoration(
+                                                color: Color(0xFF16A34A),
+                                                shape: BoxShape.circle)),
                                         const SizedBox(width: 4),
-                                        Text('${b['online']} Online', style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF334155))),
+                                        Text('${b['online']} Online',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: isDark
+                                                    ? Colors.white70
+                                                    : const Color(0xFF334155))),
                                       ],
                                     ),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Container(width: 7, height: 7, decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle)),
+                                        Container(
+                                            width: 7,
+                                            height: 7,
+                                            decoration: const BoxDecoration(
+                                                color: Color(0xFFEF4444),
+                                                shape: BoxShape.circle)),
                                         const SizedBox(width: 4),
-                                        Text('${b['offline']} Offline', style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF334155))),
+                                        Text('${b['offline']} Offline',
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: isDark
+                                                    ? Colors.white70
+                                                    : const Color(0xFF334155))),
                                       ],
                                     ),
                                   ],
@@ -373,20 +502,37 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                             width: double.infinity,
                             child: ElevatedButton(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: isSelected ? primaryColor : (isDark ? const Color(0xFF1E293B) : Colors.white),
-                                foregroundColor: isSelected ? Colors.white : primaryColor,
-                                side: BorderSide(color: isSelected ? Colors.transparent : primaryColor.withValues(alpha: 0.3)),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                backgroundColor: isSelected
+                                    ? primaryColor
+                                    : (isDark
+                                        ? const Color(0xFF1E293B)
+                                        : Colors.white),
+                                foregroundColor:
+                                    isSelected ? Colors.white : primaryColor,
+                                side: BorderSide(
+                                    color: isSelected
+                                        ? Colors.transparent
+                                        : primaryColor.withValues(alpha: 0.3)),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(6)),
                                 elevation: 0,
                               ),
                               onPressed: () {
-                                notifier.selectLocationFloor(buildingId: b['id'] as String, floorId: '8770a0e6-8aa9-4e65-9a85-539eabd5f9a6');
-                                notifier.setLocationSubTab('Location Hierarchy');
+                                notifier.selectLocationFloor(
+                                    buildingId: b['id'] as String,
+                                    floorId:
+                                        '8770a0e6-8aa9-4e65-9a85-539eabd5f9a6');
+                                notifier
+                                    .setLocationSubTab('Location Hierarchy');
                               },
                               child: Text(
-                                isSelected ? 'Active Building' : 'Select & View Devices',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                isSelected
+                                    ? 'Active Building'
+                                    : 'Select & View Devices',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ),
@@ -403,22 +549,80 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildDedicatedFloorPlanStudio(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildDedicatedFloorPlanStudio(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     return _buildFloorPlanViewCard(state, notifier, isDark);
   }
 
-  Widget _buildCoverageUtilizationDashboard(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildCoverageUtilizationDashboard(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final kpis = state.locationsKpis;
 
     final densityRows = [
-      {'room': 'Classroom 101', 'floor': 'First Floor (1F)', 'area': '650 sq ft', 'devices': 6, 'density': '1 / 108 sq ft', 'status': 'Optimal', 'statusColor': const Color(0xFF16A34A)},
-      {'room': 'Physics Lab 1', 'floor': 'First Floor (1F)', 'area': '920 sq ft', 'devices': 12, 'density': '1 / 76 sq ft', 'status': 'Optimal', 'statusColor': const Color(0xFF16A34A)},
-      {'room': 'Seminar Hall A', 'floor': 'Ground Floor (GF)', 'area': '1,400 sq ft', 'devices': 18, 'density': '1 / 77 sq ft', 'status': 'Optimal', 'statusColor': const Color(0xFF16A34A)},
-      {'room': 'Admin Server Room', 'floor': 'Ground Floor (GF)', 'area': '320 sq ft', 'devices': 14, 'density': '1 / 22 sq ft', 'status': 'High Density', 'statusColor': const Color(0xFFD97706)},
-      {'room': 'Library Reading Hall', 'floor': 'Second Floor (2F)', 'area': '1,800 sq ft', 'devices': 8, 'density': '1 / 225 sq ft', 'status': 'Underutilized', 'statusColor': Theme.of(context).colorScheme.primary},
-      {'room': 'Chemistry Lab 2', 'floor': 'Second Floor (2F)', 'area': '850 sq ft', 'devices': 10, 'density': '1 / 85 sq ft', 'status': 'Optimal', 'statusColor': const Color(0xFF16A34A)},
-      {'room': 'Computer Lab 3', 'floor': 'Third Floor (3F)', 'area': '1,100 sq ft', 'devices': 32, 'density': '1 / 34 sq ft', 'status': 'High Density', 'statusColor': const Color(0xFFD97706)},
+      {
+        'room': 'Classroom 101',
+        'floor': 'First Floor (1F)',
+        'area': '650 sq ft',
+        'devices': 6,
+        'density': '1 / 108 sq ft',
+        'status': 'Optimal',
+        'statusColor': const Color(0xFF16A34A)
+      },
+      {
+        'room': 'Physics Lab 1',
+        'floor': 'First Floor (1F)',
+        'area': '920 sq ft',
+        'devices': 12,
+        'density': '1 / 76 sq ft',
+        'status': 'Optimal',
+        'statusColor': const Color(0xFF16A34A)
+      },
+      {
+        'room': 'Seminar Hall A',
+        'floor': 'Ground Floor (GF)',
+        'area': '1,400 sq ft',
+        'devices': 18,
+        'density': '1 / 77 sq ft',
+        'status': 'Optimal',
+        'statusColor': const Color(0xFF16A34A)
+      },
+      {
+        'room': 'Admin Server Room',
+        'floor': 'Ground Floor (GF)',
+        'area': '320 sq ft',
+        'devices': 14,
+        'density': '1 / 22 sq ft',
+        'status': 'High Density',
+        'statusColor': const Color(0xFFD97706)
+      },
+      {
+        'room': 'Library Reading Hall',
+        'floor': 'Second Floor (2F)',
+        'area': '1,800 sq ft',
+        'devices': 8,
+        'density': '1 / 225 sq ft',
+        'status': 'Underutilized',
+        'statusColor': Theme.of(context).colorScheme.primary
+      },
+      {
+        'room': 'Chemistry Lab 2',
+        'floor': 'Second Floor (2F)',
+        'area': '850 sq ft',
+        'devices': 10,
+        'density': '1 / 85 sq ft',
+        'status': 'Optimal',
+        'statusColor': const Color(0xFF16A34A)
+      },
+      {
+        'room': 'Computer Lab 3',
+        'floor': 'Third Floor (3F)',
+        'area': '1,100 sq ft',
+        'devices': 32,
+        'density': '1 / 34 sq ft',
+        'status': 'High Density',
+        'statusColor': const Color(0xFFD97706)
+      },
     ];
 
     return Container(
@@ -426,9 +630,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -442,7 +650,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   color: primaryColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.analytics_rounded, color: primaryColor, size: 22),
+                child: Icon(Icons.analytics_rounded,
+                    color: primaryColor, size: 22),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -460,7 +669,11 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     const SizedBox(height: 2),
                     Text(
                       'Detailed metrics on Wi-Fi reach, sensor coverage, device density, and space allocation efficiency.',
-                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? Colors.white60
+                              : const Color(0xFF64748B)),
                     ),
                   ],
                 ),
@@ -471,7 +684,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           // 4 Metric cards
           LayoutBuilder(
             builder: (context, constraints) {
-              final cols = constraints.maxWidth < 650 ? 1 : (constraints.maxWidth < 1050 ? 2 : 4);
+              final cols = constraints.maxWidth < 650
+                  ? 1
+                  : (constraints.maxWidth < 1050 ? 2 : 4);
               return GridView.count(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -480,10 +695,34 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 mainAxisSpacing: 14,
                 childAspectRatio: 2.2,
                 children: [
-                  _buildCoverageMetricCard('Wi-Fi Coverage', '98.4%', '42 / 44 Rooms Covered', Icons.wifi_rounded, const Color(0xFF16A34A), isDark),
-                  _buildCoverageMetricCard('Security Reach', '96.2%', 'All Exits & Corridors', Icons.videocam_rounded, Theme.of(context).colorScheme.primary, isDark),
-                  _buildCoverageMetricCard('Automation Rate', '91.0%', 'Smart HVAC & Relays', Icons.speed_rounded, const Color(0xFFD97706), isDark),
-                  _buildCoverageMetricCard('Space Efficiency', '${kpis.coveragePct.toStringAsFixed(1)}%', '${kpis.locationsWithDevices} Active Spaces', Icons.pie_chart_outline_rounded, primaryColor, isDark),
+                  _buildCoverageMetricCard(
+                      'Wi-Fi Coverage',
+                      '98.4%',
+                      '42 / 44 Rooms Covered',
+                      Icons.wifi_rounded,
+                      const Color(0xFF16A34A),
+                      isDark),
+                  _buildCoverageMetricCard(
+                      'Security Reach',
+                      '96.2%',
+                      'All Exits & Corridors',
+                      Icons.videocam_rounded,
+                      Theme.of(context).colorScheme.primary,
+                      isDark),
+                  _buildCoverageMetricCard(
+                      'Automation Rate',
+                      '91.0%',
+                      'Smart HVAC & Relays',
+                      Icons.speed_rounded,
+                      const Color(0xFFD97706),
+                      isDark),
+                  _buildCoverageMetricCard(
+                      'Space Efficiency',
+                      '${kpis.coveragePct.toStringAsFixed(1)}%',
+                      '${kpis.locationsWithDevices} Active Spaces',
+                      Icons.pie_chart_outline_rounded,
+                      primaryColor,
+                      isDark),
                 ],
               );
             },
@@ -508,8 +747,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 dataRowMaxHeight: 48,
                 horizontalMargin: 16,
                 columnSpacing: 20,
-                headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
-                headingTextStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                headingRowColor: WidgetStateProperty.all(
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                headingTextStyle: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF475569)),
                 columns: const [
                   DataColumn(label: Text('Room / Space')),
                   DataColumn(label: Text('Floor Location')),
@@ -521,21 +766,33 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 rows: densityRows.map((r) {
                   return DataRow(
                     cells: [
-                      DataCell(Text(r['room'] as String, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
-                      DataCell(Text(r['floor'] as String, style: const TextStyle(fontSize: 12))),
-                      DataCell(Text(r['area'] as String, style: const TextStyle(fontSize: 12))),
-                      DataCell(Text('${r['devices']} devices', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                      DataCell(Text(r['density'] as String, style: const TextStyle(fontSize: 12))),
+                      DataCell(Text(r['room'] as String,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w600, fontSize: 13))),
+                      DataCell(Text(r['floor'] as String,
+                          style: const TextStyle(fontSize: 12))),
+                      DataCell(Text(r['area'] as String,
+                          style: const TextStyle(fontSize: 12))),
+                      DataCell(Text('${r['devices']} devices',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600))),
+                      DataCell(Text(r['density'] as String,
+                          style: const TextStyle(fontSize: 12))),
                       DataCell(
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: (r['statusColor'] as Color).withValues(alpha: 0.12),
+                            color: (r['statusColor'] as Color)
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             r['status'] as String,
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: r['statusColor'] as Color),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: r['statusColor'] as Color),
                           ),
                         ),
                       ),
@@ -550,13 +807,15 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildCoverageMetricCard(String title, String val, String sub, IconData icon, Color color, bool isDark) {
+  Widget _buildCoverageMetricCard(String title, String val, String sub,
+      IconData icon, Color color, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
@@ -574,10 +833,23 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(title, style: TextStyle(fontSize: 11, color: isDark ? Colors.white60 : const Color(0xFF64748B))),
+                Text(title,
+                    style: TextStyle(
+                        fontSize: 11,
+                        color:
+                            isDark ? Colors.white60 : const Color(0xFF64748B))),
                 const SizedBox(height: 2),
-                Text(val, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                Text(sub, style: TextStyle(fontSize: 10, color: isDark ? Colors.white38 : Colors.black45), overflow: TextOverflow.ellipsis),
+                Text(val,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
+                Text(sub,
+                    style: TextStyle(
+                        fontSize: 10,
+                        color: isDark ? Colors.white38 : Colors.black45),
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -601,10 +873,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.devices_other_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
+              child: Icon(Icons.devices_other_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 28),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -623,7 +899,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   const SizedBox(height: 3),
                   Text(
                     'Register, organize, monitor and control all campus devices from a single platform.',
-                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color:
+                            isDark ? Colors.white60 : const Color(0xFF64748B)),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -633,9 +912,16 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         );
 
         final cardsList = [
-          _buildKpiCard('Buildings', '${kpis.buildings}', Icons.apartment_rounded, Theme.of(context).colorScheme.primary, isDark),
-          _buildKpiCard('Floors', '${kpis.floors}', Icons.layers_rounded, const Color(0xFF0284C7), isDark),
-          _buildKpiCard('Rooms / Spaces', '${kpis.rooms}', Icons.meeting_room_outlined, const Color(0xFF0D9488), isDark),
+          _buildKpiCard(
+              'Buildings',
+              '${kpis.buildings}',
+              Icons.apartment_rounded,
+              Theme.of(context).colorScheme.primary,
+              isDark),
+          _buildKpiCard('Floors', '${kpis.floors}', Icons.layers_rounded,
+              const Color(0xFF0284C7), isDark),
+          _buildKpiCard('Rooms / Spaces', '${kpis.rooms}',
+              Icons.meeting_room_outlined, const Color(0xFF0D9488), isDark),
           _buildKpiCard(
             'Mapped Devices',
             '${_formatNumber(kpis.mappedDevices)} (${kpis.mappedPct.toStringAsFixed(1)}%)',
@@ -682,7 +968,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: cardsList.map((c) => Padding(padding: const EdgeInsets.only(left: 10), child: c)).toList(),
+                  children: cardsList
+                      .map((c) => Padding(
+                          padding: const EdgeInsets.only(left: 10), child: c))
+                      .toList(),
                 ),
               ),
             ),
@@ -692,18 +981,21 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-
-
-
-  Widget _buildKpiCard(String label, String value, IconData icon, Color color, bool isDark, {Color? pctColor}) {
+  Widget _buildKpiCard(
+      String label, String value, IconData icon, Color color, bool isDark,
+      {Color? pctColor}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 4,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Row(
@@ -722,7 +1014,11 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label, style: TextStyle(fontSize: 11, color: isDark ? Colors.white60 : const Color(0xFF64748B), fontWeight: FontWeight.w500)),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                      fontWeight: FontWeight.w500)),
               const SizedBox(height: 2),
               Text(
                 value,
@@ -742,7 +1038,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
   // ============================================================================
   // 2. SECTION TITLE, SUB-NAV TABS & GLOBAL ACTIONS
   // ============================================================================
-  Widget _buildSectionHeaderAndTabs(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildSectionHeaderAndTabs(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 720;
@@ -756,10 +1053,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.location_on_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
+                    child: Icon(Icons.location_on_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -771,13 +1072,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Define campus locations & map devices',
-                          style: TextStyle(fontSize: 11, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? Colors.white60
+                                  : const Color(0xFF64748B)),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -794,14 +1100,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.add, size: 15),
                       label: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Add Location', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text('Add Location',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
                           SizedBox(width: 3),
                           Icon(Icons.keyboard_arrow_down, size: 15),
                         ],
@@ -811,32 +1121,52 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        foregroundColor:
+                            isDark ? Colors.white : const Color(0xFF334155),
+                        side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.file_upload_outlined, size: 15),
-                      label: const Text('Import', style: TextStyle(fontSize: 12)),
+                      label:
+                          const Text('Import', style: TextStyle(fontSize: 12)),
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Spatial mapping imported successfully!'), backgroundColor: Colors.green),
+                          const SnackBar(
+                              content: Text(
+                                  'Spatial mapping imported successfully!'),
+                              backgroundColor: Colors.green),
                         );
                       },
                     ),
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        foregroundColor:
+                            isDark ? Colors.white : const Color(0xFF334155),
+                        side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.file_download_outlined, size: 15),
-                      label: const Text('Export', style: TextStyle(fontSize: 12)),
+                      label:
+                          const Text('Export', style: TextStyle(fontSize: 12)),
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Spatial mapping exported successfully!'), backgroundColor: Colors.blue),
+                          const SnackBar(
+                              content: Text(
+                                  'Spatial mapping exported successfully!'),
+                              backgroundColor: Colors.blue),
                         );
                       },
                     ),
@@ -849,10 +1179,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.location_on_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
+                    child: Icon(Icons.location_on_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -864,13 +1198,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Define campus locations (buildings, floors, rooms, zones) and map devices to the right spaces.',
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white60
+                                  : const Color(0xFF64748B)),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -882,14 +1221,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Add Location', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        Text('Add Location',
+                            style: TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w600)),
                         SizedBox(width: 4),
                         Icon(Icons.keyboard_arrow_down, size: 16),
                       ],
@@ -901,16 +1244,25 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   // Import
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                      side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      foregroundColor:
+                          isDark ? Colors.white : const Color(0xFF334155),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.file_upload_outlined, size: 16),
                     label: const Text('Import', style: TextStyle(fontSize: 13)),
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Spatial mapping imported successfully!'), backgroundColor: Colors.green),
+                        const SnackBar(
+                            content:
+                                Text('Spatial mapping imported successfully!'),
+                            backgroundColor: Colors.green),
                       );
                     },
                   ),
@@ -919,16 +1271,25 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   // Export
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                      side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      foregroundColor:
+                          isDark ? Colors.white : const Color(0xFF334155),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.file_download_outlined, size: 16),
                     label: const Text('Export', style: TextStyle(fontSize: 13)),
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Exporting campus location mapping CSV...'), backgroundColor: Colors.blue),
+                        const SnackBar(
+                            content: Text(
+                                'Exporting campus location mapping CSV...'),
+                            backgroundColor: Colors.blue),
                       );
                     },
                   ),
@@ -949,20 +1310,34 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                       onTap: () => notifier.setLocationSubTab(tab),
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFF1F5F9)),
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : (isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : (isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
                           ),
                         ),
                         child: Text(
                           tab,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF334155)),
                           ),
                         ),
                       ),
@@ -980,7 +1355,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
   // ============================================================================
   // 3. LEFT PANEL: CAMPUS LOCATION HIERARCHY TREE
   // ============================================================================
-  Widget _buildCampusHierarchyPanel(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildCampusHierarchyPanel(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final tree = state.locationsHierarchy;
     final buildings = tree?.children ?? [];
 
@@ -989,9 +1365,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -1000,7 +1380,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           // Title
           Row(
             children: [
-              Icon(Icons.account_tree_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+              Icon(Icons.account_tree_outlined,
+                  color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1026,12 +1407,17 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               prefixIcon: const Icon(Icons.search, size: 16),
               isDense: true,
               filled: true,
-              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              fillColor:
+                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                borderSide: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             ),
             onChanged: (val) => setState(() {}),
           ),
@@ -1040,7 +1426,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           // Root Node: Greenwood High School
           Row(
             children: [
-              Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+              Icon(Icons.school_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1058,16 +1445,22 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           const SizedBox(height: 8),
 
           // Buildings list
-          ...buildings.map((bldg) => _buildBuildingTreeNode(bldg, state, notifier, isDark)),
+          ...buildings.map(
+              (bldg) => _buildBuildingTreeNode(bldg, state, notifier, isDark)),
         ],
       ),
     );
   }
 
-  Widget _buildBuildingTreeNode(LocationHierarchyNode bldg, DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildBuildingTreeNode(
+      LocationHierarchyNode bldg,
+      DeviceManagementState state,
+      DeviceManagementNotifier notifier,
+      bool isDark) {
     final query = _treeSearchController.text.trim().toLowerCase();
     if (query.isNotEmpty && !bldg.name.toLowerCase().contains(query)) {
-      final matchChild = bldg.children.any((c) => c.name.toLowerCase().contains(query));
+      final matchChild =
+          bldg.children.any((c) => c.name.toLowerCase().contains(query));
       if (!matchChild) return const SizedBox.shrink();
     }
 
@@ -1082,12 +1475,15 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           Row(
             children: [
               Icon(
-                isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                isExpanded
+                    ? Icons.keyboard_arrow_down
+                    : Icons.keyboard_arrow_right,
                 size: 16,
                 color: isDark ? Colors.white60 : Colors.black45,
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.apartment_rounded, size: 16, color: Color(0xFF0284C7)),
+              const Icon(Icons.apartment_rounded,
+                  size: 16, color: Color(0xFF0284C7)),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -1102,7 +1498,6 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               ),
             ],
           ),
-
           if (isExpanded)
             Padding(
               padding: const EdgeInsets.only(left: 20, top: 4),
@@ -1120,18 +1515,32 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
                       margin: const EdgeInsets.symmetric(vertical: 2),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+                        color: isSelected
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12)
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(6),
-                        border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)) : null,
+                        border: isSelected
+                            ? Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.4))
+                            : null,
                       ),
                       child: Row(
                         children: [
                           Icon(
                             Icons.layers_rounded,
                             size: 14,
-                            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white60 : Colors.black45),
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : (isDark ? Colors.white60 : Colors.black45),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -1139,8 +1548,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                               '${floor.name} (${floor.deviceCount})',
                               style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Color(0xFF334155)),
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : (isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF334155)),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1160,7 +1575,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
   // ============================================================================
   // 4. CENTER SPLIT PANEL: DEVICE MAPPING TABLE & FLOOR PLAN VIEW
   // ============================================================================
-  Widget _buildCenterSplitPanel(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildCenterSplitPanel(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1174,7 +1590,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildDeviceMappingTableCard(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildDeviceMappingTableCard(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final details = state.selectedLocationDetails;
     final title = details?.title ?? 'Academic Block (A) > First Floor';
     final devices = state.locationMappedDevices;
@@ -1185,9 +1602,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -1205,20 +1626,31 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Theme.of(context).colorScheme.primary,
-                      side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      side: BorderSide(
+                          color: Theme.of(context).colorScheme.primary),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: const Icon(Icons.link_rounded, size: 15),
-                    label: const Text('Map Devices', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    label: const Text('Map Devices',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     onPressed: () => _openMapDeviceDialog(context),
                   ),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                      side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      foregroundColor:
+                          isDark ? Colors.white : const Color(0xFF334155),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1242,10 +1674,15 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(Icons.layers_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+                          child: Icon(Icons.layers_outlined,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 18),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1254,7 +1691,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1272,10 +1711,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.layers_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+                    child: Icon(Icons.layers_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1305,9 +1748,16 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: Wrap(
                 spacing: 10,
@@ -1317,23 +1767,32 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.primary, size: 18),
+                      Icon(Icons.check_circle_outline,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 18),
                       const SizedBox(width: 8),
                       Text(
                         '${_selectedDeviceIds.length} of ${devices.length} devices selected',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 12.5,
-                          color: isDark ? Colors.white : const Color(0xFF1E3A8A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF1E3A8A),
                         ),
                       ),
                     ],
                   ),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.link_off_rounded, size: 14, color: Color(0xFFDC2626)),
-                    label: const Text('Unmap Selected', style: TextStyle(fontSize: 12, color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
+                    icon: const Icon(Icons.link_off_rounded,
+                        size: 14, color: Color(0xFFDC2626)),
+                    label: const Text('Unmap Selected',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFDC2626),
+                            fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       side: const BorderSide(color: Color(0xFFFCA5A5)),
                     ),
                     onPressed: () async {
@@ -1342,33 +1801,48 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         context: context,
                         builder: (ctx) => AlertDialog(
                           title: const Text('Unmap Selected Devices?'),
-                          content: Text('Are you sure you want to unmap $count selected device(s) from this location?'),
+                          content: Text(
+                              'Are you sure you want to unmap $count selected device(s) from this location?'),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel')),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFDC2626)),
                               onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Unmap', style: TextStyle(color: Colors.white)),
+                              child: const Text('Unmap',
+                                  style: TextStyle(color: Colors.white)),
                             ),
                           ],
                         ),
                       );
                       if (confirm == true) {
-                        await notifier.unmapDevices(deviceIds: _selectedDeviceIds.toList());
+                        await notifier.unmapDevices(
+                            deviceIds: _selectedDeviceIds.toList());
                         setState(() => _selectedDeviceIds.clear());
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Unmapped $count device(s) successfully!'), backgroundColor: Colors.orange.shade800),
+                            SnackBar(
+                                content: Text(
+                                    'Unmapped $count device(s) successfully!'),
+                                backgroundColor: Colors.orange.shade800),
                           );
                         }
                       }
                     },
                   ),
                   OutlinedButton.icon(
-                    icon: const Icon(Icons.drive_file_move_outlined, size: 14, color: Color(0xFF0D9488)),
-                    label: const Text('Relocate Selected', style: TextStyle(fontSize: 12, color: Color(0xFF0D9488), fontWeight: FontWeight.w600)),
+                    icon: const Icon(Icons.drive_file_move_outlined,
+                        size: 14, color: Color(0xFF0D9488)),
+                    label: const Text('Relocate Selected',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF0D9488),
+                            fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       side: const BorderSide(color: Color(0xFF99F6E4)),
                     ),
                     onPressed: () {
@@ -1383,7 +1857,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   ),
                   TextButton(
                     onPressed: () => setState(() => _selectedDeviceIds.clear()),
-                    child: Text('Deselect All', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    child: Text('Deselect All',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                   ),
                 ],
               ),
@@ -1396,7 +1875,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             borderRadius: BorderRadius.circular(10),
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -1414,78 +1896,100 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     },
                     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                     children: [
-                  // Header Row
-                  TableRow(
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    ),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Checkbox(
-                          value: devices.isNotEmpty && _selectedDeviceIds.length == devices.length,
-                          tristate: _selectedDeviceIds.isNotEmpty && _selectedDeviceIds.length < devices.length,
-                          activeColor: Theme.of(context).colorScheme.primary,
-                          onChanged: (val) {
-                            setState(() {
-                              if (val == true) {
-                                _selectedDeviceIds.addAll(devices.map((d) => d.id));
-                              } else {
-                                _selectedDeviceIds.clear();
-                              }
-                            });
-                          },
+                      // Header Row
+                      TableRow(
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                         ),
-                      ),
-                        _sortableHeaderCell('Device Name', 'device_name', state, notifier, isDark),
-                        _sortableHeaderCell('Device Type', 'device_type', state, notifier, isDark),
-                        _sortableHeaderCell('Room / Space', 'room_space', state, notifier, isDark),
-                        _tableHeaderCell('Location Path', isDark),
-                        _sortableHeaderCell('Mapping Status', 'mapping_status', state, notifier, isDark),
-                        _tableHeaderCell('Actions', isDark, align: TextAlign.center),
-                    ],
-                  ),
-
-                  // Data Rows
-                  ...devices.map((dev) => _buildDeviceTableRow(dev, state, notifier, isDark)),
-                  if (devices.isEmpty)
-                    TableRow(
-                      children: [
-                        const SizedBox.shrink(),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 36),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.devices_other_outlined, size: 36, color: isDark ? Colors.white30 : Colors.black26),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'No devices mapped to this location yet.',
-                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
-                                ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Click "+ Map Devices" to assign devices to this floor/room.',
-                                  style: TextStyle(fontSize: 11, color: Colors.grey),
-                                ),
-                              ],
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Checkbox(
+                              value: devices.isNotEmpty &&
+                                  _selectedDeviceIds.length == devices.length,
+                              tristate: _selectedDeviceIds.isNotEmpty &&
+                                  _selectedDeviceIds.length < devices.length,
+                              activeColor:
+                                  Theme.of(context).colorScheme.primary,
+                              onChanged: (val) {
+                                setState(() {
+                                  if (val == true) {
+                                    _selectedDeviceIds
+                                        .addAll(devices.map((d) => d.id));
+                                  } else {
+                                    _selectedDeviceIds.clear();
+                                  }
+                                });
+                              },
                             ),
                           ),
+                          _sortableHeaderCell('Device Name', 'device_name',
+                              state, notifier, isDark),
+                          _sortableHeaderCell('Device Type', 'device_type',
+                              state, notifier, isDark),
+                          _sortableHeaderCell('Room / Space', 'room_space',
+                              state, notifier, isDark),
+                          _tableHeaderCell('Location Path', isDark),
+                          _sortableHeaderCell('Mapping Status',
+                              'mapping_status', state, notifier, isDark),
+                          _tableHeaderCell('Actions', isDark,
+                              align: TextAlign.center),
+                        ],
+                      ),
+
+                      // Data Rows
+                      ...devices.map((dev) =>
+                          _buildDeviceTableRow(dev, state, notifier, isDark)),
+                      if (devices.isEmpty)
+                        TableRow(
+                          children: [
+                            const SizedBox.shrink(),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 36),
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.devices_other_outlined,
+                                        size: 36,
+                                        color: isDark
+                                            ? Colors.white30
+                                            : Colors.black26),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'No devices mapped to this location yet.',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                          color: isDark
+                                              ? Colors.white60
+                                              : const Color(0xFF64748B)),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Click "+ Map Devices" to assign devices to this floor/room.',
+                                      style: TextStyle(
+                                          fontSize: 11, color: Colors.grey),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox.shrink(),
+                            const SizedBox.shrink(),
+                            const SizedBox.shrink(),
+                            const SizedBox.shrink(),
+                            const SizedBox.shrink(),
+                          ],
                         ),
-                        const SizedBox.shrink(),
-                        const SizedBox.shrink(),
-                        const SizedBox.shrink(),
-                        const SizedBox.shrink(),
-                        const SizedBox.shrink(),
-                      ],
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
           const SizedBox(height: 12),
 
           // Pagination Footer
@@ -1495,7 +1999,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _tableHeaderCell(String text, bool isDark, {TextAlign align = TextAlign.left}) {
+  Widget _tableHeaderCell(String text, bool isDark,
+      {TextAlign align = TextAlign.left}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       child: Text(
@@ -1518,7 +2023,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     bool isDark, {
     TextAlign align = TextAlign.left,
   }) {
-    final isCurrentSort = state.locationSortBy.toLowerCase() == columnKey.toLowerCase();
+    final isCurrentSort =
+        state.locationSortBy.toLowerCase() == columnKey.toLowerCase();
     final isAsc = state.locationSortOrder.toLowerCase() == 'asc';
     final primaryColor = Theme.of(context).colorScheme.primary;
 
@@ -1534,7 +2040,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: Row(
-          mainAxisAlignment: align == TextAlign.center ? MainAxisAlignment.center : MainAxisAlignment.start,
+          mainAxisAlignment: align == TextAlign.center
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
@@ -1544,7 +2052,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: isCurrentSort ? primaryColor : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                  color: isCurrentSort
+                      ? primaryColor
+                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1552,10 +2062,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             const SizedBox(width: 4),
             Icon(
               isCurrentSort
-                  ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (isAsc
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isCurrentSort ? primaryColor : (isDark ? Colors.white38 : Colors.black26),
+              color: isCurrentSort
+                  ? primaryColor
+                  : (isDark ? Colors.white38 : Colors.black26),
             ),
           ],
         ),
@@ -1563,7 +2077,11 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  TableRow _buildDeviceTableRow(DeviceLocationMappingItem dev, DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  TableRow _buildDeviceTableRow(
+      DeviceLocationMappingItem dev,
+      DeviceManagementState state,
+      DeviceManagementNotifier notifier,
+      bool isDark) {
     final isSelected = _selectedDeviceIds.contains(dev.id);
 
     return TableRow(
@@ -1571,7 +2089,11 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         color: isSelected
             ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
             : (isDark ? const Color(0xFF1E293B) : Colors.white),
-        border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))),
+        border: Border(
+            bottom: BorderSide(
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFF1F5F9))),
       ),
       children: [
         Padding(
@@ -1595,7 +2117,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             children: [
-              Icon(_getIconForType(dev.deviceType), size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(_getIconForType(dev.deviceType),
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1617,7 +2140,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Text(
             dev.deviceType,
-            style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+            style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.white70 : const Color(0xFF334155)),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -1627,7 +2152,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Text(
             dev.roomSpace,
-            style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+            style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.white70 : const Color(0xFF334155)),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -1637,7 +2164,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Text(
             dev.locationPath,
-            style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : Colors.black54),
+            style: TextStyle(
+                fontSize: 12, color: isDark ? Colors.white60 : Colors.black54),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -1655,11 +2183,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle)),
+                  Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                          color: Color(0xFF16A34A), shape: BoxShape.circle)),
                   const SizedBox(width: 4),
                   const Text(
                     'Mapped',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF16A34A)),
                   ),
                 ],
               ),
@@ -1691,9 +2226,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 splashRadius: 16,
                 itemBuilder: (context) => [
-                  const PopupMenuItem(value: 'unmap', child: Text('Unmap Device')),
-                  const PopupMenuItem(value: 'reposition', child: Text('Reposition on Floor Plan')),
-                  const PopupMenuItem(value: 'details', child: Text('View Details')),
+                  const PopupMenuItem(
+                      value: 'unmap', child: Text('Unmap Device')),
+                  const PopupMenuItem(
+                      value: 'reposition',
+                      child: Text('Reposition on Floor Plan')),
+                  const PopupMenuItem(
+                      value: 'details', child: Text('View Details')),
                 ],
                 onSelected: (val) {
                   if (val == 'unmap') {
@@ -1710,26 +2249,47 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildMappingFiltersRow(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildMappingFiltersRow(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final dynamicDeviceTypes = <String>{
       'All Device Types',
       ...state.deviceTypesList.map((t) => t.name).where((n) => n.isNotEmpty),
-      if (state.deviceTypesList.isEmpty) ...['CCTV', 'Lighting', 'HVAC (AC)', 'Projector', 'Access Point', 'Audio / Speaker', 'Fan'],
+      if (state.deviceTypesList.isEmpty) ...[
+        'CCTV',
+        'Lighting',
+        'HVAC (AC)',
+        'Projector',
+        'Access Point',
+        'Audio / Speaker',
+        'Fan'
+      ],
     }.toList();
 
     final dynamicGroups = <String>{
       'All Groups',
       ...state.groupsList.map((g) => g.name).where((n) => n.isNotEmpty),
       if (state.selectedLocationDetails != null)
-        ...state.selectedLocationDetails!.assignedGroups.map((g) => g.name).where((n) => n.isNotEmpty),
-      if (state.groupsList.isEmpty) ...['Classroom Lighting - Block A', 'Classroom Fleet (B1)', 'Campus HVAC Fleet', 'AV & Auditorium Systems'],
+        ...state.selectedLocationDetails!.assignedGroups
+            .map((g) => g.name)
+            .where((n) => n.isNotEmpty),
+      if (state.groupsList.isEmpty) ...[
+        'Classroom Lighting - Block A',
+        'Classroom Fleet (B1)',
+        'Campus HVAC Fleet',
+        'AV & Auditorium Systems'
+      ],
     }.toList();
 
     final dynamicProfiles = <String>{
       'All Profiles',
       ...state.deviceProfilesList.map((p) => p.name).where((n) => n.isNotEmpty),
       ...state.groupsDynamicProfiles,
-      if (state.deviceProfilesList.isEmpty) ...['Default Profile', 'PTZ Control Profile', 'High Security (24x7)', 'Energy Saver'],
+      if (state.deviceProfilesList.isEmpty) ...[
+        'Default Profile',
+        'PTZ Control Profile',
+        'High Security (24x7)',
+        'Energy Saver'
+      ],
     }.toList();
 
     return LayoutBuilder(
@@ -1790,9 +2350,17 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   prefixIcon: const Icon(Icons.search, size: 15),
                   isDense: true,
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0))),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 ),
                 onSubmitted: (val) => notifier.setLocationSearch(val),
               ),
@@ -1801,7 +2369,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             // Grid & List toggles
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -1811,14 +2382,22 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     onTap: () => notifier.setLocationViewMode(true),
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Icon(Icons.grid_view_rounded, size: 16, color: state.locationIsGridView ? Theme.of(context).colorScheme.primary : Colors.grey),
+                      child: Icon(Icons.grid_view_rounded,
+                          size: 16,
+                          color: state.locationIsGridView
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.grey),
                     ),
                   ),
                   InkWell(
                     onTap: () => notifier.setLocationViewMode(false),
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Icon(Icons.view_list_rounded, size: 16, color: !state.locationIsGridView ? Theme.of(context).colorScheme.primary : Colors.grey),
+                      child: Icon(Icons.view_list_rounded,
+                          size: 16,
+                          color: !state.locationIsGridView
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.grey),
                     ),
                   ),
                 ],
@@ -1829,9 +2408,6 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       },
     );
   }
-
-
-
 
   Widget _buildDropdownFilter({
     required String value,
@@ -1848,15 +2424,24 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: DropdownButtonHideUnderline(
           child: AppSearchableDropdown<String>.fromMenuItems(
             isExpanded: true,
             value: items.contains(value) ? value : items.first,
-            style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A), fontWeight: FontWeight.w500),
+            style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                fontWeight: FontWeight.w500),
             icon: const Icon(Icons.keyboard_arrow_down, size: 16),
-            items: items.map((item) => DropdownMenuItem(value: item, child: Text(item, overflow: TextOverflow.ellipsis))).toList(),
+            items: items
+                .map((item) => DropdownMenuItem(
+                    value: item,
+                    child: Text(item, overflow: TextOverflow.ellipsis)))
+                .toList(),
             onChanged: onChanged,
           ),
         ),
@@ -1864,7 +2449,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildPaginationFooter(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildPaginationFooter(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final total = state.locationDevicesTotal;
     final page = state.locationDevicesPage;
     final limit = state.locationDevicesPageSize;
@@ -1905,7 +2491,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<int>.fromMenuItems(
@@ -1957,7 +2545,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           ),
           constraints: const BoxConstraints(),
           tooltip: 'Previous Page',
-          onPressed: page > 1 ? () => notifier.setLocationDevicesPage(page - 1) : null,
+          onPressed:
+              page > 1 ? () => notifier.setLocationDevicesPage(page - 1) : null,
         ),
         const SizedBox(width: 6),
         Container(
@@ -1985,7 +2574,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           ),
           constraints: const BoxConstraints(),
           tooltip: 'Next Page',
-          onPressed: page < totalPages ? () => notifier.setLocationDevicesPage(page + 1) : null,
+          onPressed: page < totalPages
+              ? () => notifier.setLocationDevicesPage(page + 1)
+              : null,
         ),
         const SizedBox(width: 4),
         IconButton(
@@ -1997,7 +2588,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           ),
           constraints: const BoxConstraints(),
           tooltip: 'Last Page',
-          onPressed: page < totalPages ? () => notifier.setLocationDevicesPage(totalPages) : null,
+          onPressed: page < totalPages
+              ? () => notifier.setLocationDevicesPage(totalPages)
+              : null,
         ),
       ],
     );
@@ -2010,7 +2603,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             children: [
               Text(
                 'Showing $startIdx – $endIdx of $total devices ($floorName)',
-                style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B)),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -2035,7 +2630,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             Expanded(
               child: Text(
                 'Showing $startIdx – $endIdx of $total devices ($floorName)',
-                style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B)),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -2048,38 +2645,69 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-
-
-
   // ============================================================================
   // 5. BOTTOM SECTION: FLOOR PLAN VIEW
   // ============================================================================
-  Widget _buildFloorPlanViewCard(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildFloorPlanViewCard(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final details = state.selectedLocationDetails;
-    final title = state.floorPlanAsset?.title ?? details?.title ?? 'Academic Block (A) > First Floor';
+    final title = state.floorPlanAsset?.title ??
+        details?.title ??
+        'Academic Block (A) > First Floor';
     final markers = state.floorPlanMarkers;
     final availableFloors = state.floorPlanAsset?.availableFloors ?? [];
 
     // 100% dynamic legend count computed directly from markers on this floor
-    final cctvCount = markers.where((m) => m.deviceType.toLowerCase().contains('cctv') || m.deviceType.toLowerCase().contains('cam')).length;
-    final lightingCount = markers.where((m) => m.deviceType.toLowerCase().contains('light')).length;
-    final hvacCount = markers.where((m) => m.deviceType.toLowerCase().contains('hvac') || m.deviceType.toLowerCase().contains('ac')).length;
-    final projCount = markers.where((m) => m.deviceType.toLowerCase().contains('proj') || m.deviceType.toLowerCase().contains('disp')).length;
-    final apCount = markers.where((m) => m.deviceType.toLowerCase().contains('access') || m.deviceType.toLowerCase().contains('wifi') || m.deviceType.toLowerCase().contains('point')).length;
-    final audioCount = markers.where((m) => m.deviceType.toLowerCase().contains('audio') || m.deviceType.toLowerCase().contains('speaker')).length;
-    final fanCount = markers.where((m) => m.deviceType.toLowerCase().contains('fan')).length;
+    final cctvCount = markers
+        .where((m) =>
+            m.deviceType.toLowerCase().contains('cctv') ||
+            m.deviceType.toLowerCase().contains('cam'))
+        .length;
+    final lightingCount = markers
+        .where((m) => m.deviceType.toLowerCase().contains('light'))
+        .length;
+    final hvacCount = markers
+        .where((m) =>
+            m.deviceType.toLowerCase().contains('hvac') ||
+            m.deviceType.toLowerCase().contains('ac'))
+        .length;
+    final projCount = markers
+        .where((m) =>
+            m.deviceType.toLowerCase().contains('proj') ||
+            m.deviceType.toLowerCase().contains('disp'))
+        .length;
+    final apCount = markers
+        .where((m) =>
+            m.deviceType.toLowerCase().contains('access') ||
+            m.deviceType.toLowerCase().contains('wifi') ||
+            m.deviceType.toLowerCase().contains('point'))
+        .length;
+    final audioCount = markers
+        .where((m) =>
+            m.deviceType.toLowerCase().contains('audio') ||
+            m.deviceType.toLowerCase().contains('speaker'))
+        .length;
+    final fanCount =
+        markers.where((m) => m.deviceType.toLowerCase().contains('fan')).length;
 
     // Filter markers based on active category
     final visibleMarkers = markers.where((m) {
       if (_floorPlanCategoryFilter == 'All') return true;
       final typeLower = m.deviceType.toLowerCase();
       final filterLower = _floorPlanCategoryFilter.toLowerCase();
-      if (filterLower == 'cctv') return typeLower.contains('cctv') || typeLower.contains('cam');
+      if (filterLower == 'cctv')
+        return typeLower.contains('cctv') || typeLower.contains('cam');
       if (filterLower == 'lighting') return typeLower.contains('light');
-      if (filterLower == 'hvac') return typeLower.contains('hvac') || typeLower.contains('ac');
-      if (filterLower == 'projector') return typeLower.contains('proj') || typeLower.contains('disp');
-      if (filterLower == 'access point') return typeLower.contains('access') || typeLower.contains('wifi') || typeLower.contains('point');
-      if (filterLower == 'audio') return typeLower.contains('audio') || typeLower.contains('speaker');
+      if (filterLower == 'hvac')
+        return typeLower.contains('hvac') || typeLower.contains('ac');
+      if (filterLower == 'projector')
+        return typeLower.contains('proj') || typeLower.contains('disp');
+      if (filterLower == 'access point')
+        return typeLower.contains('access') ||
+            typeLower.contains('wifi') ||
+            typeLower.contains('point');
+      if (filterLower == 'audio')
+        return typeLower.contains('audio') || typeLower.contains('speaker');
       if (filterLower == 'fan') return typeLower.contains('fan');
       return typeLower.contains(filterLower);
     }).toList();
@@ -2089,9 +2717,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -2110,10 +2742,15 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(Icons.map_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+                          child: Icon(Icons.map_outlined,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 18),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -2122,14 +2759,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 6),
                         IconButton(
-                          icon: Icon(Icons.open_in_new, size: 16, color: Theme.of(context).colorScheme.primary),
+                          icon: Icon(Icons.open_in_new,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                           tooltip: 'Open Full Plan',
                           onPressed: () => _openFullScreenFloorPlan(context),
                         ),
@@ -2138,26 +2779,37 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     if (availableFloors.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: AppSearchableDropdown<String>.fromMenuItems(
-                            value: availableFloors.any((f) => f.id == state.selectedLocationFloorId)
+                            value: availableFloors.any((f) =>
+                                    f.id == state.selectedLocationFloorId)
                                 ? state.selectedLocationFloorId
                                 : availableFloors.first.id,
                             isDense: true,
                             isExpanded: true,
-                            dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            dropdownColor:
+                                isDark ? const Color(0xFF1E293B) : Colors.white,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
-                            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                                size: 18),
                             items: availableFloors.map((f) {
                               return DropdownMenuItem<String>(
                                 value: f.id,
@@ -2165,10 +2817,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                               );
                             }).toList(),
                             onChanged: (newFloorId) {
-                              if (newFloorId != null && newFloorId != state.selectedLocationFloorId) {
+                              if (newFloorId != null &&
+                                  newFloorId != state.selectedLocationFloorId) {
                                 notifier.selectLocationFloor(
                                   floorId: newFloorId,
-                                  buildingId: state.selectedLocationBuildingId ?? state.floorPlanAsset?.buildingId,
+                                  buildingId:
+                                      state.selectedLocationBuildingId ??
+                                          state.floorPlanAsset?.buildingId,
                                 );
                               }
                             },
@@ -2182,10 +2837,15 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(Icons.map_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+                          child: Icon(Icons.map_outlined,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 18),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -2194,7 +2854,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2204,25 +2866,39 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         // Floor Switcher Dropdown
                         if (availableFloors.isNotEmpty) ...[
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: AppSearchableDropdown<String>.fromMenuItems(
-                                value: availableFloors.any((f) => f.id == state.selectedLocationFloorId)
+                              child:
+                                  AppSearchableDropdown<String>.fromMenuItems(
+                                value: availableFloors.any((f) =>
+                                        f.id == state.selectedLocationFloorId)
                                     ? state.selectedLocationFloorId
                                     : availableFloors.first.id,
                                 isDense: true,
-                                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                dropdownColor: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
-                                icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                                icon: const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 18),
                                 items: availableFloors.map((f) {
                                   return DropdownMenuItem<String>(
                                     value: f.id,
@@ -2230,10 +2906,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                                   );
                                 }).toList(),
                                 onChanged: (newFloorId) {
-                                  if (newFloorId != null && newFloorId != state.selectedLocationFloorId) {
+                                  if (newFloorId != null &&
+                                      newFloorId !=
+                                          state.selectedLocationFloorId) {
                                     notifier.selectLocationFloor(
                                       floorId: newFloorId,
-                                      buildingId: state.selectedLocationBuildingId ?? state.floorPlanAsset?.buildingId,
+                                      buildingId:
+                                          state.selectedLocationBuildingId ??
+                                              state.floorPlanAsset?.buildingId,
                                     );
                                   }
                                 },
@@ -2245,13 +2925,19 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
 
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Theme.of(context).colorScheme.primary,
-                            side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            foregroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            side: BorderSide(
+                                color: Theme.of(context).colorScheme.primary),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                           icon: const Icon(Icons.open_in_new, size: 14),
-                          label: const Text('Open Full Plan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          label: const Text('Open Full Plan',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
                           onPressed: () => _openFullScreenFloorPlan(context),
                         ),
                       ],
@@ -2266,19 +2952,35 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                       children: [
                         _buildCategoryFilterChip('All', markers.length, isDark),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('CCTV', cctvCount, isDark, icon: Icons.videocam_outlined, color: const Color(0xFFDC2626)),
+                        _buildCategoryFilterChip('CCTV', cctvCount, isDark,
+                            icon: Icons.videocam_outlined,
+                            color: const Color(0xFFDC2626)),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('Lighting', lightingCount, isDark, icon: Icons.lightbulb_outline_rounded, color: const Color(0xFFEAB308)),
+                        _buildCategoryFilterChip(
+                            'Lighting', lightingCount, isDark,
+                            icon: Icons.lightbulb_outline_rounded,
+                            color: const Color(0xFFEAB308)),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('HVAC', hvacCount, isDark, icon: Icons.ac_unit_rounded, color: const Color(0xFF0EA5E9)),
+                        _buildCategoryFilterChip('HVAC', hvacCount, isDark,
+                            icon: Icons.ac_unit_rounded,
+                            color: const Color(0xFF0EA5E9)),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('Projector', projCount, isDark, icon: Icons.tv_rounded, color: const Color(0xFF8B5CF6)),
+                        _buildCategoryFilterChip('Projector', projCount, isDark,
+                            icon: Icons.tv_rounded,
+                            color: const Color(0xFF8B5CF6)),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('Access Point', apCount, isDark, icon: Icons.wifi_rounded, color: Theme.of(context).colorScheme.primary),
+                        _buildCategoryFilterChip(
+                            'Access Point', apCount, isDark,
+                            icon: Icons.wifi_rounded,
+                            color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('Audio', audioCount, isDark, icon: Icons.volume_up_rounded, color: const Color(0xFF10B981)),
+                        _buildCategoryFilterChip('Audio', audioCount, isDark,
+                            icon: Icons.volume_up_rounded,
+                            color: const Color(0xFF10B981)),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('Fan', fanCount, isDark, icon: Icons.mode_fan_off_rounded, color: const Color(0xFF14B8A6)),
+                        _buildCategoryFilterChip('Fan', fanCount, isDark,
+                            icon: Icons.mode_fan_off_rounded,
+                            color: const Color(0xFF14B8A6)),
                       ],
                     ),
                   ),
@@ -2294,8 +2996,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             child: Container(
               height: 400,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Stack(
                 children: [
@@ -2309,8 +3015,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                           final planH = constraints.maxHeight;
                           return Stack(
                             children: [
-                              ..._buildRoomsArchitecture(state, isDark, planW, planH),
-                              ...visibleMarkers.map((m) => _buildMarkerPin(m, isDark, planW, planH)),
+                              ..._buildRoomsArchitecture(
+                                  state, isDark, planW, planH),
+                              ...visibleMarkers.map((m) =>
+                                  _buildMarkerPin(m, isDark, planW, planH)),
                             ],
                           );
                         },
@@ -2324,11 +3032,18 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     top: 12,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.92) : Colors.white.withValues(alpha: 0.92),
+                        color: isDark
+                            ? const Color(0xFF1E293B).withValues(alpha: 0.92)
+                            : Colors.white.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 4),
+                          BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              blurRadius: 4),
                         ],
                       ),
                       child: Column(
@@ -2339,7 +3054,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
                             tooltip: 'Zoom In',
-                            onPressed: () => setState(() => _floorPlanZoom = (_floorPlanZoom * 1.15).clamp(0.7, 2.5)),
+                            onPressed: () => setState(() => _floorPlanZoom =
+                                (_floorPlanZoom * 1.15).clamp(0.7, 2.5)),
                           ),
                           const Divider(height: 1),
                           IconButton(
@@ -2347,19 +3063,23 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
                             tooltip: 'Zoom Out',
-                            onPressed: () => setState(() => _floorPlanZoom = (_floorPlanZoom * 0.85).clamp(0.7, 2.5)),
+                            onPressed: () => setState(() => _floorPlanZoom =
+                                (_floorPlanZoom * 0.85).clamp(0.7, 2.5)),
                           ),
                           const Divider(height: 1),
                           IconButton(
-                            icon: const Icon(Icons.fit_screen_outlined, size: 18),
+                            icon:
+                                const Icon(Icons.fit_screen_outlined, size: 18),
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
                             tooltip: 'Reset Zoom',
-                            onPressed: () => setState(() => _floorPlanZoom = 1.0),
+                            onPressed: () =>
+                                setState(() => _floorPlanZoom = 1.0),
                           ),
                           const Divider(height: 1),
                           IconButton(
-                            icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                            icon:
+                                const Icon(Icons.fullscreen_rounded, size: 18),
                             padding: const EdgeInsets.all(6),
                             constraints: const BoxConstraints(),
                             tooltip: 'Fullscreen Blueprint',
@@ -2376,13 +3096,21 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     top: 12,
                     child: Container(
                       width: 156,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.94),
+                        color: isDark
+                            ? const Color(0xFF1E293B).withValues(alpha: 0.94)
+                            : Colors.white.withValues(alpha: 0.94),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8),
+                          BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 8),
                         ],
                       ),
                       child: Column(
@@ -2392,16 +3120,28 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Legend', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                              const Text('Legend',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   '${markers.length}',
-                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                                  style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                 ),
                               ),
                             ],
@@ -2410,7 +3150,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(width: 7, height: 7, decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
+                              Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: const BoxDecoration(
+                                      color: Colors.green,
+                                      shape: BoxShape.circle)),
                               const SizedBox(width: 5),
                               const Flexible(
                                 child: Text(
@@ -2422,13 +3167,28 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                             ],
                           ),
                           const Divider(height: 8),
-                          _buildLegendItem(Icons.videocam_outlined, 'CCTV', 'CCTV', cctvCount, const Color(0xFFDC2626)),
-                          _buildLegendItem(Icons.lightbulb_outline_rounded, 'Lighting', 'Lighting', lightingCount, const Color(0xFFEAB308)),
-                          _buildLegendItem(Icons.ac_unit_rounded, 'HVAC', 'HVAC', hvacCount, const Color(0xFF0EA5E9)),
-                          _buildLegendItem(Icons.tv_rounded, 'Projector', 'Projector', projCount, const Color(0xFF8B5CF6)),
-                          _buildLegendItem(Icons.wifi_rounded, 'Access Point', 'Access Point', apCount, Theme.of(context).colorScheme.primary),
-                          _buildLegendItem(Icons.volume_up_rounded, 'Audio', 'Audio', audioCount, const Color(0xFF10B981)),
-                          _buildLegendItem(Icons.mode_fan_off_rounded, 'Fan', 'Fan', fanCount, const Color(0xFF14B8A6)),
+                          _buildLegendItem(Icons.videocam_outlined, 'CCTV',
+                              'CCTV', cctvCount, const Color(0xFFDC2626)),
+                          _buildLegendItem(
+                              Icons.lightbulb_outline_rounded,
+                              'Lighting',
+                              'Lighting',
+                              lightingCount,
+                              const Color(0xFFEAB308)),
+                          _buildLegendItem(Icons.ac_unit_rounded, 'HVAC',
+                              'HVAC', hvacCount, const Color(0xFF0EA5E9)),
+                          _buildLegendItem(Icons.tv_rounded, 'Projector',
+                              'Projector', projCount, const Color(0xFF8B5CF6)),
+                          _buildLegendItem(
+                              Icons.wifi_rounded,
+                              'Access Point',
+                              'Access Point',
+                              apCount,
+                              Theme.of(context).colorScheme.primary),
+                          _buildLegendItem(Icons.volume_up_rounded, 'Audio',
+                              'Audio', audioCount, const Color(0xFF10B981)),
+                          _buildLegendItem(Icons.mode_fan_off_rounded, 'Fan',
+                              'Fan', fanCount, const Color(0xFF14B8A6)),
                         ],
                       ),
                     ),
@@ -2439,7 +3199,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     Positioned(
                       left: 12,
                       bottom: 12,
-                      child: _buildQuickMarkerInspectorCard(_selectedMarkerPin!, isDark, notifier),
+                      child: _buildQuickMarkerInspectorCard(
+                          _selectedMarkerPin!, isDark, notifier),
                     ),
                 ],
               ),
@@ -2450,12 +3211,15 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildCategoryFilterChip(String label, int count, bool isDark, {IconData? icon, Color? color}) {
-    final isSelected = _floorPlanCategoryFilter.toLowerCase() == label.toLowerCase();
+  Widget _buildCategoryFilterChip(String label, int count, bool isDark,
+      {IconData? icon, Color? color}) {
+    final isSelected =
+        _floorPlanCategoryFilter.toLowerCase() == label.toLowerCase();
     return InkWell(
       onTap: () {
         setState(() {
-          _floorPlanCategoryFilter = isSelected && label != 'All' ? 'All' : label;
+          _floorPlanCategoryFilter =
+              isSelected && label != 'All' ? 'All' : label;
         });
       },
       borderRadius: BorderRadius.circular(20),
@@ -2476,7 +3240,11 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 12, color: isSelected ? Colors.white : (color ?? const Color(0xFF64748B))),
+              Icon(icon,
+                  size: 12,
+                  color: isSelected
+                      ? Colors.white
+                      : (color ?? const Color(0xFF64748B))),
               const SizedBox(width: 4),
             ],
             Text(
@@ -2484,14 +3252,20 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : const Color(0xFF334155)),
               ),
             ),
             const SizedBox(width: 4),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.white.withValues(alpha: 0.25) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                color: isSelected
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -2499,7 +3273,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
                 ),
               ),
             ),
@@ -2509,8 +3285,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildLegendItem(IconData icon, String label, String categoryKey, int count, Color color) {
-    final isSelected = _floorPlanCategoryFilter.toLowerCase() == categoryKey.toLowerCase();
+  Widget _buildLegendItem(
+      IconData icon, String label, String categoryKey, int count, Color color) {
+    final isSelected =
+        _floorPlanCategoryFilter.toLowerCase() == categoryKey.toLowerCase();
     return InkWell(
       onTap: () {
         setState(() {
@@ -2522,7 +3300,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         margin: const EdgeInsets.symmetric(vertical: 1.5),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
+          color:
+              isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
           border: isSelected ? Border.all(color: color, width: 1) : null,
         ),
@@ -2548,14 +3327,21 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  List<Widget> _buildRoomsArchitecture(DeviceManagementState state, bool isDark, double w, double h) {
-    final borderColor = isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
-    final roomBg = isDark ? const Color(0xFF0F172A).withValues(alpha: 0.6) : Colors.white;
-    final corrBg = isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : const Color(0xFFF1F5F9);
+  List<Widget> _buildRoomsArchitecture(
+      DeviceManagementState state, bool isDark, double w, double h) {
+    final borderColor =
+        isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
+    final roomBg =
+        isDark ? const Color(0xFF0F172A).withValues(alpha: 0.6) : Colors.white;
+    final corrBg = isDark
+        ? const Color(0xFF1E293B).withValues(alpha: 0.4)
+        : const Color(0xFFF1F5F9);
     final rooms = state.floorPlanAsset?.roomsLayout ?? [];
     final markers = state.floorPlanMarkers;
 
-    Widget makeRoom(String code, String name, String roomType, double left, double top, double width, double height, int devCount, {bool isCorridor = false}) {
+    Widget makeRoom(String code, String name, String roomType, double left,
+        double top, double width, double height, int devCount,
+        {bool isCorridor = false}) {
       return Positioned(
         left: left * w,
         top: top * h,
@@ -2569,11 +3355,16 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             borderRadius: BorderRadius.circular(6),
           ),
           child: Column(
-            crossAxisAlignment: isCorridor ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-            mainAxisAlignment: isCorridor ? MainAxisAlignment.center : MainAxisAlignment.start,
+            crossAxisAlignment: isCorridor
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            mainAxisAlignment:
+                isCorridor ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: isCorridor ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: isCorridor
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.spaceBetween,
                 children: [
                   Flexible(
                     child: Text(
@@ -2589,14 +3380,21 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   ),
                   if (!isCorridor && devCount > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         '$devCount',
-                        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                        style: TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                 ],
@@ -2621,9 +3419,16 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
 
     if (rooms.isNotEmpty) {
       return rooms.map((rm) {
-        final isCorridor = rm.roomId.toLowerCase() == 'corridor' || rm.code.toLowerCase() == 'corridor';
-        final count = markers.where((m) => m.roomId == rm.roomId || (rm.code.isNotEmpty && m.roomNumber == rm.code)).length;
-        return makeRoom(rm.code, rm.name, rm.roomType, rm.x, rm.y, rm.w, rm.h, count, isCorridor: isCorridor);
+        final isCorridor = rm.roomId.toLowerCase() == 'corridor' ||
+            rm.code.toLowerCase() == 'corridor';
+        final count = markers
+            .where((m) =>
+                m.roomId == rm.roomId ||
+                (rm.code.isNotEmpty && m.roomNumber == rm.code))
+            .length;
+        return makeRoom(
+            rm.code, rm.name, rm.roomType, rm.x, rm.y, rm.w, rm.h, count,
+            isCorridor: isCorridor);
       }).toList();
     }
 
@@ -2635,7 +3440,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       makeRoom('104', 'Classroom', 'Classroom', 0.73, 0.06, 0.23, 0.38, 0),
 
       // Corridor
-      makeRoom('Corridor', '', 'Corridor', 0.04, 0.46, 0.92, 0.10, 1, isCorridor: true),
+      makeRoom('Corridor', '', 'Corridor', 0.04, 0.46, 0.92, 0.10, 1,
+          isCorridor: true),
 
       // Bottom Row fallback
       makeRoom('105', 'Lab', 'Laboratory', 0.04, 0.58, 0.29, 0.38, 0),
@@ -2644,7 +3450,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     ];
   }
 
-  Widget _buildMarkerPin(FloorPlanMarkerModel marker, bool isDark, double w, double h) {
+  Widget _buildMarkerPin(
+      FloorPlanMarkerModel marker, bool isDark, double w, double h) {
     Color markerColor = const Color(0xFF2563EB);
     final typeLower = marker.deviceType.toLowerCase();
     if (typeLower.contains('cctv')) {
@@ -2659,12 +3466,16 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       markerColor = const Color(0xFF10B981);
     } else if (typeLower.contains('fan')) {
       markerColor = const Color(0xFF14B8A6);
-    } else if (typeLower.contains('access') || typeLower.contains('wifi') || typeLower.contains('point')) {
+    } else if (typeLower.contains('access') ||
+        typeLower.contains('wifi') ||
+        typeLower.contains('point')) {
       markerColor = Theme.of(context).colorScheme.primary;
     }
 
     final isCategoryMatch = _floorPlanCategoryFilter == 'All' ||
-        marker.deviceType.toLowerCase().contains(_floorPlanCategoryFilter.toLowerCase());
+        marker.deviceType
+            .toLowerCase()
+            .contains(_floorPlanCategoryFilter.toLowerCase());
     final isSelected = _selectedMarkerPin?.id == marker.id;
 
     // Guaranteed safe bounds: marker stays inside plan and never behind right legend overlay
@@ -2677,23 +3488,29 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       child: GestureDetector(
         onTap: () {
           setState(() {
-            _selectedMarkerPin = (_selectedMarkerPin?.id == marker.id) ? null : marker;
+            _selectedMarkerPin =
+                (_selectedMarkerPin?.id == marker.id) ? null : marker;
           });
         },
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 250),
           opacity: isCategoryMatch ? 1.0 : 0.25,
           child: Tooltip(
-            message: '${marker.deviceCode} (${marker.deviceType})\nRoom: ${marker.roomNumber ?? 'Corridor'}\nStatus: ${marker.isOnline ? 'Online' : 'Offline'}',
+            message:
+                '${marker.deviceCode} (${marker.deviceType})\nRoom: ${marker.roomNumber ?? 'Corridor'}\nStatus: ${marker.isOnline ? 'Online' : 'Offline'}',
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: isSelected ? markerColor : (isDark ? const Color(0xFF1E293B) : Colors.white),
+                color: isSelected
+                    ? markerColor
+                    : (isDark ? const Color(0xFF1E293B) : Colors.white),
                 shape: BoxShape.circle,
-                border: Border.all(color: markerColor, width: isSelected ? 2.5 : 1.5),
+                border: Border.all(
+                    color: markerColor, width: isSelected ? 2.5 : 1.5),
                 boxShadow: [
                   BoxShadow(
-                    color: markerColor.withValues(alpha: isSelected ? 0.6 : 0.3),
+                    color:
+                        markerColor.withValues(alpha: isSelected ? 0.6 : 0.3),
                     blurRadius: isSelected ? 8 : 4,
                   ),
                 ],
@@ -2710,7 +3527,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     );
   }
 
-  Widget _buildQuickMarkerInspectorCard(FloorPlanMarkerModel marker, bool isDark, DeviceManagementNotifier notifier) {
+  Widget _buildQuickMarkerInspectorCard(FloorPlanMarkerModel marker,
+      bool isDark, DeviceManagementNotifier notifier) {
     Color markerColor = const Color(0xFF2563EB);
     final typeLower = marker.deviceType.toLowerCase();
     if (typeLower.contains('cctv')) {
@@ -2733,9 +3551,13 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: markerColor.withValues(alpha: 0.5), width: 1.5),
+        border:
+            Border.all(color: markerColor.withValues(alpha: 0.5), width: 1.5),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.15),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -2750,7 +3572,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   color: markerColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Icon(_getIconForType(marker.deviceType), size: 16, color: markerColor),
+                child: Icon(_getIconForType(marker.deviceType),
+                    size: 16, color: markerColor),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -2758,7 +3581,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      marker.deviceName.isNotEmpty ? marker.deviceName : marker.deviceCode,
+                      marker.deviceName.isNotEmpty
+                          ? marker.deviceName
+                          : marker.deviceCode,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -2768,7 +3593,11 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     ),
                     Text(
                       '${marker.deviceCode} • ${marker.deviceType}',
-                      style: TextStyle(fontSize: 10, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: isDark
+                              ? Colors.white60
+                              : const Color(0xFF64748B)),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -2788,7 +3617,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             children: [
               Text(
                 'Room: ${marker.roomNumber ?? 'Corridor'}',
-                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+                style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white70 : const Color(0xFF334155)),
               ),
               Row(
                 children: [
@@ -2822,14 +3654,20 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     foregroundColor: markerColor,
                     side: BorderSide(color: markerColor.withValues(alpha: 0.5)),
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Device ${marker.deviceCode} command sent'), duration: const Duration(seconds: 1)),
+                      SnackBar(
+                          content:
+                              Text('Device ${marker.deviceCode} command sent'),
+                          duration: const Duration(seconds: 1)),
                     );
                   },
-                  child: Text(marker.powerState ? 'Turn OFF' : 'Turn ON', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  child: Text(marker.powerState ? 'Turn OFF' : 'Turn ON',
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -2842,16 +3680,21 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
   // ============================================================================
   // 6. RIGHT PANEL: LOCATION DETAILS & ACCORDIONS
   // ============================================================================
-  Widget _buildRightLocationDetailsPanel(DeviceManagementState state, DeviceManagementNotifier notifier, bool isDark) {
+  Widget _buildRightLocationDetailsPanel(DeviceManagementState state,
+      DeviceManagementNotifier notifier, bool isDark) {
     final details = state.selectedLocationDetails;
 
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -2862,7 +3705,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
             child: Row(
               children: [
-                Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                Icon(Icons.info_outline_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2892,17 +3736,23 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               margin: const EdgeInsets.symmetric(horizontal: 16),
               height: 110,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
               ),
               child: Image.network(
-                details?.imageUrl ?? 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80',
+                details?.imageUrl ??
+                    'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80',
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: 110,
                 errorBuilder: (context, error, stackTrace) => Container(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFE2E8F0),
                   child: Center(
-                    child: Icon(Icons.apartment_rounded, size: 40, color: isDark ? Colors.white24 : Colors.black26),
+                    child: Icon(Icons.apartment_rounded,
+                        size: 40,
+                        color: isDark ? Colors.white24 : Colors.black26),
                   ),
                 ),
               ),
@@ -2930,13 +3780,16 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     Expanded(
                       child: Text(
                         'Building: ${details?.buildingName ?? "Academic Block (A)"}',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : Colors.black54),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white60 : Colors.black54),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: Colors.green.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
@@ -2944,9 +3797,17 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(width: 5, height: 5, decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
+                          Container(
+                              width: 5,
+                              height: 5,
+                              decoration: const BoxDecoration(
+                                  color: Colors.green, shape: BoxShape.circle)),
                           const SizedBox(width: 4),
-                          const Text('Active', style: TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold)),
+                          const Text('Active',
+                              style: TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.green,
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -2962,15 +3823,23 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
-                _buildSpecRow('Location Type', details?.locationType ?? 'Floor', isDark),
-                _buildSpecRow('Parent Location', details?.parentLocation ?? 'Campus', isDark),
+                _buildSpecRow(
+                    'Location Type', details?.locationType ?? 'Floor', isDark),
+                _buildSpecRow('Parent Location',
+                    details?.parentLocation ?? 'Campus', isDark),
                 _buildSpecRow('Floor No.', '${details?.floorNo ?? 1}', isDark),
-                _buildSpecRow('Total Rooms / Spaces', '${details?.totalRooms ?? 0}', isDark),
-                _buildSpecRow('Mapped Devices', '${details?.mappedDevices ?? 0}', isDark),
-                _buildSpecRow('Unmapped Devices', '${details?.unmappedDevices ?? 0}', isDark),
-                _buildSpecRow('Groups Assigned', '${details?.groupsAssigned ?? 0}', isDark),
-                _buildSpecRow('Profiles in Use', '${details?.profilesInUse ?? 0}', isDark),
-                _buildSpecRow('Coverage', '${details?.coveragePct ?? 0.0}%', isDark),
+                _buildSpecRow('Total Rooms / Spaces',
+                    '${details?.totalRooms ?? 0}', isDark),
+                _buildSpecRow(
+                    'Mapped Devices', '${details?.mappedDevices ?? 0}', isDark),
+                _buildSpecRow('Unmapped Devices',
+                    '${details?.unmappedDevices ?? 0}', isDark),
+                _buildSpecRow('Groups Assigned',
+                    '${details?.groupsAssigned ?? 0}', isDark),
+                _buildSpecRow('Profiles in Use',
+                    '${details?.profilesInUse ?? 0}', isDark),
+                _buildSpecRow(
+                    'Coverage', '${details?.coveragePct ?? 0.0}%', isDark),
               ],
             ),
           ),
@@ -3008,9 +3877,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         label: 'Unmap Devices',
                         onTap: () {
                           if (state.locationMappedDevices.isNotEmpty) {
-                            notifier.unmapDevices(deviceIds: [state.locationMappedDevices.first.id]);
+                            notifier.unmapDevices(deviceIds: [
+                              state.locationMappedDevices.first.id
+                            ]);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Unmapped device successfully!'), backgroundColor: Colors.orange),
+                              const SnackBar(
+                                  content:
+                                      Text('Unmapped device successfully!'),
+                                  backgroundColor: Colors.orange),
                             );
                           }
                         },
@@ -3051,7 +3925,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             title: 'Rooms / Spaces (${details?.totalRooms ?? 0})',
             icon: Icons.meeting_room_outlined,
             isExpanded: _isRoomsExpanded,
-            onToggle: () => setState(() => _isRoomsExpanded = !_isRoomsExpanded),
+            onToggle: () =>
+                setState(() => _isRoomsExpanded = !_isRoomsExpanded),
             isDark: isDark,
             content: Column(
               children: (details?.rooms ?? []).map((r) {
@@ -3059,15 +3934,25 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.room_rounded, size: 14, color: Colors.blue),
+                      const Icon(Icons.room_rounded,
+                          size: 14, color: Colors.blue),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text('${r.roomNumber} (${r.name})', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
+                        child: Text('${r.roomNumber} (${r.name})',
+                            style: const TextStyle(fontSize: 11),
+                            overflow: TextOverflow.ellipsis),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                        child: Text(r.roomType, style: const TextStyle(fontSize: 9, color: Colors.blue, fontWeight: FontWeight.bold)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: Colors.blue.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(4)),
+                        child: Text(r.roomType,
+                            style: const TextStyle(
+                                fontSize: 9,
+                                color: Colors.blue,
+                                fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -3077,10 +3962,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           ),
 
           _buildAccordionItem(
-            title: 'Assigned Device Groups (${details?.assignedGroups.length ?? 0})',
+            title:
+                'Assigned Device Groups (${details?.assignedGroups.length ?? 0})',
             icon: Icons.grid_view_rounded,
             isExpanded: _isGroupsExpanded,
-            onToggle: () => setState(() => _isGroupsExpanded = !_isGroupsExpanded),
+            onToggle: () =>
+                setState(() => _isGroupsExpanded = !_isGroupsExpanded),
             isDark: isDark,
             content: Column(
               children: (details?.assignedGroups ?? []).map((g) {
@@ -3088,12 +3975,19 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.hub_rounded, size: 14, color: Colors.teal),
+                      const Icon(Icons.hub_rounded,
+                          size: 14, color: Colors.teal),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(g.name, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
+                        child: Text(g.name,
+                            style: const TextStyle(fontSize: 11),
+                            overflow: TextOverflow.ellipsis),
                       ),
-                      Text('${g.deviceCount} devs', style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+                      Text('${g.deviceCount} devs',
+                          style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey,
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                 );
@@ -3105,21 +3999,27 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             title: 'Automation & Schedules (${details?.automationsCount ?? 0})',
             icon: Icons.schedule_rounded,
             isExpanded: _isAutomationsExpanded,
-            onToggle: () => setState(() => _isAutomationsExpanded = !_isAutomationsExpanded),
+            onToggle: () => setState(
+                () => _isAutomationsExpanded = !_isAutomationsExpanded),
             isDark: isDark,
             content: const Column(
               children: [
                 ListTile(
                   dense: true,
                   leading: Icon(Icons.bolt, color: Colors.amber, size: 16),
-                  title: Text('Auto Off Lights (Unoccupied)', style: TextStyle(fontSize: 11)),
-                  subtitle: Text('Triggers after 2 mins inactivity', style: TextStyle(fontSize: 9)),
+                  title: Text('Auto Off Lights (Unoccupied)',
+                      style: TextStyle(fontSize: 11)),
+                  subtitle: Text('Triggers after 2 mins inactivity',
+                      style: TextStyle(fontSize: 9)),
                 ),
                 ListTile(
                   dense: true,
-                  leading: Icon(Icons.ac_unit, color: Colors.lightBlue, size: 16),
-                  title: Text('AC Schedule (08:00 AM - 05:00 PM)', style: TextStyle(fontSize: 11)),
-                  subtitle: Text('Mon - Fri active profile', style: TextStyle(fontSize: 9)),
+                  leading:
+                      Icon(Icons.ac_unit, color: Colors.lightBlue, size: 16),
+                  title: Text('AC Schedule (08:00 AM - 05:00 PM)',
+                      style: TextStyle(fontSize: 11)),
+                  subtitle: Text('Mon - Fri active profile',
+                      style: TextStyle(fontSize: 9)),
                 ),
               ],
             ),
@@ -3129,7 +4029,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             title: 'Scenes & Presets (${details?.scenesCount ?? 0})',
             icon: Icons.movie_filter_outlined,
             isExpanded: _isScenesExpanded,
-            onToggle: () => setState(() => _isScenesExpanded = !_isScenesExpanded),
+            onToggle: () =>
+                setState(() => _isScenesExpanded = !_isScenesExpanded),
             isDark: isDark,
             content: const Column(
               children: [
@@ -3137,13 +4038,15 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   dense: true,
                   leading: Icon(Icons.school, color: Colors.purple, size: 16),
                   title: Text('Lecture Mode', style: TextStyle(fontSize: 11)),
-                  subtitle: Text('AC 24°C + Lights 80% + Projector ON', style: TextStyle(fontSize: 9)),
+                  subtitle: Text('AC 24°C + Lights 80% + Projector ON',
+                      style: TextStyle(fontSize: 9)),
                 ),
                 ListTile(
                   dense: true,
                   leading: Icon(Icons.nature, color: Colors.green, size: 16),
                   title: Text('Eco Night Mode', style: TextStyle(fontSize: 11)),
-                  subtitle: Text('All non-essential loads shutdown', style: TextStyle(fontSize: 9)),
+                  subtitle: Text('All non-essential loads shutdown',
+                      style: TextStyle(fontSize: 9)),
                 ),
               ],
             ),
@@ -3153,7 +4056,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             title: 'Location Analytics',
             icon: Icons.bar_chart_rounded,
             isExpanded: _isAnalyticsExpanded,
-            onToggle: () => setState(() => _isAnalyticsExpanded = !_isAnalyticsExpanded),
+            onToggle: () =>
+                setState(() => _isAnalyticsExpanded = !_isAnalyticsExpanded),
             isDark: isDark,
             content: const Padding(
               padding: EdgeInsets.symmetric(vertical: 4),
@@ -3178,7 +4082,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 11, color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+              style: TextStyle(
+                  fontSize: 11,
+                  color: isDark ? Colors.white60 : const Color(0xFF64748B)),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -3209,7 +4115,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: Column(
           children: [
@@ -3242,9 +4150,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+        color: isDark
+            ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+            : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         children: [
@@ -3255,7 +4166,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
-                  Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
+                  Icon(icon,
+                      size: 15, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -3269,7 +4181,9 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     ),
                   ),
                   Icon(
-                    isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    isExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
                     size: 16,
                     color: isDark ? Colors.white60 : Colors.black45,
                   ),
@@ -3332,7 +4246,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         floorPlan: state.floorPlanAsset,
         markers: state.floorPlanMarkers,
         legend: state.floorPlanLegend,
-        title: state.selectedLocationDetails?.title ?? 'Academic Block (A) – First Floor Architectural Plan',
+        title: state.selectedLocationDetails?.title ??
+            'Academic Block (A) – First Floor Architectural Plan',
       ),
     );
   }
@@ -3347,17 +4262,27 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: numCtrl, decoration: const InputDecoration(labelText: 'Room Number (e.g. A1-115)')),
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Room Name (e.g. Science Activity Room)')),
+            TextField(
+                controller: numCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Room Number (e.g. A1-115)')),
+            TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Room Name (e.g. Science Activity Room)')),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () {
               Navigator.of(ctx).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Room ${numCtrl.text} created successfully!'), backgroundColor: Colors.green),
+                SnackBar(
+                    content: Text('Room ${numCtrl.text} created successfully!'),
+                    backgroundColor: Colors.green),
               );
             },
             child: const Text('Add Space'),
@@ -3373,8 +4298,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     if (t.contains('light')) return Icons.lightbulb_outline_rounded;
     if (t.contains('hvac') || t.contains('ac')) return Icons.ac_unit_rounded;
     if (t.contains('proj')) return Icons.tv_rounded;
-    if (t.contains('access_point') || t.contains('point') || t.contains('wifi')) return Icons.wifi_rounded;
-    if (t.contains('speaker') || t.contains('audio')) return Icons.volume_up_rounded;
+    if (t.contains('access_point') || t.contains('point') || t.contains('wifi'))
+      return Icons.wifi_rounded;
+    if (t.contains('speaker') || t.contains('audio'))
+      return Icons.volume_up_rounded;
     if (t.contains('fan')) return Icons.mode_fan_off_rounded;
     return Icons.devices_other_rounded;
   }

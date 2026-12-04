@@ -19,7 +19,8 @@ class ScheduledVisitorsTab extends ConsumerStatefulWidget {
   const ScheduledVisitorsTab({super.key});
 
   @override
-  ConsumerState<ScheduledVisitorsTab> createState() => _ScheduledVisitorsTabState();
+  ConsumerState<ScheduledVisitorsTab> createState() =>
+      _ScheduledVisitorsTabState();
 }
 
 class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
@@ -38,7 +39,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final kpis = state.scheduledKpis;
     final appointments = state.appointments;
-    final selectedAppt = state.selectedAppointment ?? (appointments.isNotEmpty ? appointments.first : null);
+    final selectedAppt = state.selectedAppointment ??
+        (appointments.isNotEmpty ? appointments.first : null);
     final detail = state.selectedAppointmentDetail;
 
     if (selectedAppt != null && selectedAppt.id != _lastAppointmentId) {
@@ -51,7 +53,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
     final isMobile = screenWidth < 600;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24, vertical: isMobile ? 10 : 16),
+      padding: EdgeInsets.symmetric(
+          horizontal: isMobile ? 12 : 24, vertical: isMobile ? 10 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -70,7 +73,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               } else {
                 crossAxisCount = 1;
               }
-              final cardWidth = (constraints.maxWidth - ((crossAxisCount - 1) * 10)) / crossAxisCount;
+              final cardWidth =
+                  (constraints.maxWidth - ((crossAxisCount - 1) * 10)) /
+                      crossAxisCount;
               final cards = [
                 _buildKpiCard(
                   context,
@@ -132,7 +137,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               return Wrap(
                 spacing: 10,
                 runSpacing: 10,
-                children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+                children: cards
+                    .map((c) => SizedBox(width: cardWidth, child: c))
+                    .toList(),
               );
             },
           ),
@@ -146,7 +153,10 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: LayoutBuilder(
               builder: (context, filterConstraints) {
@@ -159,108 +169,200 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     // Search field
                     SizedBox(
                       width: isNarrowFilter ? filterConstraints.maxWidth : 320,
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'Search by name, purpose, host, location...',
-                      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      isDense: true,
-                    ),
-                    onChanged: (v) => notifier.setSearchQuery(v),
-                  ),
-                ),
-
-                // All Locations Dropdown
-                _buildDropdown(
-                  value: const ['All Locations', 'Main Gate', 'Library', 'Science Lab', 'Girls Hostel', 'Boys Hostel', 'Admin Office', 'Auditorium', 'Medical Room'].contains(state.selectedLocation) ? state.selectedLocation : 'All Locations',
-                  items: const ['All Locations', 'Main Gate', 'Library', 'Science Lab', 'Girls Hostel', 'Boys Hostel', 'Admin Office', 'Auditorium', 'Medical Room'],
-                  isDark: isDark,
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setLocationFilter(val);
-                    }
-                  },
-                ),
-
-                // All Visitor Types Dropdown
-                _buildDropdown(
-                  value: const ['All Visitor Types', 'Parent', 'Official', 'Vendor', 'Relative', 'Maintenance'].contains(state.selectedCategory) ? state.selectedCategory : 'All Visitor Types',
-                  items: const ['All Visitor Types', 'Parent', 'Official', 'Vendor', 'Relative', 'Maintenance'],
-                  isDark: isDark,
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setCategoryFilter(val);
-                    }
-                  },
-                ),
-
-                // All Status Dropdown
-                _buildDropdown(
-                  value: const ['All Status', 'Today', 'This Week', 'Expected', 'Confirmed', 'Pending', 'Completed', 'Blocked', 'Rejected', 'Cancelled'].contains(state.selectedStatus) ? state.selectedStatus : 'All Status',
-                  items: const ['All Status', 'Today', 'This Week', 'Expected', 'Confirmed', 'Pending', 'Completed', 'Blocked', 'Rejected', 'Cancelled'],
-                  isDark: isDark,
-                  onChanged: (val) {
-                    if (val != null) {
-                      notifier.setStatusFilter(val);
-                    }
-                  },
-                ),
-
-                // Date Range Button (Interactive)
-                InkWell(
-                  onTap: () => showVisitorDateRangeDialog(context, ref),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : Colors.white,
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF64748B)),
-                        const SizedBox(width: 8),
-                        Text(
-                          state.selectedDateRange,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      child: TextField(
+                        decoration: InputDecoration(
+                          hintText:
+                              'Search by name, purpose, host, location...',
+                          hintStyle: const TextStyle(
+                              fontSize: 13, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.search,
+                              size: 18, color: Color(0xFF94A3B8)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          isDense: true,
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.keyboard_arrow_down, size: 16, color: Color(0xFF64748B)),
-                      ],
+                        onChanged: (v) => notifier.setSearchQuery(v),
+                      ),
                     ),
-                  ),
-                ),
 
-                // More Filters Button (Interactive)
-                OutlinedButton.icon(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => const VisitorsMoreFiltersDialog(),
-                    );
-                  },
-                  icon: const Icon(Icons.tune_rounded, size: 15, color: Color(0xFF64748B)),
-                  label: const Text('More Filters', style: TextStyle(fontSize: 12, color: Color(0xFF334155))),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-              ],
-            );
-          },
+                    // All Locations Dropdown
+                    _buildDropdown(
+                      value: const [
+                        'All Locations',
+                        'Main Gate',
+                        'Library',
+                        'Science Lab',
+                        'Girls Hostel',
+                        'Boys Hostel',
+                        'Admin Office',
+                        'Auditorium',
+                        'Medical Room'
+                      ].contains(state.selectedLocation)
+                          ? state.selectedLocation
+                          : 'All Locations',
+                      items: const [
+                        'All Locations',
+                        'Main Gate',
+                        'Library',
+                        'Science Lab',
+                        'Girls Hostel',
+                        'Boys Hostel',
+                        'Admin Office',
+                        'Auditorium',
+                        'Medical Room'
+                      ],
+                      isDark: isDark,
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.setLocationFilter(val);
+                        }
+                      },
+                    ),
+
+                    // All Visitor Types Dropdown
+                    _buildDropdown(
+                      value: const [
+                        'All Visitor Types',
+                        'Parent',
+                        'Official',
+                        'Vendor',
+                        'Relative',
+                        'Maintenance'
+                      ].contains(state.selectedCategory)
+                          ? state.selectedCategory
+                          : 'All Visitor Types',
+                      items: const [
+                        'All Visitor Types',
+                        'Parent',
+                        'Official',
+                        'Vendor',
+                        'Relative',
+                        'Maintenance'
+                      ],
+                      isDark: isDark,
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.setCategoryFilter(val);
+                        }
+                      },
+                    ),
+
+                    // All Status Dropdown
+                    _buildDropdown(
+                      value: const [
+                        'All Status',
+                        'Today',
+                        'This Week',
+                        'Expected',
+                        'Confirmed',
+                        'Pending',
+                        'Completed',
+                        'Blocked',
+                        'Rejected',
+                        'Cancelled'
+                      ].contains(state.selectedStatus)
+                          ? state.selectedStatus
+                          : 'All Status',
+                      items: const [
+                        'All Status',
+                        'Today',
+                        'This Week',
+                        'Expected',
+                        'Confirmed',
+                        'Pending',
+                        'Completed',
+                        'Blocked',
+                        'Rejected',
+                        'Cancelled'
+                      ],
+                      isDark: isDark,
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.setStatusFilter(val);
+                        }
+                      },
+                    ),
+
+                    // Date Range Button (Interactive)
+                    InkWell(
+                      onTap: () => showVisitorDateRangeDialog(context, ref),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color:
+                              isDark ? const Color(0xFF0F172A) : Colors.white,
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.calendar_today_outlined,
+                                size: 14, color: Color(0xFF64748B)),
+                            const SizedBox(width: 8),
+                            Text(
+                              state.selectedDateRange,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.keyboard_arrow_down,
+                                size: 16, color: Color(0xFF64748B)),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // More Filters Button (Interactive)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => const VisitorsMoreFiltersDialog(),
+                        );
+                      },
+                      icon: const Icon(Icons.tune_rounded,
+                          size: 15, color: Color(0xFF64748B)),
+                      label: const Text('More Filters',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0xFF334155))),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 16),
@@ -271,8 +373,10 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
           LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth > 1050;
-              final tableWidget = _buildScheduledTable(context, isDark, state, notifier, selectedAppt);
-              final drawerWidget = _buildRightInspector(context, isDark, state, notifier, selectedAppt, detail);
+              final tableWidget = _buildScheduledTable(
+                  context, isDark, state, notifier, selectedAppt);
+              final drawerWidget = _buildRightInspector(
+                  context, isDark, state, notifier, selectedAppt, detail);
 
               if (isWide) {
                 return Row(
@@ -321,7 +425,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -351,7 +457,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -368,7 +476,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     subtitle,
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                     ),
                   ),
                 ],
@@ -395,7 +505,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         borderRadius: BorderRadius.circular(8),
       ),
       child: DropdownButtonHideUnderline(
@@ -403,8 +514,13 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
           value: items.contains(value) ? value : items.first,
           isDense: true,
           isExpanded: false,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: items.map((it) => DropdownMenuItem(value: it, child: Text(it))).toList(),
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: items
+              .map((it) => DropdownMenuItem(value: it, child: Text(it)))
+              .toList(),
           onChanged: onChanged,
         ),
       ),
@@ -427,7 +543,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -455,17 +572,25 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         context: context,
                         builder: (ctx) => ScheduledCalendarDialog(
                           appointments: appointments,
-                          onSelectAppointment: (a) => notifier.openAppointmentDetail(a),
+                          onSelectAppointment: (a) =>
+                              notifier.openAppointmentDetail(a),
                         ),
                       );
                     },
-                    icon: Icon(Icons.calendar_month_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
-                    label: Text('Calendar View', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                    icon: Icon(Icons.calendar_month_outlined,
+                        size: 15, color: Theme.of(context).colorScheme.primary),
+                    label: Text('Calendar View',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFFBFDBFE)),
                       backgroundColor: const Color(0xFFEFF6FF),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -477,18 +602,27 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Exported ${bytes.length} bytes of scheduled appointments!'),
+                            content: Text(
+                                'Exported ${bytes.length} bytes of scheduled appointments!'),
                             backgroundColor: const Color(0xFF16A34A),
                           ),
                         );
                       }
                     },
-                    icon: const Icon(Icons.file_download_outlined, size: 15, color: Color(0xFF475569)),
-                    label: const Text('Export', style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                    icon: const Icon(Icons.file_download_outlined,
+                        size: 15, color: Color(0xFF475569)),
+                    label: const Text('Export',
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFF475569))),
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -499,7 +633,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     onSelected: (action) async {
                       if (_selectedAppointmentIds.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please select appointments to perform bulk action.')),
+                          const SnackBar(
+                              content: Text(
+                                  'Please select appointments to perform bulk action.')),
                         );
                         return;
                       }
@@ -510,17 +646,22 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         setState(() => _selectedAppointmentIds.clear());
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Bulk approval completed.'), backgroundColor: Color(0xFF16A34A)),
+                            const SnackBar(
+                                content: Text('Bulk approval completed.'),
+                                backgroundColor: Color(0xFF16A34A)),
                           );
                         }
                       } else if (action == 'reject') {
                         for (final id in _selectedAppointmentIds) {
-                          await notifier.rejectAppointment(id, reason: 'Bulk rejection');
+                          await notifier.rejectAppointment(id,
+                              reason: 'Bulk rejection');
                         }
                         setState(() => _selectedAppointmentIds.clear());
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Bulk rejection completed.'), backgroundColor: Color(0xFFEF4444)),
+                            const SnackBar(
+                                content: Text('Bulk rejection completed.'),
+                                backgroundColor: Color(0xFFEF4444)),
                           );
                         }
                       }
@@ -530,7 +671,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         value: 'approve',
                         child: Row(
                           children: [
-                            Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF16A34A)),
+                            Icon(Icons.check_circle_outline,
+                                size: 16, color: Color(0xFF16A34A)),
                             SizedBox(width: 8),
                             Text('Bulk Approve'),
                           ],
@@ -540,7 +682,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         value: 'reject',
                         child: Row(
                           children: [
-                            Icon(Icons.cancel_outlined, size: 16, color: Color(0xFFEF4444)),
+                            Icon(Icons.cancel_outlined,
+                                size: 16, color: Color(0xFFEF4444)),
                             SizedBox(width: 8),
                             Text('Bulk Reject'),
                           ],
@@ -548,17 +691,24 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                       ),
                     ],
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
                       decoration: BoxDecoration(
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Bulk Actions', style: TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                          Text('Bulk Actions',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF475569))),
                           SizedBox(width: 4),
-                          Icon(Icons.keyboard_arrow_down, size: 16, color: Color(0xFF64748B)),
+                          Icon(Icons.keyboard_arrow_down,
+                              size: 16, color: Color(0xFF64748B)),
                         ],
                       ),
                     ),
@@ -571,13 +721,25 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     itemBuilder: (ctx) => [
                       const PopupMenuItem(
                         enabled: false,
-                        child: Text('Toggle Columns', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        child: Text('Toggle Columns',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13)),
                       ),
-                      ...['Photo', 'Visitor Name', 'Type', 'Purpose', 'Location', 'Host', 'Date & Time', 'Status'].map((col) {
+                      ...[
+                        'Photo',
+                        'Visitor Name',
+                        'Type',
+                        'Purpose',
+                        'Location',
+                        'Host',
+                        'Date & Time',
+                        'Status'
+                      ].map((col) {
                         return CheckedPopupMenuItem<String>(
                           value: col,
                           checked: true,
-                          child: Text(col, style: const TextStyle(fontSize: 12.5)),
+                          child:
+                              Text(col, style: const TextStyle(fontSize: 12.5)),
                         );
                       }),
                     ],
@@ -585,24 +747,32 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     child: Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.view_column_outlined, size: 18, color: Color(0xFF64748B)),
+                      child: const Icon(Icons.view_column_outlined,
+                          size: 18, color: Color(0xFF64748B)),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // Scrollable Table Content with responsive dynamic width
           LayoutBuilder(
             builder: (context, tableConstraints) {
               const minWidth = 1100.0;
               final tableWidth = math.max(tableConstraints.maxWidth, minWidth);
-              final extra = tableWidth > minWidth ? (tableWidth - minWidth) : 0.0;
+              final extra =
+                  tableWidth > minWidth ? (tableWidth - minWidth) : 0.0;
               final nameWidth = 145.0 + (extra * 0.28);
               final purposeWidth = 135.0 + (extra * 0.22);
               final hostWidth = 145.0 + (extra * 0.25);
@@ -616,24 +786,31 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     children: [
                       // Table Column Header
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         child: Row(
                           children: [
                             SizedBox(
                               width: 34,
                               child: Checkbox(
-                                value: _selectedAppointmentIds.length == appointments.length && appointments.isNotEmpty,
+                                value: _selectedAppointmentIds.length ==
+                                        appointments.length &&
+                                    appointments.isNotEmpty,
                                 onChanged: (val) {
                                   setState(() {
                                     if (val == true) {
-                                      _selectedAppointmentIds.addAll(appointments.map((a) => a.id));
+                                      _selectedAppointmentIds.addAll(
+                                          appointments.map((a) => a.id));
                                     } else {
                                       _selectedAppointmentIds.clear();
                                     }
                                   });
                                 },
-                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
                               ),
                             ),
                             _buildSortableHeaderCell(
@@ -643,9 +820,18 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               currentSortBy: state.appointmentsSortBy,
                               currentSortOrder: state.appointmentsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortAppointments('created_at'),
+                              onTap: () =>
+                                  notifier.sortAppointments('created_at'),
                             ),
-                            SizedBox(width: 44, child: Text('Photo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B)))),
+                            SizedBox(
+                                width: 44,
+                                child: Text('Photo',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? const Color(0xFFF8FAFC)
+                                            : const Color(0xFF1E293B)))),
                             _buildSortableHeaderCell(
                               title: 'Visitor Name',
                               sortKey: 'visitor_name',
@@ -653,7 +839,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               currentSortBy: state.appointmentsSortBy,
                               currentSortOrder: state.appointmentsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortAppointments('visitor_name'),
+                              onTap: () =>
+                                  notifier.sortAppointments('visitor_name'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Type',
@@ -662,7 +849,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               currentSortBy: state.appointmentsSortBy,
                               currentSortOrder: state.appointmentsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortAppointments('visitor_type'),
+                              onTap: () =>
+                                  notifier.sortAppointments('visitor_type'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Purpose',
@@ -680,7 +868,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               currentSortBy: state.appointmentsSortBy,
                               currentSortOrder: state.appointmentsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortAppointments('destination'),
+                              onTap: () =>
+                                  notifier.sortAppointments('destination'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Host / Person to Meet',
@@ -689,7 +878,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               currentSortBy: state.appointmentsSortBy,
                               currentSortOrder: state.appointmentsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortAppointments('host_name'),
+                              onTap: () =>
+                                  notifier.sortAppointments('host_name'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Date & Time',
@@ -698,7 +888,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               currentSortBy: state.appointmentsSortBy,
                               currentSortOrder: state.appointmentsSortOrder,
                               isDark: isDark,
-                              onTap: () => notifier.sortAppointments('scheduled_start_at'),
+                              onTap: () => notifier
+                                  .sortAppointments('scheduled_start_at'),
                             ),
                             _buildSortableHeaderCell(
                               title: 'Status',
@@ -709,35 +900,65 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               isDark: isDark,
                               onTap: () => notifier.sortAppointments('status'),
                             ),
-                            SizedBox(width: 115, child: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B)))),
+                            SizedBox(
+                                width: 115,
+                                child: Text('Actions',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? const Color(0xFFF8FAFC)
+                                            : const Color(0xFF1E293B)))),
                           ],
                         ),
                       ),
-                      Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      Divider(
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
 
                       // Table Rows
                       if (appointments.isEmpty)
                         const Padding(
                           padding: EdgeInsets.all(40),
-                          child: Center(child: Text('No scheduled appointments found matching criteria.')),
+                          child: Center(
+                              child: Text(
+                                  'No scheduled appointments found matching criteria.')),
                         )
                       else
                         ...List.generate(appointments.length, (idx) {
                           final item = appointments[idx];
                           final isSelected = selectedAppt?.id == item.id;
-                          final isBlocked = item.status.toLowerCase() == 'blocked' || item.status.toLowerCase() == 'blacklisted';
-                          final isConfirmed = item.status.toLowerCase() == 'confirmed' || item.status.toLowerCase() == 'approved';
+                          final isBlocked =
+                              item.status.toLowerCase() == 'blocked' ||
+                                  item.status.toLowerCase() == 'blacklisted';
+                          final isConfirmed =
+                              item.status.toLowerCase() == 'confirmed' ||
+                                  item.status.toLowerCase() == 'approved';
 
                           return InkWell(
                             onTap: () => notifier.openAppointmentDetail(item),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
-                                    : (idx.isEven ? Colors.transparent : (isDark ? const Color(0xFF0F172A).withValues(alpha: 0.3) : const Color(0xFFFAFAFA))),
+                                    ? (isDark
+                                        ? const Color(0xFF1E3A8A)
+                                            .withValues(alpha: 0.2)
+                                        : const Color(0xFFEFF6FF))
+                                    : (idx.isEven
+                                        ? Colors.transparent
+                                        : (isDark
+                                            ? const Color(0xFF0F172A)
+                                                .withValues(alpha: 0.3)
+                                            : const Color(0xFFFAFAFA))),
                                 border: Border(
-                                  bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                                  bottom: BorderSide(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFF1F5F9)),
                                 ),
                               ),
                               child: Row(
@@ -745,22 +966,29 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                   SizedBox(
                                     width: 34,
                                     child: Checkbox(
-                                      value: _selectedAppointmentIds.contains(item.id),
+                                      value: _selectedAppointmentIds
+                                          .contains(item.id),
                                       onChanged: (v) {
                                         setState(() {
                                           if (v == true) {
-                                            _selectedAppointmentIds.add(item.id);
+                                            _selectedAppointmentIds
+                                                .add(item.id);
                                           } else {
-                                            _selectedAppointmentIds.remove(item.id);
+                                            _selectedAppointmentIds
+                                                .remove(item.id);
                                           }
                                         });
                                       },
-                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
                                   ),
                                   SizedBox(
                                     width: 25,
-                                    child: Text('${idx + 1}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                    child: Text('${idx + 1}',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF64748B))),
                                   ),
                                   SizedBox(
                                     width: 44,
@@ -778,7 +1006,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -793,7 +1023,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                       item.purpose,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                                        color: isDark
+                                            ? const Color(0xFFCBD5E1)
+                                            : const Color(0xFF334155),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -802,25 +1034,36 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                     width: 95,
                                     child: Text(
                                       item.location,
-                                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF64748B)),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   SizedBox(
                                     width: hostWidth,
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
                                           item.hostName,
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF0F172A)),
                                           overflow: TextOverflow.ellipsis,
                                         ),
-                                        if (item.hostSubtitle != null && item.hostSubtitle!.isNotEmpty)
+                                        if (item.hostSubtitle != null &&
+                                            item.hostSubtitle!.isNotEmpty)
                                           Text(
                                             item.hostSubtitle!,
-                                            style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF94A3B8)),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                       ],
@@ -829,16 +1072,26 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                   SizedBox(
                                     width: dateTimeWidth,
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
-                                          item.scheduledDate.isNotEmpty ? item.scheduledDate : '12 May 2024',
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                          item.scheduledDate.isNotEmpty
+                                              ? item.scheduledDate
+                                              : '12 May 2024',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF0F172A)),
                                         ),
                                         Text(
                                           '${item.scheduledStartAt} - ${item.scheduledEndAt}',
-                                          style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF94A3B8)),
                                         ),
                                       ],
                                     ),
@@ -846,21 +1099,30 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                   SizedBox(
                                     width: 90,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
                                         color: isBlocked
                                             ? const Color(0xFFFEE2E2)
-                                            : (isConfirmed ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7)),
+                                            : (isConfirmed
+                                                ? const Color(0xFFDCFCE7)
+                                                : const Color(0xFFFEF3C7)),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(
-                                        isBlocked ? 'Blocked' : (isConfirmed ? 'Confirmed' : 'Pending'),
+                                        isBlocked
+                                            ? 'Blocked'
+                                            : (isConfirmed
+                                                ? 'Confirmed'
+                                                : 'Pending'),
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                           color: isBlocked
                                               ? const Color(0xFFDC2626)
-                                              : (isConfirmed ? const Color(0xFF15803D) : const Color(0xFFD97706)),
+                                              : (isConfirmed
+                                                  ? const Color(0xFF15803D)
+                                                  : const Color(0xFFD97706)),
                                         ),
                                         textAlign: TextAlign.center,
                                       ),
@@ -874,23 +1136,34 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                           width: 32,
                                           height: 32,
                                           child: IconButton(
-                                            icon: const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF64748B)),
+                                            icon: const Icon(
+                                                Icons.visibility_outlined,
+                                                size: 16,
+                                                color: Color(0xFF64748B)),
                                             padding: EdgeInsets.zero,
                                             tooltip: 'View Details',
-                                            onPressed: () => notifier.openAppointmentDetail(item),
+                                            onPressed: () => notifier
+                                                .openAppointmentDetail(item),
                                           ),
                                         ),
                                         SizedBox(
                                           width: 32,
                                           height: 32,
                                           child: IconButton(
-                                            icon: Icon(Icons.edit_calendar_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                                            icon: Icon(
+                                                Icons.edit_calendar_outlined,
+                                                size: 16,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                             padding: EdgeInsets.zero,
                                             tooltip: 'Reschedule',
                                             onPressed: () {
                                               showDialog(
                                                 context: context,
-                                                builder: (ctx) => AppointmentRescheduleDialog(appointment: item),
+                                                builder: (ctx) =>
+                                                    AppointmentRescheduleDialog(
+                                                        appointment: item),
                                               );
                                             },
                                           ),
@@ -899,115 +1172,200 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                           width: 32,
                                           height: 32,
                                           child: PopupMenuButton<String>(
-                                            icon: const Icon(Icons.more_vert, size: 16, color: Color(0xFF64748B)),
+                                            icon: const Icon(Icons.more_vert,
+                                                size: 16,
+                                                color: Color(0xFF64748B)),
                                             padding: EdgeInsets.zero,
                                             onSelected: (val) async {
                                               if (val == 'unblock') {
-                                                final confirm = await showDialog<bool>(
+                                                final confirm =
+                                                    await showDialog<bool>(
                                                   context: context,
-                                                  builder: (dialogCtx) => AlertDialog(
+                                                  builder: (dialogCtx) =>
+                                                      AlertDialog(
                                                     title: const Row(
                                                       children: [
-                                                        Icon(Icons.lock_open_rounded, color: Color(0xFF16A34A)),
+                                                        Icon(
+                                                            Icons
+                                                                .lock_open_rounded,
+                                                            color: Color(
+                                                                0xFF16A34A)),
                                                         SizedBox(width: 8),
                                                         Text('Unblock Visitor'),
                                                       ],
                                                     ),
-                                                    content: Text('Lift security restriction and restore campus access for ${item.visitorName}?'),
+                                                    content: Text(
+                                                        'Lift security restriction and restore campus access for ${item.visitorName}?'),
                                                     actions: [
                                                       TextButton(
-                                                        onPressed: () => Navigator.pop(dialogCtx, false),
-                                                        child: const Text('Cancel'),
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                                dialogCtx,
+                                                                false),
+                                                        child: const Text(
+                                                            'Cancel'),
                                                       ),
                                                       ElevatedButton(
-                                                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
-                                                        onPressed: () => Navigator.pop(dialogCtx, true),
-                                                        child: const Text('Confirm Unblock', style: TextStyle(color: Colors.white)),
+                                                        style: ElevatedButton
+                                                            .styleFrom(
+                                                                backgroundColor:
+                                                                    const Color(
+                                                                        0xFF16A34A)),
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                                dialogCtx,
+                                                                true),
+                                                        child: const Text(
+                                                            'Confirm Unblock',
+                                                            style: TextStyle(
+                                                                color: Colors
+                                                                    .white)),
                                                       ),
                                                     ],
                                                   ),
                                                 );
                                                 if (confirm == true) {
-                                                  await notifier.unblockVisitor(item.visitorId.isNotEmpty ? item.visitorId : item.id);
+                                                  await notifier.unblockVisitor(
+                                                      item.visitorId.isNotEmpty
+                                                          ? item.visitorId
+                                                          : item.id);
                                                 }
                                               } else if (val == 'checkin') {
-                                                final pass = await notifier.checkInAppointment(item.id);
-                                                if (pass != null && context.mounted) {
-                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                final pass = await notifier
+                                                    .checkInAppointment(
+                                                        item.id);
+                                                if (pass != null &&
+                                                    context.mounted) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
                                                     SnackBar(
-                                                      content: Text('Visitor checked in! Gate Pass ${pass['pass_number'] ?? ''} issued.'),
-                                                      backgroundColor: const Color(0xFF16A34A),
+                                                      content: Text(
+                                                          'Visitor checked in! Gate Pass ${pass['pass_number'] ?? ''} issued.'),
+                                                      backgroundColor:
+                                                          const Color(
+                                                              0xFF16A34A),
                                                     ),
                                                   );
                                                   showDialog(
                                                     context: context,
-                                                    builder: (ctx) => VisitorGatePassDialog(
+                                                    builder: (ctx) =>
+                                                        VisitorGatePassDialog(
                                                       visitor: VisitorItem(
-                                                        id: pass['visit_id']?.toString() ?? item.id,
-                                                        visitNumber: pass['pass_number']?.toString() ?? 'GP-2024-001',
-                                                        visitorId: item.visitorId.isNotEmpty ? item.visitorId : item.id,
-                                                        passReference: pass['pass_number']?.toString() ?? 'GP-2024-001',
-                                                        visitorName: pass['visitor_name'] ?? item.visitorName,
+                                                        id: pass['visit_id']
+                                                                ?.toString() ??
+                                                            item.id,
+                                                        visitNumber: pass[
+                                                                    'pass_number']
+                                                                ?.toString() ??
+                                                            'GP-2024-001',
+                                                        visitorId: item
+                                                                .visitorId
+                                                                .isNotEmpty
+                                                            ? item.visitorId
+                                                            : item.id,
+                                                        passReference: pass[
+                                                                    'pass_number']
+                                                                ?.toString() ??
+                                                            'GP-2024-001',
+                                                        visitorName: pass[
+                                                                'visitor_name'] ??
+                                                            item.visitorName,
                                                         phone: item.phone,
-                                                        visitorType: item.visitorType,
-                                                        category: item.visitorType,
+                                                        visitorType:
+                                                            item.visitorType,
+                                                        category:
+                                                            item.visitorType,
                                                         purpose: item.purpose,
                                                         hostName: item.hostName,
                                                         location: item.location,
-                                                        destination: item.location,
-                                                        checkInAt: pass['check_in_at']?.toString() ?? DateTime.now().toIso8601String(),
+                                                        destination:
+                                                            item.location,
+                                                        checkInAt: pass[
+                                                                    'check_in_at']
+                                                                ?.toString() ??
+                                                            DateTime.now()
+                                                                .toIso8601String(),
                                                         status: 'Inside',
                                                       ),
                                                     ),
                                                   );
                                                 }
                                               } else if (val == 'approve') {
-                                                notifier.approveAppointment(item.id);
+                                                notifier.approveAppointment(
+                                                    item.id);
                                               } else if (val == 'reject') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => AppointmentRejectDialog(appointment: item),
+                                                  builder: (ctx) =>
+                                                      AppointmentRejectDialog(
+                                                          appointment: item),
                                                 );
                                               } else if (val == 'reschedule') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => AppointmentRescheduleDialog(appointment: item),
+                                                  builder: (ctx) =>
+                                                      AppointmentRescheduleDialog(
+                                                          appointment: item),
                                                 );
                                               } else if (val == 'cancel') {
-                                                notifier.cancelAppointment(item.id);
+                                                notifier
+                                                    .cancelAppointment(item.id);
                                               } else if (val == 'blacklist') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => VisitorRestrictionDialog(
-                                                    initialProfile: VisitorProfileItem(
+                                                  builder: (ctx) =>
+                                                      VisitorRestrictionDialog(
+                                                    initialProfile:
+                                                        VisitorProfileItem(
                                                       id: item.visitorId,
                                                       schoolId: '',
-                                                      fullName: item.visitorName,
+                                                      fullName:
+                                                          item.visitorName,
                                                       phone: item.phone,
-                                                      visitorType: item.visitorType,
+                                                      visitorType:
+                                                          item.visitorType,
                                                       photoUrl: item.photoUrl,
                                                       idType: item.idType,
-                                                      idNumberMasked: item.idNumberMasked,
+                                                      idNumberMasked:
+                                                          item.idNumberMasked,
                                                     ),
                                                   ),
                                                 );
                                               }
                                             },
                                             itemBuilder: (ctx) {
-                                              final isApptBlocked = item.status.toUpperCase() == 'BLOCKED' || item.status.toLowerCase() == 'blacklisted';
+                                              final isApptBlocked = item.status
+                                                          .toUpperCase() ==
+                                                      'BLOCKED' ||
+                                                  item.status.toLowerCase() ==
+                                                      'blacklisted';
                                               if (isApptBlocked) {
                                                 return [
                                                   const PopupMenuItem(
                                                     value: 'unblock',
                                                     child: Row(
                                                       children: [
-                                                        Icon(Icons.lock_open_rounded, size: 16, color: Color(0xFF16A34A)),
+                                                        Icon(
+                                                            Icons
+                                                                .lock_open_rounded,
+                                                            size: 16,
+                                                            color: Color(
+                                                                0xFF16A34A)),
                                                         SizedBox(width: 8),
-                                                        Text('Unblock Visitor', style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+                                                        Text('Unblock Visitor',
+                                                            style: TextStyle(
+                                                                color: Color(
+                                                                    0xFF16A34A),
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600)),
                                                       ],
                                                     ),
                                                   ),
-                                                  const PopupMenuItem(value: 'cancel', child: Text('Cancel Appointment')),
+                                                  const PopupMenuItem(
+                                                      value: 'cancel',
+                                                      child: Text(
+                                                          'Cancel Appointment')),
                                                 ];
                                               }
                                               return [
@@ -1015,24 +1373,51 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                                   value: 'checkin',
                                                   child: Row(
                                                     children: [
-                                                      Icon(Icons.login_rounded, size: 16, color: Color(0xFF16A34A)),
+                                                      Icon(Icons.login_rounded,
+                                                          size: 16,
+                                                          color: Color(
+                                                              0xFF16A34A)),
                                                       SizedBox(width: 8),
-                                                      Text('Check In Visitor', style: TextStyle(color: Color(0xFF16A34A), fontWeight: FontWeight.bold)),
+                                                      Text('Check In Visitor',
+                                                          style: TextStyle(
+                                                              color: Color(
+                                                                  0xFF16A34A),
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold)),
                                                     ],
                                                   ),
                                                 ),
-                                                const PopupMenuItem(value: 'approve', child: Text('Approve Appointment')),
-                                                const PopupMenuItem(value: 'reject', child: Text('Reject Appointment')),
-                                                const PopupMenuItem(value: 'reschedule', child: Text('Reschedule Visit')),
-                                                const PopupMenuItem(value: 'cancel', child: Text('Cancel Visit')),
+                                                const PopupMenuItem(
+                                                    value: 'approve',
+                                                    child: Text(
+                                                        'Approve Appointment')),
+                                                const PopupMenuItem(
+                                                    value: 'reject',
+                                                    child: Text(
+                                                        'Reject Appointment')),
+                                                const PopupMenuItem(
+                                                    value: 'reschedule',
+                                                    child: Text(
+                                                        'Reschedule Visit')),
+                                                const PopupMenuItem(
+                                                    value: 'cancel',
+                                                    child:
+                                                        Text('Cancel Visit')),
                                                 const PopupMenuDivider(),
                                                 const PopupMenuItem(
                                                   value: 'blacklist',
                                                   child: Row(
                                                     children: [
-                                                      Icon(Icons.block_rounded, size: 16, color: Color(0xFFDC2626)),
+                                                      Icon(Icons.block_rounded,
+                                                          size: 16,
+                                                          color: Color(
+                                                              0xFFDC2626)),
                                                       SizedBox(width: 8),
-                                                      Text('Blacklist Visitor', style: TextStyle(color: Color(0xFFDC2626))),
+                                                      Text('Blacklist Visitor',
+                                                          style: TextStyle(
+                                                              color: Color(
+                                                                  0xFFDC2626))),
                                                     ],
                                                   ),
                                                 ),
@@ -1066,7 +1451,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     'Showing ${state.appointmentPagination.totalRecords == 0 ? 0 : (state.appointmentPagination.page - 1) * state.appointmentPagination.pageSize + 1} - ${(state.appointmentPagination.page * state.appointmentPagination.pageSize).clamp(0, state.appointmentPagination.totalRecords)} of ${state.appointmentPagination.totalRecords} scheduled visitors',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                   const SizedBox(width: 24),
@@ -1074,46 +1461,69 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                   IconButton(
                     icon: const Icon(Icons.chevron_left_rounded, size: 20),
                     onPressed: state.appointmentPagination.page > 1
-                        ? () => notifier.fetchAppointments(page: state.appointmentPagination.page - 1)
+                        ? () => notifier.fetchAppointments(
+                            page: state.appointmentPagination.page - 1)
                         : null,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '${state.appointmentPagination.page}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                    onPressed: state.appointmentPagination.page < state.appointmentPagination.totalPages
-                        ? () => notifier.fetchAppointments(page: state.appointmentPagination.page + 1)
+                    onPressed: state.appointmentPagination.page <
+                            state.appointmentPagination.totalPages
+                        ? () => notifier.fetchAppointments(
+                            page: state.appointmentPagination.page + 1)
                         : null,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
                   const SizedBox(width: 16),
-                  Text('Rows per page', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  Text('Rows per page',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
                     decoration: BoxDecoration(
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<int>.fromMenuItems(
-                        value: [10, 25, 50, 100].contains(state.appointmentPagination.pageSize) ? state.appointmentPagination.pageSize : 10,
+                        value: [10, 25, 50, 100]
+                                .contains(state.appointmentPagination.pageSize)
+                            ? state.appointmentPagination.pageSize
+                            : 10,
                         isDense: true,
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                         items: const [
                           DropdownMenuItem(value: 10, child: Text('10')),
                           DropdownMenuItem(value: 25, child: Text('25')),
@@ -1170,8 +1580,12 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-      child: Text(type, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg), textAlign: TextAlign.center),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      child: Text(type,
+          style:
+              TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+          textAlign: TextAlign.center),
     );
   }
 
@@ -1192,14 +1606,18 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: const Center(child: Text('Select an appointment to inspect')),
       );
     }
 
-    final isBlocked = appt.status.toLowerCase() == 'blocked' || appt.status.toLowerCase() == 'blacklisted';
-    final isConfirmed = appt.status.toLowerCase() == 'confirmed' || appt.status.toLowerCase() == 'approved';
+    final isBlocked = appt.status.toLowerCase() == 'blocked' ||
+        appt.status.toLowerCase() == 'blacklisted';
+    final isConfirmed = appt.status.toLowerCase() == 'confirmed' ||
+        appt.status.toLowerCase() == 'approved';
 
     List<Map<String, dynamic>> docs = [];
     if (detail != null && detail.documents.isNotEmpty) {
@@ -1238,7 +1656,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1259,15 +1679,22 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     onTap: () {
                       showDialog(
                         context: context,
-                        builder: (ctx) => AppointmentRescheduleDialog(appointment: appt),
+                        builder: (ctx) =>
+                            AppointmentRescheduleDialog(appointment: appt),
                       );
                     },
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 4),
-                        Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                        Icon(Icons.edit_outlined,
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 4),
+                        Text('Edit',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary)),
                       ],
                     ),
                   ),
@@ -1298,26 +1725,35 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
                                 color: isBlocked
                                     ? const Color(0xFFFEE2E2)
-                                    : (isConfirmed ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7)),
+                                    : (isConfirmed
+                                        ? const Color(0xFFDCFCE7)
+                                        : const Color(0xFFFEF3C7)),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                isBlocked ? 'Blocked' : (isConfirmed ? 'Confirmed' : 'Pending'),
+                                isBlocked
+                                    ? 'Blocked'
+                                    : (isConfirmed ? 'Confirmed' : 'Pending'),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: isBlocked
                                       ? const Color(0xFFDC2626)
-                                      : (isConfirmed ? const Color(0xFF15803D) : const Color(0xFFD97706)),
+                                      : (isConfirmed
+                                          ? const Color(0xFF15803D)
+                                          : const Color(0xFFD97706)),
                                 ),
                               ),
                             ),
@@ -1326,9 +1762,11 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         const SizedBox(height: 6),
                         _buildProfileField('Type', appt.visitorType, isDark),
                         _buildProfileField('Phone', appt.phone, isDark),
-                        _buildProfileField('Email', appt.email ?? 'rajesh@gmail.com', isDark),
+                        _buildProfileField(
+                            'Email', appt.email ?? 'rajesh@gmail.com', isDark),
                         _buildProfileField('ID Type', appt.idType, isDark),
-                        _buildProfileField('ID Number', appt.idNumberMasked, isDark),
+                        _buildProfileField(
+                            'ID Number', appt.idNumberMasked, isDark),
                       ],
                     ),
                   ),
@@ -1342,24 +1780,53 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                 child: Row(
                   children: [
                     _buildSubTab(0, 'Details', _activeDetailTab == 0),
-                    _buildSubTab(1, 'Documents (${docs.length})', _activeDetailTab == 1),
-                    _buildSubTab(2, 'Visit History (${hist.length})', _activeDetailTab == 2),
+                    _buildSubTab(
+                        1, 'Documents (${docs.length})', _activeDetailTab == 1),
+                    _buildSubTab(2, 'Visit History (${hist.length})',
+                        _activeDetailTab == 2),
                   ],
                 ),
               ),
-              Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
               const SizedBox(height: 14),
 
               // Sub-tab content: Key-value details
               if (_activeDetailTab == 0) ...[
-                _buildDetailRow(Icons.flag_outlined, 'Purpose', appt.purpose, isDark),
-                _buildDetailRow(Icons.place_outlined, 'Location', appt.location, isDark),
-                _buildDetailRow(Icons.person_pin, 'Host', '${appt.hostName} (${appt.hostSubtitle ?? 'Class 10 A'})', isDark),
-                _buildDetailRow(Icons.calendar_today_outlined, 'Date', appt.scheduledDate.isNotEmpty ? appt.scheduledDate : '12 May 2024', isDark),
-                _buildDetailRow(Icons.access_time, 'Time', '${appt.scheduledStartAt} - ${appt.scheduledEndAt}', isDark),
-                _buildDetailRow(Icons.group_outlined, 'Expected Visitors', appt.expectedVisitorsText, isDark),
-                _buildDetailRow(Icons.directions_car_outlined, 'Vehicle No.', appt.vehicleNumber ?? 'UP16 AB 1234', isDark),
-                _buildDetailRow(Icons.chat_bubble_outline, 'Remarks', appt.remarks ?? 'Discussion about academic progress and future plan.', isDark),
+                _buildDetailRow(
+                    Icons.flag_outlined, 'Purpose', appt.purpose, isDark),
+                _buildDetailRow(
+                    Icons.place_outlined, 'Location', appt.location, isDark),
+                _buildDetailRow(
+                    Icons.person_pin,
+                    'Host',
+                    '${appt.hostName} (${appt.hostSubtitle ?? 'Class 10 A'})',
+                    isDark),
+                _buildDetailRow(
+                    Icons.calendar_today_outlined,
+                    'Date',
+                    appt.scheduledDate.isNotEmpty
+                        ? appt.scheduledDate
+                        : '12 May 2024',
+                    isDark),
+                _buildDetailRow(
+                    Icons.access_time,
+                    'Time',
+                    '${appt.scheduledStartAt} - ${appt.scheduledEndAt}',
+                    isDark),
+                _buildDetailRow(Icons.group_outlined, 'Expected Visitors',
+                    appt.expectedVisitorsText, isDark),
+                _buildDetailRow(Icons.directions_car_outlined, 'Vehicle No.',
+                    appt.vehicleNumber ?? 'UP16 AB 1234', isDark),
+                _buildDetailRow(
+                    Icons.chat_bubble_outline,
+                    'Remarks',
+                    appt.remarks ??
+                        'Discussion about academic progress and future plan.',
+                    isDark),
               ] else if (_activeDetailTab == 1) ...[
                 _buildDocumentsTab(context, isDark, docs, appt),
               ] else ...[
@@ -1378,12 +1845,16 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.block_rounded, size: 20, color: Color(0xFFDC2626)),
+                      Icon(Icons.block_rounded,
+                          size: 20, color: Color(0xFFDC2626)),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Visitor is blocked / blacklisted. This appointment is blocked.',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB91C1C)),
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFB91C1C)),
                         ),
                       ),
                     ],
@@ -1397,7 +1868,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     if (pass != null && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Visitor checked in! Gate Pass ${pass['pass_number'] ?? ''} issued.'),
+                          content: Text(
+                              'Visitor checked in! Gate Pass ${pass['pass_number'] ?? ''} issued.'),
                           backgroundColor: const Color(0xFF16A34A),
                         ),
                       );
@@ -1406,10 +1878,15 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         builder: (ctx) => VisitorGatePassDialog(
                           visitor: VisitorItem(
                             id: pass['visit_id']?.toString() ?? appt.id,
-                            visitNumber: pass['pass_number']?.toString() ?? 'GP-2024-001',
-                            visitorId: appt.visitorId.isNotEmpty ? appt.visitorId : appt.id,
-                            passReference: pass['pass_number']?.toString() ?? 'GP-2024-001',
-                            visitorName: pass['visitor_name']?.toString() ?? appt.visitorName,
+                            visitNumber: pass['pass_number']?.toString() ??
+                                'GP-2024-001',
+                            visitorId: appt.visitorId.isNotEmpty
+                                ? appt.visitorId
+                                : appt.id,
+                            passReference: pass['pass_number']?.toString() ??
+                                'GP-2024-001',
+                            visitorName: pass['visitor_name']?.toString() ??
+                                appt.visitorName,
                             phone: appt.phone,
                             visitorType: appt.visitorType,
                             category: appt.visitorType,
@@ -1417,94 +1894,141 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                             hostName: appt.hostName,
                             location: appt.location,
                             destination: appt.location,
-                            checkInAt: pass['check_in_at']?.toString() ?? DateTime.now().toIso8601String(),
+                            checkInAt: pass['check_in_at']?.toString() ??
+                                DateTime.now().toIso8601String(),
                             status: 'Inside',
                           ),
                         ),
                       );
                     }
                   },
-                  icon: const Icon(Icons.login_rounded, size: 16, color: Colors.white),
-                  label: const Text('Check In Visitor (Issue Gate Pass)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white)),
+                  icon: const Icon(Icons.login_rounded,
+                      size: 16, color: Colors.white),
+                  label: const Text('Check In Visitor (Issue Gate Pass)',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => notifier.approveAppointment(appt.id),
-                      icon: const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
-                      label: const Text('Approve', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF16A34A),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () => notifier.approveAppointment(appt.id),
+                        icon: const Icon(Icons.check_circle_outline,
+                            size: 16, color: Colors.white),
+                        label: const Text('Approve',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => AppointmentRejectDialog(appointment: appt),
-                        );
-                      },
-                      icon: const Icon(Icons.cancel_outlined, size: 16, color: Colors.white),
-                      label: const Text('Reject', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFEF4444),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) =>
+                                AppointmentRejectDialog(appointment: appt),
+                          );
+                        },
+                        icon: const Icon(Icons.cancel_outlined,
+                            size: 16, color: Colors.white),
+                        label: const Text('Reject',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFEF4444),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
+                  ],
+                ),
+                const SizedBox(height: 10),
 
-              // Action Buttons Row 2: Reschedule (blue outline) & Cancel Visit (outline)
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => AppointmentRescheduleDialog(appointment: appt),
-                        );
-                      },
-                      icon: Icon(Icons.edit_calendar_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
-                      label: Text('Reschedule', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE)),
-                        backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                // Action Buttons Row 2: Reschedule (blue outline) & Cancel Visit (outline)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) =>
+                                AppointmentRescheduleDialog(appointment: appt),
+                          );
+                        },
+                        icon: Icon(Icons.edit_calendar_outlined,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
+                        label: Text('Reschedule',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary)),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(
+                              color: isDark
+                                  ? Theme.of(context).colorScheme.primary
+                                  : const Color(0xFFBFDBFE)),
+                          backgroundColor: isDark
+                              ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                              : const Color(0xFFEFF6FF),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => notifier.cancelAppointment(appt.id),
-                      icon: Icon(Icons.cancel_presentation_outlined, size: 16, color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF475569)),
-                      label: Text('Cancel Visit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF475569))),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => notifier.cancelAppointment(appt.id),
+                        icon: Icon(Icons.cancel_presentation_outlined,
+                            size: 16,
+                            color: isDark
+                                ? const Color(0xFFE2E8F0)
+                                : const Color(0xFF475569)),
+                        label: Text('Cancel Visit',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? const Color(0xFFE2E8F0)
+                                    : const Color(0xFF475569))),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF475569)
+                                  : const Color(0xFFCBD5E1)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               ],
             ],
           ),
@@ -1524,7 +2048,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               label,
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ),
@@ -1559,7 +2084,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               width: 2,
             ),
           ),
@@ -1569,20 +2096,26 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF64748B),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value, bool isDark) {
+  Widget _buildDetailRow(
+      IconData icon, String label, String value, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 14, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          Icon(icon,
+              size: 14,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           const SizedBox(width: 8),
           SizedBox(
             width: 95,
@@ -1590,7 +2123,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -1617,13 +2151,16 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
     );
   }
 
-  Widget _buildDocumentsTab(BuildContext context, bool isDark, List<Map<String, dynamic>> docs, ScheduledAppointmentItem appt) {
+  Widget _buildDocumentsTab(BuildContext context, bool isDark,
+      List<Map<String, dynamic>> docs, ScheduledAppointmentItem appt) {
     final totalDocs = docs.length;
     final totalPages = (totalDocs / _docPageSize).ceil().clamp(1, 999999);
     final currentPage = _docPage.clamp(1, totalPages);
     final startIndex = (currentPage - 1) * _docPageSize;
     final endIndex = (startIndex + _docPageSize).clamp(0, totalDocs);
-    final pagedDocs = docs.isNotEmpty ? docs.sublist(startIndex, endIndex) : <Map<String, dynamic>>[];
+    final pagedDocs = docs.isNotEmpty
+        ? docs.sublist(startIndex, endIndex)
+        : <Map<String, dynamic>>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1654,13 +2191,20 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                   ),
                 );
               },
-              icon: const Icon(Icons.add_rounded, size: 14, color: Colors.white),
-              label: const Text('Upload Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
+              icon:
+                  const Icon(Icons.add_rounded, size: 14, color: Colors.white),
+              label: const Text('Upload Document',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
               ),
             ),
           ],
@@ -1674,11 +2218,15 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               children: [
-                const Icon(Icons.description_outlined, size: 36, color: Color(0xFF94A3B8)),
+                const Icon(Icons.description_outlined,
+                    size: 36, color: Color(0xFF94A3B8)),
                 const SizedBox(height: 8),
                 Text(
                   'No documents uploaded yet',
@@ -1691,7 +2239,11 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                 const SizedBox(height: 4),
                 Text(
                   'Upload visitor ID proofs or appointment documents.',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
@@ -1705,12 +2257,19 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
-                  label: const Text('Upload Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
+                  icon: const Icon(Icons.upload_file_rounded,
+                      size: 14, color: Colors.white),
+                  label: const Text('Upload Document',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -1719,9 +2278,13 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
         else ...[
           ...pagedDocs.map((doc) {
             final docId = doc['id']?.toString();
-            final docName = doc['document_name']?.toString() ?? doc['file_name']?.toString() ?? 'Document';
+            final docName = doc['document_name']?.toString() ??
+                doc['file_name']?.toString() ??
+                'Document';
             final docType = doc['document_type']?.toString() ?? 'ID Card';
-            final isVerified = doc['is_verified'] == true || doc['status'] == 'Verified' || doc['status'] == 'Valid';
+            final isVerified = doc['is_verified'] == true ||
+                doc['status'] == 'Verified' ||
+                doc['status'] == 'Valid';
             final status = isVerified ? 'Verified' : 'Pending';
             final fileUrl = doc['file_url']?.toString();
 
@@ -1729,13 +2292,18 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.picture_as_pdf_outlined, size: 24, color: Color(0xFFDC2626)),
+                  const Icon(Icons.picture_as_pdf_outlined,
+                      size: 24, color: Color(0xFFDC2626)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1746,7 +2314,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1757,19 +2326,26 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                           runSpacing: 2,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1.5),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFEFF6FF),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 docType,
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1D4ED8)),
                               ),
                             ),
                             Text(
                               '• $status',
-                              style: const TextStyle(fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xFF16A34A),
+                                  fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -1777,7 +2353,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.download_rounded,
+                        size: 18, color: Color(0xFF64748B)),
                     tooltip: 'Download $docName',
                     onPressed: () {
                       if (fileUrl != null && fileUrl.isNotEmpty) {
@@ -1790,26 +2367,34 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                   ),
                   if (docId != null && docId.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 18, color: Color(0xFFEF4444)),
                       tooltip: 'Delete $docName',
                       onPressed: () async {
                         final confirm = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
                             title: const Text('Delete Document'),
-                            content: Text('Are you sure you want to delete "$docName"?'),
+                            content: Text(
+                                'Are you sure you want to delete "$docName"?'),
                             actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                              TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel')),
                               ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEF4444)),
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                child: const Text('Delete',
+                                    style: TextStyle(color: Colors.white)),
                               ),
                             ],
                           ),
                         );
                         if (confirm == true) {
-                          ref.read(visitorsProvider.notifier).deleteDocument(docId, appointmentId: appt.id);
+                          ref
+                              .read(visitorsProvider.notifier)
+                              .deleteDocument(docId, appointmentId: appt.id);
                         }
                       },
                     ),
@@ -1834,14 +2419,16 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
     );
   }
 
-  Widget _buildVisitHistoryTab(BuildContext context, bool isDark, List<Map<String, dynamic>> hist, ScheduledAppointmentItem? appt) {
+  Widget _buildVisitHistoryTab(BuildContext context, bool isDark,
+      List<Map<String, dynamic>> hist, ScheduledAppointmentItem? appt) {
     if (hist.isEmpty) {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
         alignment: Alignment.center,
         child: Column(
           children: [
-            const Icon(Icons.history_rounded, size: 36, color: Color(0xFF94A3B8)),
+            const Icon(Icons.history_rounded,
+                size: 36, color: Color(0xFF94A3B8)),
             const SizedBox(height: 8),
             Text(
               'No previous visit history',
@@ -1871,8 +2458,12 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
           final status = h['status']?.toString() ?? 'Completed';
           final destination = h['destination']?.toString() ?? 'Main Gate';
           final host = h['host_name']?.toString() ?? '-';
-          final checkIn = h['check_in_at']?.toString() ?? h['check_in_time']?.toString() ?? '-';
-          final passNumber = h['pass_number']?.toString() ?? h['appointment_number']?.toString() ?? '';
+          final checkIn = h['check_in_at']?.toString() ??
+              h['check_in_time']?.toString() ??
+              '-';
+          final passNumber = h['pass_number']?.toString() ??
+              h['appointment_number']?.toString() ??
+              '';
 
           Color statusColor = const Color(0xFF15803D);
           Color statusBg = const Color(0xFFDCFCE7);
@@ -1882,7 +2473,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
           } else if (status == 'Overstay') {
             statusColor = const Color(0xFFDC2626);
             statusBg = const Color(0xFFFEE2E2);
-          } else if (status == 'Scheduled' || status == 'CONFIRMED' || status == 'APPROVED') {
+          } else if (status == 'Scheduled' ||
+              status == 'CONFIRMED' ||
+              status == 'APPROVED') {
             statusColor = const Color(0xFF7E22CE);
             statusBg = const Color(0xFFF3E8FF);
           } else {
@@ -1897,7 +2490,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             child: Column(
@@ -1912,17 +2506,24 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(4)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: statusBg,
+                          borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         status,
-                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: statusColor),
+                        style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                            color: statusColor),
                       ),
                     ),
                   ],
@@ -1930,17 +2531,29 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                 const SizedBox(height: 4),
                 Text(
                   'Destination: $destination • Host: $host',
-                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (passNumber.isNotEmpty)
                   Text(
                     'Pass #: $passNumber',
-                    style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 Text(
                   'Time: $checkIn',
-                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -1981,7 +2594,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1992,7 +2606,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -2008,15 +2623,22 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 color: currentPage > 1
                     ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                    : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                onPressed: currentPage > 1 ? () => onPageChanged(currentPage - 1) : null,
+                    : (isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                onPressed: currentPage > 1
+                    ? () => onPageChanged(currentPage - 1)
+                    : null,
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: Text(
                   '$currentPage/$totalPages',
@@ -2034,8 +2656,12 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 color: currentPage < totalPages
                     ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                    : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                onPressed: currentPage < totalPages ? () => onPageChanged(currentPage + 1) : null,
+                    : (isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1)),
+                onPressed: currentPage < totalPages
+                    ? () => onPageChanged(currentPage + 1)
+                    : null,
               ),
             ],
           ),
@@ -2043,7 +2669,6 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
       ),
     );
   }
-
 
   Widget _buildSortableHeaderCell({
     required String title,
@@ -2056,7 +2681,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
   }) {
     final isSorted = currentSortBy.toLowerCase() == sortKey.toLowerCase();
     final isAsc = currentSortOrder.toUpperCase() == 'ASC';
-    final baseColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
+    final baseColor =
+        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
 
     return InkWell(
       onTap: onTap,
@@ -2072,7 +2698,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: isSorted ? Theme.of(context).colorScheme.primary : baseColor,
+                  color: isSorted
+                      ? Theme.of(context).colorScheme.primary
+                      : baseColor,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -2080,10 +2708,14 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
             const SizedBox(width: 3),
             Icon(
               isSorted
-                  ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (isAsc
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.6),
+              color: isSorted
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF94A3B8).withValues(alpha: 0.6),
             ),
           ],
         ),
@@ -2103,10 +2735,12 @@ class RelatedScheduledVisitorsDialog extends StatefulWidget {
   });
 
   @override
-  State<RelatedScheduledVisitorsDialog> createState() => _RelatedScheduledVisitorsDialogState();
+  State<RelatedScheduledVisitorsDialog> createState() =>
+      _RelatedScheduledVisitorsDialogState();
 }
 
-class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitorsDialog> {
+class _RelatedScheduledVisitorsDialogState
+    extends State<RelatedScheduledVisitorsDialog> {
   String _filterQuery = '';
 
   @override
@@ -2119,7 +2753,10 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
       final purpose = (a['purpose'] ?? '').toString().toLowerCase();
       final host = (a['host_name'] ?? '').toString().toLowerCase();
       final status = (a['status'] ?? '').toString().toLowerCase();
-      return name.contains(q) || purpose.contains(q) || host.contains(q) || status.contains(q);
+      return name.contains(q) ||
+          purpose.contains(q) ||
+          host.contains(q) ||
+          status.contains(q);
     }).toList();
 
     return Dialog(
@@ -2138,10 +2775,14 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.people_alt_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
+                    child: Icon(Icons.people_alt_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -2153,7 +2794,8 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -2161,7 +2803,9 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                           'Complete appointment history and related visits for this host & visitor',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -2169,12 +2813,19 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, size: 20, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    icon: Icon(Icons.close,
+                        size: 20,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ],
               ),
             ),
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
             // Search Filter
             Padding(
@@ -2182,14 +2833,21 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
               child: TextField(
                 onChanged: (v) => setState(() => _filterQuery = v),
                 decoration: InputDecoration(
-                  hintText: 'Filter by visitor name, purpose, host, or status...',
-                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
+                  hintText:
+                      'Filter by visitor name, purpose, host, or status...',
+                  hintStyle:
+                      const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search,
+                      size: 18, color: Color(0xFF94A3B8)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   isDense: true,
                 ),
               ),
@@ -2205,58 +2863,90 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                           'No scheduled appointments match your filter.',
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 8),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                       itemBuilder: (context, idx) {
                         final item = filtered[idx];
                         final id = item['id']?.toString() ?? '';
-                        final name = item['visitor_name']?.toString() ?? 'Visitor';
-                        final purpose = item['purpose']?.toString() ?? 'Appointment';
+                        final name =
+                            item['visitor_name']?.toString() ?? 'Visitor';
+                        final purpose =
+                            item['purpose']?.toString() ?? 'Appointment';
                         final host = item['host_name']?.toString() ?? '-';
-                        final location = item['location']?.toString() ?? item['destination']?.toString() ?? '-';
-                        final date = item['scheduled_date']?.toString() ?? item['scheduled_start']?.toString() ?? '-';
-                        final status = item['status']?.toString() ?? 'Scheduled';
-                        final isConfirmed = status.toLowerCase() == 'confirmed' || status.toLowerCase() == 'approved';
-                        final isBlocked = status.toLowerCase() == 'blocked' || status.toLowerCase() == 'blacklisted';
+                        final location = item['location']?.toString() ??
+                            item['destination']?.toString() ??
+                            '-';
+                        final date = item['scheduled_date']?.toString() ??
+                            item['scheduled_start']?.toString() ??
+                            '-';
+                        final status =
+                            item['status']?.toString() ?? 'Scheduled';
+                        final isConfirmed =
+                            status.toLowerCase() == 'confirmed' ||
+                                status.toLowerCase() == 'approved';
+                        final isBlocked = status.toLowerCase() == 'blocked' ||
+                            status.toLowerCase() == 'blacklisted';
 
                         return InkWell(
                           onTap: () {
                             Navigator.of(context).pop();
-                            if (widget.onSelectAppointment != null && id.isNotEmpty) {
+                            if (widget.onSelectAppointment != null &&
+                                id.isNotEmpty) {
                               widget.onSelectAppointment!(id);
                             }
                           },
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 12, horizontal: 8),
                             child: Row(
                               children: [
                                 CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.1),
                                   child: Text(
-                                    name.isNotEmpty ? name[0].toUpperCase() : 'V',
-                                    style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, fontSize: 13),
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : 'V',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontSize: 13),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         name,
                                         style: TextStyle(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -2264,7 +2954,9 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                                         '$purpose  •  Host: $host  •  Location: $location',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B),
                                         ),
                                       ),
                                     ],
@@ -2275,11 +2967,14 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
                                         color: isBlocked
                                             ? const Color(0xFFFEE2E2)
-                                            : (isConfirmed ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7)),
+                                            : (isConfirmed
+                                                ? const Color(0xFFDCFCE7)
+                                                : const Color(0xFFFEF3C7)),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
@@ -2289,7 +2984,9 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                                           fontWeight: FontWeight.w700,
                                           color: isBlocked
                                               ? const Color(0xFFDC2626)
-                                              : (isConfirmed ? const Color(0xFF15803D) : const Color(0xFFD97706)),
+                                              : (isConfirmed
+                                                  ? const Color(0xFF15803D)
+                                                  : const Color(0xFFD97706)),
                                         ),
                                       ),
                                     ),
@@ -2298,7 +2995,9 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                                       date,
                                       style: TextStyle(
                                         fontSize: 10,
-                                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                        color: isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8),
                                       ),
                                     ),
                                   ],
@@ -2311,7 +3010,10 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                     ),
             ),
 
-            Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            Divider(
+                height: 1,
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             // Footer
             Padding(
               padding: const EdgeInsets.all(16),
@@ -2321,8 +3023,10 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Close', style: TextStyle(fontSize: 12)),
                   ),

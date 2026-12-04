@@ -18,16 +18,20 @@ class UploadRecordingDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<UploadRecordingDialog> createState() => _UploadRecordingDialogState();
+  ConsumerState<UploadRecordingDialog> createState() =>
+      _UploadRecordingDialogState();
 }
 
 class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _titleCtrl = TextEditingController(text: 'Class 10 - Conceptual Synthesis Lecture');
+  final _titleCtrl =
+      TextEditingController(text: 'Class 10 - Conceptual Synthesis Lecture');
   final _teacherCtrl = TextEditingController(text: 'King Doe');
   final _durationCtrl = TextEditingController(text: '45');
   final _fileSizeCtrl = TextEditingController(text: '282.5');
-  final _descCtrl = TextEditingController(text: 'Complete classroom lecture notes and live recording with interactive board synthesis.');
+  final _descCtrl = TextEditingController(
+      text:
+          'Complete classroom lecture notes and live recording with interactive board synthesis.');
 
   String? _selectedClassId;
   String? _selectedSectionId;
@@ -62,8 +66,21 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: [
-          'mp4', 'webm', 'mkv', 'mov', 'avi', 'flv', 'wmv',
-          'pdf', 'doc', 'docx', 'ppt', 'pptx', 'zip', 'csv', 'txt'
+          'mp4',
+          'webm',
+          'mkv',
+          'mov',
+          'avi',
+          'flv',
+          'wmv',
+          'pdf',
+          'doc',
+          'docx',
+          'ppt',
+          'pptx',
+          'zip',
+          'csv',
+          'txt'
         ],
         withData: true,
       );
@@ -77,7 +94,8 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
           _fileSizeCtrl.text = sizeMb > 0 ? sizeMb.toStringAsFixed(1) : '15.5';
 
           // Auto-derive clean title if unchanged from default
-          if (_titleCtrl.text.isEmpty || _titleCtrl.text == 'Class 10 - Conceptual Synthesis Lecture') {
+          if (_titleCtrl.text.isEmpty ||
+              _titleCtrl.text == 'Class 10 - Conceptual Synthesis Lecture') {
             final clean = file.name
                 .replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '')
                 .replaceAll(RegExp(r'[_\-]+'), ' ')
@@ -107,10 +125,13 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
     required String subjectName,
   }) async {
     if (!_formKey.currentState!.validate()) return;
-    if (_pickedFile == null || _pickedFile!.bytes == null || _pickedFile!.bytes!.isEmpty) {
+    if (_pickedFile == null ||
+        _pickedFile!.bytes == null ||
+        _pickedFile!.bytes!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select a video file from your device before publishing.'),
+          content: Text(
+              'Please select a video file from your device before publishing.'),
           backgroundColor: Color(0xFFEF4444),
         ),
       );
@@ -127,21 +148,22 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
         (_pickedFile!.size / (1024 * 1024));
     final classSection = '$className - $sectionName';
 
-    final success = await ref.read(liveClassManagementProvider.notifier).uploadRecording(
-      title: _titleCtrl.text.trim(),
-      classId: _selectedClassId ?? '',
-      sectionId: _selectedSectionId,
-      classSection: classSection,
-      subjectId: _selectedSubjectId ?? '',
-      subjectName: subjectName,
-      teacherName: _teacherCtrl.text.trim(),
-      durationMinutes: durationMin,
-      fileSizeMb: sizeMb,
-      fileBytes: _pickedFile!.bytes,
-      fileName: _pickedFile!.name,
-      description: _descCtrl.text.trim(),
-      visibility: _visibility,
-    );
+    final success =
+        await ref.read(liveClassManagementProvider.notifier).uploadRecording(
+              title: _titleCtrl.text.trim(),
+              classId: _selectedClassId ?? '',
+              sectionId: _selectedSectionId,
+              classSection: classSection,
+              subjectId: _selectedSubjectId ?? '',
+              subjectName: subjectName,
+              teacherName: _teacherCtrl.text.trim(),
+              durationMinutes: durationMin,
+              fileSizeMb: sizeMb,
+              fileBytes: _pickedFile!.bytes,
+              fileName: _pickedFile!.name,
+              description: _descCtrl.text.trim(),
+              visibility: _visibility,
+            );
 
     if (mounted) {
       setState(() => _uploadProgress = 1.0);
@@ -151,7 +173,8 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
           content: Text(success
               ? 'Recording "${_titleCtrl.text.trim()}" uploaded & published successfully.'
               : 'Upload failed. Please ensure valid video format (.mp4/.webm/.mkv) and connection.'),
-          backgroundColor: success ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+          backgroundColor:
+              success ? const Color(0xFF10B981) : const Color(0xFFEF4444),
           duration: const Duration(seconds: 3),
         ),
       );
@@ -162,10 +185,13 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF1E222D) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final inputFill = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final inputFill =
+        isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
     final meta = ref.watch(liveClassManagementProvider).dropdownMeta;
     final classState = ref.watch(classProvider);
@@ -182,10 +208,12 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
           'id': c.id,
           'name': c.name,
           'sections': c.sections
-              .map<Map<String, dynamic>>((s) => <String, dynamic>{'id': s.id, 'name': s.name})
+              .map<Map<String, dynamic>>(
+                  (s) => <String, dynamic>{'id': s.id, 'name': s.name})
               .toList(),
           'subjects': c.subjects
-              .map<Map<String, dynamic>>((sub) => <String, dynamic>{'id': sub.id, 'name': sub.name})
+              .map<Map<String, dynamic>>(
+                  (sub) => <String, dynamic>{'id': sub.id, 'name': sub.name})
               .toList(),
         };
       }
@@ -205,7 +233,8 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
       }
       for (final s in meta.sections) {
         if (classMap.containsKey(s.classId)) {
-          final existing = classMap[s.classId]!['sections'] as List<Map<String, dynamic>>;
+          final existing =
+              classMap[s.classId]!['sections'] as List<Map<String, dynamic>>;
           if (!existing.any((e) => e['id'] == s.id || e['name'] == s.name)) {
             existing.add(<String, dynamic>{'id': s.id, 'name': s.name});
           }
@@ -213,9 +242,12 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
       }
       for (final cs in meta.classSubjects) {
         if (classMap.containsKey(cs.classId)) {
-          final existing = classMap[cs.classId]!['subjects'] as List<Map<String, dynamic>>;
-          if (!existing.any((e) => e['id'] == cs.subjectId || e['name'] == cs.subjectName)) {
-            existing.add(<String, dynamic>{'id': cs.subjectId, 'name': cs.subjectName});
+          final existing =
+              classMap[cs.classId]!['subjects'] as List<Map<String, dynamic>>;
+          if (!existing.any(
+              (e) => e['id'] == cs.subjectId || e['name'] == cs.subjectName)) {
+            existing.add(
+                <String, dynamic>{'id': cs.subjectId, 'name': cs.subjectName});
           }
         }
       }
@@ -224,10 +256,26 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
     // 3. Fallback standard academic classes & sections if API is empty
     if (classMap.isEmpty) {
       final defaultClasses = <Map<String, dynamic>>[
-        <String, dynamic>{'id': 'cls_9', 'name': 'Class 9', 'secs': <String>['9-A', '9-B', '9-C', '9-D']},
-        <String, dynamic>{'id': 'cls_10', 'name': 'Class 10', 'secs': <String>['10-A', '10-B', '10-C']},
-        <String, dynamic>{'id': 'cls_11', 'name': 'Class 11', 'secs': <String>['11-A', '11-B']},
-        <String, dynamic>{'id': 'cls_12', 'name': 'Class 12', 'secs': <String>['12-A', '12-B']},
+        <String, dynamic>{
+          'id': 'cls_9',
+          'name': 'Class 9',
+          'secs': <String>['9-A', '9-B', '9-C', '9-D']
+        },
+        <String, dynamic>{
+          'id': 'cls_10',
+          'name': 'Class 10',
+          'secs': <String>['10-A', '10-B', '10-C']
+        },
+        <String, dynamic>{
+          'id': 'cls_11',
+          'name': 'Class 11',
+          'secs': <String>['11-A', '11-B']
+        },
+        <String, dynamic>{
+          'id': 'cls_12',
+          'name': 'Class 12',
+          'secs': <String>['12-A', '12-B']
+        },
       ];
       final defaultSubs = <Map<String, dynamic>>[
         <String, dynamic>{'id': 'sub_comp', 'name': 'Computer Science'},
@@ -247,7 +295,8 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
           'id': cid,
           'name': cname,
           'sections': secNames
-              .map<Map<String, dynamic>>((sn) => <String, dynamic>{'id': 'sec_${cid}_$sn', 'name': sn})
+              .map<Map<String, dynamic>>(
+                  (sn) => <String, dynamic>{'id': 'sec_${cid}_$sn', 'name': sn})
               .toList(),
           'subjects': List<Map<String, dynamic>>.from(defaultSubs),
         };
@@ -257,8 +306,14 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
     // Sort classes numerically (e.g. Class 1 -> Class 12)
     final sortedClasses = classMap.values.toList()
       ..sort((a, b) {
-        final numA = int.tryParse(RegExp(r'\d+').firstMatch(a['name'] as String)?.group(0) ?? '0') ?? 0;
-        final numB = int.tryParse(RegExp(r'\d+').firstMatch(b['name'] as String)?.group(0) ?? '0') ?? 0;
+        final numA = int.tryParse(
+                RegExp(r'\d+').firstMatch(a['name'] as String)?.group(0) ??
+                    '0') ??
+            0;
+        final numB = int.tryParse(
+                RegExp(r'\d+').firstMatch(b['name'] as String)?.group(0) ??
+                    '0') ??
+            0;
         if (numA != numB) return numA.compareTo(numB);
         return (a['name'] as String).compareTo(b['name'] as String);
       });
@@ -278,7 +333,8 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
       );
       _selectedClassId = preferredClass['id'] as String;
     }
-    final currentClass = classMap[_selectedClassId] ?? (sortedClasses.isNotEmpty ? sortedClasses.first : null);
+    final currentClass = classMap[_selectedClassId] ??
+        (sortedClasses.isNotEmpty ? sortedClasses.first : null);
     final currentClassName = currentClass?['name'] as String? ?? 'Class 10';
 
     // 2. Resolve available Sections cascaded from Class
@@ -287,16 +343,27 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
     );
     if (availableSections.isEmpty) {
       availableSections.addAll(<Map<String, dynamic>>[
-        <String, dynamic>{'id': 'sec_${_selectedClassId}_a', 'name': '$currentClassName-A'},
-        <String, dynamic>{'id': 'sec_${_selectedClassId}_b', 'name': '$currentClassName-B'},
+        <String, dynamic>{
+          'id': 'sec_${_selectedClassId}_a',
+          'name': '$currentClassName-A'
+        },
+        <String, dynamic>{
+          'id': 'sec_${_selectedClassId}_b',
+          'name': '$currentClassName-B'
+        },
       ]);
     }
-    if (_selectedSectionId == null || !availableSections.any((s) => s['id'] == _selectedSectionId)) {
-      _selectedSectionId = availableSections.isNotEmpty ? availableSections.first['id'] as String : null;
+    if (_selectedSectionId == null ||
+        !availableSections.any((s) => s['id'] == _selectedSectionId)) {
+      _selectedSectionId = availableSections.isNotEmpty
+          ? availableSections.first['id'] as String
+          : null;
     }
     final currentSection = availableSections.firstWhere(
       (s) => s['id'] == _selectedSectionId,
-      orElse: () => availableSections.isNotEmpty ? availableSections.first : <String, dynamic>{'id': 'sec_default', 'name': 'A'},
+      orElse: () => availableSections.isNotEmpty
+          ? availableSections.first
+          : <String, dynamic>{'id': 'sec_default', 'name': 'A'},
     );
     final currentSectionName = currentSection['name'] as String? ?? 'A';
 
@@ -313,12 +380,17 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
         <String, dynamic>{'id': 'sub_eng', 'name': 'English'},
       ]);
     }
-    if (_selectedSubjectId == null || !availableSubjects.any((sub) => sub['id'] == _selectedSubjectId)) {
-      _selectedSubjectId = availableSubjects.isNotEmpty ? availableSubjects.first['id'] as String : null;
+    if (_selectedSubjectId == null ||
+        !availableSubjects.any((sub) => sub['id'] == _selectedSubjectId)) {
+      _selectedSubjectId = availableSubjects.isNotEmpty
+          ? availableSubjects.first['id'] as String
+          : null;
     }
     final currentSubject = availableSubjects.firstWhere(
       (sub) => sub['id'] == _selectedSubjectId,
-      orElse: () => availableSubjects.isNotEmpty ? availableSubjects.first : <String, dynamic>{'id': 'sub_default', 'name': 'General'},
+      orElse: () => availableSubjects.isNotEmpty
+          ? availableSubjects.first
+          : <String, dynamic>{'id': 'sub_default', 'name': 'General'},
     );
     final currentSubjectName = currentSubject['name'] as String? ?? 'General';
 
@@ -344,19 +416,31 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.cloud_upload_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                      child: Icon(Icons.cloud_upload_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 24),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Upload Video Recording', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textPrimary)),
+                          Text('Upload Video Recording',
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: textPrimary)),
                           const SizedBox(height: 2),
-                          Text('Upload and publish recorded live lectures or seminar recordings.', style: TextStyle(fontSize: 12, color: textSecondary)),
+                          Text(
+                              'Upload and publish recorded live lectures or seminar recordings.',
+                              style: TextStyle(
+                                  fontSize: 12, color: textSecondary)),
                         ],
                       ),
                     ),
@@ -384,7 +468,9 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                           child: Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: _selectedFileName != null
@@ -399,15 +485,20 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                                       Container(
                                         padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                          color: const Color(0xFF10B981)
+                                              .withValues(alpha: 0.15),
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(Icons.check_circle_rounded, size: 24, color: Color(0xFF10B981)),
+                                        child: const Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 24,
+                                            color: Color(0xFF10B981)),
                                       ),
                                       const SizedBox(width: 14),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               _selectedFileName!,
@@ -422,25 +513,33 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                                             const SizedBox(height: 3),
                                             Text(
                                               '${_fileSizeCtrl.text} MB • Ready to publish from local system',
-                                              style: const TextStyle(fontSize: 11, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF10B981),
+                                                  fontWeight: FontWeight.w600),
                                             ),
                                           ],
                                         ),
                                       ),
                                       OutlinedButton.icon(
                                         onPressed: _pickLocalFile,
-                                        icon: const Icon(Icons.folder_open_rounded, size: 14),
-                                        label: const Text('Change File', style: TextStyle(fontSize: 11)),
+                                        icon: const Icon(
+                                            Icons.folder_open_rounded,
+                                            size: 14),
+                                        label: const Text('Change File',
+                                            style: TextStyle(fontSize: 11)),
                                         style: OutlinedButton.styleFrom(
                                           visualDensity: VisualDensity.compact,
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 6),
                                         ),
                                       ),
                                     ],
                                   )
                                 : Column(
                                     children: [
-                                      const Icon(Icons.cloud_upload_rounded, size: 36, color: Color(0xFF3B82F6)),
+                                      const Icon(Icons.cloud_upload_rounded,
+                                          size: 36, color: Color(0xFF3B82F6)),
                                       const SizedBox(height: 8),
                                       Text(
                                         'Click to browse document or video from your device',
@@ -453,7 +552,8 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                                       const SizedBox(height: 4),
                                       Text(
                                         'Supported formats: MP4, WebM, MKV, PDF, DOCX, PPTX (Max 4 GB)',
-                                        style: TextStyle(fontSize: 11, color: textSecondary),
+                                        style: TextStyle(
+                                            fontSize: 11, color: textSecondary),
                                       ),
                                     ],
                                   ),
@@ -462,20 +562,33 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                         const SizedBox(height: 16),
 
                         // Title
-                        Text('Recording Title *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                        Text('Recording Title *',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary)),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: _titleCtrl,
-                          validator: (v) => v == null || v.trim().isEmpty ? 'Please enter title' : null,
+                          validator: (v) => v == null || v.trim().isEmpty
+                              ? 'Please enter title'
+                              : null,
                           style: TextStyle(fontSize: 12.5, color: textPrimary),
                           decoration: InputDecoration(
-                            hintText: 'e.g. Class 10 - Conceptual Synthesis Lecture',
-                            hintStyle: TextStyle(fontSize: 12, color: textSecondary),
+                            hintText:
+                                'e.g. Class 10 - Conceptual Synthesis Lecture',
+                            hintStyle:
+                                TextStyle(fontSize: 12, color: textSecondary),
                             filled: true,
                             fillColor: inputFill,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: cardBorder)),
+                            enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: cardBorder)),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -489,7 +602,11 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Class *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                                  Text('Class *',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: textPrimary)),
                                   const SizedBox(height: 6),
                                   Container(
                                     height: 38,
@@ -499,31 +616,60 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                                       border: Border.all(color: cardBorder),
                                     ),
                                     child: DropdownButtonHideUnderline(
-                                      child: AppSearchableDropdown<String>.fromMenuItems(
+                                      child: AppSearchableDropdown<
+                                          String>.fromMenuItems(
                                         value: _selectedClassId,
-                                        hint: Text('Select Class', style: TextStyle(fontSize: 12, color: textSecondary)),
+                                        hint: Text('Select Class',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: textSecondary)),
                                         isExpanded: true,
                                         compact: true,
                                         isDense: true,
                                         itemHeight: 32,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 0),
                                         dropdownColor: bg,
                                         items: sortedClasses.map((cls) {
                                           return DropdownMenuItem<String>(
                                             value: cls['id'] as String,
-                                            child: Text(cls['name'] as String, style: TextStyle(fontSize: 12, color: textPrimary), overflow: TextOverflow.ellipsis),
+                                            child: Text(cls['name'] as String,
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: textPrimary),
+                                                overflow:
+                                                    TextOverflow.ellipsis),
                                           );
                                         }).toList(),
                                         onChanged: (v) {
-                                          if (v != null && v != _selectedClassId) {
+                                          if (v != null &&
+                                              v != _selectedClassId) {
                                             setState(() {
                                               _selectedClassId = v;
                                               final newClass = classMap[v];
-                                              final newSecs = List<Map<String, dynamic>>.from(newClass?['sections'] as List? ?? const []);
-                                              _selectedSectionId = newSecs.isNotEmpty ? newSecs.first['id'] as String : null;
+                                              final newSecs = List<
+                                                      Map<String,
+                                                          dynamic>>.from(
+                                                  newClass?['sections']
+                                                          as List? ??
+                                                      const []);
+                                              _selectedSectionId =
+                                                  newSecs.isNotEmpty
+                                                      ? newSecs.first['id']
+                                                          as String
+                                                      : null;
 
-                                              final newSubs = List<Map<String, dynamic>>.from(newClass?['subjects'] as List? ?? const []);
-                                              _selectedSubjectId = newSubs.isNotEmpty ? newSubs.first['id'] as String : null;
+                                              final newSubs = List<
+                                                      Map<String,
+                                                          dynamic>>.from(
+                                                  newClass?['subjects']
+                                                          as List? ??
+                                                      const []);
+                                              _selectedSubjectId =
+                                                  newSubs.isNotEmpty
+                                                      ? newSubs.first['id']
+                                                          as String
+                                                      : null;
                                             });
                                           }
                                         },
@@ -541,7 +687,11 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Section *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                                  Text('Section *',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: textPrimary)),
                                   const SizedBox(height: 6),
                                   Container(
                                     height: 38,
@@ -551,24 +701,35 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                                       border: Border.all(color: cardBorder),
                                     ),
                                     child: DropdownButtonHideUnderline(
-                                      child: AppSearchableDropdown<String>.fromMenuItems(
+                                      child: AppSearchableDropdown<
+                                          String>.fromMenuItems(
                                         value: _selectedSectionId,
-                                        hint: Text('Select Section', style: TextStyle(fontSize: 12, color: textSecondary)),
+                                        hint: Text('Select Section',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: textSecondary)),
                                         isExpanded: true,
                                         compact: true,
                                         isDense: true,
                                         itemHeight: 32,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 0),
                                         dropdownColor: bg,
                                         items: availableSections.map((sec) {
                                           return DropdownMenuItem<String>(
                                             value: sec['id'] as String,
-                                            child: Text(sec['name'] as String, style: TextStyle(fontSize: 12, color: textPrimary), overflow: TextOverflow.ellipsis),
+                                            child: Text(sec['name'] as String,
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: textPrimary),
+                                                overflow:
+                                                    TextOverflow.ellipsis),
                                           );
                                         }).toList(),
                                         onChanged: (v) {
                                           if (v != null) {
-                                            setState(() => _selectedSectionId = v);
+                                            setState(
+                                                () => _selectedSectionId = v);
                                           }
                                         },
                                       ),
@@ -585,7 +746,11 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Subject *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                                  Text('Subject *',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: textPrimary)),
                                   const SizedBox(height: 6),
                                   Container(
                                     height: 38,
@@ -595,24 +760,35 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                                       border: Border.all(color: cardBorder),
                                     ),
                                     child: DropdownButtonHideUnderline(
-                                      child: AppSearchableDropdown<String>.fromMenuItems(
+                                      child: AppSearchableDropdown<
+                                          String>.fromMenuItems(
                                         value: _selectedSubjectId,
-                                        hint: Text('Select Subject', style: TextStyle(fontSize: 12, color: textSecondary)),
+                                        hint: Text('Select Subject',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: textSecondary)),
                                         isExpanded: true,
                                         compact: true,
                                         isDense: true,
                                         itemHeight: 32,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 0),
                                         dropdownColor: bg,
                                         items: availableSubjects.map((sub) {
                                           return DropdownMenuItem<String>(
                                             value: sub['id'] as String,
-                                            child: Text(sub['name'] as String, style: TextStyle(fontSize: 12, color: textPrimary), overflow: TextOverflow.ellipsis),
+                                            child: Text(sub['name'] as String,
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: textPrimary),
+                                                overflow:
+                                                    TextOverflow.ellipsis),
                                           );
                                         }).toList(),
                                         onChanged: (v) {
                                           if (v != null) {
-                                            setState(() => _selectedSubjectId = v);
+                                            setState(
+                                                () => _selectedSubjectId = v);
                                           }
                                         },
                                       ),
@@ -632,18 +808,33 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Duration (mins)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                                  Text('Duration (mins)',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: textPrimary)),
                                   const SizedBox(height: 6),
                                   TextFormField(
                                     controller: _durationCtrl,
                                     keyboardType: TextInputType.number,
-                                    style: TextStyle(fontSize: 12, color: textPrimary),
+                                    style: TextStyle(
+                                        fontSize: 12, color: textPrimary),
                                     decoration: InputDecoration(
                                       filled: true,
                                       fillColor: inputFill,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 10),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: cardBorder)),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: cardBorder)),
                                     ),
                                   ),
                                 ],
@@ -654,18 +845,33 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('File Size (MB)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                                  Text('File Size (MB)',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: textPrimary)),
                                   const SizedBox(height: 6),
                                   TextFormField(
                                     controller: _fileSizeCtrl,
                                     keyboardType: TextInputType.number,
-                                    style: TextStyle(fontSize: 12, color: textPrimary),
+                                    style: TextStyle(
+                                        fontSize: 12, color: textPrimary),
                                     decoration: InputDecoration(
                                       filled: true,
                                       fillColor: inputFill,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 10),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: cardBorder)),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: cardBorder)),
                                     ),
                                   ),
                                 ],
@@ -677,17 +883,32 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Instructor / Host', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                                  Text('Instructor / Host',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: textPrimary)),
                                   const SizedBox(height: 6),
                                   TextFormField(
                                     controller: _teacherCtrl,
-                                    style: TextStyle(fontSize: 12, color: textPrimary),
+                                    style: TextStyle(
+                                        fontSize: 12, color: textPrimary),
                                     decoration: InputDecoration(
                                       filled: true,
                                       fillColor: inputFill,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 10),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: cardBorder)),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: cardBorder)),
                                     ),
                                   ),
                                 ],
@@ -698,34 +919,54 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                         const SizedBox(height: 14),
 
                         // Visibility Options
-                        Text('Audience Visibility', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                        Text('Audience Visibility',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary)),
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            _buildVisibilityOption('CLASS', 'Class Enrolled Only', Icons.group_rounded),
+                            _buildVisibilityOption('CLASS',
+                                'Class Enrolled Only', Icons.group_rounded),
                             const SizedBox(width: 8),
-                            _buildVisibilityOption('SCHOOL', 'Entire School', Icons.domain_rounded),
+                            _buildVisibilityOption('SCHOOL', 'Entire School',
+                                Icons.domain_rounded),
                             const SizedBox(width: 8),
-                            _buildVisibilityOption('PRIVATE', 'Private (Teachers)', Icons.lock_outline_rounded),
+                            _buildVisibilityOption(
+                                'PRIVATE',
+                                'Private (Teachers)',
+                                Icons.lock_outline_rounded),
                           ],
                         ),
                         const SizedBox(height: 14),
 
                         // Description
-                        Text('Lesson Summary & Curriculum Notes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary)),
+                        Text('Lesson Summary & Curriculum Notes',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary)),
                         const SizedBox(height: 6),
                         TextFormField(
                           controller: _descCtrl,
                           maxLines: 2,
                           style: TextStyle(fontSize: 12, color: textPrimary),
                           decoration: InputDecoration(
-                            hintText: 'Add conceptual notes or outline for this recorded session...',
-                            hintStyle: TextStyle(fontSize: 12, color: textSecondary),
+                            hintText:
+                                'Add conceptual notes or outline for this recorded session...',
+                            hintStyle:
+                                TextStyle(fontSize: 12, color: textSecondary),
                             filled: true,
                             fillColor: inputFill,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: cardBorder)),
+                            enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: cardBorder)),
                           ),
                         ),
 
@@ -734,12 +975,16 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                           LinearProgressIndicator(
                             value: _uploadProgress,
                             backgroundColor: cardBorder,
-                            valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
+                            valueColor: AlwaysStoppedAnimation(
+                                Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Uploading and publishing recording to audience (${(_uploadProgress * 100).toInt()}%)...',
-                            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w600),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -754,16 +999,23 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
-                      onPressed: _isUploading ? null : () => Navigator.of(context).pop(),
-                      child: Text('Cancel', style: TextStyle(color: textSecondary, fontWeight: FontWeight.w600)),
+                      onPressed: _isUploading
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: Text('Cancel',
+                          style: TextStyle(
+                              color: textSecondary,
+                              fontWeight: FontWeight.w600)),
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: _isUploading
                           ? null
@@ -773,7 +1025,11 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                                 subjectName: currentSubjectName,
                               ),
                       icon: const Icon(Icons.cloud_upload_rounded, size: 16),
-                      label: Text(_isUploading ? 'Uploading...' : 'Save & Publish Recording', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      label: Text(
+                          _isUploading
+                              ? 'Uploading...'
+                              : 'Save & Publish Recording',
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -794,14 +1050,23 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
           decoration: BoxDecoration(
-            color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B).withValues(alpha: 0.2)),
+            border: Border.all(
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF64748B).withValues(alpha: 0.2)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 14, color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B)),
+              Icon(icon,
+                  size: 14,
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : const Color(0xFF64748B)),
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
@@ -809,7 +1074,9 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : const Color(0xFF64748B),
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),

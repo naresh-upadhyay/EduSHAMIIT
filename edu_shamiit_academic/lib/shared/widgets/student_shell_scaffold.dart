@@ -11,6 +11,8 @@ import 'package:edu_shamiit_core/widgets/in_app_notification_overlay.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
+import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_academic/shared/providers/shell_topbar_provider.dart';
 
 /// Shell scaffold that wraps all student screens.
 /// Supports flexible navigation across Mobile, Tablet, and Desktop:
@@ -291,6 +293,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
             children: [
               _TopCornerNavBar(
                 currentLabel: currentLabel,
+                currentPath: currentPath,
                 showPinSidebarButton: false,
                 onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
                 onPinSidebar: null,
@@ -330,30 +333,57 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
   }
 }
 
-class _TopCornerNavBar extends StatelessWidget {
+class _TopCornerNavBar extends ConsumerWidget {
   final String currentLabel;
+  final String currentPath;
   final bool showPinSidebarButton;
   final VoidCallback onMenuTap;
   final VoidCallback? onPinSidebar;
 
   const _TopCornerNavBar({
     required this.currentLabel,
+    required this.currentPath,
     required this.showPinSidebarButton,
     required this.onMenuTap,
     this.onPinSidebar,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final topPad = MediaQuery.paddingOf(context).top;
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = Responsive.isMobile(context);
+    final isTablet = Responsive.isTablet(context);
+
+    final rawCtx = ref.watch(shellTopBarContextProvider);
+    final activeCtx = (rawCtx != null && currentPath.startsWith(rawCtx.routePrefix))
+        ? rawCtx
+        : null;
+
+    final wards = activeCtx?.wards ?? const <WardSummary>[];
+    final showWardPicker = activeCtx != null &&
+        (wards.length > 1 ||
+            (activeCtx.requesterRole == 'parent' && wards.isNotEmpty));
+    final WardSummary? activeWard = wards.isEmpty
+        ? null
+        : wards.firstWhere(
+            (w) => w.id == activeCtx?.selectedWardId,
+            orElse: () => wards.first,
+          );
+
+    final double barHeight = isTablet ? 48.0 : 42.0;
+    final double hPadRight = isTablet ? 16.0 : 8.0;
+    final double hPadLeft = isTablet ? 12.0 : 6.0;
+    final double vPad = isTablet ? 6.0 : 4.0;
+
     return Container(
-      padding: EdgeInsets.fromLTRB(8, topPad + 4, 12, 4),
+      padding: EdgeInsets.fromLTRB(hPadLeft, topPad + vPad, hPadRight, vPad),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
       ),
       child: SizedBox(
-        height: 40,
+        height: barHeight,
         child: Row(
           children: [
             IconButton(
@@ -361,51 +391,221 @@ class _TopCornerNavBar extends StatelessWidget {
               tooltip: 'Open Navigation Sidebar',
               onPressed: onMenuTap,
               visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.all(6),
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             ),
             Container(
-              width: 28,
-              height: 28,
+              width: isTablet ? 30 : 28,
+              height: isTablet ? 30 : 28,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
                 ),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Center(
-                child: Text('📖', style: TextStyle(fontSize: 14)),
+              child: Center(
+                child: Text('📖', style: TextStyle(fontSize: isTablet ? 15 : 14)),
               ),
             ),
             const SizedBox(width: 8),
-            const Text(
-              'EduSHAMIIT',
-              style: TextStyle(
-                fontFamily: AppFonts.heading,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
+            if (!isMobile || width >= 360 || !showWardPicker)
+              Text(
+                'EduSHAMIIT',
+                style: TextStyle(
+                  fontFamily: AppFonts.heading,
+                  fontSize: isTablet ? 15 : 14,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF0F172A),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 7),
             Flexible(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isTablet ? 10 : 8,
+                  vertical: isTablet ? 4 : 3,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEEF2FF),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   currentLabel,
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: isTablet ? 11.5 : 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF4F46E5),
+                    color: const Color(0xFF4F46E5),
                   ),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
-            if (showPinSidebarButton && onPinSidebar != null) ...[
+            if (isTablet && (activeCtx?.subtitle ?? '').isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '• ${activeCtx!.subtitle}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ],
+            if (activeCtx != null || (showPinSidebarButton && onPinSidebar != null))
               const Spacer(),
+            if (showWardPicker && activeWard != null)
+              Padding(
+                padding: EdgeInsets.only(right: isTablet ? 6 : 2),
+                child: PopupMenuButton<String>(
+                  tooltip: 'Switch Ward',
+                  onSelected: (val) => activeCtx.onSelectWard?.call(val),
+                  itemBuilder: (ctx) => wards
+                      .map(
+                        (w) => PopupMenuItem<String>(
+                          value: w.id,
+                          child: Row(
+                            children: [
+                              Icon(
+                                w.id == activeWard.id
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                size: 16,
+                                color: const Color(0xFF4F46E5),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${w.fullName}${w.className.isNotEmpty ? ' (${w.className})' : ''}',
+                                  style: const TextStyle(fontSize: 12.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isTablet ? 10 : 8,
+                      vertical: isTablet ? 5 : 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF2FF),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE0E7FF)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.person_outline_rounded,
+                          size: 13.5,
+                          color: Color(0xFF4F46E5),
+                        ),
+                        const SizedBox(width: 4),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: isTablet ? 160 : (width < 390 ? 78 : 104),
+                          ),
+                          child: Text(
+                            activeWard.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: isTablet ? 12 : 11,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF4F46E5),
+                            ),
+                          ),
+                        ),
+                        if (wards.length > 1)
+                          const Icon(
+                            Icons.arrow_drop_down_rounded,
+                            size: 16,
+                            color: Color(0xFF4F46E5),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (activeCtx?.onRefresh != null)
+              isTablet && width >= 760
+                  ? TextButton.icon(
+                      onPressed: activeCtx!.isRefreshing ? null : activeCtx.onRefresh,
+                      icon: activeCtx.isRefreshing
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF4F46E5),
+                              ),
+                            )
+                          : const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Refresh', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF475569),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    )
+                  : IconButton(
+                      tooltip: 'Refresh',
+                      onPressed: activeCtx!.isRefreshing ? null : activeCtx.onRefresh,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.all(6),
+                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                      icon: activeCtx.isRefreshing
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF4F46E5),
+                              ),
+                            )
+                          : const Icon(
+                              Icons.refresh_rounded,
+                              color: Color(0xFF64748B),
+                              size: 19,
+                            ),
+                    ),
+            if (isTablet && activeCtx?.onBellTap != null)
+              IconButton(
+                tooltip: 'Transport Alerts',
+                onPressed: activeCtx!.onBellTap,
+                visualDensity: VisualDensity.compact,
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const Icon(
+                      Icons.notifications_none_rounded,
+                      color: Color(0xFF0F172A),
+                      size: 21,
+                    ),
+                    if (activeCtx.unreadAlertsCount > 0)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF4444),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            if (showPinSidebarButton && onPinSidebar != null)
               TextButton.icon(
                 onPressed: onPinSidebar,
                 icon: const Icon(Icons.view_sidebar_rounded, size: 16),
@@ -415,7 +615,6 @@ class _TopCornerNavBar extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                 ),
               ),
-            ],
           ],
         ),
       ),

@@ -74,7 +74,9 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
               children: [
                 _buildSubtabChip(
                   label: 'All Requests',
-                  count: state.kpis.totalRequests > 0 ? state.kpis.totalRequests : null,
+                  count: state.kpis.totalRequests > 0
+                      ? state.kpis.totalRequests
+                      : null,
                   isActive: state.activeSubtab == 'ALL',
                   isDark: isDark,
                   onTap: () => notifier.setSubtab('ALL'),
@@ -89,7 +91,9 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                 const SizedBox(width: 8),
                 _buildSubtabChip(
                   label: 'Needs Review',
-                  count: state.kpis.newRequests > 0 ? state.kpis.newRequests : null,
+                  count: state.kpis.newRequests > 0
+                      ? state.kpis.newRequests
+                      : null,
                   countBg: const Color(0xFFEFF6FF),
                   countColor: Theme.of(context).colorScheme.primary,
                   isActive: state.activeSubtab == 'NEEDS_REVIEW',
@@ -137,9 +141,13 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                     _buildDropdown(
                       label: 'Status',
                       value: state.selectedStatus,
-                      items: options.statuses.map((e) => e.toUpperCase()).toSet().toList(),
+                      items: options.statuses
+                          .map((e) => e.toUpperCase())
+                          .toSet()
+                          .toList(),
                       isDark: isDark,
-                      onChanged: (val) => notifier.setStatusFilter(val ?? 'ALL'),
+                      onChanged: (val) =>
+                          notifier.setStatusFilter(val ?? 'ALL'),
                     ),
                     const SizedBox(width: 10),
 
@@ -147,9 +155,13 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                     _buildDropdown(
                       label: 'Priority',
                       value: state.selectedPriority,
-                      items: options.priorities.map((e) => e.toUpperCase()).toSet().toList(),
+                      items: options.priorities
+                          .map((e) => e.toUpperCase())
+                          .toSet()
+                          .toList(),
                       isDark: isDark,
-                      onChanged: (val) => notifier.setPriorityFilter(val ?? 'ALL'),
+                      onChanged: (val) =>
+                          notifier.setPriorityFilter(val ?? 'ALL'),
                     ),
                     const SizedBox(width: 10),
 
@@ -157,7 +169,10 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                     _buildDropdown(
                       label: 'Role',
                       value: state.selectedRole,
-                      items: {'ALL', ...options.roles.where((e) => e.toUpperCase() != 'ALL')}.toList(),
+                      items: {
+                        'ALL',
+                        ...options.roles.where((e) => e.toUpperCase() != 'ALL')
+                      }.toList(),
                       isDark: isDark,
                       onChanged: (val) => notifier.setRoleFilter(val ?? 'ALL'),
                     ),
@@ -171,7 +186,8 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                       const SizedBox(width: 8),
                       IconButton(
                         tooltip: 'Reset Filters',
-                        icon: const Icon(Icons.filter_alt_off_rounded, color: Color(0xFFEF4444), size: 20),
+                        icon: const Icon(Icons.filter_alt_off_rounded,
+                            color: Color(0xFFEF4444), size: 20),
                         onPressed: () {
                           _searchController.clear();
                           notifier.resetFilters();
@@ -196,35 +212,50 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                           value: state.selectedType,
                           items: {'ALL', ...options.requestTypes}.toList(),
                           isDark: isDark,
-                          onChanged: (val) => notifier.setTypeFilter(val ?? 'ALL'),
+                          onChanged: (val) =>
+                              notifier.setTypeFilter(val ?? 'ALL'),
                         ),
                         _buildDropdown(
                           label: 'Status',
                           value: state.selectedStatus,
-                          items: options.statuses.map((e) => e.toUpperCase()).toSet().toList(),
+                          items: options.statuses
+                              .map((e) => e.toUpperCase())
+                              .toSet()
+                              .toList(),
                           isDark: isDark,
-                          onChanged: (val) => notifier.setStatusFilter(val ?? 'ALL'),
+                          onChanged: (val) =>
+                              notifier.setStatusFilter(val ?? 'ALL'),
                         ),
                         _buildDropdown(
                           label: 'Priority',
                           value: state.selectedPriority,
-                          items: options.priorities.map((e) => e.toUpperCase()).toSet().toList(),
+                          items: options.priorities
+                              .map((e) => e.toUpperCase())
+                              .toSet()
+                              .toList(),
                           isDark: isDark,
-                          onChanged: (val) => notifier.setPriorityFilter(val ?? 'ALL'),
+                          onChanged: (val) =>
+                              notifier.setPriorityFilter(val ?? 'ALL'),
                         ),
                         _buildDropdown(
                           label: 'Role',
                           value: state.selectedRole,
-                          items: {'ALL', ...options.roles.where((e) => e.toUpperCase() != 'ALL')}.toList(),
+                          items: {
+                            'ALL',
+                            ...options.roles
+                                .where((e) => e.toUpperCase() != 'ALL')
+                          }.toList(),
                           isDark: isDark,
-                          onChanged: (val) => notifier.setRoleFilter(val ?? 'ALL'),
+                          onChanged: (val) =>
+                              notifier.setRoleFilter(val ?? 'ALL'),
                         ),
-
                         _buildDateRangeButton(context, state, notifier, isDark),
                         if (hasActiveFilters)
                           TextButton.icon(
-                            icon: const Icon(Icons.clear_rounded, size: 16, color: Color(0xFFEF4444)),
-                            label: const Text('Reset', style: TextStyle(color: Color(0xFFEF4444))),
+                            icon: const Icon(Icons.clear_rounded,
+                                size: 16, color: Color(0xFFEF4444)),
+                            label: const Text('Reset',
+                                style: TextStyle(color: Color(0xFFEF4444))),
                             onPressed: () {
                               _searchController.clear();
                               notifier.resetFilters();
@@ -234,7 +265,6 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                     ),
                   ],
                 );
-
               }
             },
           ),
@@ -262,7 +292,9 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: isActive
-                ? (isDark ? Theme.of(context).colorScheme.primary : Color(0xFF1E293B))
+                ? (isDark
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF1E293B))
                 : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(8),
           ),
@@ -276,17 +308,23 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
                   color: isActive
                       ? Colors.white
-                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569)),
                 ),
               ),
               if (count != null) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
                     color: isActive
                         ? Colors.white.withValues(alpha: 0.2)
-                        : (countBg ?? (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                        : (countBg ??
+                            (isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0))),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -296,7 +334,10 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                       fontWeight: FontWeight.w600,
                       color: isActive
                           ? Colors.white
-                          : (countColor ?? (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155))),
+                          : (countColor ??
+                              (isDark
+                                  ? const Color(0xFFE2E8F0)
+                                  : const Color(0xFF334155))),
                     ),
                   ),
                 ),
@@ -321,14 +362,20 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
       child: TextField(
         controller: _searchController,
         onChanged: notifier.setSearchQuery,
-        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+        style: TextStyle(
+            fontSize: 13,
+            color: isDark ? Colors.white : const Color(0xFF0F172A)),
         decoration: InputDecoration(
           hintText: 'Search by title, type, member, ID, department...',
-          hintStyle: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF64748B) : Colors.grey.shade400),
-          prefixIcon: const Icon(Icons.search_rounded, size: 19, color: Color(0xFF94A3B8)),
+          hintStyle: TextStyle(
+              fontSize: 13,
+              color: isDark ? const Color(0xFF64748B) : Colors.grey.shade400),
+          prefixIcon: const Icon(Icons.search_rounded,
+              size: 19, color: Color(0xFF94A3B8)),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                  icon: const Icon(Icons.close_rounded,
+                      size: 16, color: Color(0xFF94A3B8)),
                   onPressed: () {
                     _searchController.clear();
                     notifier.setSearchQuery('');
@@ -359,8 +406,10 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
     final sanitizedItems = items.toSet().toList();
     final sanitizedValue = sanitizedItems.contains(value)
         ? value
-        : (sanitizedItems.firstWhere((e) => e.toUpperCase() == value.toUpperCase(), orElse: () => sanitizedItems.isNotEmpty ? sanitizedItems.first : 'ALL'));
-
+        : (sanitizedItems.firstWhere(
+            (e) => e.toUpperCase() == value.toUpperCase(),
+            orElse: () =>
+                sanitizedItems.isNotEmpty ? sanitizedItems.first : 'ALL'));
 
     return Container(
       height: 40,
@@ -376,7 +425,8 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: sanitizedValue,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF64748B)),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded,
+              size: 18, color: Color(0xFF64748B)),
           style: TextStyle(
             fontSize: 13,
             color: isDark ? Colors.white : const Color(0xFF334155),
@@ -394,7 +444,8 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
     );
   }
 
-  Widget _buildDateRangeButton(BuildContext context, RequestState state, RequestNotifier notifier, bool isDark) {
+  Widget _buildDateRangeButton(BuildContext context, RequestState state,
+      RequestNotifier notifier, bool isDark) {
     final hasDateRange = state.dateRange != null;
     final formatter = DateFormat('dd MMM yyyy');
     final labelText = hasDateRange
@@ -411,10 +462,12 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
             initialEndDate: state.dateRange?.end,
           );
           if (result != null) {
-            if (result.isCleared || (result.start == null && result.end == null)) {
+            if (result.isCleared ||
+                (result.start == null && result.end == null)) {
               notifier.setDateRange(null);
             } else if (result.start != null && result.end != null) {
-              notifier.setDateRange(DateTimeRange(start: result.start!, end: result.end!));
+              notifier.setDateRange(
+                  DateTimeRange(start: result.start!, end: result.end!));
             }
           }
         },
@@ -424,13 +477,17 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: hasDateRange
-                ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF))
+                ? (isDark
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                    : const Color(0xFFEFF6FF))
                 : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: hasDateRange
                   ? const Color(0xFF93C5FD)
-                  : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  : (isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
           ),
           child: Row(
@@ -439,7 +496,9 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
               Icon(
                 Icons.calendar_today_rounded,
                 size: 16,
-                color: hasDateRange ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                color: hasDateRange
+                    ? Theme.of(context).colorScheme.primary
+                    : const Color(0xFF64748B),
               ),
               const SizedBox(width: 8),
               Text(
@@ -448,7 +507,9 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                   fontSize: 13,
                   fontWeight: hasDateRange ? FontWeight.w600 : FontWeight.w500,
                   color: hasDateRange
-                      ? (isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF))
+                      ? (isDark
+                          ? const Color(0xFF93C5FD)
+                          : const Color(0xFF1E40AF))
                       : (isDark ? Colors.white : const Color(0xFF334155)),
                 ),
               ),
@@ -456,11 +517,13 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                 const SizedBox(width: 6),
                 GestureDetector(
                   onTap: () => notifier.setDateRange(null),
-                  child: Icon(Icons.close_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+                  child: Icon(Icons.close_rounded,
+                      size: 15, color: Theme.of(context).colorScheme.primary),
                 ),
               ] else ...[
                 const SizedBox(width: 4),
-                const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF64748B)),
+                const Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: Color(0xFF64748B)),
               ],
             ],
           ),

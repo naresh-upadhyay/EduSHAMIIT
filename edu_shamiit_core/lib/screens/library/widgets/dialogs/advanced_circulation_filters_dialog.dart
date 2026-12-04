@@ -16,10 +16,12 @@ class AdvancedCirculationFiltersDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<AdvancedCirculationFiltersDialog> createState() => _AdvancedCirculationFiltersDialogState();
+  ConsumerState<AdvancedCirculationFiltersDialog> createState() =>
+      _AdvancedCirculationFiltersDialogState();
 }
 
-class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCirculationFiltersDialog> {
+class _AdvancedCirculationFiltersDialogState
+    extends ConsumerState<AdvancedCirculationFiltersDialog> {
   late String _selectedStatus;
   late String _selectedType;
   late String _searchIn;
@@ -99,9 +101,18 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                       _buildSectionLabel('TRANSACTION STATUS', isDark),
                       const SizedBox(height: 8),
                       _buildChipsGroup(
-                        options: ['All', 'ISSUED', 'RETURNED', 'OVERDUE', 'RENEWED', 'LOST', 'DAMAGED'],
+                        options: [
+                          'All',
+                          'ISSUED',
+                          'RETURNED',
+                          'OVERDUE',
+                          'RENEWED',
+                          'LOST',
+                          'DAMAGED'
+                        ],
                         selectedValue: _selectedStatus,
-                        onSelected: (val) => setState(() => _selectedStatus = val),
+                        onSelected: (val) =>
+                            setState(() => _selectedStatus = val),
                         isDark: isDark,
                       ),
                       const SizedBox(height: 18),
@@ -110,9 +121,16 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                       _buildSectionLabel('TRANSACTION TYPE', isDark),
                       const SizedBox(height: 8),
                       _buildChipsGroup(
-                        options: ['All', 'MANUAL_ISSUE', 'ONLINE_REQUEST', 'SELF_CHECKOUT', 'RENEWAL'],
+                        options: [
+                          'All',
+                          'MANUAL_ISSUE',
+                          'ONLINE_REQUEST',
+                          'SELF_CHECKOUT',
+                          'RENEWAL'
+                        ],
                         selectedValue: _selectedType,
-                        onSelected: (val) => setState(() => _selectedType = val),
+                        onSelected: (val) =>
+                            setState(() => _selectedType = val),
                         isDark: isDark,
                       ),
                       const SizedBox(height: 18),
@@ -123,7 +141,15 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                       _buildChipsGroup(
                         options: state.filterOptions.searchInFields.isNotEmpty
                             ? state.filterOptions.searchInFields
-                            : ['All Transactions', 'Member Name', 'Member Code', 'Book Title', 'ISBN', 'Barcode', 'Transaction ID'],
+                            : [
+                                'All Transactions',
+                                'Member Name',
+                                'Member Code',
+                                'Book Title',
+                                'ISBN',
+                                'Barcode',
+                                'Transaction ID'
+                              ],
                         selectedValue: _searchIn,
                         onSelected: (val) => setState(() => _searchIn = val),
                         isDark: isDark,
@@ -141,25 +167,38 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                       const SizedBox(height: 8),
                       _buildChipsGroup(
                         options: state.filterOptions.roles.isNotEmpty
-                            ? state.filterOptions.roles.map((r) => r.toLowerCase() == 'all' ? 'ALL' : r.toLowerCase()).toList()
+                            ? state.filterOptions.roles
+                                .map((r) => r.toLowerCase() == 'all'
+                                    ? 'ALL'
+                                    : r.toLowerCase())
+                                .toList()
                             : ['ALL', 'student', 'teacher', 'staff', 'parent'],
                         labels: {
                           'ALL': 'All Roles',
                           for (final r in state.filterOptions.roles)
-                            if (r.toLowerCase() != 'all') r.toLowerCase(): '${r[0].toUpperCase()}${r.substring(1)}s'
+                            if (r.toLowerCase() != 'all')
+                              r.toLowerCase():
+                                  '${r[0].toUpperCase()}${r.substring(1)}s'
                         },
                         selectedValue: _selectedRole,
-                        onSelected: (val) => setState(() => _selectedRole = val),
+                        onSelected: (val) =>
+                            setState(() => _selectedRole = val),
                         isDark: isDark,
                       ),
                       const SizedBox(height: 18),
-
 
                       // Section 6: Fine & Payment
                       _buildSectionLabel('FINES & FINANCIAL STATUS', isDark),
                       const SizedBox(height: 8),
                       _buildChipsGroup(
-                        options: ['ALL', 'NO_FINE', 'HAS_FINE', 'UNPAID', 'PAID', 'WAIVED'],
+                        options: [
+                          'ALL',
+                          'NO_FINE',
+                          'HAS_FINE',
+                          'UNPAID',
+                          'PAID',
+                          'WAIVED'
+                        ],
                         labels: {
                           'ALL': 'All Fines',
                           'NO_FINE': 'No Fine (₹0)',
@@ -169,7 +208,8 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                           'WAIVED': 'Waived Fines'
                         },
                         selectedValue: _selectedFineFilter,
-                        onSelected: (val) => setState(() => _selectedFineFilter = val),
+                        onSelected: (val) =>
+                            setState(() => _selectedFineFilter = val),
                         isDark: isDark,
                       ),
                     ],
@@ -198,13 +238,17 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Theme.of(context).colorScheme.primary, Color(0xFF8B5CF6)],
+                colors: [
+                  Theme.of(context).colorScheme.primary,
+                  const Color(0xFF8B5CF6)
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.filter_list_rounded, size: 18, color: Colors.white),
+            child: const Icon(Icons.filter_list_rounded,
+                size: 18, color: Colors.white),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -221,7 +265,8 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                 if (_activeFiltersCount > 0) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(12),
@@ -278,7 +323,14 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
             ? labels[opt]!
             : (opt == 'ALL' || opt == 'All'
                 ? 'All'
-                : opt.replaceAll('_', ' ').toLowerCase().split(' ').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '').join(' '));
+                : opt
+                    .replaceAll('_', ' ')
+                    .toLowerCase()
+                    .split(' ')
+                    .map((w) => w.isNotEmpty
+                        ? '${w[0].toUpperCase()}${w.substring(1)}'
+                        : '')
+                    .join(' '));
 
         return ChoiceChip(
           selected: isSelected,
@@ -290,17 +342,22 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               color: isSelected
                   ? Colors.white
-                  : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                  : (isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF334155)),
             ),
           ),
           selectedColor: Theme.of(context).colorScheme.primary,
-          backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          backgroundColor:
+              isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(
               color: isSelected
                   ? Theme.of(context).colorScheme.primary
-                  : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  : (isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
           ),
           onSelected: (_) => onSelected(opt),
@@ -318,12 +375,15 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: hasDates ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1)),
+          color: hasDates
+              ? Theme.of(context).colorScheme.primary
+              : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         ),
       ),
       child: Row(
         children: [
-          Icon(Icons.date_range_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+          Icon(Icons.date_range_rounded,
+              size: 18, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -350,18 +410,26 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
             ),
           ],
           ElevatedButton.icon(
-            icon: const Icon(Icons.edit_calendar_rounded, size: 14, color: Colors.white),
-            label: Text(hasDates ? 'Change' : 'Select Range', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
+            icon: const Icon(Icons.edit_calendar_rounded,
+                size: 14, color: Colors.white),
+            label: Text(hasDates ? 'Change' : 'Select Range',
+                style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () async {
               final result = await PremiumDateRangeDialog.show(
                 context,
-                initialStartDate: _dateFrom != null ? DateTime.tryParse(_dateFrom!) : null,
-                initialEndDate: _dateTo != null ? DateTime.tryParse(_dateTo!) : null,
+                initialStartDate:
+                    _dateFrom != null ? DateTime.tryParse(_dateFrom!) : null,
+                initialEndDate:
+                    _dateTo != null ? DateTime.tryParse(_dateTo!) : null,
               );
               if (result != null) {
                 setState(() {
@@ -390,9 +458,11 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
         children: [
           TextButton.icon(
             icon: const Icon(Icons.restart_alt_rounded, size: 16),
-            label: const Text('Reset All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            label: const Text('Reset All',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             style: TextButton.styleFrom(
-              foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              foregroundColor:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
             ),
             onPressed: () {
               setState(() {
@@ -411,9 +481,14 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 child: Text(
                   'Cancel',
@@ -428,25 +503,38 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
               Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary],
+                    colors: [
+                      Theme.of(context).colorScheme.primary,
+                      Theme.of(context).colorScheme.primary
+                    ],
                   ),
                   borderRadius: BorderRadius.circular(8),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.35),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
                   ],
                 ),
                 child: ElevatedButton.icon(
-                  icon: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                  label: const Text('Apply Filters', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  icon: const Icon(Icons.check_rounded,
+                      size: 16, color: Colors.white),
+                  label: const Text('Apply Filters',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
                     final notifier = ref.read(circulationProvider.notifier);

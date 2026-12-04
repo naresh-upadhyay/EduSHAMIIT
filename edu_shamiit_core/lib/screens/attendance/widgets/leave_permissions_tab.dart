@@ -14,7 +14,8 @@ class LeavePermissionsTab extends ConsumerStatefulWidget {
   const LeavePermissionsTab({super.key});
 
   @override
-  ConsumerState<LeavePermissionsTab> createState() => _LeavePermissionsTabState();
+  ConsumerState<LeavePermissionsTab> createState() =>
+      _LeavePermissionsTabState();
 }
 
 class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
@@ -65,14 +66,14 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
 
   void _applyFilters() {
     ref.read(attendanceProvider.notifier).setLeaveFilters(
-      userType: _userType,
-      department: _department,
-      status: _status,
-      leaveType: _leaveType,
-      search: _searchCtrl.text.trim(),
-      fromDate: _fromDate,
-      toDate: _toDate,
-    );
+          userType: _userType,
+          department: _department,
+          status: _status,
+          leaveType: _leaveType,
+          search: _searchCtrl.text.trim(),
+          fromDate: _fromDate,
+          toDate: _toDate,
+        );
   }
 
   void _resetFilters() {
@@ -164,7 +165,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             subtitle: 'This Month',
             icon: Icons.assignment_outlined,
             iconColor: Theme.of(context).colorScheme.primary,
-            bgColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+            bgColor:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             isDark: isDark,
           ),
           _buildKpiCard(
@@ -207,7 +209,12 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
 
         if (crossAxisCount == 5) {
           return Row(
-            children: cards.map((c) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: c))).toList(),
+            children: cards
+                .map((c) => Expanded(
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: c)))
+                .toList(),
           );
         }
 
@@ -215,7 +222,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           spacing: 10,
           runSpacing: 10,
           children: cards.map((c) {
-            final w = (totalWidth - ((crossAxisCount - 1) * 10)) / crossAxisCount;
+            final w =
+                (totalWidth - ((crossAxisCount - 1) * 10)) / crossAxisCount;
             return SizedBox(width: w, child: c);
           }).toList(),
         );
@@ -237,9 +245,13 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 1)),
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 4,
+              offset: const Offset(0, 1)),
         ],
       ),
       child: Row(
@@ -263,7 +275,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -300,7 +314,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   Widget _buildFilterBar(bool isDark) {
     final state = ref.watch(attendanceProvider);
 
-    final lookupDepts = AcademicLookupHelper.instance.getCachedLookup('DEPARTMENT');
+    final lookupDepts =
+        AcademicLookupHelper.instance.getCachedLookup('DEPARTMENT');
     final deptNames = <String>{};
     for (final it in lookupDepts) {
       if (it.label.isNotEmpty && it.label != 'ALL') deptNames.add(it.label);
@@ -310,7 +325,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     }
     for (final d in state.insightsAvailableDepartments) {
       final name = d['name']?.toString() ?? d['label']?.toString();
-      if (name != null && name.isNotEmpty && name != 'ALL' && name != 'All Departments') {
+      if (name != null &&
+          name.isNotEmpty &&
+          name != 'ALL' &&
+          name != 'All Departments') {
         deptNames.add(name);
       }
     }
@@ -320,9 +338,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     for (final t in state.leaveTypes) {
       if (t.name.isNotEmpty && t.name != 'ALL') dynamicLeaveTypes.add(t.name);
     }
-    final lookupLeaveCats = AcademicLookupHelper.instance.getCachedLookup('LEAVE_CATEGORY');
+    final lookupLeaveCats =
+        AcademicLookupHelper.instance.getCachedLookup('LEAVE_CATEGORY');
     for (final it in lookupLeaveCats) {
-      if (it.label.isNotEmpty && it.label != 'ALL') dynamicLeaveTypes.add(it.label);
+      if (it.label.isNotEmpty && it.label != 'ALL')
+        dynamicLeaveTypes.add(it.label);
     }
     final sortedLeaveTypes = dynamicLeaveTypes.toList()..sort();
 
@@ -339,7 +359,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
@@ -368,11 +389,18 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 }
               },
               onSubmitted: (_) => _applyFilters(),
-              style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
               decoration: InputDecoration(
                 hintText: 'Search by name, ID...',
-                hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                prefixIcon: const Icon(Icons.search_rounded, size: 16, color: Color(0xFF64748B)),
+                hintStyle: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
+                prefixIcon: const Icon(Icons.search_rounded,
+                    size: 16, color: Color(0xFF64748B)),
                 suffixIcon: _searchCtrl.text.isNotEmpty
                     ? InkWell(
                         onTap: () {
@@ -381,15 +409,32 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                           _applyFilters();
                         },
                         borderRadius: BorderRadius.circular(12),
-                        child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF94A3B8)),
+                        child: const Icon(Icons.close_rounded,
+                            size: 14, color: Color(0xFF94A3B8)),
                       )
                     : null,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+                fillColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.5)),
               ),
             ),
           ),
@@ -416,8 +461,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             isDark: isDark,
             width: 145,
             items: [
-              const DropdownMenuItem(value: 'ALL', child: Text('All Departments')),
-              ...sortedDepts.map((d) => DropdownMenuItem(value: d, child: Text(d))),
+              const DropdownMenuItem(
+                  value: 'ALL', child: Text('All Departments')),
+              ...sortedDepts
+                  .map((d) => DropdownMenuItem(value: d, child: Text(d))),
             ],
             onChanged: (v) => setState(() => _department = v ?? 'ALL'),
           ),
@@ -446,14 +493,17 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             width: 135,
             items: [
               const DropdownMenuItem(value: 'ALL', child: Text('All Types')),
-              ...sortedLeaveTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))),
+              ...sortedLeaveTypes
+                  .map((t) => DropdownMenuItem(value: t, child: Text(t))),
             ],
             onChanged: (v) => setState(() => _leaveType = v ?? 'ALL'),
           ),
 
           // From Date Picker
           _buildDatePickerPill(
-            label: _fromDate != null ? DateFormat('dd MMM yyyy').format(_fromDate!) : 'From Date',
+            label: _fromDate != null
+                ? DateFormat('dd MMM yyyy').format(_fromDate!)
+                : 'From Date',
             isDark: isDark,
             icon: Icons.calendar_today_rounded,
             isSelected: _fromDate != null,
@@ -475,7 +525,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
 
           // To Date Picker
           _buildDatePickerPill(
-            label: _toDate != null ? DateFormat('dd MMM yyyy').format(_toDate!) : 'To Date',
+            label: _toDate != null
+                ? DateFormat('dd MMM yyyy').format(_toDate!)
+                : 'To Date',
             isDark: isDark,
             icon: Icons.calendar_today_rounded,
             isSelected: _toDate != null,
@@ -483,7 +535,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               final picked = await showDatePicker(
                 context: context,
                 initialDate: _toDate ?? (_fromDate ?? DateTime.now()),
-                firstDate: _fromDate ?? DateTime.now().subtract(const Duration(days: 365)),
+                firstDate: _fromDate ??
+                    DateTime.now().subtract(const Duration(days: 365)),
                 lastDate: DateTime.now().add(const Duration(days: 365)),
               );
               if (picked != null) setState(() => _toDate = picked);
@@ -501,7 +554,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               height: 36,
               child: TextButton.icon(
                 onPressed: _resetFilters,
-                icon: const Icon(Icons.refresh_rounded, size: 14, color: Color(0xFFEF4444)),
+                icon: const Icon(Icons.refresh_rounded,
+                    size: 14, color: Color(0xFFEF4444)),
                 label: const Text(
                   'Reset',
                   style: TextStyle(
@@ -512,8 +566,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 ),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.08),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  backgroundColor:
+                      const Color(0xFFEF4444).withValues(alpha: 0.08),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ),
@@ -532,7 +588,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
             ),
@@ -595,7 +652,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             fontWeight: isNonDefault ? FontWeight.w600 : FontWeight.w500,
             color: isDark
                 ? (isNonDefault ? Colors.white : const Color(0xFFCBD5E1))
-                : (isNonDefault ? const Color(0xFF0F172A) : const Color(0xFF334155)),
+                : (isNonDefault
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFF334155)),
           ),
           items: uniqueItems.map((item) {
             final text = item.child is Text
@@ -608,7 +667,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                  color: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF334155),
                 ),
               ),
             );
@@ -652,7 +713,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 size: 14,
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               const SizedBox(width: 6),
               Text(
@@ -662,7 +725,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected
                       ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                      : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                      : (isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155)),
                 ),
               ),
               if (onClear != null) ...[
@@ -690,20 +755,26 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   // ==========================================================================
   // 3. LEFT PANE (Sub-Navigation Tabs + Data Views + Pagination Footer)
   // ==========================================================================
-  Widget _buildLeftPane(AttendanceState state, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildLeftPane(
+      AttendanceState state, AttendanceNotifier notifier, bool isDark) {
     final totalRequests = state.leaveDashboard.totalCount > 0
         ? state.leaveDashboard.totalCount
-        : (state.leaveDashboard.kpi.totalRequests > 0 ? state.leaveDashboard.kpi.totalRequests : state.leaveRequests.length);
+        : (state.leaveDashboard.kpi.totalRequests > 0
+            ? state.leaveDashboard.kpi.totalRequests
+            : state.leaveRequests.length);
 
     final totalBalances = state.balancesTotalCount > 0
         ? state.balancesTotalCount
-        : (state.employeeLeaveBalances.isNotEmpty ? state.employeeLeaveBalances.length : 0);
+        : (state.employeeLeaveBalances.isNotEmpty
+            ? state.employeeLeaveBalances.length
+            : 0);
 
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -731,8 +802,13 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                     ),
                     const SizedBox(width: 6),
                     Tooltip(
-                      message: 'Manage employee leave requests, permissions, quotas, and approvals',
-                      child: Icon(Icons.info_outline, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      message:
+                          'Manage employee leave requests, permissions, quotas, and approvals',
+                      child: Icon(Icons.info_outline,
+                          size: 16,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ],
                 ),
@@ -743,32 +819,51 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                     OutlinedButton.icon(
                       onPressed: () => notifier.exportLeaveRequestsCsv(),
                       icon: const Icon(Icons.file_download_outlined, size: 15),
-                      label: const Text('Export', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      label: const Text('Export',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700)),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _showLeaveCalendarDialog(),
                       icon: const Icon(Icons.calendar_month_outlined, size: 15),
-                      label: const Text('Calendar View', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      label: const Text('Calendar View',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700)),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     ElevatedButton.icon(
                       onPressed: () => _openApplyLeaveDialog(),
-                      icon: const Icon(Icons.add, size: 15, color: Colors.white),
-                      label: const Text('Apply Leave', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      icon:
+                          const Icon(Icons.add, size: 15, color: Colors.white),
+                      label: const Text('Apply Leave',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         elevation: 0,
                       ),
                     ),
@@ -782,19 +877,36 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           Container(
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                top: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
+                bottom: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
             ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildSubTabItem('REQUESTS', 'Requests ($totalRequests)', state.leaveSubTab, notifier, isDark),
-                  _buildSubTabItem('BALANCES', totalBalances > 0 ? 'Leave Balances ($totalBalances)' : 'Leave Balances', state.leaveSubTab, notifier, isDark),
-                  _buildSubTabItem('TYPES', 'Leave Types & Policies', state.leaveSubTab, notifier, isDark),
-                  _buildSubTabItem('PERMISSIONS', 'Permissions (Short Leaves)', state.leaveSubTab, notifier, isDark),
-                  _buildSubTabItem('WORKFLOW', 'Approval Workflow', state.leaveSubTab, notifier, isDark),
+                  _buildSubTabItem('REQUESTS', 'Requests ($totalRequests)',
+                      state.leaveSubTab, notifier, isDark),
+                  _buildSubTabItem(
+                      'BALANCES',
+                      totalBalances > 0
+                          ? 'Leave Balances ($totalBalances)'
+                          : 'Leave Balances',
+                      state.leaveSubTab,
+                      notifier,
+                      isDark),
+                  _buildSubTabItem('TYPES', 'Leave Types & Policies',
+                      state.leaveSubTab, notifier, isDark),
+                  _buildSubTabItem('PERMISSIONS', 'Permissions (Short Leaves)',
+                      state.leaveSubTab, notifier, isDark),
+                  _buildSubTabItem('WORKFLOW', 'Approval Workflow',
+                      state.leaveSubTab, notifier, isDark),
                 ],
               ),
             ),
@@ -818,7 +930,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     );
   }
 
-  Widget _buildSubTabItem(String key, String title, String currentKey, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildSubTabItem(String key, String title, String currentKey,
+      AttendanceNotifier notifier, bool isDark) {
     final isSelected = key == currentKey;
     return InkWell(
       onTap: () {
@@ -840,7 +953,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               width: 2.5,
             ),
           ),
@@ -862,9 +977,12 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   // --------------------------------------------------------------------------
   // A. REQUESTS DATA TABLE (Flexible, Full-Width with Horizontal Scroll fallback)
   // --------------------------------------------------------------------------
-  Widget _buildRequestsDataTable(AttendanceState state, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildRequestsDataTable(
+      AttendanceState state, AttendanceNotifier notifier, bool isDark) {
     final requests = state.leaveRequests;
-    final totalCount = state.leaveDashboard.totalCount > 0 ? state.leaveDashboard.totalCount : requests.length;
+    final totalCount = state.leaveDashboard.totalCount > 0
+        ? state.leaveDashboard.totalCount
+        : requests.length;
 
     if (requests.isEmpty) {
       return Container(
@@ -874,23 +992,34 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           children: [
             const Icon(Icons.event_busy_outlined, size: 48, color: Colors.grey),
             const SizedBox(height: 12),
-            Text('No leave requests match the selected filters', style: TextStyle(fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+            Text('No leave requests match the selected filters',
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A))),
             const SizedBox(height: 4),
-            const Text('Try resetting filters or applying for a new leave request', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const Text(
+                'Try resetting filters or applying for a new leave request',
+                style: TextStyle(fontSize: 12, color: Colors.grey)),
           ],
         ),
       );
     }
 
     // Pagination bounds calculation
-    final startIdx = requests.isEmpty ? 0 : ((state.leavePage - 1) * state.leavePageSize) + 1;
-    final endIdx = requests.isEmpty ? 0 : math.min(state.leavePage * state.leavePageSize, totalCount);
+    final startIdx = requests.isEmpty
+        ? 0
+        : ((state.leavePage - 1) * state.leavePageSize) + 1;
+    final endIdx = requests.isEmpty
+        ? 0
+        : math.min(state.leavePage * state.leavePageSize, totalCount);
 
     return Column(
       children: [
         if (_selectedRequestIds.isNotEmpty || _selectAllRequestsAcrossPages)
           _buildBatchActionBar(
-            selectedCount: _selectAllRequestsAcrossPages ? totalCount : _selectedRequestIds.length,
+            selectedCount: _selectAllRequestsAcrossPages
+                ? totalCount
+                : _selectedRequestIds.length,
             totalCount: totalCount,
             onSelectAll: () => setState(() {
               _selectedRequestIds.addAll(requests.map((r) => r.id));
@@ -904,7 +1033,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               context: context,
               action: 'APPROVE',
               itemTypeLabel: 'leave requests',
-              count: _selectAllRequestsAcrossPages ? totalCount : _selectedRequestIds.length,
+              count: _selectAllRequestsAcrossPages
+                  ? totalCount
+                  : _selectedRequestIds.length,
               onConfirm: (remarks) async {
                 final success = await notifier.handleBatchLeaveAction(
                   requestIds: _selectedRequestIds.toList(),
@@ -924,7 +1055,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               context: context,
               action: 'REJECT',
               itemTypeLabel: 'leave requests',
-              count: _selectAllRequestsAcrossPages ? totalCount : _selectedRequestIds.length,
+              count: _selectAllRequestsAcrossPages
+                  ? totalCount
+                  : _selectedRequestIds.length,
               onConfirm: (remarks) async {
                 final success = await notifier.handleBatchLeaveAction(
                   requestIds: _selectedRequestIds.toList(),
@@ -944,7 +1077,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               context: context,
               action: 'CANCEL',
               itemTypeLabel: 'leave requests',
-              count: _selectAllRequestsAcrossPages ? totalCount : _selectedRequestIds.length,
+              count: _selectAllRequestsAcrossPages
+                  ? totalCount
+                  : _selectedRequestIds.length,
               onConfirm: (remarks) async {
                 final success = await notifier.handleBatchLeaveAction(
                   requestIds: _selectedRequestIds.toList(),
@@ -989,19 +1124,87 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       headingRowHeight: 44,
                       dataRowMinHeight: 52,
                       dataRowMaxHeight: 58,
-                      headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                      headingRowColor: WidgetStateProperty.all(isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC)),
                       columns: const [
-                        DataColumn(label: SizedBox(width: 85, child: Text('ID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 155, child: Text('Employee', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 95, child: Text('Department', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 95, child: Text('Leave Type', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 85, child: Text('From Date', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 85, child: Text('To Date', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 45, child: Text('Days', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 85, child: Text('Applied On', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 90, child: Text('Status', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 105, child: Text('Remarks', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        DataColumn(label: SizedBox(width: 85, child: Text('Actions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 85,
+                                child: Text('ID',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 155,
+                                child: Text('Employee',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 95,
+                                child: Text('Department',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 95,
+                                child: Text('Leave Type',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 85,
+                                child: Text('From Date',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 85,
+                                child: Text('To Date',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 45,
+                                child: Text('Days',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 85,
+                                child: Text('Applied On',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 90,
+                                child: Text('Status',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 105,
+                                child: Text('Remarks',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
+                        DataColumn(
+                            label: SizedBox(
+                                width: 85,
+                                child: Text('Actions',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12)))),
                       ],
                       rows: requests.map((req) {
                         final isSelected = _selectedRequestIds.contains(req.id);
@@ -1024,8 +1227,16 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                 child: SizedBox(
                                   width: 85,
                                   child: Text(
-                                    req.requestCode.isNotEmpty ? req.requestCode : 'LV-${req.id.length >= 4 ? req.id.substring(0, 4).toUpperCase() : req.id}',
-                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
+                                    req.requestCode.isNotEmpty
+                                        ? req.requestCode
+                                        : 'LV-${req.id.length >= 4 ? req.id.substring(0, 4).toUpperCase() : req.id}',
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        decoration: TextDecoration.underline),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -1040,27 +1251,57 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                   children: [
                                     CircleAvatar(
                                       radius: 13,
-                                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                                      backgroundImage: (req.avatarUrl != null && req.avatarUrl!.isNotEmpty) ? NetworkImage(req.avatarUrl!) : null,
-                                      child: (req.avatarUrl == null || req.avatarUrl!.isEmpty)
-                                          ? Text(req.applicantName.isNotEmpty ? req.applicantName[0].toUpperCase() : 'A', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary))
+                                      backgroundColor: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.15),
+                                      backgroundImage: (req.avatarUrl != null &&
+                                              req.avatarUrl!.isNotEmpty)
+                                          ? NetworkImage(req.avatarUrl!)
+                                          : null,
+                                      child: (req.avatarUrl == null ||
+                                              req.avatarUrl!.isEmpty)
+                                          ? Text(
+                                              req.applicantName.isNotEmpty
+                                                  ? req.applicantName[0]
+                                                      .toUpperCase()
+                                                  : 'A',
+                                              style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary))
                                           : null,
                                     ),
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           Text(
                                             req.applicantName,
-                                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A)),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                           Text(
-                                            req.employeeCode.isNotEmpty ? req.employeeCode : 'EMP',
-                                            style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                            req.employeeCode.isNotEmpty
+                                                ? req.employeeCode
+                                                : 'EMP',
+                                            style: TextStyle(
+                                                fontSize: 10,
+                                                color: isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B)),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -1077,7 +1318,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                 width: 95,
                                 child: Text(
                                   req.department,
-                                  style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: isDark
+                                          ? const Color(0xFFCBD5E1)
+                                          : const Color(0xFF334155)),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -1090,14 +1335,19 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2.5),
                                     decoration: BoxDecoration(
-                                      color: req.leaveTypeColor.withValues(alpha: 0.12),
+                                      color: req.leaveTypeColor
+                                          .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(5),
                                     ),
                                     child: Text(
                                       req.leaveType,
-                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: req.leaveTypeColor),
+                                      style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: req.leaveTypeColor),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1109,14 +1359,22 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                             DataCell(
                               SizedBox(
                                 width: 85,
-                                child: Text(DateFormat('dd MMM yyyy').format(req.startDate), style: const TextStyle(fontSize: 11.5), maxLines: 1),
+                                child: Text(
+                                    DateFormat('dd MMM yyyy')
+                                        .format(req.startDate),
+                                    style: const TextStyle(fontSize: 11.5),
+                                    maxLines: 1),
                               ),
                             ),
                             // To Date
                             DataCell(
                               SizedBox(
                                 width: 85,
-                                child: Text(DateFormat('dd MMM yyyy').format(req.endDate), style: const TextStyle(fontSize: 11.5), maxLines: 1),
+                                child: Text(
+                                    DateFormat('dd MMM yyyy')
+                                        .format(req.endDate),
+                                    style: const TextStyle(fontSize: 11.5),
+                                    maxLines: 1),
                               ),
                             ),
                             // Days Count
@@ -1124,11 +1382,20 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                               SizedBox(
                                 width: 45,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                  decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 2),
+                                  decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(4)),
                                   child: Text(
-                                    req.daysCount % 1 == 0 ? '${req.daysCount.toInt()}' : '${req.daysCount}',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                    req.daysCount % 1 == 0
+                                        ? '${req.daysCount.toInt()}'
+                                        : '${req.daysCount}',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700),
                                     textAlign: TextAlign.center,
                                   ),
                                 ),
@@ -1138,7 +1405,15 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                             DataCell(
                               SizedBox(
                                 width: 85,
-                                child: Text(DateFormat('dd MMM yyyy').format(req.appliedAt), style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)), maxLines: 1),
+                                child: Text(
+                                    DateFormat('dd MMM yyyy')
+                                        .format(req.appliedAt),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B)),
+                                    maxLines: 1),
                               ),
                             ),
                             // Status Badge
@@ -1154,7 +1429,12 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                 width: 105,
                                 child: Text(
                                   req.remarks ?? req.reason,
-                                  style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontStyle: FontStyle.italic,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -1168,36 +1448,65 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      icon: Icon(Icons.visibility_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
+                                      icon: Icon(Icons.visibility_outlined,
+                                          size: 17,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                       tooltip: 'View Details',
                                       padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                      constraints: const BoxConstraints(
+                                          minWidth: 26, minHeight: 26),
                                       onPressed: () => _openLeaveDrawer(req),
                                     ),
                                     const SizedBox(width: 2),
                                     PopupMenuButton<String>(
-                                      icon: const Icon(Icons.more_vert, size: 17),
+                                      icon:
+                                          const Icon(Icons.more_vert, size: 17),
                                       padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                                      constraints: const BoxConstraints(
+                                          minWidth: 26, minHeight: 26),
                                       onSelected: (val) async {
                                         if (val == 'VIEW') {
                                           _openLeaveDrawer(req);
                                         } else if (val == 'APPROVE') {
-                                          await notifier.handleLeaveAction(req.id, 'APPROVE');
+                                          await notifier.handleLeaveAction(
+                                              req.id, 'APPROVE');
                                         } else if (val == 'REJECT') {
-                                          await notifier.handleLeaveAction(req.id, 'REJECT');
+                                          await notifier.handleLeaveAction(
+                                              req.id, 'REJECT');
                                         } else if (val == 'CANCEL') {
-                                          await notifier.handleLeaveAction(req.id, 'CANCEL');
+                                          await notifier.handleLeaveAction(
+                                              req.id, 'CANCEL');
                                         }
                                       },
                                       itemBuilder: (ctx) => [
-                                        const PopupMenuItem(value: 'VIEW', child: Text('View Details')),
-                                        if (req.status.toUpperCase() == 'PENDING') ...[
-                                          const PopupMenuItem(value: 'APPROVE', child: Text('Approve Leave', style: TextStyle(color: Color(0xFF10B981)))),
-                                          const PopupMenuItem(value: 'REJECT', child: Text('Reject Leave', style: TextStyle(color: Color(0xFFEF4444)))),
+                                        const PopupMenuItem(
+                                            value: 'VIEW',
+                                            child: Text('View Details')),
+                                        if (req.status.toUpperCase() ==
+                                            'PENDING') ...[
+                                          const PopupMenuItem(
+                                              value: 'APPROVE',
+                                              child: Text('Approve Leave',
+                                                  style: TextStyle(
+                                                      color:
+                                                          Color(0xFF10B981)))),
+                                          const PopupMenuItem(
+                                              value: 'REJECT',
+                                              child: Text('Reject Leave',
+                                                  style: TextStyle(
+                                                      color:
+                                                          Color(0xFFEF4444)))),
                                         ],
-                                        if (req.status.toUpperCase() == 'APPROVED')
-                                          const PopupMenuItem(value: 'CANCEL', child: Text('Cancel Leave', style: TextStyle(color: Color(0xFFF59E0B)))),
+                                        if (req.status.toUpperCase() ==
+                                            'APPROVED')
+                                          const PopupMenuItem(
+                                              value: 'CANCEL',
+                                              child: Text('Cancel Leave',
+                                                  style: TextStyle(
+                                                      color:
+                                                          Color(0xFFF59E0B)))),
                                       ],
                                     ),
                                   ],
@@ -1219,7 +1528,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+            border: Border(
+                top: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0))),
           ),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -1229,20 +1542,36 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             children: [
               Text(
                 'Showing $startIdx to $endIdx of $totalCount requests',
-                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // Page Size Dropdown
-                  Text('Rows per page:', style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  Text('Rows per page:',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
                   const SizedBox(width: 6),
                   DropdownButtonHideUnderline(
                     child: AppSearchableDropdown<int>.fromMenuItems(
-                      value: const [10, 25, 50, 100].contains(state.leavePageSize) ? state.leavePageSize : 10,
+                      value:
+                          const [10, 25, 50, 100].contains(state.leavePageSize)
+                              ? state.leavePageSize
+                              : 10,
                       isDense: true,
-                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      dropdownColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
                       items: const [
                         DropdownMenuItem(value: 10, child: Text('10')),
                         DropdownMenuItem(value: 25, child: Text('25')),
@@ -1259,16 +1588,23 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                   // Previous Page Button
                   IconButton(
                     icon: const Icon(Icons.chevron_left, size: 18),
-                    onPressed: state.leavePage > 1 ? () => notifier.setLeavePage(state.leavePage - 1) : null,
+                    onPressed: state.leavePage > 1
+                        ? () => notifier.setLeavePage(state.leavePage - 1)
+                        : null,
                   ),
 
                   // Numeric Page Buttons (Smart Window)
-                  ..._buildPageNumbers(state.leavePage, state.leaveDashboard.totalPages, (p) => notifier.setLeavePage(p)),
+                  ..._buildPageNumbers(
+                      state.leavePage,
+                      state.leaveDashboard.totalPages,
+                      (p) => notifier.setLeavePage(p)),
 
                   // Next Page Button
                   IconButton(
                     icon: const Icon(Icons.chevron_right, size: 18),
-                    onPressed: state.leavePage < state.leaveDashboard.totalPages ? () => notifier.setLeavePage(state.leavePage + 1) : null,
+                    onPressed: state.leavePage < state.leaveDashboard.totalPages
+                        ? () => notifier.setLeavePage(state.leavePage + 1)
+                        : null,
                   ),
                 ],
               ),
@@ -1283,7 +1619,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   // B. LEAVE BALANCES SECTION (Flexible Full-Width Grid, Stable Sort & Pagination)
   // --------------------------------------------------------------------------
   Widget _buildGeneralSkeleton(bool isDark) {
-    final shimmerColor = isDark ? const Color(0xFF334155).withValues(alpha: 0.35) : const Color(0xFFE2E8F0);
+    final shimmerColor = isDark
+        ? const Color(0xFF334155).withValues(alpha: 0.35)
+        : const Color(0xFFE2E8F0);
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -1306,7 +1644,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     return _buildGeneralSkeleton(isDark);
   }
 
-  Widget _buildBalancesSection(AttendanceState state, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildBalancesSection(
+      AttendanceState state, AttendanceNotifier notifier, bool isDark) {
     if (state.isLeaveBalancesLoading && state.employeeLeaveBalances.isEmpty) {
       return _buildBalancesSkeleton(isDark);
     }
@@ -1318,20 +1657,26 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       return Container(
         padding: const EdgeInsets.all(40),
         alignment: Alignment.center,
-        child: const Text('No leave balances found for selected filters', style: TextStyle(fontWeight: FontWeight.w600)),
+        child: const Text('No leave balances found for selected filters',
+            style: TextStyle(fontWeight: FontWeight.w600)),
       );
     }
 
     // Pagination bounds calculation for balances
-    final startIdx = employees.isEmpty ? 0 : ((state.balancesPage - 1) * state.balancesPageSize) + 1;
-    final endIdx = employees.isEmpty ? 0 : math.min(state.balancesPage * state.balancesPageSize, totalEmployees);
+    final startIdx = employees.isEmpty
+        ? 0
+        : ((state.balancesPage - 1) * state.balancesPageSize) + 1;
+    final endIdx = employees.isEmpty
+        ? 0
+        : math.min(state.balancesPage * state.balancesPageSize, totalEmployees);
 
     return Column(
       children: [
         if (state.isLeaveBalancesLoading)
           LinearProgressIndicator(
             backgroundColor: Colors.transparent,
-            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+            valueColor: AlwaysStoppedAnimation<Color>(
+                Theme.of(context).colorScheme.primary),
             minHeight: 2.5,
           ),
         // View Mode Toggle Bar (Cards vs Table)
@@ -1342,17 +1687,27 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             children: [
               Text(
                 'Employee Quotas & Balances (${totalEmployees > 0 ? totalEmployees : employees.length})',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               ),
               Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.table_rows_rounded, size: 18, color: !_balanceViewAsCards ? Theme.of(context).colorScheme.primary : Colors.grey),
+                    icon: Icon(Icons.table_rows_rounded,
+                        size: 18,
+                        color: !_balanceViewAsCards
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.grey),
                     tooltip: 'Full Width Table View',
-                    onPressed: () => setState(() => _balanceViewAsCards = false),
+                    onPressed: () =>
+                        setState(() => _balanceViewAsCards = false),
                   ),
                   IconButton(
-                    icon: Icon(Icons.grid_view_rounded, size: 18, color: _balanceViewAsCards ? Theme.of(context).colorScheme.primary : Colors.grey),
+                    icon: Icon(Icons.grid_view_rounded,
+                        size: 18,
+                        color: _balanceViewAsCards
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.grey),
                     tooltip: 'Grouped Cards View',
                     onPressed: () => setState(() => _balanceViewAsCards = true),
                   ),
@@ -1372,7 +1727,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+            border: Border(
+                top: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0))),
           ),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -1382,20 +1741,35 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             children: [
               Text(
                 'Showing $startIdx to $endIdx of $totalEmployees employees',
-                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // Page Size Dropdown
-                  Text('Rows per page:', style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  Text('Rows per page:',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
                   const SizedBox(width: 6),
                   DropdownButtonHideUnderline(
                     child: AppSearchableDropdown<int>.fromMenuItems(
-                      value: const [10, 25, 50].contains(state.balancesPageSize) ? state.balancesPageSize : 10,
+                      value: const [10, 25, 50].contains(state.balancesPageSize)
+                          ? state.balancesPageSize
+                          : 10,
                       isDense: true,
-                      style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      dropdownColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
                       items: const [
                         DropdownMenuItem(value: 10, child: Text('10')),
                         DropdownMenuItem(value: 25, child: Text('25')),
@@ -1411,16 +1785,23 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                   // Previous Page Button
                   IconButton(
                     icon: const Icon(Icons.chevron_left, size: 18),
-                    onPressed: state.balancesPage > 1 ? () => notifier.setBalancesPage(state.balancesPage - 1) : null,
+                    onPressed: state.balancesPage > 1
+                        ? () => notifier.setBalancesPage(state.balancesPage - 1)
+                        : null,
                   ),
 
                   // Numeric Page Buttons
-                  ..._buildPageNumbers(state.balancesPage, state.balancesTotalPages, (p) => notifier.setBalancesPage(p)),
+                  ..._buildPageNumbers(
+                      state.balancesPage,
+                      state.balancesTotalPages,
+                      (p) => notifier.setBalancesPage(p)),
 
                   // Next Page Button
                   IconButton(
                     icon: const Icon(Icons.chevron_right, size: 18),
-                    onPressed: state.balancesPage < state.balancesTotalPages ? () => notifier.setBalancesPage(state.balancesPage + 1) : null,
+                    onPressed: state.balancesPage < state.balancesTotalPages
+                        ? () => notifier.setBalancesPage(state.balancesPage + 1)
+                        : null,
                   ),
                 ],
               ),
@@ -1431,7 +1812,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     );
   }
 
-  Widget _buildEmployeeBalancesCards(List<EmployeeLeaveBalanceModel> employees, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildEmployeeBalancesCards(List<EmployeeLeaveBalanceModel> employees,
+      AttendanceNotifier notifier, bool isDark) {
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -1445,7 +1827,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1455,10 +1839,23 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 children: [
                   CircleAvatar(
                     radius: 16,
-                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                    backgroundImage: (emp.avatarUrl != null && emp.avatarUrl!.isNotEmpty) ? NetworkImage(emp.avatarUrl!) : null,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.15),
+                    backgroundImage:
+                        (emp.avatarUrl != null && emp.avatarUrl!.isNotEmpty)
+                            ? NetworkImage(emp.avatarUrl!)
+                            : null,
                     child: (emp.avatarUrl == null || emp.avatarUrl!.isEmpty)
-                        ? Text(emp.fullName.isNotEmpty ? emp.fullName[0].toUpperCase() : 'A', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary))
+                        ? Text(
+                            emp.fullName.isNotEmpty
+                                ? emp.fullName[0].toUpperCase()
+                                : 'A',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Theme.of(context).colorScheme.primary))
                         : null,
                   ),
                   const SizedBox(width: 10),
@@ -1468,24 +1865,37 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       children: [
                         Text(
                           emp.fullName,
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                         ),
                         Text(
                           '${emp.employeeCode.isNotEmpty ? emp.employeeCode : "EMP"} • ${emp.department} • ${emp.role.toUpperCase()}',
-                          style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF10B981).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       'Available: ${emp.totalAvailable.toStringAsFixed(1)} / ${emp.totalAllocated.toStringAsFixed(1)} Days',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF10B981)),
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF10B981)),
                     ),
                   ),
                 ],
@@ -1498,7 +1908,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 runSpacing: 8,
                 children: emp.balances.map((b) {
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E293B) : Colors.white,
                       borderRadius: BorderRadius.circular(8),
@@ -1510,19 +1921,36 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: BoxDecoration(color: b.color, shape: BoxShape.circle),
+                          decoration: BoxDecoration(
+                              color: b.color, shape: BoxShape.circle),
                         ),
                         const SizedBox(width: 6),
-                        Text(b.leaveTypeName, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                        Text(b.leaveTypeName,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A))),
                         const SizedBox(width: 6),
                         Text(
                           '${b.availableDays.toStringAsFixed(1)}/${b.allocatedDays.toStringAsFixed(0)}',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: b.color),
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: b.color),
                         ),
                         const SizedBox(width: 8),
                         InkWell(
-                          onTap: () => showDialog(context: context, builder: (_) => BalanceAdjustmentDialog(balanceRow: b)),
-                          child: Icon(Icons.edit, size: 13, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          onTap: () => showDialog(
+                              context: context,
+                              builder: (_) =>
+                                  BalanceAdjustmentDialog(balanceRow: b)),
+                          child: Icon(Icons.edit,
+                              size: 13,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -1536,7 +1964,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     );
   }
 
-  Widget _buildBalancesDataTable(AttendanceState state, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildBalancesDataTable(
+      AttendanceState state, AttendanceNotifier notifier, bool isDark) {
     final balances = state.leaveBalances;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1563,93 +1992,182 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                   headingRowHeight: 44,
                   dataRowMinHeight: 50,
                   dataRowMaxHeight: 56,
-                  headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                  headingRowColor: WidgetStateProperty.all(isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC)),
                   columns: const [
-                    DataColumn(label: SizedBox(width: 170, child: Text('Employee', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                    DataColumn(label: SizedBox(width: 110, child: Text('Department', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                    DataColumn(label: SizedBox(width: 110, child: Text('Leave Type', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                    DataColumn(label: SizedBox(width: 70, child: Text('Allocated', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                    DataColumn(label: SizedBox(width: 65, child: Text('Used', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                    DataColumn(label: SizedBox(width: 65, child: Text('Pending', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                    DataColumn(label: SizedBox(width: 75, child: Text('Available', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                    DataColumn(label: SizedBox(width: 90, child: Text('Actions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 170,
+                            child: Text('Employee',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 110,
+                            child: Text('Department',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 110,
+                            child: Text('Leave Type',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 70,
+                            child: Text('Allocated',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 65,
+                            child: Text('Used',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 65,
+                            child: Text('Pending',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 75,
+                            child: Text('Available',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
+                    DataColumn(
+                        label: SizedBox(
+                            width: 90,
+                            child: Text('Actions',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12)))),
                   ],
-                rows: balances.map((b) {
-                  return DataRow(
-                    cells: [
-                      DataCell(
-                        SizedBox(
-                          width: 200,
-                          child: Text(
-                            '${b.fullName} (${b.employeeCode.isNotEmpty ? b.employeeCode : "EMP"})',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                      DataCell(
-                        SizedBox(
-                          width: 140,
-                          child: Text(b.department, style: const TextStyle(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                      ),
-                      DataCell(
-                        SizedBox(
-                          width: 130,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: b.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                              child: Text(b.leaveTypeName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: b.color), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  rows: balances.map((b) {
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          SizedBox(
+                            width: 200,
+                            child: Text(
+                              '${b.fullName} (${b.employeeCode.isNotEmpty ? b.employeeCode : "EMP"})',
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w700),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
-                      ),
-                      DataCell(SizedBox(width: 80, child: Text(b.allocatedDays.toStringAsFixed(0), style: const TextStyle(fontSize: 12)))),
-                      DataCell(SizedBox(width: 80, child: Text(b.usedDays.toStringAsFixed(1), style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444))))),
-                      DataCell(SizedBox(width: 80, child: Text(b.pendingDays.toStringAsFixed(1), style: const TextStyle(fontSize: 12, color: Color(0xFFF59E0B))))),
-                      DataCell(
-                        SizedBox(
-                          width: 90,
-                          child: Text(b.availableDays.toStringAsFixed(1), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
+                        DataCell(
+                          SizedBox(
+                            width: 140,
+                            child: Text(b.department,
+                                style: const TextStyle(fontSize: 12),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
+                          ),
                         ),
-                      ),
-                      DataCell(
-                        SizedBox(
-                          width: 90,
-                          child: ElevatedButton.icon(
-                            onPressed: () => showDialog(context: context, builder: (_) => BalanceAdjustmentDialog(balanceRow: b)),
-                            icon: const Icon(Icons.tune, size: 13),
-                            label: const Text('Adjust', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                              elevation: 0,
+                        DataCell(
+                          SizedBox(
+                            width: 130,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                    color: b.color.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6)),
+                                child: Text(b.leaveTypeName,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: b.color),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                }).toList(),
+                        DataCell(SizedBox(
+                            width: 80,
+                            child: Text(b.allocatedDays.toStringAsFixed(0),
+                                style: const TextStyle(fontSize: 12)))),
+                        DataCell(SizedBox(
+                            width: 80,
+                            child: Text(b.usedDays.toStringAsFixed(1),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Color(0xFFEF4444))))),
+                        DataCell(SizedBox(
+                            width: 80,
+                            child: Text(b.pendingDays.toStringAsFixed(1),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Color(0xFFF59E0B))))),
+                        DataCell(
+                          SizedBox(
+                            width: 90,
+                            child: Text(b.availableDays.toStringAsFixed(1),
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF10B981))),
+                          ),
+                        ),
+                        DataCell(
+                          SizedBox(
+                            width: 90,
+                            child: ElevatedButton.icon(
+                              onPressed: () => showDialog(
+                                  context: context,
+                                  builder: (_) =>
+                                      BalanceAdjustmentDialog(balanceRow: b)),
+                              icon: const Icon(Icons.tune, size: 13),
+                              label: const Text('Adjust',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 5),
+                                elevation: 0,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
               ),
             ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
   }
 
   // --------------------------------------------------------------------------
   // C. LEAVE TYPES & POLICIES VIEW
   // --------------------------------------------------------------------------
-  Widget _buildLeaveTypesGridView(AttendanceState state, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildLeaveTypesGridView(
+      AttendanceState state, AttendanceNotifier notifier, bool isDark) {
     final types = state.leaveTypes;
-    final shimmerColor = isDark ? const Color(0xFF334155).withValues(alpha: 0.4) : const Color(0xFFE2E8F0);
+    final shimmerColor = isDark
+        ? const Color(0xFF334155).withValues(alpha: 0.4)
+        : const Color(0xFFE2E8F0);
 
     if (types.isEmpty && !state.isLeaveTypesLoaded) {
       return Padding(
@@ -1657,16 +2175,25 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(height: 36, width: 220, decoration: BoxDecoration(color: shimmerColor, borderRadius: BorderRadius.circular(8))),
+            Container(
+                height: 36,
+                width: 220,
+                decoration: BoxDecoration(
+                    color: shimmerColor,
+                    borderRadius: BorderRadius.circular(8))),
             const SizedBox(height: 16),
             Wrap(
               spacing: 16,
               runSpacing: 16,
-              children: List.generate(4, (_) => Container(
-                width: 280,
-                height: 160,
-                decoration: BoxDecoration(color: shimmerColor, borderRadius: BorderRadius.circular(12)),
-              )),
+              children: List.generate(
+                  4,
+                  (_) => Container(
+                        width: 280,
+                        height: 160,
+                        decoration: BoxDecoration(
+                            color: shimmerColor,
+                            borderRadius: BorderRadius.circular(12)),
+                      )),
             ),
           ],
         ),
@@ -1681,12 +2208,19 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Configured Leave Policies (${types.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              Text('Configured Leave Policies (${types.length})',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w800)),
               ElevatedButton.icon(
-                onPressed: () => showDialog(context: context, builder: (_) => const LeaveTypeDialog()),
+                onPressed: () => showDialog(
+                    context: context, builder: (_) => const LeaveTypeDialog()),
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add Leave Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF8B5CF6), foregroundColor: Colors.white),
+                label: const Text('Add Leave Type',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF8B5CF6),
+                    foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -1699,7 +2233,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 width: 280,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: t.color.withValues(alpha: 0.3)),
                 ),
@@ -1709,19 +2245,38 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(t.name, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: t.color)),
+                        Text(t.name,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                                color: t.color)),
                         IconButton(
                           icon: const Icon(Icons.edit_outlined, size: 16),
-                          onPressed: () => showDialog(context: context, builder: (_) => LeaveTypeDialog(initialData: t)),
+                          onPressed: () => showDialog(
+                              context: context,
+                              builder: (_) => LeaveTypeDialog(initialData: t)),
                         ),
                       ],
                     ),
-                    Text('Code: ${t.code} • ${t.category}', style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white60 : Colors.black54)),
+                    Text('Code: ${t.code} • ${t.category}',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            color: isDark ? Colors.white60 : Colors.black54)),
                     const SizedBox(height: 8),
-                    _buildTypeAttribute('Annual Quota', '${t.annualEntitlement} Days'),
-                    _buildTypeAttribute('Carry Forward', t.carryForwardAllowed ? 'Up to ${t.maxCarryForward} Days' : 'Not Allowed'),
-                    _buildTypeAttribute('Doc Required', t.docRequired ? 'After ${t.docRequiredAfterDays} Days' : 'No'),
-                    _buildTypeAttribute('Half-Day Allowed', t.allowHalfDay ? 'Yes' : 'No'),
+                    _buildTypeAttribute(
+                        'Annual Quota', '${t.annualEntitlement} Days'),
+                    _buildTypeAttribute(
+                        'Carry Forward',
+                        t.carryForwardAllowed
+                            ? 'Up to ${t.maxCarryForward} Days'
+                            : 'Not Allowed'),
+                    _buildTypeAttribute(
+                        'Doc Required',
+                        t.docRequired
+                            ? 'After ${t.docRequiredAfterDays} Days'
+                            : 'No'),
+                    _buildTypeAttribute(
+                        'Half-Day Allowed', t.allowHalfDay ? 'Yes' : 'No'),
                     const SizedBox(height: 8),
                     _buildRoleBadges(t.applicableRoles, isDark),
                   ],
@@ -1741,14 +2296,21 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+          border: Border.all(
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.public, size: 12, color: Theme.of(context).colorScheme.primary),
-            SizedBox(width: 4),
-            Text('All Roles', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+            Icon(Icons.public,
+                size: 12, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 4),
+            Text('All Roles',
+                style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.primary)),
           ],
         ),
       );
@@ -1762,17 +2324,21 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       runSpacing: 4,
       children: [
         ...visibleRoles.map((r) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
-          ),
-          child: Text(
-            r.toUpperCase(),
-            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFF8B5CF6)),
-          ),
-        )),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                    color: const Color(0xFF8B5CF6).withValues(alpha: 0.3)),
+              ),
+              child: Text(
+                r.toUpperCase(),
+                style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF8B5CF6)),
+              ),
+            )),
         if (remainingCount > 0)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1785,7 +2351,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ),
@@ -1799,8 +2366,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
-          Text(value, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Text(label,
+              style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+          Text(value,
+              style:
+                  const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -1809,9 +2379,12 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   // --------------------------------------------------------------------------
   // D. PERMISSIONS DATA TABLE (Flexible Full Width)
   // --------------------------------------------------------------------------
-  Widget _buildPermissionsDataTable(AttendanceState state, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildPermissionsDataTable(
+      AttendanceState state, AttendanceNotifier notifier, bool isDark) {
     final perms = state.permissionRequests;
-    final shimmerColor = isDark ? const Color(0xFF334155).withValues(alpha: 0.4) : const Color(0xFFE2E8F0);
+    final shimmerColor = isDark
+        ? const Color(0xFF334155).withValues(alpha: 0.4)
+        : const Color(0xFFE2E8F0);
 
     if (perms.isEmpty && !state.isPermissionRequestsLoaded) {
       return Padding(
@@ -1819,13 +2392,22 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(height: 36, width: 240, decoration: BoxDecoration(color: shimmerColor, borderRadius: BorderRadius.circular(8))),
+            Container(
+                height: 36,
+                width: 240,
+                decoration: BoxDecoration(
+                    color: shimmerColor,
+                    borderRadius: BorderRadius.circular(8))),
             const SizedBox(height: 16),
-            ...List.generate(4, (_) => Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              height: 48,
-              decoration: BoxDecoration(color: shimmerColor, borderRadius: BorderRadius.circular(8)),
-            )),
+            ...List.generate(
+                4,
+                (_) => Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      height: 48,
+                      decoration: BoxDecoration(
+                          color: shimmerColor,
+                          borderRadius: BorderRadius.circular(8)),
+                    )),
           ],
         ),
       );
@@ -1835,8 +2417,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     final totalPermsPages = (totalPerms / _permsPageSize).ceil().clamp(1, 9999);
     if (_permsPage > totalPermsPages) _permsPage = totalPermsPages;
     final pStart = perms.isEmpty ? 0 : (_permsPage - 1) * _permsPageSize;
-    final pEnd = perms.isEmpty ? 0 : math.min(pStart + _permsPageSize, totalPerms);
-    final pagePerms = perms.isEmpty ? <PermissionRequestModel>[] : perms.sublist(pStart, pEnd);
+    final pEnd =
+        perms.isEmpty ? 0 : math.min(pStart + _permsPageSize, totalPerms);
+    final pagePerms = perms.isEmpty
+        ? <PermissionRequestModel>[]
+        : perms.sublist(pStart, pEnd);
 
     return Padding(
       padding: const EdgeInsets.all(18),
@@ -1846,12 +2431,20 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Permission / Short Leave Requests ($totalPerms)', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              Text('Permission / Short Leave Requests ($totalPerms)',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w800)),
               ElevatedButton.icon(
-                onPressed: () => showDialog(context: context, builder: (_) => const PermissionRequestDialog()),
+                onPressed: () => showDialog(
+                    context: context,
+                    builder: (_) => const PermissionRequestDialog()),
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Request Permission', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF06B6D4), foregroundColor: Colors.white),
+                label: const Text('Request Permission',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF06B6D4),
+                    foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -1860,8 +2453,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             _buildBatchActionBar(
               selectedCount: _selectedPermissionIds.length,
               totalCount: totalPerms,
-              onSelectAll: () => setState(() => _selectedPermissionIds.addAll(perms.map((p) => p.id))),
-              onClearSelection: () => setState(() => _selectedPermissionIds.clear()),
+              onSelectAll: () => setState(
+                  () => _selectedPermissionIds.addAll(perms.map((p) => p.id))),
+              onClearSelection: () =>
+                  setState(() => _selectedPermissionIds.clear()),
               onApprove: () => _showBulkActionConfirmationDialog(
                 context: context,
                 action: 'APPROVE',
@@ -1914,12 +2509,15 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               itemTypeLabel: 'permissions',
             ),
           if (perms.isEmpty)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No permission requests recorded.')))
+            const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('No permission requests recorded.')))
           else
             LayoutBuilder(
               builder: (context, constraints) {
                 const minTableWidth = 1000.0;
-                final tableWidth = math.max(constraints.maxWidth, minTableWidth);
+                final tableWidth =
+                    math.max(constraints.maxWidth, minTableWidth);
 
                 return ScrollConfiguration(
                   behavior: ScrollConfiguration.of(context).copyWith(
@@ -1938,180 +2536,342 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       scrollDirection: Axis.horizontal,
                       child: SizedBox(
                         width: tableWidth,
-                      child: DataTable(
-                        showCheckboxColumn: true,
-                        horizontalMargin: 16,
-                        columnSpacing: 18,
-                        headingRowHeight: 46,
-                        dataRowMinHeight: 52,
-                        dataRowMaxHeight: 58,
-                        headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
-                        columns: const [
-                          DataColumn(label: SizedBox(width: 100, child: Text('Code', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                          DataColumn(label: SizedBox(width: 180, child: Text('Employee', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                          DataColumn(label: SizedBox(width: 130, child: Text('Type', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                          DataColumn(label: SizedBox(width: 100, child: Text('Date', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                          DataColumn(label: SizedBox(width: 110, child: Text('Time Range', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                          DataColumn(label: SizedBox(width: 70, child: Text('Duration', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                          DataColumn(label: SizedBox(width: 100, child: Text('Status', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                          DataColumn(label: SizedBox(width: 85, child: Text('Actions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)))),
-                        ],
-                        rows: pagePerms.map((p) {
-                          final isSelected = _selectedPermissionIds.contains(p.id);
-                          return DataRow(
-                            selected: isSelected,
-                            onSelectChanged: (val) {
-                              setState(() {
-                                if (val == true) {
-                                  _selectedPermissionIds.add(p.id);
-                                } else {
-                                  _selectedPermissionIds.remove(p.id);
-                                }
-                              });
-                            },
-                            cells: [
-                              DataCell(
-                                InkWell(
-                                  onTap: () => _openPermissionDrawer(p),
-                                  child: SizedBox(
+                        child: DataTable(
+                          showCheckboxColumn: true,
+                          horizontalMargin: 16,
+                          columnSpacing: 18,
+                          headingRowHeight: 46,
+                          dataRowMinHeight: 52,
+                          dataRowMaxHeight: 58,
+                          headingRowColor: WidgetStateProperty.all(isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC)),
+                          columns: const [
+                            DataColumn(
+                                label: SizedBox(
                                     width: 100,
-                                    child: Text(
-                                      p.requestCode.isNotEmpty ? p.requestCode : (p.id.length > 8 ? p.id.substring(0, 8) : p.id),
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF06B6D4), decoration: TextDecoration.underline),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              DataCell(
-                                SizedBox(
-                                  width: 180,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 13,
-                                        backgroundColor: const Color(0xFF06B6D4).withValues(alpha: 0.15),
-                                        backgroundImage: (p.avatarUrl != null && p.avatarUrl!.isNotEmpty) ? NetworkImage(p.avatarUrl!) : null,
-                                        child: (p.avatarUrl == null || p.avatarUrl!.isEmpty)
-                                            ? Text(p.applicantName.isNotEmpty ? p.applicantName[0].toUpperCase() : 'A', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF06B6D4)))
-                                            : null,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Text(p.applicantName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                            Text(
-                                              '${p.employeeCode.isNotEmpty ? p.employeeCode : 'EMP'} • ${p.department}',
-                                              style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              DataCell(
-                                SizedBox(
-                                  width: 130,
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
+                                    child: Text('Code',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                            DataColumn(
+                                label: SizedBox(
+                                    width: 180,
+                                    child: Text('Employee',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                            DataColumn(
+                                label: SizedBox(
+                                    width: 130,
+                                    child: Text('Type',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                            DataColumn(
+                                label: SizedBox(
+                                    width: 100,
+                                    child: Text('Date',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                            DataColumn(
+                                label: SizedBox(
+                                    width: 110,
+                                    child: Text('Time Range',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                            DataColumn(
+                                label: SizedBox(
+                                    width: 70,
+                                    child: Text('Duration',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                            DataColumn(
+                                label: SizedBox(
+                                    width: 100,
+                                    child: Text('Status',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                            DataColumn(
+                                label: SizedBox(
+                                    width: 85,
+                                    child: Text('Actions',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12)))),
+                          ],
+                          rows: pagePerms.map((p) {
+                            final isSelected =
+                                _selectedPermissionIds.contains(p.id);
+                            return DataRow(
+                              selected: isSelected,
+                              onSelectChanged: (val) {
+                                setState(() {
+                                  if (val == true) {
+                                    _selectedPermissionIds.add(p.id);
+                                  } else {
+                                    _selectedPermissionIds.remove(p.id);
+                                  }
+                                });
+                              },
+                              cells: [
+                                DataCell(
+                                  InkWell(
+                                    onTap: () => _openPermissionDrawer(p),
+                                    child: SizedBox(
+                                      width: 100,
                                       child: Text(
-                                        p.permissionType.replaceAll('_', ' '),
-                                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF06B6D4)),
+                                        p.requestCode.isNotEmpty
+                                            ? p.requestCode
+                                            : (p.id.length > 8
+                                                ? p.id.substring(0, 8)
+                                                : p.id),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF06B6D4),
+                                            decoration:
+                                                TextDecoration.underline),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              DataCell(SizedBox(width: 100, child: Text(DateFormat('dd MMM yyyy').format(p.permissionDate), style: const TextStyle(fontSize: 12), maxLines: 1))),
-                              DataCell(SizedBox(width: 110, child: Text('${_formatTimeClean(p.startTime)} - ${_formatTimeClean(p.endTime)}', style: const TextStyle(fontSize: 12), maxLines: 1))),
-                              DataCell(
-                                SizedBox(
-                                  width: 70,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(4)),
-                                    child: Text('${p.durationHours} hrs', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+                                DataCell(
+                                  SizedBox(
+                                    width: 180,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 13,
+                                          backgroundColor:
+                                              const Color(0xFF06B6D4)
+                                                  .withValues(alpha: 0.15),
+                                          backgroundImage:
+                                              (p.avatarUrl != null &&
+                                                      p.avatarUrl!.isNotEmpty)
+                                                  ? NetworkImage(p.avatarUrl!)
+                                                  : null,
+                                          child: (p.avatarUrl == null ||
+                                                  p.avatarUrl!.isEmpty)
+                                              ? Text(
+                                                  p.applicantName.isNotEmpty
+                                                      ? p.applicantName[0]
+                                                          .toUpperCase()
+                                                      : 'A',
+                                                  style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: Color(0xFF06B6D4)))
+                                              : null,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(p.applicantName,
+                                                  style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontWeight:
+                                                          FontWeight.w600),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis),
+                                              Text(
+                                                '${p.employeeCode.isNotEmpty ? p.employeeCode : 'EMP'} • ${p.department}',
+                                                style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFF94A3B8)
+                                                        : const Color(
+                                                            0xFF64748B)),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              DataCell(SizedBox(width: 100, child: _buildStatusChip(p.status))),
-                              DataCell(
-                                SizedBox(
-                                  width: 85,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.visibility_outlined, size: 17, color: Color(0xFF06B6D4)),
-                                        tooltip: 'View Details',
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                                        onPressed: () => _openPermissionDrawer(p),
+                                DataCell(
+                                  SizedBox(
+                                    width: 130,
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 7, vertical: 2.5),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF06B6D4)
+                                              .withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(5),
+                                        ),
+                                        child: Text(
+                                          p.permissionType.replaceAll('_', ' '),
+                                          style: const TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF06B6D4)),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                      const SizedBox(width: 2),
-                                      PopupMenuButton<String>(
-                                        icon: const Icon(Icons.more_vert, size: 17),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                                        onSelected: (val) async {
-                                          if (val == 'VIEW') {
-                                            _openPermissionDrawer(p);
-                                          } else if (val == 'APPROVE') {
-                                            await notifier.handlePermissionAction(permissionId: p.id, action: 'APPROVE');
-                                          } else if (val == 'REJECT') {
-                                            await notifier.handlePermissionAction(permissionId: p.id, action: 'REJECT');
-                                          } else if (val == 'CANCEL') {
-                                            await notifier.handlePermissionAction(permissionId: p.id, action: 'CANCEL');
-                                          }
-                                        },
-                                        itemBuilder: (ctx) => [
-                                          const PopupMenuItem(value: 'VIEW', child: Text('View Details')),
-                                          if (p.status.toUpperCase() == 'PENDING') ...[
-                                            const PopupMenuItem(value: 'APPROVE', child: Text('Approve Permission', style: TextStyle(color: Color(0xFF10B981)))),
-                                            const PopupMenuItem(value: 'REJECT', child: Text('Reject Permission', style: TextStyle(color: Color(0xFFEF4444)))),
+                                    ),
+                                  ),
+                                ),
+                                DataCell(SizedBox(
+                                    width: 100,
+                                    child: Text(
+                                        DateFormat('dd MMM yyyy')
+                                            .format(p.permissionDate),
+                                        style: const TextStyle(fontSize: 12),
+                                        maxLines: 1))),
+                                DataCell(SizedBox(
+                                    width: 110,
+                                    child: Text(
+                                        '${_formatTimeClean(p.startTime)} - ${_formatTimeClean(p.endTime)}',
+                                        style: const TextStyle(fontSize: 12),
+                                        maxLines: 1))),
+                                DataCell(
+                                  SizedBox(
+                                    width: 70,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFF1F5F9),
+                                          borderRadius:
+                                              BorderRadius.circular(4)),
+                                      child: Text('${p.durationHours} hrs',
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700),
+                                          textAlign: TextAlign.center),
+                                    ),
+                                  ),
+                                ),
+                                DataCell(SizedBox(
+                                    width: 100,
+                                    child: _buildStatusChip(p.status))),
+                                DataCell(
+                                  SizedBox(
+                                    width: 85,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(
+                                              Icons.visibility_outlined,
+                                              size: 17,
+                                              color: Color(0xFF06B6D4)),
+                                          tooltip: 'View Details',
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                              minWidth: 26, minHeight: 26),
+                                          onPressed: () =>
+                                              _openPermissionDrawer(p),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        PopupMenuButton<String>(
+                                          icon: const Icon(Icons.more_vert,
+                                              size: 17),
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                              minWidth: 26, minHeight: 26),
+                                          onSelected: (val) async {
+                                            if (val == 'VIEW') {
+                                              _openPermissionDrawer(p);
+                                            } else if (val == 'APPROVE') {
+                                              await notifier
+                                                  .handlePermissionAction(
+                                                      permissionId: p.id,
+                                                      action: 'APPROVE');
+                                            } else if (val == 'REJECT') {
+                                              await notifier
+                                                  .handlePermissionAction(
+                                                      permissionId: p.id,
+                                                      action: 'REJECT');
+                                            } else if (val == 'CANCEL') {
+                                              await notifier
+                                                  .handlePermissionAction(
+                                                      permissionId: p.id,
+                                                      action: 'CANCEL');
+                                            }
+                                          },
+                                          itemBuilder: (ctx) => [
+                                            const PopupMenuItem(
+                                                value: 'VIEW',
+                                                child: Text('View Details')),
+                                            if (p.status.toUpperCase() ==
+                                                'PENDING') ...[
+                                              const PopupMenuItem(
+                                                  value: 'APPROVE',
+                                                  child: Text(
+                                                      'Approve Permission',
+                                                      style: TextStyle(
+                                                          color: Color(
+                                                              0xFF10B981)))),
+                                              const PopupMenuItem(
+                                                  value: 'REJECT',
+                                                  child: Text(
+                                                      'Reject Permission',
+                                                      style: TextStyle(
+                                                          color: Color(
+                                                              0xFFEF4444)))),
+                                            ],
+                                            if (p.status.toUpperCase() ==
+                                                'APPROVED')
+                                              const PopupMenuItem(
+                                                  value: 'CANCEL',
+                                                  child: Text(
+                                                      'Cancel Permission',
+                                                      style: TextStyle(
+                                                          color: Color(
+                                                              0xFFF59E0B)))),
                                           ],
-                                          if (p.status.toUpperCase() == 'APPROVED')
-                                            const PopupMenuItem(value: 'CANCEL', child: Text('Cancel Permission', style: TextStyle(color: Color(0xFFF59E0B)))),
-                                        ],
-                                      ),
-                                    ],
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          );
-                        }).toList(),
+                              ],
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
 
           // Pagination Footer for Permissions
           if (perms.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                border: Border(
+                    top: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))),
               ),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
@@ -2121,19 +2881,36 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 children: [
                   Text(
                     'Showing ${totalPerms == 0 ? 0 : pStart + 1} to $pEnd of $totalPerms requests',
-                    style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Rows per page:', style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                      Text('Rows per page:',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B))),
                       const SizedBox(width: 6),
                       DropdownButtonHideUnderline(
                         child: AppSearchableDropdown<int>.fromMenuItems(
-                          value: const [10, 25, 50, 100].contains(_permsPageSize) ? _permsPageSize : 10,
+                          value:
+                              const [10, 25, 50, 100].contains(_permsPageSize)
+                                  ? _permsPageSize
+                                  : 10,
                           isDense: true,
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          dropdownColor:
+                              isDark ? const Color(0xFF1E293B) : Colors.white,
                           items: const [
                             DropdownMenuItem(value: 10, child: Text('10')),
                             DropdownMenuItem(value: 25, child: Text('25')),
@@ -2153,12 +2930,17 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       const SizedBox(width: 16),
                       IconButton(
                         icon: const Icon(Icons.chevron_left, size: 18),
-                        onPressed: _permsPage > 1 ? () => setState(() => _permsPage--) : null,
+                        onPressed: _permsPage > 1
+                            ? () => setState(() => _permsPage--)
+                            : null,
                       ),
-                      ..._buildPageNumbers(_permsPage, totalPermsPages, (p) => setState(() => _permsPage = p)),
+                      ..._buildPageNumbers(_permsPage, totalPermsPages,
+                          (p) => setState(() => _permsPage = p)),
                       IconButton(
                         icon: const Icon(Icons.chevron_right, size: 18),
-                        onPressed: _permsPage < totalPermsPages ? () => setState(() => _permsPage++) : null,
+                        onPressed: _permsPage < totalPermsPages
+                            ? () => setState(() => _permsPage++)
+                            : null,
                       ),
                     ],
                   ),
@@ -2179,11 +2961,15 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('3-Stage Hierarchical Approval Engine', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          const Text('3-Stage Hierarchical Approval Engine',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           Text(
             'Leave applications follow an institutional hierarchy with automatic SLA escalation and instant attendance status sync.',
-            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: TextStyle(
+                fontSize: 12,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           const SizedBox(height: 20),
           LayoutBuilder(
@@ -2192,14 +2978,34 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               if (isNarrow) {
                 return Column(
                   children: [
-                    _buildWorkflowNode(1, 'Applicant Submits', 'Teacher / Staff / Student submits request with reason and proof.', Icons.send_rounded, Theme.of(context).colorScheme.primary, isDark),
+                    _buildWorkflowNode(
+                        1,
+                        'Applicant Submits',
+                        'Teacher / Staff / Student submits request with reason and proof.',
+                        Icons.send_rounded,
+                        Theme.of(context).colorScheme.primary,
+                        isDark),
                     const SizedBox(height: 12),
-                    const Icon(Icons.arrow_downward_rounded, color: Colors.grey, size: 24),
+                    const Icon(Icons.arrow_downward_rounded,
+                        color: Colors.grey, size: 24),
                     const SizedBox(height: 12),
-                    _buildWorkflowNode(2, 'Reporting Manager Review', 'HOD or Assigned Manager reviews within 24h SLA.', Icons.supervisor_account_rounded, const Color(0xFFF59E0B), isDark),
+                    _buildWorkflowNode(
+                        2,
+                        'Reporting Manager Review',
+                        'HOD or Assigned Manager reviews within 24h SLA.',
+                        Icons.supervisor_account_rounded,
+                        const Color(0xFFF59E0B),
+                        isDark),
                     const SizedBox(height: 12),
-                    const Icon(Icons.arrow_downward_rounded, color: Colors.grey, size: 24),
-                    _buildWorkflowNode(3, 'Attendance Auto-Sync', 'On-Leave status marked across student and staff rosters automatically.', Icons.sync_rounded, const Color(0xFF10B981), isDark),
+                    const Icon(Icons.arrow_downward_rounded,
+                        color: Colors.grey, size: 24),
+                    _buildWorkflowNode(
+                        3,
+                        'Attendance Auto-Sync',
+                        'On-Leave status marked across student and staff rosters automatically.',
+                        Icons.sync_rounded,
+                        const Color(0xFF10B981),
+                        isDark),
                   ],
                 );
               }
@@ -2207,11 +3013,31 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildWorkflowNode(1, 'Applicant Submits', 'Teacher / Staff / Student submits request with reason and proof.', Icons.send_rounded, Theme.of(context).colorScheme.primary, isDark),
-                  const Icon(Icons.arrow_forward_rounded, color: Colors.grey, size: 24),
-                  _buildWorkflowNode(2, 'Reporting Manager Review', 'HOD or Assigned Manager reviews within 24h SLA.', Icons.supervisor_account_rounded, const Color(0xFFF59E0B), isDark),
-                  const Icon(Icons.arrow_forward_rounded, color: Colors.grey, size: 24),
-                  _buildWorkflowNode(3, 'Attendance Auto-Sync', 'On-Leave status marked across student and staff rosters automatically.', Icons.sync_rounded, const Color(0xFF10B981), isDark),
+                  _buildWorkflowNode(
+                      1,
+                      'Applicant Submits',
+                      'Teacher / Staff / Student submits request with reason and proof.',
+                      Icons.send_rounded,
+                      Theme.of(context).colorScheme.primary,
+                      isDark),
+                  const Icon(Icons.arrow_forward_rounded,
+                      color: Colors.grey, size: 24),
+                  _buildWorkflowNode(
+                      2,
+                      'Reporting Manager Review',
+                      'HOD or Assigned Manager reviews within 24h SLA.',
+                      Icons.supervisor_account_rounded,
+                      const Color(0xFFF59E0B),
+                      isDark),
+                  const Icon(Icons.arrow_forward_rounded,
+                      color: Colors.grey, size: 24),
+                  _buildWorkflowNode(
+                      3,
+                      'Attendance Auto-Sync',
+                      'On-Leave status marked across student and staff rosters automatically.',
+                      Icons.sync_rounded,
+                      const Color(0xFF10B981),
+                      isDark),
                 ],
               );
             },
@@ -2221,7 +3047,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     );
   }
 
-  Widget _buildWorkflowNode(int step, String title, String desc, IconData icon, Color color, bool isDark) {
+  Widget _buildWorkflowNode(int step, String title, String desc, IconData icon,
+      Color color, bool isDark) {
     return Expanded(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -2236,13 +3063,23 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.15), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15), shape: BoxShape.circle),
               child: Icon(icon, color: color, size: 20),
             ),
             const SizedBox(height: 12),
-            Text('Step $step: $title', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+            Text('Step $step: $title',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A))),
             const SizedBox(height: 4),
-            Text(desc, style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+            Text(desc,
+                style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B))),
           ],
         ),
       ),
@@ -2252,7 +3089,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   // ==========================================================================
   // 4. RIGHT SIDEBAR (4 Specialized Cards with Fixed Clean Donut Chart)
   // ==========================================================================
-  Widget _buildRightSidebar(AttendanceState state, AttendanceNotifier notifier, bool isDark) {
+  Widget _buildRightSidebar(
+      AttendanceState state, AttendanceNotifier notifier, bool isDark) {
     final balances = state.leaveDashboard.balanceSummary;
     final kpi = state.leaveDashboard.kpi;
     final upcoming = state.leaveDashboard.upcomingLeaves;
@@ -2267,9 +3105,15 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           onAction: () => notifier.setLeaveSubTab('BALANCES'),
           isDark: isDark,
           child: balances.isEmpty
-              ? const Center(child: Padding(padding: EdgeInsets.all(16), child: Text('No balances available', style: TextStyle(fontSize: 12))))
+              ? const Center(
+                  child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('No balances available',
+                          style: TextStyle(fontSize: 12))))
               : Column(
-                  children: balances.map((b) => _buildBalanceProgressBar(b, isDark)).toList(),
+                  children: balances
+                      .map((b) => _buildBalanceProgressBar(b, isDark))
+                      .toList(),
                 ),
         ),
         const SizedBox(height: 16),
@@ -2284,15 +3128,20 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               Align(
                 alignment: Alignment.centerRight,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('This Month', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                      Text('This Month',
+                          style: TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w600)),
                       SizedBox(width: 4),
                       Icon(Icons.keyboard_arrow_down, size: 14),
                     ],
@@ -2324,14 +3173,18 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                               fontSize: 22,
                               fontFamily: AppFonts.heading,
                               fontWeight: FontWeight.w900,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                           Text(
                             'Total',
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],
@@ -2342,10 +3195,14 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               ),
               const SizedBox(height: 16),
               // Legend Rows
-              _buildChartLegendRow('Approved', kpi.approvedLeaves, kpi.approvedPercentage, const Color(0xFF10B981), isDark),
-              _buildChartLegendRow('Pending', kpi.pendingRequests, kpi.pendingPercentage, const Color(0xFFEF4444), isDark),
-              _buildChartLegendRow('Rejected', kpi.rejectedLeaves, kpi.rejectedPercentage, const Color(0xFFF59E0B), isDark),
-              _buildChartLegendRow('Cancelled', kpi.cancelledLeaves, kpi.cancelledPercentage, const Color(0xFF06B6D4), isDark),
+              _buildChartLegendRow('Approved', kpi.approvedLeaves,
+                  kpi.approvedPercentage, const Color(0xFF10B981), isDark),
+              _buildChartLegendRow('Pending', kpi.pendingRequests,
+                  kpi.pendingPercentage, const Color(0xFFEF4444), isDark),
+              _buildChartLegendRow('Rejected', kpi.rejectedLeaves,
+                  kpi.rejectedPercentage, const Color(0xFFF59E0B), isDark),
+              _buildChartLegendRow('Cancelled', kpi.cancelledLeaves,
+                  kpi.cancelledPercentage, const Color(0xFF06B6D4), isDark),
             ],
           ),
         ),
@@ -2364,12 +3221,44 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             physics: const NeverScrollableScrollPhysics(),
             childAspectRatio: 2.1,
             children: [
-              _buildQuickActionTile('Apply Leave', Icons.add_circle_outline, Theme.of(context).colorScheme.primary, () => _openApplyLeaveDialog(), isDark),
-              _buildQuickActionTile('Permission Req', Icons.timer_outlined, const Color(0xFF06B6D4), () => showDialog(context: context, builder: (_) => const PermissionRequestDialog()), isDark),
-              _buildQuickActionTile('My Balance', Icons.account_balance_wallet_outlined, const Color(0xFF10B981), () => notifier.setLeaveSubTab('BALANCES'), isDark),
-              _buildQuickActionTile('Leave Calendar', Icons.calendar_month_outlined, const Color(0xFF8B5CF6), () => _showLeaveCalendarDialog(), isDark),
-              _buildQuickActionTile('Leave Policies', Icons.policy_outlined, const Color(0xFFF59E0B), () => notifier.setLeaveSubTab('TYPES'), isDark),
-              _buildQuickActionTile('Approval Desk', Icons.how_to_reg_outlined, const Color(0xFFEC4899), () => notifier.setLeaveSubTab('REQUESTS'), isDark),
+              _buildQuickActionTile(
+                  'Apply Leave',
+                  Icons.add_circle_outline,
+                  Theme.of(context).colorScheme.primary,
+                  () => _openApplyLeaveDialog(),
+                  isDark),
+              _buildQuickActionTile(
+                  'Permission Req',
+                  Icons.timer_outlined,
+                  const Color(0xFF06B6D4),
+                  () => showDialog(
+                      context: context,
+                      builder: (_) => const PermissionRequestDialog()),
+                  isDark),
+              _buildQuickActionTile(
+                  'My Balance',
+                  Icons.account_balance_wallet_outlined,
+                  const Color(0xFF10B981),
+                  () => notifier.setLeaveSubTab('BALANCES'),
+                  isDark),
+              _buildQuickActionTile(
+                  'Leave Calendar',
+                  Icons.calendar_month_outlined,
+                  const Color(0xFF8B5CF6),
+                  () => _showLeaveCalendarDialog(),
+                  isDark),
+              _buildQuickActionTile(
+                  'Leave Policies',
+                  Icons.policy_outlined,
+                  const Color(0xFFF59E0B),
+                  () => notifier.setLeaveSubTab('TYPES'),
+                  isDark),
+              _buildQuickActionTile(
+                  'Approval Desk',
+                  Icons.how_to_reg_outlined,
+                  const Color(0xFFEC4899),
+                  () => notifier.setLeaveSubTab('REQUESTS'),
+                  isDark),
             ],
           ),
         ),
@@ -2383,9 +3272,15 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           onAction: () => notifier.setLeaveSubTab('REQUESTS'),
           isDark: isDark,
           child: upcoming.isEmpty
-              ? const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('No upcoming leaves scheduled', style: TextStyle(fontSize: 12, color: Colors.grey))))
+              ? const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(
+                      child: Text('No upcoming leaves scheduled',
+                          style: TextStyle(fontSize: 12, color: Colors.grey))))
               : Column(
-                  children: upcoming.map((u) => _buildUpcomingLeaveItem(u, isDark)).toList(),
+                  children: upcoming
+                      .map((u) => _buildUpcomingLeaveItem(u, isDark))
+                      .toList(),
                 ),
         ),
       ],
@@ -2405,7 +3300,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2424,7 +3320,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               const SizedBox(width: 4),
               Tooltip(
                 message: tooltip,
-                child: Icon(Icons.info_outline, size: 14, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                child: Icon(Icons.info_outline,
+                    size: 14,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
             ],
           ),
@@ -2438,7 +3338,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 onTap: onAction,
                 child: Text(
                   actionText,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ),
@@ -2448,8 +3351,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     );
   }
 
-  Widget _buildBalanceProgressBar(LeaveBalanceSummaryItemModel item, bool isDark) {
-    final progress = item.allocatedDays > 0 ? (item.availableDays / item.allocatedDays).clamp(0.0, 1.0) : 1.0;
+  Widget _buildBalanceProgressBar(
+      LeaveBalanceSummaryItemModel item, bool isDark) {
+    final progress = item.allocatedDays > 0
+        ? (item.availableDays / item.allocatedDays).clamp(0.0, 1.0)
+        : 1.0;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -2483,7 +3389,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 6,
-              backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              backgroundColor:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               valueColor: AlwaysStoppedAnimation<Color>(item.color),
             ),
           ),
@@ -2492,26 +3399,39 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     );
   }
 
-  Widget _buildChartLegendRow(String label, int count, double percentage, Color color, bool isDark) {
+  Widget _buildChartLegendRow(
+      String label, int count, double percentage, Color color, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(label, style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569))),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF475569))),
           ),
           Text(
             '$count (${percentage.toStringAsFixed(1)}%)',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF0F172A)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildQuickActionTile(String title, IconData icon, Color color, VoidCallback onTap, bool isDark) {
+  Widget _buildQuickActionTile(String title, IconData icon, Color color,
+      VoidCallback onTap, bool isDark) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -2520,13 +3440,16 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
               child: Icon(icon, color: color, size: 16),
             ),
             const SizedBox(width: 8),
@@ -2555,10 +3478,21 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         children: [
           CircleAvatar(
             radius: 14,
-            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-            backgroundImage: (item.avatarUrl != null && item.avatarUrl!.isNotEmpty) ? NetworkImage(item.avatarUrl!) : null,
+            backgroundColor:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+            backgroundImage:
+                (item.avatarUrl != null && item.avatarUrl!.isNotEmpty)
+                    ? NetworkImage(item.avatarUrl!)
+                    : null,
             child: (item.avatarUrl == null || item.avatarUrl!.isEmpty)
-                ? Text(item.employeeName.isNotEmpty ? item.employeeName[0].toUpperCase() : 'A', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))
+                ? Text(
+                    item.employeeName.isNotEmpty
+                        ? item.employeeName[0].toUpperCase()
+                        : 'A',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.primary))
                 : null,
           ),
           const SizedBox(width: 10),
@@ -2568,11 +3502,18 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               children: [
                 Text(
                   item.employeeName,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 Text(
                   '${item.leaveType} • ${item.dateRangeFormatted}',
-                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -2608,10 +3549,12 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
       child: Text(
         status.toUpperCase(),
-        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: fg),
+        style:
+            TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: fg),
       ),
     );
   }
@@ -2634,7 +3577,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.3) : const Color(0xFFBFDBFE),
+          color: isDark
+              ? const Color(0xFF3B82F6).withValues(alpha: 0.3)
+              : const Color(0xFFBFDBFE),
           width: 1.2,
         ),
         boxShadow: [
@@ -2655,40 +3600,54 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFF3B82F6),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   '$selectedCount $itemTypeLabel selected',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white),
                 ),
               ),
               const SizedBox(width: 10),
               TextButton(
                 onPressed: onSelectAll,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
                   'Select All ($totalCount)',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF3B82F6)),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF3B82F6)),
                 ),
               ),
               const SizedBox(width: 6),
               TextButton(
                 onPressed: onClearSelection,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
                   'Clear',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ),
             ],
@@ -2699,24 +3658,32 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               FilledButton.icon(
                 onPressed: onApprove,
                 icon: const Icon(Icons.check_circle_rounded, size: 16),
-                label: Text('Approve ($selectedCount)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                label: Text('Approve ($selectedCount)',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w800)),
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF10B981),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: onReject,
                 icon: const Icon(Icons.cancel_rounded, size: 16),
-                label: Text('Reject ($selectedCount)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                label: Text('Reject ($selectedCount)',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w800)),
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFEF4444),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               if (onCancel != null) ...[
@@ -2724,12 +3691,16 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 OutlinedButton.icon(
                   onPressed: onCancel,
                   icon: const Icon(Icons.remove_circle_outline, size: 16),
-                  label: Text('Cancel ($selectedCount)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  label: Text('Cancel ($selectedCount)',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w700)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFF59E0B),
                     side: const BorderSide(color: Color(0xFFF59E0B)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -2762,7 +3733,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       context: context,
       builder: (dialogCtx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           title: Row(
             children: [
               Container(
@@ -2777,7 +3749,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               Expanded(
                 child: Text(
                   'Bulk $action ($count $itemTypeLabel)',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -2797,7 +3770,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 decoration: InputDecoration(
                   labelText: 'Remarks / Reason (Optional)',
                   hintText: 'Enter review remarks or reason...',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   contentPadding: const EdgeInsets.all(12),
                 ),
               ),
@@ -2811,11 +3785,14 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             FilledButton(
               onPressed: () async {
                 Navigator.of(dialogCtx).pop();
-                final remarks = remarksCtrl.text.trim().isNotEmpty ? remarksCtrl.text.trim() : null;
+                final remarks = remarksCtrl.text.trim().isNotEmpty
+                    ? remarksCtrl.text.trim()
+                    : null;
                 await onConfirm(remarks);
               },
               style: FilledButton.styleFrom(backgroundColor: actionColor),
-              child: Text('Confirm $action ($count)', style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Text('Confirm $action ($count)',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         );
@@ -2823,7 +3800,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     );
   }
 
-  List<Widget> _buildPageNumbers(int currentPage, int totalPages, ValueChanged<int> onPageSelected) {
+  List<Widget> _buildPageNumbers(
+      int currentPage, int totalPages, ValueChanged<int> onPageSelected) {
     if (totalPages <= 1) {
       return [
         _buildPageBtn(1, true, () {}),
@@ -2841,7 +3819,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     if (start > 1) {
       items.add(_buildPageBtn(1, currentPage == 1, () => onPageSelected(1)));
       if (start > 2) {
-        items.add(const Padding(padding: EdgeInsets.symmetric(horizontal: 2), child: Text('...')));
+        items.add(const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 2), child: Text('...')));
       }
     }
 
@@ -2851,9 +3830,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
 
     if (end < totalPages) {
       if (end < totalPages - 1) {
-        items.add(const Padding(padding: EdgeInsets.symmetric(horizontal: 2), child: Text('...')));
+        items.add(const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 2), child: Text('...')));
       }
-      items.add(_buildPageBtn(totalPages, currentPage == totalPages, () => onPageSelected(totalPages)));
+      items.add(_buildPageBtn(totalPages, currentPage == totalPages,
+          () => onPageSelected(totalPages)));
     }
 
     return items;
@@ -2867,7 +3848,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         margin: const EdgeInsets.symmetric(horizontal: 2),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
@@ -2958,7 +3941,8 @@ class _DonutChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     const strokeWidth = 16.0;
-    final radius = (math.min(size.width, size.height) / 2) - (strokeWidth / 2) - 4;
+    final radius =
+        (math.min(size.width, size.height) / 2) - (strokeWidth / 2) - 4;
 
     final basePaint = Paint()
       ..style = PaintingStyle.stroke

@@ -156,7 +156,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         rawStatus == 'draft') {
       return false;
     }
-    if (gate['is_flexible_timing'] == true || gate['has_invigilator_grant'] == true) {
+    if (gate['is_flexible_timing'] == true ||
+        gate['has_invigilator_grant'] == true) {
       return true;
     }
     final endIso = gate['end_time_iso']?.toString();
@@ -261,9 +262,11 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       final rawSessions = (res['academic_sessions'] as List? ?? [])
           .whereType<Map>()
           .map((e) {
-            final label = (e['label'] ?? e['name'] ?? e['code'] ?? '').toString().trim();
+            final label =
+                (e['label'] ?? e['name'] ?? e['code'] ?? '').toString().trim();
             final code = (e['code'] ?? label).toString().trim();
-            return QuestionBankLookupItem(code: code, name: label.isEmpty ? code : label);
+            return QuestionBankLookupItem(
+                code: code, name: label.isEmpty ? code : label);
           })
           .where((s) => s.code.isNotEmpty)
           .toList();
@@ -307,7 +310,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       }
 
       setState(() {
-        _academicSessionLookups = rawSessions.isNotEmpty ? rawSessions : sessions;
+        _academicSessionLookups =
+            rawSessions.isNotEmpty ? rawSessions : sessions;
         _examCategoryLookups = cats;
         _categoryNameToTypeCode
           ..clear()
@@ -357,7 +361,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                 .toList();
           }
           if (data['calendar_dates'] is List) {
-            _calendarDates = (data['calendar_dates'] as List).map((e) => e.toString()).toList();
+            _calendarDates = (data['calendar_dates'] as List)
+                .map((e) => e.toString())
+                .toList();
           }
           _isLoadingOverview = false;
         });
@@ -395,7 +401,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
           for (final ex in _exams) {
             final tg = ex['timing_gate'];
             if (tg is Map && tg['server_now_iso'] != null) {
-              final srv = DateTime.tryParse(tg['server_now_iso'].toString())?.toUtc();
+              final srv =
+                  DateTime.tryParse(tg['server_now_iso'].toString())?.toUtc();
               if (srv != null) {
                 _serverClockOffset = srv.difference(DateTime.now().toUtc());
                 break;
@@ -574,10 +581,16 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.3)),
                     ),
                     child: const Icon(Icons.event_note_rounded,
                         color: Color(0xFF3B82F6), size: 24),
@@ -627,26 +640,36 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     _loadExamsTable();
                   },
                   icon: const Icon(Icons.refresh_rounded, size: 17),
-                  label: const Text('Refresh', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  label: const Text('Refresh',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: _cardBorder),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
                 ElevatedButton.icon(
                   onPressed: () => context.go('/student/results'),
-                  icon: const Icon(Icons.emoji_events_rounded, size: 17, color: Colors.white),
+                  icon: const Icon(Icons.emoji_events_rounded,
+                      size: 17, color: Colors.white),
                   label: const Text(
                     'Report Cards',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -654,7 +677,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
           else
             ElevatedButton.icon(
               onPressed: () => _openCreateExamDialog(context),
-              icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+              icon:
+                  const Icon(Icons.add_rounded, size: 18, color: Colors.white),
               label: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -674,9 +698,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                shape:
-                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
         ],
@@ -705,7 +730,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             _buildKpiCard(
               title: _isStudent ? 'Assigned Exams' : 'Total Exams',
               value: '${_kpis['total_exams'] ?? (_isStudent ? 0 : 24)}',
-              badge: _kpis['total_exams_change'] ?? (_isStudent ? 'Scheduled' : '↑ 8%'),
+              badge: _kpis['total_exams_change'] ??
+                  (_isStudent ? 'Scheduled' : '↑ 8%'),
               icon: Icons.calendar_today_rounded,
               iconColor: Theme.of(context).colorScheme.primary,
               iconBgColor: const Color(0xFFEFF6FF),
@@ -713,9 +739,13 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             ),
             _buildKpiCard(
               title: _isStudent ? 'Exams Attempted' : 'Total Students Appeared',
-              value: '${_kpis['total_students_appeared'] ?? (_isStudent ? 0 : 1248)}',
-              badge: _kpis['total_students_appeared_change'] ?? (_isStudent ? 'Submitted' : '↑ 5%'),
-              icon: _isStudent ? Icons.assignment_turned_in_rounded : Icons.groups_rounded,
+              value:
+                  '${_kpis['total_students_appeared'] ?? (_isStudent ? 0 : 1248)}',
+              badge: _kpis['total_students_appeared_change'] ??
+                  (_isStudent ? 'Submitted' : '↑ 5%'),
+              icon: _isStudent
+                  ? Icons.assignment_turned_in_rounded
+                  : Icons.groups_rounded,
               iconColor: const Color(0xFF16A34A),
               iconBgColor: const Color(0xFFF0FDF4),
               width: cardWidth > 200 ? cardWidth : constraints.maxWidth / 2 - 8,
@@ -723,7 +753,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             _buildKpiCard(
               title: _isStudent ? 'My Average Score' : 'Average Score',
               value: '${_kpis['average_score'] ?? (_isStudent ? 0.0 : 78.5)}%',
-              badge: _kpis['average_score_change'] ?? (_isStudent ? 'Published' : '↑ 2%'),
+              badge: _kpis['average_score_change'] ??
+                  (_isStudent ? 'Published' : '↑ 2%'),
               icon: Icons.emoji_events_rounded,
               iconColor: const Color(0xFF9333EA),
               iconBgColor: const Color(0xFFFAF5FF),
@@ -731,8 +762,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             ),
             _buildKpiCard(
               title: 'Pass Percentage',
-              value: '${_kpis['pass_percentage'] ?? (_isStudent ? 0.0 : 96.2)}%',
-              badge: _kpis['pass_percentage_change'] ?? (_isStudent ? 'Qualified' : '↑ 1%'),
+              value:
+                  '${_kpis['pass_percentage'] ?? (_isStudent ? 0.0 : 96.2)}%',
+              badge: _kpis['pass_percentage_change'] ??
+                  (_isStudent ? 'Qualified' : '↑ 1%'),
               icon: Icons.bar_chart_rounded,
               iconColor: const Color(0xFFEA580C),
               iconBgColor: const Color(0xFFFFF7ED),
@@ -859,7 +892,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             _buildStatusTabItem(
                 title: 'Upcoming ($upcomingCount)', key: 'upcoming'),
             const SizedBox(width: 8),
-            _buildStatusTabItem(title: 'Ongoing ($ongoingCount)', key: 'ongoing'),
+            _buildStatusTabItem(
+                title: 'Ongoing ($ongoingCount)', key: 'ongoing'),
             const SizedBox(width: 8),
             _buildStatusTabItem(
                 title: 'Completed ($completedCount)', key: 'completed'),
@@ -879,7 +913,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isActive
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               width: 2.5,
             ),
           ),
@@ -941,8 +977,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             borderRadius: BorderRadius.circular(8),
                             borderSide: BorderSide(color: _cardBorder)),
                         focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(8)),
-                            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                            borderRadius:
+                                const BorderRadius.all(Radius.circular(8)),
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.primary)),
                       ),
                     ),
                   ),
@@ -1067,8 +1105,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                               borderSide: BorderSide(color: _cardBorder)),
                           focusedBorder: OutlineInputBorder(
                               borderRadius:
-                                  BorderRadius.all(Radius.circular(8)),
-                              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                                  const BorderRadius.all(Radius.circular(8)),
+                              borderSide: BorderSide(
+                                  color:
+                                      Theme.of(context).colorScheme.primary)),
                         ),
                       ),
                     ),
@@ -1201,7 +1241,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1219,7 +1260,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(Icons.check_circle_rounded,
@@ -1719,9 +1763,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
           // Table Content
           if (_isLoadingTable)
             Padding(
-              padding: EdgeInsets.all(40),
+              padding: const EdgeInsets.all(40),
               child: Center(
-                  child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+                  child: CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.primary)),
             )
           else if (_exams.isEmpty)
             Padding(
@@ -1750,7 +1795,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Create Examination'),
                         style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white),
                       ),
                     ],
@@ -1778,19 +1824,19 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                       onSelectAll: _isStudent
                           ? null
                           : (val) {
-                        setState(() {
-                          if (val == true) {
-                            for (final ex in _exams) {
-                              final id = ex['id']?.toString();
-                              if (id != null && id.isNotEmpty) {
-                                _selectedExamIds.add(id);
-                              }
-                            }
-                          } else {
-                            _selectedExamIds.clear();
-                          }
-                        });
-                      },
+                              setState(() {
+                                if (val == true) {
+                                  for (final ex in _exams) {
+                                    final id = ex['id']?.toString();
+                                    if (id != null && id.isNotEmpty) {
+                                      _selectedExamIds.add(id);
+                                    }
+                                  }
+                                } else {
+                                  _selectedExamIds.clear();
+                                }
+                              });
+                            },
                       headingRowColor: WidgetStateProperty.all(_innerCardBg),
                       headingTextStyle: TextStyle(
                         fontSize: 12,
@@ -1801,7 +1847,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                       dataRowColor: WidgetStateProperty.resolveWith<Color?>(
                           (Set<WidgetState> states) {
                         if (states.contains(WidgetState.selected)) {
-                          return Theme.of(context).colorScheme.primary
+                          return Theme.of(context)
+                              .colorScheme
+                              .primary
                               .withValues(alpha: _isDark ? 0.2 : 0.08);
                         }
                         return _cardBg;
@@ -1918,34 +1966,40 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         final serialNum =
                             (_currentPage - 1) * _pageSize + index + 1;
                         final secText = (ex['section'] ?? '').toString().trim();
-                        final classDisplay = (secText.isNotEmpty && secText != 'All')
+                        final classDisplay = (secText.isNotEmpty &&
+                                secText != 'All')
                             ? '${ex['class'] ?? 'All Classes'} • Sec $secText'
                             : (ex['class'] ?? 'All Classes').toString();
-                        final subjectDisplay = (ex['subject_name'] ?? ex['subject'] ?? 'General').toString();
+                        final subjectDisplay =
+                            (ex['subject_name'] ?? ex['subject'] ?? 'General')
+                                .toString();
                         final isXpOnly = ex['counts_toward_result'] == false;
-                        final xpReward = int.tryParse('${ex['xp_reward'] ?? 0}') ?? 0;
-                        final termCode = (ex['term_code'] ?? '').toString().trim();
+                        final xpReward =
+                            int.tryParse('${ex['xp_reward'] ?? 0}') ?? 0;
+                        final termCode =
+                            (ex['term_code'] ?? '').toString().trim();
 
                         return DataRow(
                           selected: !_isStudent && isSelected,
                           onSelectChanged: _isStudent
                               ? null
                               : (val) {
-                            setState(() {
-                              if (val == true) {
-                                _selectedExamIds.add(id);
-                              } else {
-                                _selectedExamIds.remove(id);
-                              }
-                            });
-                          },
+                                  setState(() {
+                                    if (val == true) {
+                                      _selectedExamIds.add(id);
+                                    } else {
+                                      _selectedExamIds.remove(id);
+                                    }
+                                  });
+                                },
                           cells: [
                             DataCell(Text('$serialNum',
                                 style: TextStyle(
                                     fontSize: 12.5, color: _textSecondary))),
                             DataCell(
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 230),
+                                constraints:
+                                    const BoxConstraints(maxWidth: 230),
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1969,25 +2023,40 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                           children: [
                                             if (isXpOnly)
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 1),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFF7C3AED).withValues(alpha: 0.16),
-                                                  borderRadius: BorderRadius.circular(4),
-                                                  border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.4)),
+                                                  color: const Color(0xFF7C3AED)
+                                                      .withValues(alpha: 0.16),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
+                                                  border: Border.all(
+                                                      color: const Color(
+                                                              0xFF7C3AED)
+                                                          .withValues(
+                                                              alpha: 0.4)),
                                                 ),
                                                 child: Text(
                                                   '+${xpReward > 0 ? xpReward : 50} XP • Practice',
                                                   style: TextStyle(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.w600,
-                                                    color: _isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9),
+                                                    color: _isDark
+                                                        ? const Color(
+                                                            0xFFC4B5FD)
+                                                        : const Color(
+                                                            0xFF6D28D9),
                                                   ),
                                                 ),
                                               ),
                                             if (termCode.isNotEmpty)
                                               Text(
                                                 termCode,
-                                                style: TextStyle(fontSize: 10.5, color: _textSecondary),
+                                                style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    color: _textSecondary),
                                               ),
                                           ],
                                         ),
@@ -1998,7 +2067,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             ),
                             DataCell(
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 110),
+                                constraints:
+                                    const BoxConstraints(maxWidth: 110),
                                 child: Text(
                                   classDisplay,
                                   maxLines: 1,
@@ -2010,7 +2080,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             ),
                             DataCell(
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 110),
+                                constraints:
+                                    const BoxConstraints(maxWidth: 110),
                                 child: Text(
                                   subjectDisplay,
                                   maxLines: 1,
@@ -2024,7 +2095,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             ),
                             DataCell(
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 110),
+                                constraints:
+                                    const BoxConstraints(maxWidth: 110),
                                 child: Text(
                                   ex['type'] ?? 'Exam',
                                   maxLines: 1,
@@ -2092,9 +2164,11 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       lightTxt = const Color(0xFF475569);
     }
 
-    final bg = _isDark ? base.withValues(alpha: 0.18) : base.withValues(alpha: 0.12);
+    final bg =
+        _isDark ? base.withValues(alpha: 0.18) : base.withValues(alpha: 0.12);
     final txt = _isDark ? Color.lerp(base, Colors.white, 0.35)! : lightTxt;
-    final brd = _isDark ? base.withValues(alpha: 0.42) : base.withValues(alpha: 0.28);
+    final brd =
+        _isDark ? base.withValues(alpha: 0.42) : base.withValues(alpha: 0.28);
 
     return Container(
       constraints: const BoxConstraints(minWidth: 82),
@@ -2127,15 +2201,21 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       final canTake = _isWithinTakeWindow(exam);
       final canViewResult = exam['can_view_result'] == true;
       final canReview = exam['can_review'] == true;
-      final inProgress = (exam['session_status']?.toString().toLowerCase() ?? '') == 'active';
+      final inProgress =
+          (exam['session_status']?.toString().toLowerCase() ?? '') == 'active';
       final isSubmitted = exam['is_submitted'] == true;
       final score = exam['obtained_score'];
       final totalMarks = exam['total_marks'];
       final tg = exam['timing_gate'] is Map ? exam['timing_gate'] as Map : null;
       final openIso = tg?['take_opens_at_iso']?.toString();
-      final openDt = openIso != null ? DateTime.tryParse(openIso)?.toUtc() : null;
+      final openDt =
+          openIso != null ? DateTime.tryParse(openIso)?.toUtc() : null;
       final isExamOver = exam['is_exam_over'] == true;
-      final opensIn = (!canTake && !isSubmitted && !isExamOver && openDt != null && _serverNow.isBefore(openDt))
+      final opensIn = (!canTake &&
+              !isSubmitted &&
+              !isExamOver &&
+              openDt != null &&
+              _serverNow.isBefore(openDt))
           ? openDt.difference(_serverNow)
           : null;
 
@@ -2148,18 +2228,26 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                 final base = getExamsBaseRoute(context);
                 context.go('$base/instructions?examId=$examId');
               },
-              icon: Icon(inProgress ? Icons.play_arrow_rounded : Icons.edit_document, size: 15, color: Colors.white),
+              icon: Icon(
+                  inProgress ? Icons.play_arrow_rounded : Icons.edit_document,
+                  size: 15,
+                  color: Colors.white),
               label: Text(
                 inProgress ? 'Resume Exam' : 'Take Exam',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 minimumSize: const Size(0, 32),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             )
           else if (canViewResult || canReview)
@@ -2169,14 +2257,18 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                 if (canViewResult && score != null)
                   Container(
                     margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF16A34A).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       '$score / ${totalMarks ?? ''}',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF15803D)),
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF15803D)),
                     ),
                   ),
                 OutlinedButton.icon(
@@ -2189,14 +2281,19 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     }
                   },
                   icon: const Icon(Icons.fact_check_rounded, size: 15),
-                  label: Text(canReview ? 'View Result & Review' : 'View Result',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  label: Text(
+                      canReview ? 'View Result & Review' : 'View Result',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w700)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF7C3AED),
-                    side: BorderSide(color: const Color(0xFF7C3AED).withValues(alpha: 0.45)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    side: BorderSide(
+                        color: const Color(0xFF7C3AED).withValues(alpha: 0.45)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     minimumSize: const Size(0, 32),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -2207,37 +2304,49 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               children: [
                 if (opensIn != null)
                   Tooltip(
-                    message: 'Take Exam opens 15 minutes before the scheduled start time',
+                    message:
+                        'Take Exam opens 15 minutes before the scheduled start time',
                     child: Container(
                       margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.35)),
+                        border: Border.all(
+                            color: const Color(0xFFF59E0B)
+                                .withValues(alpha: 0.35)),
                       ),
                       child: Text(
                         'Opens in ${_formatCountdown(opensIn)}',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFB45309)),
                       ),
                     ),
                   ),
                 OutlinedButton.icon(
                   onPressed: () => _showStudentExamDetailsDialog(exam),
                   icon: Icon(
-                    isSubmitted ? Icons.hourglass_bottom_rounded : Icons.info_outline_rounded,
+                    isSubmitted
+                        ? Icons.hourglass_bottom_rounded
+                        : Icons.info_outline_rounded,
                     size: 15,
                   ),
                   label: Text(
                     isSubmitted ? 'Awaiting Result' : 'View Details',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _textSecondary,
                     side: BorderSide(color: _cardBorder),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     minimumSize: const Size(0, 32),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -2274,7 +2383,7 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                   children: [
                     Icon(Icons.play_circle_fill_rounded,
                         size: 16, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Text('Take Exam',
                         style: TextStyle(
                             fontSize: 13,
@@ -2320,8 +2429,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                   children: [
                     Icon(Icons.build_rounded,
                         size: 16, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 8),
-                    Text('Build / Edit Paper', style: TextStyle(fontSize: 13)),
+                    const SizedBox(width: 8),
+                    const Text('Build / Edit Paper',
+                        style: TextStyle(fontSize: 13)),
                   ],
                 ),
               ),
@@ -2379,20 +2489,35 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
     );
   }
 
-  void _openExamInResultsAndAssessment(Map<String, dynamic> exam, {int tab = 3}) {
+  void _openExamInResultsAndAssessment(Map<String, dynamic> exam,
+      {int tab = 3}) {
     final base = getExamsBaseRoute(context);
-    final raRoute = base.startsWith('/teacher') ? '/teacher/results-assessment' : '/admin/results-assessment';
-    final targetClasses = (exam['target_classes'] as List? ?? []).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
-    final secList = (exam['applicable_sections'] as List? ?? []).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
-    final subjName = (exam['subject_name'] ?? exam['subject'] ?? '').toString().trim();
+    final raRoute = base.startsWith('/teacher')
+        ? '/teacher/results-assessment'
+        : '/admin/results-assessment';
+    final targetClasses = (exam['target_classes'] as List? ?? [])
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final secList = (exam['applicable_sections'] as List? ?? [])
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final subjName =
+        (exam['subject_name'] ?? exam['subject'] ?? '').toString().trim();
     final typeName = (exam['type'] ?? '').toString().trim();
-    final typeCode = (exam['assessment_type_code'] ?? _categoryNameToTypeCode[typeName] ?? '').toString().trim();
+    final typeCode = (exam['assessment_type_code'] ??
+            _categoryNameToTypeCode[typeName] ??
+            '')
+        .toString()
+        .trim();
     final term = (exam['term_code'] ?? '').toString().trim();
     final ay = (exam['academic_session'] ?? '').toString().trim();
 
     final qp = <String, String>{
       'tab': '$tab',
-      if ((exam['id'] ?? '').toString().isNotEmpty) 'examId': exam['id'].toString(),
+      if ((exam['id'] ?? '').toString().isNotEmpty)
+        'examId': exam['id'].toString(),
       if (ay.isNotEmpty) 'ay': ay,
       'term': term.isNotEmpty ? term : 'ALL',
       if (targetClasses.length == 1) 'cls': targetClasses.first,
@@ -2463,8 +2588,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                 ),
                 IconButton(
                   icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                  onPressed:
-                      _currentPage > 1 ? () => _goToPage(_currentPage - 1) : null,
+                  onPressed: _currentPage > 1
+                      ? () => _goToPage(_currentPage - 1)
+                      : null,
                   splashRadius: 18,
                 ),
                 ...List.generate(math.min(_totalPages, 5), (i) {
@@ -2475,8 +2601,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
                       margin: const EdgeInsets.symmetric(horizontal: 2),
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: isCurrent
                             ? Theme.of(context).colorScheme.primary
@@ -2489,8 +2615,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                           fontSize: 12.5,
                           fontWeight:
                               isCurrent ? FontWeight.w700 : FontWeight.w500,
-                          color:
-                              isCurrent ? Colors.white : const Color(0xFF475569),
+                          color: isCurrent
+                              ? Colors.white
+                              : const Color(0xFF475569),
                         ),
                       ),
                     ),
@@ -2636,7 +2763,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               Row(
                 children: [
                   _buildLegendIndicator(
-                      color: Theme.of(context).colorScheme.primary, label: 'Pass %'),
+                      color: Theme.of(context).colorScheme.primary,
+                      label: 'Pass %'),
                   const SizedBox(width: 12),
                   _buildLegendIndicator(
                       color: const Color(0xFFC084FC), label: 'Fail %'),
@@ -2692,7 +2820,7 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                 height: 120 * (passPct / 100),
                                 decoration: BoxDecoration(
                                   color: Theme.of(context).colorScheme.primary,
-                                  borderRadius: BorderRadius.vertical(
+                                  borderRadius: const BorderRadius.vertical(
                                       top: Radius.circular(3)),
                                 ),
                               ),
@@ -2829,8 +2957,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                   const SizedBox(width: 12),
                   CircleAvatar(
                     radius: 16,
-                    backgroundColor:
-                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.2),
                     child: Text(
                       (p['name']?.toString() ?? 'S')[0],
                       style: TextStyle(
@@ -2903,7 +3033,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               InkWell(
                 onTap: () {
                   try {
-                    context.go(_isStudent ? '/student/calendar' : '/admin/calendar');
+                    context.go(
+                        _isStudent ? '/student/calendar' : '/admin/calendar');
                   } catch (_) {}
                 },
                 child: Text('View All →',
@@ -3004,9 +3135,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               if (index < firstWeekday) return const SizedBox();
               final dayNum = index - firstWeekday + 1;
               final now = DateTime.now();
-              final isToday = year == now.year &&
-                  month == now.month &&
-                  dayNum == now.day;
+              final isToday =
+                  year == now.year && month == now.month && dayNum == now.day;
               final isExamDay = _highlightedCalendarDays.contains(dayNum);
               final isFlagshipDay = isToday;
               final isOtherExamDay = isExamDay && !isFlagshipDay;
@@ -3017,7 +3147,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                   color: isFlagshipDay
                       ? Theme.of(context).colorScheme.primary
                       : (isOtherExamDay
-                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.15)
                           : Colors.transparent),
                   shape: BoxShape.circle,
                 ),
@@ -3088,7 +3221,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                 label: 'Take "${nextLiveExam['title']}"',
                 onTap: () {
                   final base = getExamsBaseRoute(context);
-                  context.go('$base/instructions?examId=${nextLiveExam!['id']}');
+                  context
+                      .go('$base/instructions?examId=${nextLiveExam!['id']}');
                 },
               ),
             if (latestPublished != null)
@@ -3219,12 +3353,16 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Row(
           children: [
-            Icon(Icons.assignment_rounded, color: Theme.of(context).colorScheme.primary),
+            Icon(Icons.assignment_rounded,
+                color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 ex['title']?.toString() ?? 'Examination Details',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary),
               ),
             ),
           ],
@@ -3236,17 +3374,24 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _studentInfoRow('Subject', '${ex['subject_name'] ?? ex['subject'] ?? 'General'}'),
+                _studentInfoRow('Subject',
+                    '${ex['subject_name'] ?? ex['subject'] ?? 'General'}'),
                 _studentInfoRow('Exam Type', '${ex['type'] ?? 'Exam'}'),
-                _studentInfoRow('Schedule Date', '${ex['date'] ?? '-'} • ${ex['time'] ?? '09:00 AM'}'),
-                _studentInfoRow('Duration', '${ex['duration_minutes'] ?? 60} mins'),
-                _studentInfoRow('Marks / Passing', '${ex['total_marks'] ?? 100} / ${ex['passing_marks'] ?? 33}'),
-                _studentInfoRow('Venue / Mode', '${ex['venue'] ?? ex['exam_mode'] ?? 'Online Portal'}'),
+                _studentInfoRow('Schedule Date',
+                    '${ex['date'] ?? '-'} • ${ex['time'] ?? '09:00 AM'}'),
+                _studentInfoRow(
+                    'Duration', '${ex['duration_minutes'] ?? 60} mins'),
+                _studentInfoRow('Marks / Passing',
+                    '${ex['total_marks'] ?? 100} / ${ex['passing_marks'] ?? 33}'),
+                _studentInfoRow('Venue / Mode',
+                    '${ex['venue'] ?? ex['exam_mode'] ?? 'Online Portal'}'),
                 _studentInfoRow('Status', '${ex['status'] ?? 'Scheduled'}'),
                 if (canViewResult && ex['obtained_score'] != null) ...[
                   const Divider(height: 18),
-                  _studentInfoRow('Obtained Score', '${ex['obtained_score']} / ${ex['total_marks'] ?? 100} (${ex['percentage'] ?? '-'}%)'),
-                  _studentInfoRow('Qualification', ex['is_pass'] == true ? 'PASSED' : 'NOT QUALIFIED'),
+                  _studentInfoRow('Obtained Score',
+                      '${ex['obtained_score']} / ${ex['total_marks'] ?? 100} (${ex['percentage'] ?? '-'}%)'),
+                  _studentInfoRow('Qualification',
+                      ex['is_pass'] == true ? 'PASSED' : 'NOT QUALIFIED'),
                 ] else if (isSubmitted && !isExamOver) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -3257,28 +3402,45 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     ),
                     child: const Text(
                       'Your submission is recorded. Scores & answer review will unlock after the examination window closes or results are published.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF92400E),
+                          fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
                 if ((ex['syllabus'] ?? '').toString().trim().isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text('Syllabus', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textPrimary)),
+                  Text('Syllabus',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary)),
                   const SizedBox(height: 4),
-                  Text('${ex['syllabus']}', style: TextStyle(fontSize: 12, color: _textSecondary)),
+                  Text('${ex['syllabus']}',
+                      style: TextStyle(fontSize: 12, color: _textSecondary)),
                 ],
-                if ((ex['instructions'] ?? '').toString().trim().isNotEmpty) ...[
+                if ((ex['instructions'] ?? '')
+                    .toString()
+                    .trim()
+                    .isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text('Instructions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textPrimary)),
+                  Text('Instructions',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary)),
                   const SizedBox(height: 4),
-                  Text('${ex['instructions']}', style: TextStyle(fontSize: 12, color: _textSecondary)),
+                  Text('${ex['instructions']}',
+                      style: TextStyle(fontSize: 12, color: _textSecondary)),
                 ],
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
           if (canReview)
             ElevatedButton.icon(
               onPressed: () {
@@ -3302,7 +3464,12 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         children: [
           Text(k, style: TextStyle(fontSize: 12, color: _textSecondary)),
           Flexible(
-            child: Text(v, textAlign: TextAlign.end, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _textPrimary)),
+            child: Text(v,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary)),
           ),
         ],
       ),
@@ -3400,7 +3567,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               InkWell(
                 onTap: () {
                   try {
-                    context.go(_isStudent ? '/student/calendar' : '/admin/calendar');
+                    context.go(
+                        _isStudent ? '/student/calendar' : '/admin/calendar');
                   } catch (_) {}
                 },
                 child: Text('View All →',
@@ -3487,7 +3655,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
     final passingController =
         TextEditingController(text: '${exam?['passing_marks'] ?? 33}');
     final xpRewardController = TextEditingController(
-        text: '${exam?['xp_reward'] ?? (exam?['counts_toward_result'] == false ? 50 : 0)}');
+        text:
+            '${exam?['xp_reward'] ?? (exam?['counts_toward_result'] == false ? 50 : 0)}');
     final instructionsController = TextEditingController(
         text: exam?['instructions'] ??
             '1. All questions are compulsory.\n2. Write clearly and legibly.\n3. Verify question count before beginning.');
@@ -3502,7 +3671,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             .toSet()
             .toList()
         : ['2026-27', '2025-26', '2024-25'];
-    String selectedSession = (exam?['academic_session'] ?? '').toString().trim();
+    String selectedSession =
+        (exam?['academic_session'] ?? '').toString().trim();
     if (selectedSession.isEmpty) {
       selectedSession = sessionOptions.first;
     } else if (!sessionOptions.contains(selectedSession)) {
@@ -3518,7 +3688,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
           }),
     ];
     String selectedTerm = (exam?['term_code'] ?? '').toString().trim();
-    if (selectedTerm.isEmpty || !termOptions.any((t) => t['code'] == selectedTerm)) {
+    if (selectedTerm.isEmpty ||
+        !termOptions.any((t) => t['code'] == selectedTerm)) {
       selectedTerm = 'NONE';
     }
 
@@ -3538,7 +3709,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             'Mock Test',
           ];
     String selectedCategory =
-        (exam?['type'] ?? exam?['exam_category'] ?? categoryOptions.first).toString().trim();
+        (exam?['type'] ?? exam?['exam_category'] ?? categoryOptions.first)
+            .toString()
+            .trim();
     if (!categoryOptions.contains(selectedCategory)) {
       categoryOptions.insert(0, selectedCategory);
     }
@@ -3631,15 +3804,19 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
     }
 
     // Cascading primary Class -> Section -> Subject state
-    String selectedPrimaryClass = selectedClasses.isNotEmpty ? selectedClasses.first : 'ALL';
-    if (selectedPrimaryClass == 'All Classes' || selectedPrimaryClass == 'General') {
+    String selectedPrimaryClass =
+        selectedClasses.isNotEmpty ? selectedClasses.first : 'ALL';
+    if (selectedPrimaryClass == 'All Classes' ||
+        selectedPrimaryClass == 'General') {
       selectedPrimaryClass = 'ALL';
     }
-    String selectedPrimarySection = selectedSections.isNotEmpty ? selectedSections.first : 'ALL';
+    String selectedPrimarySection =
+        selectedSections.isNotEmpty ? selectedSections.first : 'ALL';
     if (selectedPrimarySection == 'All') {
       selectedPrimarySection = 'ALL';
     }
-    String selectedSubject = (exam?['subject_name'] ?? exam?['subject'] ?? '').toString().trim();
+    String selectedSubject =
+        (exam?['subject_name'] ?? exam?['subject'] ?? '').toString().trim();
 
     bool isSubmitting = false;
 
@@ -3715,12 +3892,15 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
                                     .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Icon(Icons.school_rounded,
-                                  color: Theme.of(context).colorScheme.primary, size: 20),
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 20),
                             ),
                             const SizedBox(width: 12),
                             Text(
@@ -3837,7 +4017,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                       String>.fromMenuItems(
                                     isExpanded: true,
                                     dropdownColor: _cardBg,
-                                    value: termOptions.any((t) => t['code'] == selectedTerm)
+                                    value: termOptions.any(
+                                            (t) => t['code'] == selectedTerm)
                                         ? selectedTerm
                                         : 'NONE',
                                     items: termOptions
@@ -3849,8 +4030,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                                     color: _textPrimary,
                                                     fontSize: 13))))
                                         .toList(),
-                                    onChanged: (v) => setDialogState(() =>
-                                        selectedTerm = v ?? 'NONE'),
+                                    onChanged: (v) => setDialogState(
+                                        () => selectedTerm = v ?? 'NONE'),
                                   ),
                                 ),
                               ),
@@ -3866,7 +4047,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Exam Category (Synced with Results & Assessment)',
+                              Text(
+                                  'Exam Category (Synced with Results & Assessment)',
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -3963,24 +4145,35 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
 
                     // Evaluation Purpose vs Student Improvement (XP Only) Policy Card
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
                         color: countsTowardResult
-                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.08)
                             : const Color(0xFF7C3AED).withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: countsTowardResult
-                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.30)
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.30)
                               : const Color(0xFF7C3AED).withValues(alpha: 0.40),
                         ),
                       ),
                       child: Row(
                         children: [
                           Icon(
-                            countsTowardResult ? Icons.fact_check_outlined : Icons.bolt_rounded,
+                            countsTowardResult
+                                ? Icons.fact_check_outlined
+                                : Icons.bolt_rounded,
                             size: 20,
-                            color: countsTowardResult ? Theme.of(context).colorScheme.primary : Color(0xFF7C3AED),
+                            color: countsTowardResult
+                                ? Theme.of(context).colorScheme.primary
+                                : const Color(0xFF7C3AED),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -4001,7 +4194,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                   countsTowardResult
                                       ? 'Automatically synced to Results & Assessment for grading and rank computation.'
                                       : 'Excluded from academic result sheets; awards XP points to students upon completion.',
-                                  style: TextStyle(fontSize: 11, color: _textSecondary),
+                                  style: TextStyle(
+                                      fontSize: 11, color: _textSecondary),
                                 ),
                               ],
                             ),
@@ -4012,13 +4206,15 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             child: TextField(
                               controller: xpRewardController,
                               keyboardType: TextInputType.number,
-                              style: TextStyle(fontSize: 12.5, color: _textPrimary),
+                              style: TextStyle(
+                                  fontSize: 12.5, color: _textPrimary),
                               decoration: InputDecoration(
                                 labelText: 'XP Reward',
                                 isDense: true,
                                 filled: true,
                                 fillColor: _inputBg,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                             ),
                           ),
@@ -4028,7 +4224,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             onChanged: (v) {
                               setDialogState(() {
                                 countsTowardResult = v;
-                                if (!v && (int.tryParse(xpRewardController.text) ?? 0) == 0) {
+                                if (!v &&
+                                    (int.tryParse(xpRewardController.text) ??
+                                            0) ==
+                                        0) {
                                   xpRewardController.text = '50';
                                 }
                               });
@@ -4041,7 +4240,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
 
                     // 1. CASCADING CLASS -> SECTION -> SUBJECT TARGETING (Class Management SSOT)
                     Builder(builder: (context) {
-                      final classDropdownItems = ['ALL', ...availableClassNames];
+                      final classDropdownItems = [
+                        'ALL',
+                        ...availableClassNames
+                      ];
                       if (!classDropdownItems.contains(selectedPrimaryClass)) {
                         selectedPrimaryClass = 'ALL';
                       }
@@ -4050,41 +4252,53 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                       for (final cm in _classesWithSections) {
                         final cname = cm['name']?.toString().trim() ?? '';
                         if (selectedPrimaryClass == 'ALL' ||
-                            cname.toLowerCase() == selectedPrimaryClass.toLowerCase()) {
+                            cname.toLowerCase() ==
+                                selectedPrimaryClass.toLowerCase()) {
                           final secs = cm['sections'] as List? ?? [];
                           for (final s in secs) {
                             if (s is Map) {
                               final sname = s['name']?.toString().trim() ?? '';
-                              if (sname.isNotEmpty && !sectionDropdownItems.contains(sname)) {
+                              if (sname.isNotEmpty &&
+                                  !sectionDropdownItems.contains(sname)) {
                                 sectionDropdownItems.add(sname);
                               }
                             }
                           }
                         }
                       }
-                      if (!sectionDropdownItems.contains(selectedPrimarySection)) {
+                      if (!sectionDropdownItems
+                          .contains(selectedPrimarySection)) {
                         selectedPrimarySection = 'ALL';
                       }
 
                       final cascadingSubjects = <String>[];
                       for (final off in _subjectOfferings) {
-                        final oCls = (off['class_name'] ?? '').toString().trim();
-                        final oSec = (off['section_name'] ?? 'ALL_SECTIONS').toString().trim();
-                        final oSub = (off['subject_name'] ?? '').toString().trim();
+                        final oCls =
+                            (off['class_name'] ?? '').toString().trim();
+                        final oSec = (off['section_name'] ?? 'ALL_SECTIONS')
+                            .toString()
+                            .trim();
+                        final oSub =
+                            (off['subject_name'] ?? '').toString().trim();
                         if (oSub.isEmpty) continue;
                         final clsMatch = selectedPrimaryClass == 'ALL' ||
-                            oCls.toLowerCase() == selectedPrimaryClass.toLowerCase();
+                            oCls.toLowerCase() ==
+                                selectedPrimaryClass.toLowerCase();
                         final secMatch = selectedPrimarySection == 'ALL' ||
                             oSec == 'ALL_SECTIONS' ||
-                            oSec.toLowerCase() == selectedPrimarySection.toLowerCase();
-                        if (clsMatch && secMatch && !cascadingSubjects.contains(oSub)) {
+                            oSec.toLowerCase() ==
+                                selectedPrimarySection.toLowerCase();
+                        if (clsMatch &&
+                            secMatch &&
+                            !cascadingSubjects.contains(oSub)) {
                           cascadingSubjects.add(oSub);
                         }
                       }
                       if (cascadingSubjects.isEmpty) {
                         for (final s in _allSubjects) {
                           final sname = (s['name'] ?? '').toString().trim();
-                          if (sname.isNotEmpty && !cascadingSubjects.contains(sname)) {
+                          if (sname.isNotEmpty &&
+                              !cascadingSubjects.contains(sname)) {
                             cascadingSubjects.add(sname);
                           }
                         }
@@ -4092,7 +4306,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                       if (cascadingSubjects.isEmpty) {
                         cascadingSubjects.add('General');
                       }
-                      if (selectedSubject.isEmpty || !cascadingSubjects.contains(selectedSubject)) {
+                      if (selectedSubject.isEmpty ||
+                          !cascadingSubjects.contains(selectedSubject)) {
                         selectedSubject = cascadingSubjects.first;
                       }
 
@@ -4109,7 +4324,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             Row(
                               children: [
                                 Icon(Icons.account_tree_outlined,
-                                    size: 16, color: Theme.of(context).colorScheme.primary),
+                                    size: 16,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 6),
                                 Text(
                                   'Cascading Target (Class → Section → Subject)',
@@ -4125,7 +4342,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text('1. Class',
                                           style: TextStyle(
@@ -4135,14 +4353,18 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                       const SizedBox(height: 4),
                                       Container(
                                         height: 40,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10),
                                         decoration: BoxDecoration(
                                           color: _inputBg,
-                                          border: Border.all(color: _cardBorder),
-                                          borderRadius: BorderRadius.circular(8),
+                                          border:
+                                              Border.all(color: _cardBorder),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                         ),
                                         child: DropdownButtonHideUnderline(
-                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                          child: AppSearchableDropdown<
+                                              String>.fromMenuItems(
                                             isExpanded: true,
                                             dropdownColor: _cardBg,
                                             value: selectedPrimaryClass,
@@ -4150,17 +4372,24 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                                 .map((c) => DropdownMenuItem(
                                                       value: c,
                                                       child: Text(
-                                                        c == 'ALL' ? 'All Classes' : c,
-                                                        style: TextStyle(color: _textPrimary, fontSize: 12.5),
+                                                        c == 'ALL'
+                                                            ? 'All Classes'
+                                                            : c,
+                                                        style: TextStyle(
+                                                            color: _textPrimary,
+                                                            fontSize: 12.5),
                                                       ),
                                                     ))
                                                 .toList(),
                                             onChanged: (v) {
                                               setDialogState(() {
-                                                selectedPrimaryClass = v ?? 'ALL';
+                                                selectedPrimaryClass =
+                                                    v ?? 'ALL';
                                                 selectedClasses.clear();
-                                                if (selectedPrimaryClass != 'ALL') {
-                                                  selectedClasses.add(selectedPrimaryClass);
+                                                if (selectedPrimaryClass !=
+                                                    'ALL') {
+                                                  selectedClasses.add(
+                                                      selectedPrimaryClass);
                                                 }
                                                 selectedPrimarySection = 'ALL';
                                                 selectedSections.clear();
@@ -4176,7 +4405,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text('2. Section (by Class)',
                                           style: TextStyle(
@@ -4186,14 +4416,18 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                       const SizedBox(height: 4),
                                       Container(
                                         height: 40,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10),
                                         decoration: BoxDecoration(
                                           color: _inputBg,
-                                          border: Border.all(color: _cardBorder),
-                                          borderRadius: BorderRadius.circular(8),
+                                          border:
+                                              Border.all(color: _cardBorder),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                         ),
                                         child: DropdownButtonHideUnderline(
-                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                          child: AppSearchableDropdown<
+                                              String>.fromMenuItems(
                                             isExpanded: true,
                                             dropdownColor: _cardBg,
                                             value: selectedPrimarySection,
@@ -4201,17 +4435,24 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                                 .map((s) => DropdownMenuItem(
                                                       value: s,
                                                       child: Text(
-                                                        s == 'ALL' ? 'All Sections' : 'Section $s',
-                                                        style: TextStyle(color: _textPrimary, fontSize: 12.5),
+                                                        s == 'ALL'
+                                                            ? 'All Sections'
+                                                            : 'Section $s',
+                                                        style: TextStyle(
+                                                            color: _textPrimary,
+                                                            fontSize: 12.5),
                                                       ),
                                                     ))
                                                 .toList(),
                                             onChanged: (v) {
                                               setDialogState(() {
-                                                selectedPrimarySection = v ?? 'ALL';
+                                                selectedPrimarySection =
+                                                    v ?? 'ALL';
                                                 selectedSections.clear();
-                                                if (selectedPrimarySection != 'ALL') {
-                                                  selectedSections.add(selectedPrimarySection);
+                                                if (selectedPrimarySection !=
+                                                    'ALL') {
+                                                  selectedSections.add(
+                                                      selectedPrimarySection);
                                                 }
                                                 selectedSubject = '';
                                               });
@@ -4225,7 +4466,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text('3. Subject (by Section)',
                                           style: TextStyle(
@@ -4235,14 +4477,18 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                       const SizedBox(height: 4),
                                       Container(
                                         height: 40,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10),
                                         decoration: BoxDecoration(
                                           color: _inputBg,
-                                          border: Border.all(color: _cardBorder),
-                                          borderRadius: BorderRadius.circular(8),
+                                          border:
+                                              Border.all(color: _cardBorder),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
                                         ),
                                         child: DropdownButtonHideUnderline(
-                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                          child: AppSearchableDropdown<
+                                              String>.fromMenuItems(
                                             isExpanded: true,
                                             dropdownColor: _cardBg,
                                             value: selectedSubject,
@@ -4251,13 +4497,17 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                                       value: s,
                                                       child: Text(
                                                         s,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: TextStyle(color: _textPrimary, fontSize: 12.5),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                            color: _textPrimary,
+                                                            fontSize: 12.5),
                                                       ),
                                                     ))
                                                 .toList(),
-                                            onChanged: (v) => setDialogState(() =>
-                                                selectedSubject = v ?? cascadingSubjects.first),
+                                            onChanged: (v) => setDialogState(
+                                                () => selectedSubject = v ??
+                                                    cascadingSubjects.first),
                                           ),
                                         ),
                                       ),
@@ -4289,7 +4539,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                               Row(
                                 children: [
                                   Icon(Icons.class_outlined,
-                                      size: 16, color: Theme.of(context).colorScheme.primary),
+                                      size: 16,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Target Classes (Class Management)',
@@ -4346,7 +4599,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                             ? FontWeight.w700
                                             : FontWeight.w500)),
                                 selected: isSelected,
-                                selectedColor: Theme.of(context).colorScheme.primary,
+                                selectedColor:
+                                    Theme.of(context).colorScheme.primary,
                                 backgroundColor: _inputBg,
                                 checkmarkColor: Colors.white,
                                 side: BorderSide(
@@ -4388,7 +4642,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                 Row(
                                   children: [
                                     Icon(Icons.meeting_room_outlined,
-                                        size: 16, color: Theme.of(context).colorScheme.primary),
+                                        size: 16,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
                                     const SizedBox(width: 6),
                                     Text(
                                       'Applicable Sections (Class Management)',
@@ -4687,14 +4944,24 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                     selectedTime.minute,
                                   ).toIso8601String();
 
-                                  final effectiveClasses = selectedClasses.isNotEmpty
-                                      ? selectedClasses.toList()
-                                      : (selectedPrimaryClass != 'ALL' ? [selectedPrimaryClass] : <String>[]);
-                                  final effectiveSections = selectedSections.isNotEmpty
-                                      ? selectedSections.toList()
-                                      : (selectedPrimarySection != 'ALL' ? [selectedPrimarySection] : <String>[]);
-                                  final effectiveTerm = selectedTerm == 'NONE' ? null : selectedTerm;
-                                  final resolvedXp = int.tryParse(xpRewardController.text.trim()) ?? (countsTowardResult ? 0 : 50);
+                                  final effectiveClasses =
+                                      selectedClasses.isNotEmpty
+                                          ? selectedClasses.toList()
+                                          : (selectedPrimaryClass != 'ALL'
+                                              ? [selectedPrimaryClass]
+                                              : <String>[]);
+                                  final effectiveSections =
+                                      selectedSections.isNotEmpty
+                                          ? selectedSections.toList()
+                                          : (selectedPrimarySection != 'ALL'
+                                              ? [selectedPrimarySection]
+                                              : <String>[]);
+                                  final effectiveTerm = selectedTerm == 'NONE'
+                                      ? null
+                                      : selectedTerm;
+                                  final resolvedXp = int.tryParse(
+                                          xpRewardController.text.trim()) ??
+                                      (countsTowardResult ? 0 : 50);
 
                                   final payload = {
                                     'title': titleController.text.trim(),
@@ -4706,8 +4973,12 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                     'exam_mode': selectedMode,
                                     'type': selectedCategory,
                                     'exam_category': selectedCategory,
-                                    'subject': selectedSubject.isNotEmpty ? selectedSubject : 'General',
-                                    'subject_name': selectedSubject.isNotEmpty ? selectedSubject : 'General',
+                                    'subject': selectedSubject.isNotEmpty
+                                        ? selectedSubject
+                                        : 'General',
+                                    'subject_name': selectedSubject.isNotEmpty
+                                        ? selectedSubject
+                                        : 'General',
                                     'target_classes': effectiveClasses,
                                     'class': effectiveClasses.isNotEmpty
                                         ? effectiveClasses.first
@@ -4739,13 +5010,16 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                       await _apiService.createExam(
                                         title: payload['title'] as String,
                                         subject: payload['subject'] as String,
-                                        subjectName: payload['subject_name'] as String,
+                                        subjectName:
+                                            payload['subject_name'] as String,
                                         academicSession: selectedSession,
                                         termCode: effectiveTerm,
                                         countsTowardResult: countsTowardResult,
                                         xpReward: resolvedXp,
-                                        examCode: payload['exam_code'] as String,
-                                        passingMarks: payload['passing_marks'] as int,
+                                        examCode:
+                                            payload['exam_code'] as String,
+                                        passingMarks:
+                                            payload['passing_marks'] as int,
                                         targetClasses: effectiveClasses,
                                         applicableSections: effectiveSections,
                                         startTime: DateTime(
@@ -4793,7 +5067,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8)),
@@ -4852,7 +5127,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                 borderSide: BorderSide(color: _cardBorder)),
             focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                borderSide:
+                    BorderSide(color: Theme.of(context).colorScheme.primary)),
           ),
         ),
       ],
@@ -4890,7 +5166,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
           final studentList = (resultsData['results'] as List? ?? [])
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
-          final xpPerCompletion = int.tryParse('${exam['xp_reward'] ?? 50}') ?? 50;
+          final xpPerCompletion =
+              int.tryParse('${exam['xp_reward'] ?? 50}') ?? 50;
 
           return Dialog(
             backgroundColor: _cardBg,
@@ -4913,7 +5190,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Skill Improvement & XP Progress: ${exam['title']}',
+                            Text(
+                                'Skill Improvement & XP Progress: ${exam['title']}',
                                 style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
@@ -4956,33 +5234,54 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.bolt_rounded, color: Color(0xFF7C3AED), size: 22),
+                                        const Icon(Icons.bolt_rounded,
+                                            color: Color(0xFF7C3AED), size: 22),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
-                                              Text(st['student_name'] ?? 'Student',
-                                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _textPrimary)),
-                                              Text('Roll No: ${st['roll_number'] ?? '-'} • ${st['class_name'] ?? 'Class'}',
-                                                  style: TextStyle(fontSize: 11, color: _textSecondary)),
+                                              Text(
+                                                  st['student_name'] ??
+                                                      'Student',
+                                                  style: TextStyle(
+                                                      fontSize: 13.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: _textPrimary)),
+                                              Text(
+                                                  'Roll No: ${st['roll_number'] ?? '-'} • ${st['class_name'] ?? 'Class'}',
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: _textSecondary)),
                                             ],
                                           ),
                                         ),
-                                        Text('${st['total_marks_obtained'] ?? '-'} / ${st['max_marks'] ?? 100}',
-                                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary)),
+                                        Text(
+                                            '${st['total_marks_obtained'] ?? '-'} / ${st['max_marks'] ?? 100}',
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: _textPrimary)),
                                         const SizedBox(width: 12),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF7C3AED).withValues(alpha: 0.16),
-                                            borderRadius: BorderRadius.circular(12),
+                                            color: const Color(0xFF7C3AED)
+                                                .withValues(alpha: 0.16),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
                                           ),
-                                          child: Text('+$xpPerCompletion XP Earned',
+                                          child: Text(
+                                              '+$xpPerCompletion XP Earned',
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: _isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9),
+                                                color: _isDark
+                                                    ? const Color(0xFFC4B5FD)
+                                                    : const Color(0xFF6D28D9),
                                               )),
                                         ),
                                       ],
@@ -4999,7 +5298,9 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         onPressed: () {
                           Navigator.of(ctx).pop();
                           final base = getExamsBaseRoute(context);
-                          context.go(base.startsWith('/teacher') ? '/teacher/leaderboard-xp?tab=1' : '/admin/leaderboard-xp?tab=1');
+                          context.go(base.startsWith('/teacher')
+                              ? '/teacher/leaderboard-xp?tab=1'
+                              : '/admin/leaderboard-xp?tab=1');
                         },
                         child: const Text('Open Leaderboard & XP'),
                       ),

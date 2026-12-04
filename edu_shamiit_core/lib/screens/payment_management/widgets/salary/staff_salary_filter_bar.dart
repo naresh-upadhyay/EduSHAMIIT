@@ -79,7 +79,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
               _buildSubTab(
                 context,
                 title: 'Salary Structures',
-                count: '${state.structuresTotal > 0 ? state.structuresTotal : (state.salaryStructures.isNotEmpty ? state.salaryStructures.length : kpis.totalStaff)}',
+                count:
+                    '${state.structuresTotal > 0 ? state.structuresTotal : (state.salaryStructures.isNotEmpty ? state.salaryStructures.length : kpis.totalStaff)}',
                 isSelected: state.subTab == 4,
                 badgeColor: const Color(0xFF8B5CF6),
                 onTap: () {
@@ -91,7 +92,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
               _buildSubTab(
                 context,
                 title: 'Monthly Payslips',
-                count: '${state.payslipsTotal > 0 ? state.payslipsTotal : (state.payslipsList.isNotEmpty ? state.payslipsList.length : kpis.paidStaffCount)}',
+                count:
+                    '${state.payslipsTotal > 0 ? state.payslipsTotal : (state.payslipsList.isNotEmpty ? state.payslipsList.length : kpis.paidStaffCount)}',
                 isSelected: state.subTab == 5,
                 badgeColor: Theme.of(context).colorScheme.primary,
                 onTap: () {
@@ -103,7 +105,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
               _buildSubTab(
                 context,
                 title: 'Salary Advances',
-                count: '${state.advancesTotal > 0 ? state.advancesTotal : state.advancesList.length}',
+                count:
+                    '${state.advancesTotal > 0 ? state.advancesTotal : state.advancesList.length}',
                 isSelected: state.subTab == 6,
                 badgeColor: const Color(0xFF059669),
                 onTap: () {
@@ -121,33 +124,42 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF16A34A).withValues(alpha: isDark ? 0.25 : 0.12),
+              color: const Color(0xFF16A34A)
+                  .withValues(alpha: isDark ? 0.25 : 0.12),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.4)),
+              border: Border.all(
+                  color: const Color(0xFF16A34A).withValues(alpha: 0.4)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.check_circle_outline_rounded, size: 18, color: Color(0xFF16A34A)),
+                const Icon(Icons.check_circle_outline_rounded,
+                    size: 18, color: Color(0xFF16A34A)),
                 const SizedBox(width: 8),
                 Text(
                   '${state.selectedStaffIds.length} Staff Selected',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF16A34A)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: Color(0xFF16A34A)),
                 ),
                 const Spacer(),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
                   icon: const Icon(Icons.payments_rounded, size: 16),
-                  label: const Text('Disburse Selected', style: TextStyle(fontSize: 12)),
+                  label: const Text('Disburse Selected',
+                      style: TextStyle(fontSize: 12)),
                   onPressed: () async {
                     final picked = await showNotificationChannelPickerDialog(
                       context,
                       title: 'Disburse & Notify Selected Staff',
-                      subtitle: 'Salary payouts will be disbursed and queued in Announcements > Message Queue.',
+                      subtitle:
+                          'Salary payouts will be disbursed and queued in Announcements > Message Queue.',
                     );
                     if (picked == null) return;
                     final ok = await notifier.executeBulkAction(
@@ -157,7 +169,10 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                     );
                     if (ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Salaries disbursed & queued via ${picked.channels.join(", ")}!'), backgroundColor: const Color(0xFF16A34A)),
+                        SnackBar(
+                            content: Text(
+                                'Salaries disbursed & queued via ${picked.channels.join(", ")}!'),
+                            backgroundColor: const Color(0xFF16A34A)),
                       );
                     }
                   },
@@ -166,16 +181,20 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
-                  icon: const Icon(Icons.notifications_active_outlined, size: 16),
-                  label: const Text('Notify Staff', style: TextStyle(fontSize: 12)),
+                  icon:
+                      const Icon(Icons.notifications_active_outlined, size: 16),
+                  label: const Text('Notify Staff',
+                      style: TextStyle(fontSize: 12)),
                   onPressed: () async {
                     final picked = await showNotificationChannelPickerDialog(
                       context,
                       title: 'Queue Staff Salary Notification',
-                      subtitle: 'Send salary status & payslip notifications for ${state.selectedStaffIds.length} selected staff.',
+                      subtitle:
+                          'Send salary status & payslip notifications for ${state.selectedStaffIds.length} selected staff.',
                     );
                     if (picked == null) return;
                     final ok = await notifier.executeBulkAction(
@@ -185,7 +204,11 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                     );
                     if (ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Salary notifications queued via ${picked.channels.join(", ")}!'), backgroundColor: Theme.of(context).colorScheme.primary),
+                        SnackBar(
+                            content: Text(
+                                'Salary notifications queued via ${picked.channels.join(", ")}!'),
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary),
                       );
                     }
                   },
@@ -194,16 +217,22 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFDC2626),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
-                  icon: const Icon(Icons.pause_circle_outline_rounded, size: 16),
-                  label: const Text('Hold Selected', style: TextStyle(fontSize: 12)),
+                  icon:
+                      const Icon(Icons.pause_circle_outline_rounded, size: 16),
+                  label: const Text('Hold Selected',
+                      style: TextStyle(fontSize: 12)),
                   onPressed: () async {
-                    final ok = await notifier.executeBulkAction('hold_selected');
+                    final ok =
+                        await notifier.executeBulkAction('hold_selected');
                     if (ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Selected payouts put on hold!'), backgroundColor: Color(0xFFDC2626)),
+                        const SnackBar(
+                            content: Text('Selected payouts put on hold!'),
+                            backgroundColor: Color(0xFFDC2626)),
                       );
                     }
                   },
@@ -233,17 +262,24 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                   if (state.subTab < 4) ...[
                     Row(
                       children: [
-                        Expanded(child: _buildDepartmentDropdown(state, notifier, isDark)),
+                        Expanded(
+                            child: _buildDepartmentDropdown(
+                                state, notifier, isDark)),
                         const SizedBox(width: 8),
-                        Expanded(child: _buildRoleDropdown(state, notifier, isDark)),
+                        Expanded(
+                            child: _buildRoleDropdown(state, notifier, isDark)),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(child: _buildStatusDropdown(state, notifier, isDark)),
+                        Expanded(
+                            child:
+                                _buildStatusDropdown(state, notifier, isDark)),
                         const SizedBox(width: 8),
-                        Expanded(child: _buildActionButton(context, ref, state, isDark)),
+                        Expanded(
+                            child: _buildActionButton(
+                                context, ref, state, isDark)),
                         const SizedBox(width: 6),
                         _buildMoreMenu(context, ref, isDark),
                       ],
@@ -252,10 +288,14 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                     Row(
                       children: [
                         if (state.subTab != 6) ...[
-                          Expanded(child: _buildDepartmentDropdown(state, notifier, isDark)),
+                          Expanded(
+                              child: _buildDepartmentDropdown(
+                                  state, notifier, isDark)),
                           const SizedBox(width: 8),
                         ],
-                        Expanded(child: _buildActionButton(context, ref, state, isDark)),
+                        Expanded(
+                            child: _buildActionButton(
+                                context, ref, state, isDark)),
                         const SizedBox(width: 6),
                         _buildMoreMenu(context, ref, isDark),
                       ],
@@ -311,7 +351,9 @@ class StaffSalaryFilterBar extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF14532D).withValues(alpha: 0.5) : const Color(0xFFDCFCE7))
+              ? (isDark
+                  ? const Color(0xFF14532D).withValues(alpha: 0.5)
+                  : const Color(0xFFDCFCE7))
               : (isDark ? const Color(0xFF1E293B) : Colors.white),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
@@ -331,14 +373,17 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected
                     ? (isDark ? Colors.white : const Color(0xFF166534))
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
             ),
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: effectiveBadgeColor.withValues(alpha: isDark ? 0.25 : 0.15),
+                color:
+                    effectiveBadgeColor.withValues(alpha: isDark ? 0.25 : 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -356,7 +401,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildSearchField(StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildSearchField(
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     String hint = 'Search staff name, employee ID, role...';
     ValueChanged<String> onChanged = notifier.setSearchQuery;
 
@@ -376,15 +422,24 @@ class StaffSalaryFilterBar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: TextField(
         key: ValueKey('filter_search_subtab_${state.subTab}'),
-        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+        style: TextStyle(
+            fontSize: 13,
+            color: isDark ? Colors.white : const Color(0xFF0F172A)),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-          prefixIcon: Icon(Icons.search_rounded, size: 18, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          hintStyle: TextStyle(
+              fontSize: 13,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          prefixIcon: Icon(Icons.search_rounded,
+              size: 18,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
           isDense: true,
@@ -394,7 +449,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildDepartmentDropdown(StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildDepartmentDropdown(
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     final departments = {'All Departments', ...state.departmentsList}.toList();
     String currentDept = state.selectedDepartment;
     ValueChanged<String?> onSelect = (val) {
@@ -413,46 +469,63 @@ class StaffSalaryFilterBar extends ConsumerWidget {
       };
     }
 
-    final effectiveDept = departments.contains(currentDept) ? currentDept : 'All Departments';
+    final effectiveDept =
+        departments.contains(currentDept) ? currentDept : 'All Departments';
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           key: ValueKey('salary_filter_dept_${state.subTab}_$effectiveDept'),
           value: effectiveDept,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: departments.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+          style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: departments
+              .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+              .toList(),
           onChanged: onSelect,
         ),
       ),
     );
   }
 
-  Widget _buildRoleDropdown(StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildRoleDropdown(
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     final roles = {'All Roles', ...state.rolesList}.toList();
-    final effectiveRole = roles.contains(state.selectedRole) ? state.selectedRole : 'All Roles';
+    final effectiveRole =
+        roles.contains(state.selectedRole) ? state.selectedRole : 'All Roles';
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           key: ValueKey('salary_filter_role_$effectiveRole'),
           value: effectiveRole,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: roles.map((r) => DropdownMenuItem(value: r, child: Text(r == 'All Roles' ? r : r[0].toUpperCase() + r.substring(1)))).toList(),
+          style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: roles
+              .map((r) => DropdownMenuItem(
+                  value: r,
+                  child: Text(r == 'All Roles'
+                      ? r
+                      : r[0].toUpperCase() + r.substring(1))))
+              .toList(),
           onChanged: (val) {
             if (val != null) notifier.setRoleFilter(val);
           },
@@ -461,24 +534,32 @@ class StaffSalaryFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusDropdown(StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildStatusDropdown(
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     const statuses = ['All Status', 'Paid', 'Pending', 'On Hold'];
-    final effectiveStatus = statuses.contains(state.selectedStatus) ? state.selectedStatus : 'All Status';
+    final effectiveStatus = statuses.contains(state.selectedStatus)
+        ? state.selectedStatus
+        : 'All Status';
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           key: ValueKey('salary_filter_status_$effectiveStatus'),
           value: effectiveStatus,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: statuses.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+          style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: statuses
+              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+              .toList(),
           onChanged: (val) {
             if (val != null) notifier.setStatusFilter(val);
           },
@@ -487,7 +568,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildActionButton(BuildContext context, WidgetRef ref, StaffSalaryState state, bool isDark) {
+  Widget _buildActionButton(BuildContext context, WidgetRef ref,
+      StaffSalaryState state, bool isDark) {
     if (state.subTab == 4) {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(
@@ -498,7 +580,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           elevation: 0,
         ),
         icon: const Icon(Icons.add_rounded, size: 18),
-        label: const Text('Add Structure', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        label: const Text('Add Structure',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         onPressed: () {
           showDialog(
             context: context,
@@ -518,7 +601,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           elevation: 0,
         ),
         icon: const Icon(Icons.auto_mode_rounded, size: 18),
-        label: const Text('Automate Payroll Run', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        label: const Text('Automate Payroll Run',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         onPressed: () {
           showDialog(
             context: context,
@@ -538,7 +622,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           elevation: 0,
         ),
         icon: const Icon(Icons.request_quote_rounded, size: 18),
-        label: const Text('New Advance Request', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        label: const Text('New Advance Request',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         onPressed: () {
           final firstStaff = state.staffRoster.firstOrNull;
           if (firstStaff != null) {
@@ -563,7 +648,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
         elevation: 0,
       ),
       icon: const Icon(Icons.check_circle_rounded, size: 18),
-      label: const Text('Process Payout', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      label: const Text('Process Payout',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       onPressed: () {
         showDialog(
           context: context,
@@ -598,9 +684,11 @@ class StaffSalaryFilterBar extends ConsumerWidget {
             value: 'bulk_upload_export',
             child: Row(
               children: [
-                Icon(Icons.cloud_upload_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                SizedBox(width: 8),
-                Text('Bulk Upload / Templates (.xlsx/.csv)', style: TextStyle(fontSize: 13)),
+                Icon(Icons.cloud_upload_outlined,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Text('Bulk Upload / Templates (.xlsx/.csv)',
+                    style: TextStyle(fontSize: 13)),
               ],
             ),
           ),
@@ -608,9 +696,11 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           value: 'export_csv',
           child: Row(
             children: [
-              Icon(Icons.file_download_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-              SizedBox(width: 8),
-              Text('Export Salary Sheet (CSV)', style: TextStyle(fontSize: 13)),
+              Icon(Icons.file_download_outlined,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              const Text('Export Salary Sheet (CSV)',
+                  style: TextStyle(fontSize: 13)),
             ],
           ),
         ),
@@ -637,7 +727,8 @@ class StaffSalaryFilterBar extends ConsumerWidget {
             context: context,
             builder: (_) => BulkDataTransferDialog(
               title: 'Staff Salary — Bulk Upload & Export',
-              subtitle: 'Import or export Staff Salary Structures and Monthly Payouts tagged to your institute.',
+              subtitle:
+                  'Import or export Staff Salary Structures and Monthly Payouts tagged to your institute.',
               icon: Icons.payments_rounded,
               accentColor: const Color(0xFF16A34A),
               entities: [
@@ -645,34 +736,41 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                   key: 'structures',
                   label: 'Salary Structures',
                   templateEndpoint: '/payment-management/staff-salary/template',
-                  uploadEndpoint: '/payment-management/staff-salary/bulk-import/upload',
+                  uploadEndpoint:
+                      '/payment-management/staff-salary/bulk-import/upload',
                   exportEndpoint: '/payment-management/staff-salary/export',
                   templateBaseFileName: 'staff_salary_structures_template',
                   exportBaseFileName: 'staff_salary_structures_export',
                   extraFormFields: {'entity': 'structures'},
                   extraExportQuery: {'entity': 'structures'},
-                  sampleCsvText: 'Staff Email,Employee ID,Basic Pay,HRA,DA,TA,Special Allowance,Medical Allowance,PF Deduction,TDS,Professional Tax,Insurance Deduction,Bank Name,Account Number,IFSC Code,PAN Number,Payment Mode\nramesh@shamiit.com,,45000,18000,4500,3000,5000,1500,3600,2500,200,500,HDFC Bank,50100456789123,HDFC0001234,ABCDE1234F,Direct Bank Transfer (NEFT/RTGS)',
+                  sampleCsvText:
+                      'Staff Email,Employee ID,Basic Pay,HRA,DA,TA,Special Allowance,Medical Allowance,PF Deduction,TDS,Professional Tax,Insurance Deduction,Bank Name,Account Number,IFSC Code,PAN Number,Payment Mode\nramesh@shamiit.com,,45000,18000,4500,3000,5000,1500,3600,2500,200,500,HDFC Bank,50100456789123,HDFC0001234,ABCDE1234F,Direct Bank Transfer (NEFT/RTGS)',
                 ),
                 BulkTransferEntityConfig(
                   key: 'payouts',
                   label: 'Monthly Payouts',
                   templateEndpoint: '/payment-management/staff-salary/template',
-                  uploadEndpoint: '/payment-management/staff-salary/bulk-import/upload',
+                  uploadEndpoint:
+                      '/payment-management/staff-salary/bulk-import/upload',
                   exportEndpoint: '/payment-management/staff-salary/export',
                   templateBaseFileName: 'staff_salary_payouts_template',
                   exportBaseFileName: 'staff_salary_roster_export',
                   extraFormFields: const {'entity': 'payouts'},
                   extraExportQuery: {'entity': 'roster', 'month_str': monthStr},
-                  sampleCsvText: 'Staff Email,Employee ID,Month,Bonus,Other Deductions,Payment Status,Payment Mode,Transaction Reference,Remarks\nramesh@shamiit.com,,2026-11,2500,0,Paid,Direct Bank Transfer (NEFT/RTGS),NEFT-001,Monthly salary',
+                  sampleCsvText:
+                      'Staff Email,Employee ID,Month,Bonus,Other Deductions,Payment Status,Payment Mode,Transaction Reference,Remarks\nramesh@shamiit.com,,2026-11,2500,0,Paid,Direct Bank Transfer (NEFT/RTGS),NEFT-001,Monthly salary',
                 ),
               ],
-              onImportSuccess: () => ref.read(staffSalaryProvider.notifier).loadAllData(),
+              onImportSuccess: () =>
+                  ref.read(staffSalaryProvider.notifier).loadAllData(),
             ),
           );
         } else if (val == 'export_csv') {
           ref.read(staffSalaryProvider.notifier).exportCsv();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Downloading Staff Salary CSV...'), backgroundColor: Color(0xFF16A34A)),
+            const SnackBar(
+                content: Text('Downloading Staff Salary CSV...'),
+                backgroundColor: Color(0xFF16A34A)),
           );
         } else if (val == 'refresh') {
           ref.read(staffSalaryProvider.notifier).loadAllData();

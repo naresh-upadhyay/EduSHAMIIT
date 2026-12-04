@@ -88,21 +88,21 @@ class _MonitorPalette {
     }
     return _MonitorPalette(
       isDark: false,
-      scaffoldBg: Color(0xFFF4F7FB),
+      scaffoldBg: const Color(0xFFF4F7FB),
       cardBg: Colors.white,
-      subtleBg: Color(0xFFF8FAFC),
-      borderColor: Color(0xFFE2E8F0),
-      primaryText: Color(0xFF0F172A),
-      secondaryText: Color(0xFF64748B),
+      subtleBg: const Color(0xFFF8FAFC),
+      borderColor: const Color(0xFFE2E8F0),
+      primaryText: const Color(0xFF0F172A),
+      secondaryText: const Color(0xFF64748B),
       accentBlue: Theme.of(context).colorScheme.primary,
-      greenBg: Color(0xFFECFDF5),
-      greenText: Color(0xFF16A34A),
-      amberBg: Color(0xFFFFFBEB),
-      amberText: Color(0xFFD97706),
-      redBg: Color(0xFFFEF2F2),
-      redText: Color(0xFFDC2626),
-      purpleBg: Color(0xFFF5F3FF),
-      purpleText: Color(0xFF7C3AED),
+      greenBg: const Color(0xFFECFDF5),
+      greenText: const Color(0xFF16A34A),
+      amberBg: const Color(0xFFFFFBEB),
+      amberText: const Color(0xFFD97706),
+      redBg: const Color(0xFFFEF2F2),
+      redText: const Color(0xFFDC2626),
+      purpleBg: const Color(0xFFF5F3FF),
+      purpleText: const Color(0xFF7C3AED),
     );
   }
 }
@@ -2902,13 +2902,15 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                         _executeAction(
                             actionType: 'grant_start',
                             candidateIds: ids,
-                            reason: 'Special exam start access granted by invigilator');
+                            reason:
+                                'Special exam start access granted by invigilator');
                       }
                       if (act == 'revoke_start_grant') {
                         _executeAction(
                             actionType: 'revoke_start_grant',
                             candidateIds: ids,
-                            reason: 'Special exam start access revoked by invigilator');
+                            reason:
+                                'Special exam start access revoked by invigilator');
                       }
                     },
                     itemBuilder: (_) => const [
@@ -3234,9 +3236,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                                       value: cand['has_start_grant'] == true
                                           ? 'revoke_start_grant'
                                           : 'grant_start',
-                                      child: Text(cand['has_start_grant'] == true
-                                          ? 'Revoke Exam Start Grant'
-                                          : 'Grant Exam Start Access')),
+                                      child: Text(
+                                          cand['has_start_grant'] == true
+                                              ? 'Revoke Exam Start Grant'
+                                              : 'Grant Exam Start Access')),
                                   const PopupMenuItem(
                                       value: 'stop', child: Text('Stop Exam')),
                                 ];
@@ -3858,7 +3861,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   onPressed: () {
                     final hasGrant = cand['has_start_grant'] == true;
                     _executeAction(
-                      actionType: hasGrant ? 'revoke_start_grant' : 'grant_start',
+                      actionType:
+                          hasGrant ? 'revoke_start_grant' : 'grant_start',
                       candidateIds: [cid],
                       reason: hasGrant
                           ? 'Special exam start access revoked by invigilator'

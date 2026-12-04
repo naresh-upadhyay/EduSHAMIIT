@@ -929,7 +929,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                         ),
                         Switch(
                           value: ch.isEnabled,
-                          activeThumbColor: Theme.of(context).colorScheme.primary,
+                          activeThumbColor:
+                              Theme.of(context).colorScheme.primary,
                           onChanged: (val) =>
                               notifier.toggleChannelEnabled(ch.channel, val),
                         ),
@@ -999,7 +1000,9 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         decoration: BoxDecoration(
-          color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: selected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -1059,8 +1062,9 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                   ? Icons.radio_button_checked_rounded
                   : Icons.radio_button_off_rounded,
               size: 16,
-              color:
-                  selected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+              color: selected
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF64748B),
             ),
             const SizedBox(width: 6),
             Flexible(

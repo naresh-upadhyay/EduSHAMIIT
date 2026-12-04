@@ -513,7 +513,10 @@ async def get_route_geometry(waypoints: str = Query(...), user=Depends(get_curre
         f"https://routing.openstreetmap.de/routed-car/route/v1/driving/{waypoints.strip()}?overview=full&geometries=geojson",
     ]
 
-    async with httpx.AsyncClient(timeout=6.0) as client:
+    async with httpx.AsyncClient(
+        timeout=10.0,
+        headers={"User-Agent": "EduSHAMIIT-GIS/1.0 (+https://edushamiit.com)"},
+    ) as client:
         for url in endpoints:
             try:
                 res = await client.get(url)

@@ -69,7 +69,10 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _drawerOnboardingId;
 
-  List<String> _departmentsList = ['All', ...HRLookupHelper.instance.getCachedLabels('DEPARTMENT')];
+  List<String> _departmentsList = [
+    'All',
+    ...HRLookupHelper.instance.getCachedLabels('DEPARTMENT')
+  ];
 
   @override
   void initState() {
@@ -100,7 +103,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   }
 
   Future<void> _loadDepartmentLookups([bool forceRefresh = true]) async {
-    final depts = await HRLookupHelper.instance.getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
+    final depts = await HRLookupHelper.instance
+        .getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _departmentsList = ['All', ...depts];
@@ -122,7 +126,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
         setState(() {
           _metrics = data['metrics'] as Map<String, dynamic>? ?? _metrics;
           _pipeline = data['pipeline'] as List<dynamic>? ?? [];
-          _departmentsBreakdown = data['department_breakdown'] as List<dynamic>? ?? [];
+          _departmentsBreakdown =
+              data['department_breakdown'] as List<dynamic>? ?? [];
           _recentTasks = data['recent_tasks'] as List<dynamic>? ?? [];
           _recentDocuments = data['recent_documents'] as List<dynamic>? ?? [];
           _recentActivities = data['recent_activities'] as List<dynamic>? ?? [];
@@ -166,12 +171,14 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
     }
 
     try {
-      final res = await _api.get('/onboarding/records', query: query, useCache: false);
+      final res =
+          await _api.get('/onboarding/records', query: query, useCache: false);
       if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
           _records = res['data'] as List<dynamic>? ?? [];
-          _pagination = res['pagination'] as Map<String, dynamic>? ?? _pagination;
+          _pagination =
+              res['pagination'] as Map<String, dynamic>? ?? _pagination;
           _isLoadingRecords = false;
         });
       } else {
@@ -193,17 +200,21 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   Future<void> _exportOnboardingCsv() async {
     try {
       final queryParams = <String>[];
-      if (_selectedDepartment != 'All') queryParams.add('department=$_selectedDepartment');
+      if (_selectedDepartment != 'All')
+        queryParams.add('department=$_selectedDepartment');
       if (_selectedStage != 'All') queryParams.add('stage=$_selectedStage');
       if (_selectedStatus != 'All') queryParams.add('status=$_selectedStatus');
-      final queryStr = queryParams.isNotEmpty ? '?${queryParams.join('&')}' : '';
+      final queryStr =
+          queryParams.isNotEmpty ? '?${queryParams.join('&')}' : '';
 
       final res = await _api.getString('/onboarding/export$queryStr');
       if (mounted) {
-        downloadFile(res, 'onboarding_records_${DateTime.now().millisecondsSinceEpoch}.csv');
+        downloadFile(res,
+            'onboarding_records_${DateTime.now().millisecondsSinceEpoch}.csv');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Onboarding records downloaded successfully (${res.length} bytes).'),
+            content: Text(
+                'Onboarding records downloaded successfully (${res.length} bytes).'),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
           ),
@@ -244,9 +255,11 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   }
 
   Future<void> _toggleRecentTask(String taskId, String currentStatus) async {
-    final newStatus = currentStatus == 'Completed' ? 'In Progress' : 'Completed';
+    final newStatus =
+        currentStatus == 'Completed' ? 'In Progress' : 'Completed';
     try {
-      final res = await _api.patch('/onboarding/tasks/$taskId', {'status': newStatus});
+      final res =
+          await _api.patch('/onboarding/tasks/$taskId', {'status': newStatus});
       if (res['success'] == true) {
         _fetchDashboard();
         _fetchRecords(page: _pagination['page'] ?? 1);
@@ -254,7 +267,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
     } catch (_) {}
   }
 
-  void _openOnboardingPipelineDialog({String stage = 'All', String? department}) {
+  void _openOnboardingPipelineDialog(
+      {String stage = 'All', String? department}) {
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -282,7 +296,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
     );
   }
 
-  Future<void> _sendReminderWithFeedback(String onboardingId, String candidateName, String? email) async {
+  Future<void> _sendReminderWithFeedback(
+      String onboardingId, String candidateName, String? email) async {
     final noteCtrl = TextEditingController();
     final confirm = await showDialog<bool>(
       context: context,
@@ -295,17 +310,21 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                 color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.notifications_active_outlined, color: Color(0xFFF59E0B), size: 20),
+              child: const Icon(Icons.notifications_active_outlined,
+                  color: Color(0xFFF59E0B), size: 20),
             ),
             const SizedBox(width: 10),
-            const Text('Send Onboarding Reminder', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text('Send Onboarding Reminder',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Send a detailed onboarding checklist reminder to $candidateName (${email ?? 'no email'}).', style: const TextStyle(fontSize: 13)),
+            Text(
+                'Send a detailed onboarding checklist reminder to $candidateName (${email ?? 'no email'}).',
+                style: const TextStyle(fontSize: 13)),
             const SizedBox(height: 6),
             const Text(
               'The candidate will receive an email listing their pending documents, tasks, expected joining date, and reporting venue.',
@@ -317,19 +336,24 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Custom Note to Candidate (Optional)',
-                hintText: 'e.g. Please bring original degree certificates on Monday morning.',
+                hintText:
+                    'e.g. Please bring original degree certificates on Monday morning.',
                 border: OutlineInputBorder(),
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton.icon(
             onPressed: () => Navigator.of(ctx).pop(true),
             icon: const Icon(Icons.send_rounded, size: 15, color: Colors.white),
-            label: const Text('Send Reminder Email', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            label: const Text('Send Reminder Email',
+                style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -338,7 +362,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
     if (confirm != true) return;
 
     try {
-      final res = await _api.post('/onboarding/records/$onboardingId/reminder', {
+      final res =
+          await _api.post('/onboarding/records/$onboardingId/reminder', {
         'custom_message': noteCtrl.text.trim(),
         'send_email': true,
       });
@@ -347,7 +372,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(res['message'] ?? 'Reminder sent successfully!'),
-          backgroundColor: emailSent ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+          backgroundColor:
+              emailSent ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -362,7 +388,6 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       );
     }
   }
-
 
   void _openDepartmentReportDialog() {
     final total = _metrics['total_onboardings'] ?? 0;
@@ -416,7 +441,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -451,7 +478,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: isDark ? const Color(0xFF090D1A) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF090D1A) : const Color(0xFFF8FAFC),
       endDrawer: Drawer(
         width: math.min(720.0, MediaQuery.of(context).size.width * 0.92),
         child: _drawerOnboardingId != null
@@ -476,28 +504,40 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           HRManagementHeader(
             activeTab: HRTab.onboarding,
             title: 'Onboarding',
-            subtitle: 'Manage new hires onboarding process and track their progress.',
+            subtitle:
+                'Manage new hires onboarding process and track their progress.',
             icon: Icons.person_add_alt_1_rounded,
             onRefresh: _loadAllData,
             isRefreshing: _isLoadingDashboard,
             actions: [
               OutlinedButton.icon(
                 onPressed: () => _showSettingsDialog(isDark),
-                icon: Icon(Icons.settings_outlined, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.settings_outlined,
+                    size: 16,
+                    color: isDark
+                        ? const Color(0xFF818CF8)
+                        : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Onboarding Settings',
                   style: TextStyle(
-                    color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                    color: isDark
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFF334155),
                     fontWeight: FontWeight.w500,
                     fontFamily: 'Inter',
                     fontSize: 13,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  backgroundColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               ElevatedButton.icon(
@@ -505,14 +545,19 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                 icon: const Icon(Icons.add, size: 16, color: Colors.white),
                 label: const Text(
                   'Add New Hire',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontFamily: 'Inter', fontSize: 13),
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontFamily: 'Inter',
+                      fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
               PopupMenuButton<String>(
@@ -520,11 +565,20 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   height: 38,
                   width: 38,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
                   ),
-                  child: Icon(Icons.more_vert_rounded, size: 18, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  child: Icon(Icons.more_vert_rounded,
+                      size: 18,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 onSelected: (val) {
                   if (val == 'export') {
@@ -534,8 +588,10 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(value: 'export', child: Text('Export CSV Report')),
-                  const PopupMenuItem(value: 'refresh', child: Text('Refresh Dashboard')),
+                  const PopupMenuItem(
+                      value: 'export', child: Text('Export CSV Report')),
+                  const PopupMenuItem(
+                      value: 'refresh', child: Text('Refresh Dashboard')),
                 ],
               ),
             ],
@@ -550,7 +606,6 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-
                   // 2. KPI Metrics Cards (6 interactive cards)
                   _buildKpiCardsRow(isDark),
                   const SizedBox(height: 24),
@@ -570,9 +625,13 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(flex: 65, child: _buildOnboardingProgressCard(isDark)),
+                          Expanded(
+                              flex: 65,
+                              child: _buildOnboardingProgressCard(isDark)),
                           const SizedBox(width: 20),
-                          Expanded(flex: 35, child: _buildDepartmentBreakdownCard(isDark)),
+                          Expanded(
+                              flex: 35,
+                              child: _buildDepartmentBreakdownCard(isDark)),
                         ],
                       );
                     },
@@ -594,9 +653,13 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(flex: 68, child: _buildNewJoinersTableCard(isDark)),
+                          Expanded(
+                              flex: 68,
+                              child: _buildNewJoinersTableCard(isDark)),
                           const SizedBox(width: 20),
-                          Expanded(flex: 32, child: _buildTasksChecklistCard(isDark)),
+                          Expanded(
+                              flex: 32,
+                              child: _buildTasksChecklistCard(isDark)),
                         ],
                       );
                     },
@@ -622,7 +685,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                         children: [
                           Expanded(child: _buildRecentActivitiesCard(isDark)),
                           const SizedBox(width: 20),
-                          Expanded(child: _buildOnboardingDocumentsCard(isDark)),
+                          Expanded(
+                              child: _buildOnboardingDocumentsCard(isDark)),
                           const SizedBox(width: 20),
                           Expanded(child: _buildGuideBannerCard(isDark)),
                         ],
@@ -637,8 +701,6 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       ),
     );
   }
-
-
 
   void _openOnboardingGuideDialog({int initialTab = 0}) {
     showDialog(
@@ -773,7 +835,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
@@ -803,7 +867,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               title,
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                 fontFamily: 'Inter',
               ),
             ),
@@ -823,7 +888,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: isPositive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                color: isPositive
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFEF4444),
               ),
             ),
           ],
@@ -841,7 +908,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -867,11 +935,16 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                         setState(() => _selectedStage = 'All');
                         _fetchRecords(page: 1);
                       },
-                      child: Text('Clear Stage Filter', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                      child: Text('Clear Stage Filter',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.primary)),
                     ),
                   TextButton(
-                    onPressed: () => _openOnboardingPipelineDialog(stage: _selectedStage),
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                    onPressed: () =>
+                        _openOnboardingPipelineDialog(stage: _selectedStage),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8)),
                     child: Text(
                       'View Details →',
                       style: TextStyle(
@@ -889,7 +962,10 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
 
           // 6 Stage progression items connected by arrows
           _pipeline.isEmpty
-              ? const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+              ? const Center(
+                  child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: CircularProgressIndicator()))
               : SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -901,25 +977,30 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                           _buildPipelineStageItem(
                             stage: item['stage'] ?? '',
                             count: item['count'] ?? 0,
-                            pct: (item['percentage'] as num?)?.toDouble() ?? 0.0,
+                            pct:
+                                (item['percentage'] as num?)?.toDouble() ?? 0.0,
                             icon: _getPipelineIcon(item['stage']),
                             iconColor: _getPipelineColor(idx),
                             isSelected: isSelected,
                             isDark: isDark,
                             onTap: () {
                               setState(() {
-                                _selectedStage = isSelected ? 'All' : item['stage'];
+                                _selectedStage =
+                                    isSelected ? 'All' : item['stage'];
                               });
                               _fetchRecords(page: 1);
                             },
                           ),
                           if (idx < _pipeline.length - 1)
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
                               child: Icon(
                                 Icons.arrow_forward_rounded,
                                 size: 16,
-                                color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1),
                               ),
                             ),
                         ],
@@ -953,7 +1034,10 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5) : null,
+          border: isSelected
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary, width: 1.5)
+              : null,
         ),
         child: Column(
           children: [
@@ -975,7 +1059,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF475569)),
               ),
             ),
             const SizedBox(height: 4),
@@ -993,7 +1079,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               '${pct.toStringAsFixed(1)}%',
               style: TextStyle(
                 fontSize: 11,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               ),
             ),
           ],
@@ -1024,11 +1111,11 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   Color _getPipelineColor(int index) {
     final colors = [
       Theme.of(context).colorScheme.primary, // Purple
-      Color(0xFF0EA5E9), // Blue
-      Color(0xFF10B981), // Green
-      Color(0xFFF59E0B), // Amber
-      Color(0xFFEC4899), // Pink
-      Color(0xFF8B5CF6), // Violet
+      const Color(0xFF0EA5E9), // Blue
+      const Color(0xFF10B981), // Green
+      const Color(0xFFF59E0B), // Amber
+      const Color(0xFFEC4899), // Pink
+      const Color(0xFF8B5CF6), // Violet
     ];
     return colors[index % colors.length];
   }
@@ -1044,7 +1131,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1063,16 +1151,19 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               ),
               TextButton(
                 onPressed: _openDepartmentReportDialog,
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8)),
                 child: Text(
                   'View Report →',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-
           Row(
             children: [
               // Custom Donut Chart
@@ -1095,14 +1186,17 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Outfit',
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         Text(
                           'Total',
                           style: TextStyle(
                             fontSize: 10,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -1121,7 +1215,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                     return InkWell(
                       onTap: () {
                         setState(() {
-                          _selectedDepartment = isSelected ? 'All' : d['department'];
+                          _selectedDepartment =
+                              isSelected ? 'All' : d['department'];
                         });
                         _fetchRecords(page: 1);
                       },
@@ -1129,26 +1224,41 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Row(
                           children: [
-                            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                            Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                    color: color, shape: BoxShape.circle)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 d['department'] ?? '',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A)),
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? Theme.of(context).colorScheme.primary
+                                      : (isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)),
                                 ),
                               ),
                             ),
                             Text(
                               '${d['count']}',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(width: 6),
                             Text(
                               '(${d['percentage']}%)',
-                              style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ],
                         ),
@@ -1204,14 +1314,18 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   // SECTION 5: NEW JOINERS (RECENT) TABLE CARD
   // ==========================================================================
   Widget _buildNewJoinersTableCard(bool isDark) {
-    final hasActiveFilters = _selectedDepartment != 'All' || _selectedStage != 'All' || _selectedStatus != 'All' || _searchQuery.isNotEmpty;
+    final hasActiveFilters = _selectedDepartment != 'All' ||
+        _selectedStage != 'All' ||
+        _selectedStatus != 'All' ||
+        _searchQuery.isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1236,9 +1350,13 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -1267,13 +1385,27 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                         });
                         _fetchRecords(page: 1);
                       },
-                      icon: const Icon(Icons.clear_all_rounded, size: 14, color: Color(0xFFEF4444)),
-                      label: const Text('Reset Filters', style: TextStyle(fontSize: 12, color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+                      icon: const Icon(Icons.clear_all_rounded,
+                          size: 14, color: Color(0xFFEF4444)),
+                      label: const Text('Reset Filters',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFEF4444),
+                              fontWeight: FontWeight.bold)),
                     ),
                   TextButton.icon(
-                    onPressed: () => _openOnboardingPipelineDialog(stage: _selectedStage, department: _selectedDepartment != 'All' ? _selectedDepartment : null),
-                    icon: Icon(Icons.open_in_new_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
-                    label: Text('Pipeline Workspace →', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
+                    onPressed: () => _openOnboardingPipelineDialog(
+                        stage: _selectedStage,
+                        department: _selectedDepartment != 'All'
+                            ? _selectedDepartment
+                            : null),
+                    icon: Icon(Icons.open_in_new_rounded,
+                        size: 14, color: Theme.of(context).colorScheme.primary),
+                    label: Text('Pipeline Workspace →',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -1293,11 +1425,21 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       height: 38,
                       child: TextField(
                         controller: _searchController,
-                        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                         decoration: InputDecoration(
-                          hintText: 'Search by employee name, ID, email, designation...',
-                          hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                          hintText:
+                              'Search by employee name, ID, email, designation...',
+                          hintStyle: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8)),
+                          prefixIcon:
+                              const Icon(Icons.search_rounded, size: 18),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear, size: 16),
@@ -1309,9 +1451,13 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                 )
                               : null,
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          fillColor: isDark
+                              ? const Color(0xFF0B0E1B)
+                              : const Color(0xFFF8FAFC),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 0),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                         onChanged: (val) {
                           _searchQuery = val;
@@ -1327,20 +1473,30 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                             height: 38,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0B0E1B)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: AppSearchableDropdown<String>.fromMenuItems(
+                              child:
+                                  AppSearchableDropdown<String>.fromMenuItems(
                                 isExpanded: true,
-                                value: _departmentsList.contains(_selectedDepartment) ? _selectedDepartment : 'All',
+                                value: _departmentsList
+                                        .contains(_selectedDepartment)
+                                    ? _selectedDepartment
+                                    : 'All',
                                 items: _departmentsList
                                     .map((d) => DropdownMenuItem(
                                           value: d,
                                           child: Text(
                                             d == 'All' ? 'All Departments' : d,
-                                            style: const TextStyle(fontSize: 12),
+                                            style:
+                                                const TextStyle(fontSize: 12),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ))
@@ -1361,24 +1517,65 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                             height: 38,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0B0E1B)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFE2E8F0)),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: AppSearchableDropdown<String>.fromMenuItems(
+                              child:
+                                  AppSearchableDropdown<String>.fromMenuItems(
                                 isExpanded: true,
-                                value: ['All', 'Offer Accepted', 'Document Collection', 'Orientation', 'IT Setup', 'Training', 'Completed'].contains(_selectedStage)
+                                value: [
+                                  'All',
+                                  'Offer Accepted',
+                                  'Document Collection',
+                                  'Orientation',
+                                  'IT Setup',
+                                  'Training',
+                                  'Completed'
+                                ].contains(_selectedStage)
                                     ? _selectedStage
                                     : 'All',
                                 items: const [
-                                  DropdownMenuItem(value: 'All', child: Text('All Stages', style: TextStyle(fontSize: 12))),
-                                  DropdownMenuItem(value: 'Offer Accepted', child: Text('Offer Accepted', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                                  DropdownMenuItem(value: 'Document Collection', child: Text('Document Collection', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                                  DropdownMenuItem(value: 'Orientation', child: Text('Orientation', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                                  DropdownMenuItem(value: 'IT Setup', child: Text('IT Setup', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                                  DropdownMenuItem(value: 'Training', child: Text('Training', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
-                                  DropdownMenuItem(value: 'Completed', child: Text('Completed', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(
+                                      value: 'All',
+                                      child: Text('All Stages',
+                                          style: TextStyle(fontSize: 12))),
+                                  DropdownMenuItem(
+                                      value: 'Offer Accepted',
+                                      child: Text('Offer Accepted',
+                                          style: TextStyle(fontSize: 12),
+                                          overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(
+                                      value: 'Document Collection',
+                                      child: Text('Document Collection',
+                                          style: TextStyle(fontSize: 12),
+                                          overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(
+                                      value: 'Orientation',
+                                      child: Text('Orientation',
+                                          style: TextStyle(fontSize: 12),
+                                          overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(
+                                      value: 'IT Setup',
+                                      child: Text('IT Setup',
+                                          style: TextStyle(fontSize: 12),
+                                          overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(
+                                      value: 'Training',
+                                      child: Text('Training',
+                                          style: TextStyle(fontSize: 12),
+                                          overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(
+                                      value: 'Completed',
+                                      child: Text('Completed',
+                                          style: TextStyle(fontSize: 12),
+                                          overflow: TextOverflow.ellipsis)),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) {
@@ -1402,11 +1599,21 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       height: 38,
                       child: TextField(
                         controller: _searchController,
-                        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                         decoration: InputDecoration(
-                          hintText: 'Search by employee name, ID, email, designation...',
-                          hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                          hintText:
+                              'Search by employee name, ID, email, designation...',
+                          hintStyle: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8)),
+                          prefixIcon:
+                              const Icon(Icons.search_rounded, size: 18),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear, size: 16),
@@ -1418,9 +1625,13 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                 )
                               : null,
                           filled: true,
-                          fillColor: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          fillColor: isDark
+                              ? const Color(0xFF0B0E1B)
+                              : const Color(0xFFF8FAFC),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 0),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                         onChanged: (val) {
                           _searchQuery = val;
@@ -1434,14 +1645,26 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                     height: 38,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF0B0E1B)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _departmentsList.contains(_selectedDepartment) ? _selectedDepartment : 'All',
-                        items: _departmentsList.map((d) => DropdownMenuItem(value: d, child: Text(d == 'All' ? 'All Departments' : d, style: const TextStyle(fontSize: 12)))).toList(),
+                        value: _departmentsList.contains(_selectedDepartment)
+                            ? _selectedDepartment
+                            : 'All',
+                        items: _departmentsList
+                            .map((d) => DropdownMenuItem(
+                                value: d,
+                                child: Text(d == 'All' ? 'All Departments' : d,
+                                    style: const TextStyle(fontSize: 12))))
+                            .toList(),
                         onChanged: (val) {
                           if (val != null) {
                             setState(() => _selectedDepartment = val);
@@ -1456,23 +1679,57 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                     height: 38,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                      color: isDark
+                          ? const Color(0xFF0B0E1B)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFE2E8F0)),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: ['All', 'Offer Accepted', 'Document Collection', 'Orientation', 'IT Setup', 'Training', 'Completed'].contains(_selectedStage)
+                        value: [
+                          'All',
+                          'Offer Accepted',
+                          'Document Collection',
+                          'Orientation',
+                          'IT Setup',
+                          'Training',
+                          'Completed'
+                        ].contains(_selectedStage)
                             ? _selectedStage
                             : 'All',
                         items: const [
-                          DropdownMenuItem(value: 'All', child: Text('All Stages', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Offer Accepted', child: Text('Offer Accepted', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Document Collection', child: Text('Document Collection', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Orientation', child: Text('Orientation', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'IT Setup', child: Text('IT Setup', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Training', child: Text('Training', style: TextStyle(fontSize: 12))),
-                          DropdownMenuItem(value: 'Completed', child: Text('Completed', style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(
+                              value: 'All',
+                              child: Text('All Stages',
+                                  style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(
+                              value: 'Offer Accepted',
+                              child: Text('Offer Accepted',
+                                  style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(
+                              value: 'Document Collection',
+                              child: Text('Document Collection',
+                                  style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(
+                              value: 'Orientation',
+                              child: Text('Orientation',
+                                  style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(
+                              value: 'IT Setup',
+                              child: Text('IT Setup',
+                                  style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(
+                              value: 'Training',
+                              child: Text('Training',
+                                  style: TextStyle(fontSize: 12))),
+                          DropdownMenuItem(
+                              value: 'Completed',
+                              child: Text('Completed',
+                                  style: TextStyle(fontSize: 12))),
                         ],
                         onChanged: (val) {
                           if (val != null) {
@@ -1498,7 +1755,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               children: [
                 Text(
                   'Active Filters:',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 if (_searchQuery.isNotEmpty)
                   _buildActiveFilterChip('Search: "$_searchQuery"', () {
@@ -1538,7 +1800,11 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                     padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Text(
                       'Clear All',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFEF4444), decoration: TextDecoration.underline),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFEF4444),
+                          decoration: TextDecoration.underline),
                     ),
                   ),
                 ),
@@ -1551,15 +1817,29 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: ['All', 'In Progress', 'Completed', 'Pending'].map((st) {
+              children:
+                  ['All', 'In Progress', 'Completed', 'Pending'].map((st) {
                 final isSelected = _selectedStatus == st;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(st, style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
+                    label: Text(st,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.w500)),
                     selected: isSelected,
-                    selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                    labelStyle: TextStyle(color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
+                    selectedColor: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.15),
+                    labelStyle: TextStyle(
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                     onSelected: (_) {
                       setState(() => _selectedStatus = st);
                       _fetchRecords(page: 1);
@@ -1583,13 +1863,17 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       alignment: Alignment.center,
                       child: Column(
                         children: [
-                          const Icon(Icons.inbox_outlined, size: 40, color: Color(0xFF94A3B8)),
+                          const Icon(Icons.inbox_outlined,
+                              size: 40, color: Color(0xFF94A3B8)),
                           const SizedBox(height: 8),
                           Text(
-                            _errorMessage ?? 'No matching onboarding records found.',
+                            _errorMessage ??
+                                'No matching onboarding records found.',
                             style: TextStyle(
                               fontSize: 13,
-                              color: _errorMessage != null ? const Color(0xFFEF4444) : const Color(0xFF64748B),
+                              color: _errorMessage != null
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],
@@ -1609,7 +1893,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                           sortAscending: _sortAsc,
                           columns: [
                             DataColumn(
-                              label: const SizedBox(width: 85, child: Text('Employee ID', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                              label: const SizedBox(
+                                  width: 85,
+                                  child: Text('Employee ID',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12))),
                               onSort: (idx, asc) {
                                 setState(() {
                                   _sortColumnIndex = idx;
@@ -1620,7 +1909,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                               },
                             ),
                             DataColumn(
-                              label: const SizedBox(width: 150, child: Text('Name', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                              label: const SizedBox(
+                                  width: 150,
+                                  child: Text('Name',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12))),
                               onSort: (idx, asc) {
                                 setState(() {
                                   _sortColumnIndex = idx;
@@ -1631,7 +1925,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                               },
                             ),
                             DataColumn(
-                              label: const SizedBox(width: 110, child: Text('Department', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                              label: const SizedBox(
+                                  width: 110,
+                                  child: Text('Department',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12))),
                               onSort: (idx, asc) {
                                 setState(() {
                                   _sortColumnIndex = idx;
@@ -1642,7 +1941,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                               },
                             ),
                             DataColumn(
-                              label: const SizedBox(width: 150, child: Text('Designation', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                              label: const SizedBox(
+                                  width: 150,
+                                  child: Text('Designation',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12))),
                               onSort: (idx, asc) {
                                 setState(() {
                                   _sortColumnIndex = idx;
@@ -1653,7 +1957,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                               },
                             ),
                             DataColumn(
-                              label: const SizedBox(width: 150, child: Text('Stage', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                              label: const SizedBox(
+                                  width: 150,
+                                  child: Text('Stage',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12))),
                               onSort: (idx, asc) {
                                 setState(() {
                                   _sortColumnIndex = idx;
@@ -1664,7 +1973,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                               },
                             ),
                             DataColumn(
-                              label: const SizedBox(width: 100, child: Text('Joining Date', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                              label: const SizedBox(
+                                  width: 100,
+                                  child: Text('Joining Date',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12))),
                               onSort: (idx, asc) {
                                 setState(() {
                                   _sortColumnIndex = idx;
@@ -1675,7 +1989,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                               },
                             ),
                             DataColumn(
-                              label: const SizedBox(width: 100, child: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                              label: const SizedBox(
+                                  width: 100,
+                                  child: Text('Status',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12))),
                               onSort: (idx, asc) {
                                 setState(() {
                                   _sortColumnIndex = idx;
@@ -1685,7 +2004,13 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                 _fetchRecords(page: 1);
                               },
                             ),
-                            const DataColumn(label: SizedBox(width: 80, child: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)))),
+                            const DataColumn(
+                                label: SizedBox(
+                                    width: 80,
+                                    child: Text('Actions',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12)))),
                           ],
                           rows: _records.map((r) {
                             final status = r['status'] ?? 'Pending';
@@ -1695,13 +2020,16 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                             Color badgeBg;
                             Color badgeFg;
                             if (isCompleted) {
-                              badgeBg = const Color(0xFF10B981).withValues(alpha: 0.1);
+                              badgeBg = const Color(0xFF10B981)
+                                  .withValues(alpha: 0.1);
                               badgeFg = const Color(0xFF10B981);
                             } else if (isInProgress) {
-                              badgeBg = const Color(0xFF3B82F6).withValues(alpha: 0.1);
+                              badgeBg = const Color(0xFF3B82F6)
+                                  .withValues(alpha: 0.1);
                               badgeFg = const Color(0xFF3B82F6);
                             } else {
-                              badgeBg = const Color(0xFFF59E0B).withValues(alpha: 0.1);
+                              badgeBg = const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.1);
                               badgeFg = const Color(0xFFF59E0B);
                             }
 
@@ -1716,7 +2044,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                     width: 85,
                                     child: Text(
                                       r['onboarding_code'] ?? 'EMP',
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                       overflow: TextOverflow.ellipsis,
                                       maxLines: 1,
                                     ),
@@ -1731,19 +2064,33 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                       children: [
                                         CircleAvatar(
                                           radius: 14,
-                                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                                          backgroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.15),
                                           child: Text(
-                                            r['candidate_name'] != null && r['candidate_name'].toString().isNotEmpty
-                                                ? r['candidate_name'][0].toUpperCase()
+                                            r['candidate_name'] != null &&
+                                                    r['candidate_name']
+                                                        .toString()
+                                                        .isNotEmpty
+                                                ? r['candidate_name'][0]
+                                                    .toUpperCase()
                                                 : 'E',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                           ),
                                         ),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
                                             r['candidate_name'] ?? 'New Hire',
-                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600),
                                             overflow: TextOverflow.ellipsis,
                                             maxLines: 1,
                                           ),
@@ -1783,16 +2130,23 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                     child: Align(
                                       alignment: Alignment.centerLeft,
                                       child: InkWell(
-                                        onTap: () => _openStageTransitionDialog(r),
+                                        onTap: () =>
+                                            _openStageTransitionDialog(r),
                                         borderRadius: BorderRadius.circular(6),
                                         child: Tooltip(
-                                          message: 'Click to advance or change stage',
+                                          message:
+                                              'Click to advance or change stage',
                                           child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 4),
                                             decoration: BoxDecoration(
-                                              color: stageColor.withValues(alpha: 0.12),
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: stageColor.withValues(alpha: 0.4)),
+                                              color: stageColor.withValues(
+                                                  alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                  color: stageColor.withValues(
+                                                      alpha: 0.4)),
                                             ),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
@@ -1802,15 +2156,19 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                                     stageName,
                                                     style: TextStyle(
                                                       fontSize: 11,
-                                                      fontWeight: FontWeight.bold,
+                                                      fontWeight:
+                                                          FontWeight.bold,
                                                       color: stageColor,
                                                     ),
-                                                    overflow: TextOverflow.ellipsis,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                     maxLines: 1,
                                                   ),
                                                 ),
                                                 const SizedBox(width: 4),
-                                                Icon(Icons.edit_outlined, size: 12, color: stageColor),
+                                                Icon(Icons.edit_outlined,
+                                                    size: 12,
+                                                    color: stageColor),
                                               ],
                                             ),
                                           ),
@@ -1825,7 +2183,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                     width: 100,
                                     child: Text(
                                       r['joining_date'] != null
-                                          ? DateFormat('dd MMM yyyy').format(DateTime.parse(r['joining_date'].toString()))
+                                          ? DateFormat('dd MMM yyyy').format(
+                                              DateTime.parse(
+                                                  r['joining_date'].toString()))
                                           : 'N/A',
                                       style: const TextStyle(fontSize: 12),
                                       maxLines: 1,
@@ -1839,11 +2199,18 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                     child: Align(
                                       alignment: Alignment.centerLeft,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(6)),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                            color: badgeBg,
+                                            borderRadius:
+                                                BorderRadius.circular(6)),
                                         child: Text(
                                           status,
-                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: badgeFg),
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: badgeFg),
                                           maxLines: 1,
                                         ),
                                       ),
@@ -1858,27 +2225,43 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                                          icon: const Icon(
+                                              Icons.visibility_outlined,
+                                              size: 18),
                                           tooltip: 'View 360 Detail',
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                          onPressed: () => _openDetailDrawer(r['id'].toString()),
+                                          constraints: const BoxConstraints(
+                                              minWidth: 32, minHeight: 32),
+                                          onPressed: () => _openDetailDrawer(
+                                              r['id'].toString()),
                                         ),
                                         PopupMenuButton<String>(
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                          icon: const Icon(Icons.more_vert_rounded, size: 18),
+                                          constraints: const BoxConstraints(
+                                              minWidth: 32, minHeight: 32),
+                                          icon: const Icon(
+                                              Icons.more_vert_rounded,
+                                              size: 18),
                                           onSelected: (action) async {
                                             if (action == 'stage') {
                                               _openStageTransitionDialog(r);
                                             } else if (action == 'complete') {
-                                              await _api.post('/onboarding/records/${r['id']}/complete', {'override_blockers': true, 'override_reason': 'Quick completed'});
+                                              await _api.post(
+                                                  '/onboarding/records/${r['id']}/complete',
+                                                  {
+                                                    'override_blockers': true,
+                                                    'override_reason':
+                                                        'Quick completed'
+                                                  });
                                               _loadAllData();
                                             } else if (action == 'reminder') {
                                               _sendReminderWithFeedback(
                                                 r['id'].toString(),
-                                                r['candidate_name']?.toString() ?? 'candidate',
-                                                r['candidate_email']?.toString(),
+                                                r['candidate_name']
+                                                        ?.toString() ??
+                                                    'candidate',
+                                                r['candidate_email']
+                                                    ?.toString(),
                                               );
                                             }
                                           },
@@ -1887,9 +2270,16 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                               value: 'stage',
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.published_with_changes_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                                                  SizedBox(width: 8),
-                                                  Text('Advance / Change Stage'),
+                                                  Icon(
+                                                      Icons
+                                                          .published_with_changes_rounded,
+                                                      size: 16,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary),
+                                                  const SizedBox(width: 8),
+                                                  const Text(
+                                                      'Advance / Change Stage'),
                                                 ],
                                               ),
                                             ),
@@ -1897,7 +2287,11 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                               value: 'reminder',
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.notifications_active_outlined, size: 16, color: Color(0xFFF59E0B)),
+                                                  Icon(
+                                                      Icons
+                                                          .notifications_active_outlined,
+                                                      size: 16,
+                                                      color: Color(0xFFF59E0B)),
                                                   SizedBox(width: 8),
                                                   Text('Send Reminder'),
                                                 ],
@@ -1907,7 +2301,11 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                               value: 'complete',
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF10B981)),
+                                                  Icon(
+                                                      Icons
+                                                          .check_circle_outline,
+                                                      size: 16,
+                                                      color: Color(0xFF10B981)),
                                                   SizedBox(width: 8),
                                                   Text('Complete Onboarding'),
                                                 ],
@@ -1955,28 +2353,40 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           children: [
             Text(
               'Showing $startIdx to $endIdx of $totalRecords new joiners',
-              style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'Rows per page: ',
-                  style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 const SizedBox(width: 4),
                 DropdownButton<int>(
-                  value: const [10, 25, 50, 100].contains(_pageSize) ? _pageSize : 10,
+                  value: const [10, 25, 50, 100].contains(_pageSize)
+                      ? _pageSize
+                      : 10,
                   isDense: true,
                   underline: const SizedBox(),
-                  dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  dropdownColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: isDark ? Colors.white : const Color(0xFF0F172A),
                   ),
                   items: const [10, 25, 50, 100]
-                      .map((n) => DropdownMenuItem<int>(value: n, child: Text('$n')))
+                      .map((n) =>
+                          DropdownMenuItem<int>(value: n, child: Text('$n')))
                       .toList(),
                   onChanged: (val) {
                     if (val != null && val != _pageSize) {
@@ -1994,7 +2404,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           children: [
             IconButton(
               icon: const Icon(Icons.chevron_left_rounded),
-              onPressed: currentPage > 1 ? () => _fetchRecords(page: currentPage - 1) : null,
+              onPressed: currentPage > 1
+                  ? () => _fetchRecords(page: currentPage - 1)
+                  : null,
             ),
             ...List.generate(math.min<int>(5, totalPages), (idx) {
               final pageNum = idx + 1;
@@ -2006,9 +2418,16 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   height: 28,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    color: isCur ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                    color: isCur
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: isCur ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFCBD5E1))),
+                    border: Border.all(
+                        color: isCur
+                            ? Theme.of(context).colorScheme.primary
+                            : (isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFCBD5E1))),
                   ),
                   child: Center(
                     child: Text(
@@ -2016,7 +2435,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: isCur ? FontWeight.bold : FontWeight.w500,
-                        color: isCur ? Colors.white : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                        color: isCur
+                            ? Colors.white
+                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
                       ),
                     ),
                   ),
@@ -2025,7 +2446,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
             }),
             IconButton(
               icon: const Icon(Icons.chevron_right_rounded),
-              onPressed: currentPage < totalPages ? () => _fetchRecords(page: currentPage + 1) : null,
+              onPressed: currentPage < totalPages
+                  ? () => _fetchRecords(page: currentPage + 1)
+                  : null,
             ),
           ],
         ),
@@ -2042,7 +2465,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2061,20 +2485,26 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               ),
               TextButton(
                 onPressed: _openTasksDialog,
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8)),
                 child: Text(
                   'View All →',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-
           _recentTasks.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(20),
-                  child: Center(child: Text('No active tasks.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)))),
+                  child: Center(
+                      child: Text('No active tasks.',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0xFF94A3B8)))),
                 )
               : Column(
                   children: _recentTasks.map((t) {
@@ -2104,7 +2534,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           InkWell(
-                            onTap: () => _toggleRecentTask(t['id'].toString(), t['status'] ?? 'Pending'),
+                            onTap: () => _toggleRecentTask(
+                                t['id'].toString(), t['status'] ?? 'Pending'),
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               width: 20,
@@ -2112,13 +2543,22 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                               margin: const EdgeInsets.only(top: 2),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: isCompleted ? const Color(0xFF10B981) : Colors.transparent,
+                                color: isCompleted
+                                    ? const Color(0xFF10B981)
+                                    : Colors.transparent,
                                 border: Border.all(
-                                  color: isCompleted ? const Color(0xFF10B981) : (isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8)),
+                                  color: isCompleted
+                                      ? const Color(0xFF10B981)
+                                      : (isDark
+                                          ? const Color(0xFF475569)
+                                          : const Color(0xFF94A3B8)),
                                   width: 1.5,
                                 ),
                               ),
-                              child: isCompleted ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
+                              child: isCompleted
+                                  ? const Icon(Icons.check,
+                                      size: 14, color: Colors.white)
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -2131,23 +2571,40 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
-                                    decoration: isCompleted ? TextDecoration.lineThrough : null,
-                                    color: isCompleted ? const Color(0xFF94A3B8) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                    decoration: isCompleted
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: isCompleted
+                                        ? const Color(0xFF94A3B8)
+                                        : (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A)),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Assigned to: ${t['assigned_team'] ?? 'HR Team'}   Due: ${t['due_date'] ?? 'On Joining'}',
-                                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(6)),
-                            child: Text(t['status'] ?? 'Pending', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: badgeFg)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                                color: badgeBg,
+                                borderRadius: BorderRadius.circular(6)),
+                            child: Text(t['status'] ?? 'Pending',
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: badgeFg)),
                           ),
                         ],
                       ),
@@ -2168,7 +2625,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2187,17 +2645,24 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               ),
               TextButton(
                 onPressed: _openActivityLogDialog,
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8)),
+                child: Text('View All →',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary)),
               ),
             ],
           ),
           const SizedBox(height: 14),
-
           _recentActivities.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(20),
-                  child: Center(child: Text('No activity logs.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)))),
+                  child: Center(
+                      child: Text('No activity logs.',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0xFF94A3B8)))),
                 )
               : Column(
                   children: _recentActivities.take(4).map((a) {
@@ -2236,9 +2701,17 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(a['description'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                                Text(a['description'] ?? '',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 12)),
                                 const SizedBox(height: 2),
-                                Text('Recent activity', style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                Text('Recent activity',
+                                    style: TextStyle(
+                                        fontSize: 10,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B))),
                               ],
                             ),
                           ),
@@ -2261,7 +2734,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2280,22 +2754,30 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               ),
               TextButton(
                 onPressed: _openDocumentsDialog,
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8)),
+                child: Text('View All →',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary)),
               ),
             ],
           ),
           const SizedBox(height: 14),
-
           _recentDocuments.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(20),
-                  child: Center(child: Text('No documents.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)))),
+                  child: Center(
+                      child: Text('No documents.',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0xFF94A3B8)))),
                 )
               : Column(
                   children: _recentDocuments.take(5).map((d) {
                     final status = d['status'] ?? 'Pending';
-                    final isUploaded = status == 'Uploaded' || status == 'Verified';
+                    final isUploaded =
+                        status == 'Uploaded' || status == 'Verified';
 
                     return InkWell(
                       onTap: () {
@@ -2313,16 +2795,22 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       },
                       borderRadius: BorderRadius.circular(8),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 6, horizontal: 4),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Icon(Icons.description_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                              child: Icon(Icons.description_outlined,
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -2331,22 +2819,33 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                 children: [
                                   Text(
                                     d['document_name'] ?? '',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     '${d['candidate_name'] != null ? '${d['candidate_name']} • ' : ''}${d['required_for'] ?? 'All Employees'}',
-                                    style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                    style: TextStyle(
+                                        fontSize: 10,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B)),
                                   ),
                                 ],
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: isUploaded ? const Color(0xFF10B981).withValues(alpha: 0.1) : const Color(0xFFF59E0B).withValues(alpha: 0.1),
+                                color: isUploaded
+                                    ? const Color(0xFF10B981)
+                                        .withValues(alpha: 0.1)
+                                    : const Color(0xFFF59E0B)
+                                        .withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -2354,40 +2853,50 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: isUploaded ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                                  color: isUploaded
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFF59E0B),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 4),
                             IconButton(
-                              icon: Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                              icon: Icon(Icons.visibility_outlined,
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary),
                               tooltip: 'View / Preview Document',
                               onPressed: () {
                                 showDialog(
                                   context: context,
                                   barrierDismissible: false,
-                                  builder: (ctx) => OnboardingDocumentViewerDialog(
+                                  builder: (ctx) =>
+                                      OnboardingDocumentViewerDialog(
                                     document: d,
                                     onDocumentUpdated: () {
                                       _fetchDashboard();
-                                      _fetchRecords(page: _pagination['page'] ?? 1);
+                                      _fetchRecords(
+                                          page: _pagination['page'] ?? 1);
                                     },
                                   ),
                                 );
                               },
                             ),
                             IconButton(
-                              icon: const Icon(Icons.upload_file_rounded, size: 16, color: Color(0xFF0EA5E9)),
-                              tooltip: 'Upload Document (HR on behalf of Candidate)',
+                              icon: const Icon(Icons.upload_file_rounded,
+                                  size: 16, color: Color(0xFF0EA5E9)),
+                              tooltip:
+                                  'Upload Document (HR on behalf of Candidate)',
                               onPressed: () {
                                 showDialog(
                                   context: context,
                                   barrierDismissible: false,
-                                  builder: (ctx) => OnboardingDocumentViewerDialog(
+                                  builder: (ctx) =>
+                                      OnboardingDocumentViewerDialog(
                                     document: d,
                                     onDocumentUpdated: () {
                                       _fetchDashboard();
-                                      _fetchRecords(page: _pagination['page'] ?? 1);
+                                      _fetchRecords(
+                                          page: _pagination['page'] ?? 1);
                                     },
                                   ),
                                 );
@@ -2413,12 +2922,16 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.12 : 0.04),
+            Theme.of(context)
+                .colorScheme
+                .primary
+                .withValues(alpha: isDark ? 0.12 : 0.04),
             const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.08 : 0.02),
           ],
         ),
@@ -2431,10 +2944,14 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.laptop_chromebook_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                child: Icon(Icons.laptop_chromebook_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -2466,14 +2983,20 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
-            child: const Text('View Onboarding Guide →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            child: const Text('View Onboarding Guide →',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(height: 14),
           Text(
             '✦ "Great beginnings build great futures."',
-            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                fontSize: 11,
+                fontStyle: FontStyle.italic,
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -2489,7 +3012,8 @@ class _DepartmentDonutPainter extends CustomPainter {
   final int total;
   final bool isDark;
 
-  _DepartmentDonutPainter({required this.items, required this.total, required this.isDark});
+  _DepartmentDonutPainter(
+      {required this.items, required this.total, required this.isDark});
 
   @override
   void paint(Canvas canvas, Size size) {

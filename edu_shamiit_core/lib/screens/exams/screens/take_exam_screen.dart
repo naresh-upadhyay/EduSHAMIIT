@@ -24,7 +24,8 @@ class TakeExamScreen extends ConsumerStatefulWidget {
   ConsumerState<TakeExamScreen> createState() => _TakeExamScreenState();
 }
 
-class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBindingObserver {
+class _TakeExamScreenState extends ConsumerState<TakeExamScreen>
+    with WidgetsBindingObserver {
   final ExamsApiService _apiService = ExamsApiService.instance;
 
   bool _isLoading = true;
@@ -115,13 +116,18 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     return value.toString().trim().isNotEmpty;
   }
 
-  int get _answeredCount => _selectedAnswers.values.where(_isAnswerProvided).length;
+  int get _answeredCount =>
+      _selectedAnswers.values.where(_isAnswerProvided).length;
 
   bool _isQuestionAnswered(String qId) =>
-      _selectedAnswers.containsKey(qId) && _isAnswerProvided(_selectedAnswers[qId]);
+      _selectedAnswers.containsKey(qId) &&
+      _isAnswerProvided(_selectedAnswers[qId]);
 
   String get _safeSectionFilter {
-    final ids = <String>{'All', ..._sections.map((s) => s['id']?.toString() ?? '')};
+    final ids = <String>{
+      'All',
+      ..._sections.map((s) => s['id']?.toString() ?? '')
+    };
     return (_activeSectionFilter != null && ids.contains(_activeSectionFilter))
         ? _activeSectionFilter!
         : 'All';
@@ -193,7 +199,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       _tabHiddenAt ??= DateTime.now();
       _reportProctorEvent(
         'Window focus lost / switched tab',
@@ -235,7 +242,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       if (res.isEmpty) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Could not load examination data. Please check your network connection.';
+          _errorMessage =
+              'Could not load examination data. Please check your network connection.';
         });
         return;
       }
@@ -248,17 +256,34 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     }
   }
 
-  void _applyTakeInfoPayload(Map<String, dynamic> res, {required bool startRemoteSession}) {
-    final exam = res['exam'] is Map ? Map<String, dynamic>.from(res['exam']) : <String, dynamic>{};
-    final candidate = res['candidate'] is Map ? Map<String, dynamic>.from(res['candidate']) : <String, dynamic>{};
-    final rawSecs = res['sections'] is List ? List<dynamic>.from(res['sections']) : [];
-    final rawQuestions = res['questions'] is List ? List<dynamic>.from(res['questions']) : [];
-    final savedAns = res['saved_answers'] is Map ? Map<String, dynamic>.from(res['saved_answers']) : <String, dynamic>{};
-    final session = res['session'] is Map ? Map<String, dynamic>.from(res['session']) : null;
+  void _applyTakeInfoPayload(Map<String, dynamic> res,
+      {required bool startRemoteSession}) {
+    final exam = res['exam'] is Map
+        ? Map<String, dynamic>.from(res['exam'])
+        : <String, dynamic>{};
+    final candidate = res['candidate'] is Map
+        ? Map<String, dynamic>.from(res['candidate'])
+        : <String, dynamic>{};
+    final rawSecs =
+        res['sections'] is List ? List<dynamic>.from(res['sections']) : [];
+    final rawQuestions =
+        res['questions'] is List ? List<dynamic>.from(res['questions']) : [];
+    final savedAns = res['saved_answers'] is Map
+        ? Map<String, dynamic>.from(res['saved_answers'])
+        : <String, dynamic>{};
+    final session = res['session'] is Map
+        ? Map<String, dynamic>.from(res['session'])
+        : null;
     final alreadySubmitted = res['is_submitted'] == true;
 
-    final sections = rawSecs.map((s) => s is Map ? Map<String, dynamic>.from(s) : <String, dynamic>{}).toList();
-    final questions = rawQuestions.map((q) => q is Map ? Map<String, dynamic>.from(q) : <String, dynamic>{}).toList();
+    final sections = rawSecs
+        .map((s) =>
+            s is Map ? Map<String, dynamic>.from(s) : <String, dynamic>{})
+        .toList();
+    final questions = rawQuestions
+        .map((q) =>
+            q is Map ? Map<String, dynamic>.from(q) : <String, dynamic>{})
+        .toList();
 
     if (sections.isNotEmpty) {
       _expandedPaletteSectionId = sections.first['id']?.toString();
@@ -270,7 +295,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       setState(() {
         _isLoading = false;
         _isSubmitted = true;
-        _submissionSummary = res['submission'] is Map ? Map<String, dynamic>.from(res['submission']) : null;
+        _submissionSummary = res['submission'] is Map
+            ? Map<String, dynamic>.from(res['submission'])
+            : null;
       });
       return;
     }
@@ -318,10 +345,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     _webLifecycleSub = registerWebProctorLifecycleListeners(
       onVisibilityHidden: () {
         final now = DateTime.now();
-        if (_lastFocusEventAt != null && now.difference(_lastFocusEventAt!).inSeconds < 2) return;
+        if (_lastFocusEventAt != null &&
+            now.difference(_lastFocusEventAt!).inSeconds < 2) return;
         _lastFocusEventAt = now;
         _tabHiddenAt = now;
-        _reportProctorEvent('Browser tab hidden / switched away', 'medium', eventType: 'tab_switch');
+        _reportProctorEvent('Browser tab hidden / switched away', 'medium',
+            eventType: 'tab_switch');
       },
       onVisibilityVisible: () {
         if (_tabHiddenAt != null) {
@@ -334,13 +363,16 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       },
       onBlur: () {
         final now = DateTime.now();
-        if (_lastFocusEventAt != null && now.difference(_lastFocusEventAt!).inSeconds < 2) return;
+        if (_lastFocusEventAt != null &&
+            now.difference(_lastFocusEventAt!).inSeconds < 2) return;
         _lastFocusEventAt = now;
-        _reportProctorEvent('Examination window lost focus', 'medium', eventType: 'window_blur');
+        _reportProctorEvent('Examination window lost focus', 'medium',
+            eventType: 'window_blur');
       },
       onFullscreenChanged: (isFs) {
         if (!isFs && !_isSubmitted && !_isTerminated && !_isPausedByProctor) {
-          _reportProctorEvent('Exited fullscreen examination mode', 'low', eventType: 'fullscreen_exit');
+          _reportProctorEvent('Exited fullscreen examination mode', 'low',
+              eventType: 'fullscreen_exit');
         }
       },
       onNetworkChanged: (online) {
@@ -359,11 +391,17 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     final cfg = _examData['prestart_config'];
     if (cfg is Map) {
       if (cfg[key] != null) return cfg[key].toString().toUpperCase();
-      if ((key == 'mic_mode' || key == 'microphone_mode') && (cfg['microphone_mode'] ?? cfg['mic_mode']) != null) {
-        return (cfg['microphone_mode'] ?? cfg['mic_mode']).toString().toUpperCase();
+      if ((key == 'mic_mode' || key == 'microphone_mode') &&
+          (cfg['microphone_mode'] ?? cfg['mic_mode']) != null) {
+        return (cfg['microphone_mode'] ?? cfg['mic_mode'])
+            .toString()
+            .toUpperCase();
       }
-      if ((key == 'screen_mode' || key == 'screen_share_mode') && (cfg['screen_share_mode'] ?? cfg['screen_mode']) != null) {
-        return (cfg['screen_share_mode'] ?? cfg['screen_mode']).toString().toUpperCase();
+      if ((key == 'screen_mode' || key == 'screen_share_mode') &&
+          (cfg['screen_share_mode'] ?? cfg['screen_mode']) != null) {
+        return (cfg['screen_share_mode'] ?? cfg['screen_mode'])
+            .toString()
+            .toUpperCase();
       }
     }
 
@@ -371,21 +409,31 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     final policy = _examData['readiness_policy'];
     if (policy is Map) {
       if (policy[key] != null) return policy[key].toString().toUpperCase();
-      if ((key == 'mic_mode' || key == 'microphone_mode') && (policy['microphone_mode'] ?? policy['mic_mode']) != null) {
-        return (policy['microphone_mode'] ?? policy['mic_mode']).toString().toUpperCase();
+      if ((key == 'mic_mode' || key == 'microphone_mode') &&
+          (policy['microphone_mode'] ?? policy['mic_mode']) != null) {
+        return (policy['microphone_mode'] ?? policy['mic_mode'])
+            .toString()
+            .toUpperCase();
       }
-      if ((key == 'screen_mode' || key == 'screen_share_mode') && (policy['screen_share_mode'] ?? policy['screen_mode']) != null) {
-        return (policy['screen_share_mode'] ?? policy['screen_mode']).toString().toUpperCase();
+      if ((key == 'screen_mode' || key == 'screen_share_mode') &&
+          (policy['screen_share_mode'] ?? policy['screen_mode']) != null) {
+        return (policy['screen_share_mode'] ?? policy['screen_mode'])
+            .toString()
+            .toUpperCase();
       }
     }
 
     // 3. Fallback to legacy booleans or online exam default
     if (legacyBoolFallback) return 'REQUIRED';
 
-    final isOnline = (_examData['exam_type']?.toString().toLowerCase() == 'online') ||
-        (_examData['exam_mode']?.toString().toLowerCase().contains('online') == true);
+    final isOnline = (_examData['exam_type']?.toString().toLowerCase() ==
+            'online') ||
+        (_examData['exam_mode']?.toString().toLowerCase().contains('online') ==
+            true);
     if (isOnline) {
-      if (key == 'camera_mode' || key == 'mic_mode' || key == 'microphone_mode') {
+      if (key == 'camera_mode' ||
+          key == 'mic_mode' ||
+          key == 'microphone_mode') {
         return 'REQUIRED';
       }
       if (key == 'screen_mode' || key == 'screen_share_mode') {
@@ -405,7 +453,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       if (res['is_terminated'] == true) {
         setState(() {
           _isTerminated = true;
-          _terminatedReason = res['message']?.toString() ?? 'Your examination attempt was terminated by the invigilator.';
+          _terminatedReason = res['message']?.toString() ??
+              'Your examination attempt was terminated by the invigilator.';
         });
         _disposeLivekit();
         return;
@@ -433,7 +482,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         }
         _isPausedByProctor = res['is_paused'] == true;
         _pausedReason = res['paused_reason']?.toString();
-        _warningCount = (res['warnings_count'] as num?)?.toInt() ?? _warningCount;
+        _warningCount =
+            (res['warnings_count'] as num?)?.toInt() ?? _warningCount;
         final saved = res['saved_answers'];
         if (saved is Map && saved.isNotEmpty) {
           _selectedAnswers.addAll(Map<String, dynamic>.from(saved));
@@ -446,9 +496,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     final examId = widget.examId;
     if (examId == null || _isSubmitted || _isTerminated) return;
 
-    final camMode = _policyMode('camera_mode', legacyBoolFallback: _examData['camera_required'] == true);
-    final micMode = _policyMode('microphone_mode', legacyBoolFallback: _examData['mic_required'] == true);
-    final screenMode = _policyMode('screen_share_mode', legacyBoolFallback: _examData['screen_share_required'] == true);
+    final camMode = _policyMode('camera_mode',
+        legacyBoolFallback: _examData['camera_required'] == true);
+    final micMode = _policyMode('microphone_mode',
+        legacyBoolFallback: _examData['mic_required'] == true);
+    final screenMode = _policyMode('screen_share_mode',
+        legacyBoolFallback: _examData['screen_share_required'] == true);
 
     if (camMode == 'DISABLED') {
       _cameraPermissionState = 'NOT_REQUIRED';
@@ -468,13 +521,16 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       _screenShareState = screenMode == 'REQUIRED' ? 'PENDING' : 'NOT_SHARED';
     }
 
-    if (camMode == 'DISABLED' && micMode == 'DISABLED' && screenMode == 'DISABLED') {
+    if (camMode == 'DISABLED' &&
+        micMode == 'DISABLED' &&
+        screenMode == 'DISABLED') {
       _sendWsTelemetry(_currentTelemetryMap());
       return;
     }
 
     try {
-      final tokenRes = await _apiService.getExamMonitoringLivekitToken(examId, mode: 'candidate');
+      final tokenRes = await _apiService.getExamMonitoringLivekitToken(examId,
+          mode: 'candidate');
       final token = tokenRes['token']?.toString() ?? '';
       final url = tokenRes['livekit_url']?.toString() ?? '';
       if (token.isEmpty || url.isEmpty) {
@@ -539,7 +595,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               _screenShareActive = true;
               _screenShareState = 'SHARED';
             });
-            debugPrint('[TakeExam] Reused active screen share handed off from pre-start checks.');
+            debugPrint(
+                '[TakeExam] Reused active screen share handed off from pre-start checks.');
           }
         } catch (e) {
           debugPrint('[TakeExam] Error attaching handed-off screen share: $e');
@@ -567,7 +624,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           _cameraActive = false;
           _cameraPermissionState = 'STOPPED';
         });
-        _reportProctorEvent('Camera stream stopped during exam', 'high', eventType: 'camera_off');
+        _reportProctorEvent('Camera stream stopped during exam', 'high',
+            eventType: 'camera_off');
       };
       await _livekitRoom?.localParticipant?.publishVideoTrack(camTrack);
       _cameraTrack = camTrack;
@@ -586,7 +644,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         });
       }
       if (reportDenied) {
-        _reportProctorEvent('Camera permission denied or unavailable', 'high', eventType: 'camera_denied');
+        _reportProctorEvent('Camera permission denied or unavailable', 'high',
+            eventType: 'camera_denied');
       }
     }
   }
@@ -603,7 +662,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           _micActive = false;
           _micPermissionState = 'STOPPED';
         });
-        _reportProctorEvent('Microphone track ended during exam', 'medium', eventType: 'mic_muted');
+        _reportProctorEvent('Microphone track ended during exam', 'medium',
+            eventType: 'mic_muted');
       };
       await _livekitRoom?.localParticipant?.publishAudioTrack(micTrack);
       _micTrack = micTrack;
@@ -622,7 +682,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         });
       }
       if (reportDenied) {
-        _reportProctorEvent('Microphone permission denied or unavailable', 'medium', eventType: 'mic_denied');
+        _reportProctorEvent(
+            'Microphone permission denied or unavailable', 'medium',
+            eventType: 'mic_denied');
       }
     }
   }
@@ -640,7 +702,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           _screenShareActive = false;
           _screenShareState = 'STOPPED';
         });
-        _reportProctorEvent('Screen sharing stopped during examination', 'high', eventType: 'screen_share_stopped');
+        _reportProctorEvent('Screen sharing stopped during examination', 'high',
+            eventType: 'screen_share_stopped');
       };
       await _livekitRoom?.localParticipant?.publishVideoTrack(screenTrack);
       _screenTrack = screenTrack;
@@ -659,14 +722,19 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         });
       }
       if (reportDenied) {
-        _reportProctorEvent('Screen share permission declined or interrupted', 'high', eventType: 'screen_share_stopped');
+        _reportProctorEvent(
+            'Screen share permission declined or interrupted', 'high',
+            eventType: 'screen_share_stopped');
       }
     }
   }
 
   Future<void> _connectCandidateWebSocket() async {
     final examId = widget.examId;
-    if (examId == null || !_remoteSessionActive || _isSubmitted || _isTerminated) return;
+    if (examId == null ||
+        !_remoteSessionActive ||
+        _isSubmitted ||
+        _isTerminated) return;
     _wsReconnectTimer?.cancel();
     await _wsSubscription?.cancel();
     try {
@@ -674,7 +742,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     } catch (_) {}
 
     try {
-      final wsUri = await _apiService.buildMonitoringWsUri(examId, isInvigilator: false);
+      final wsUri =
+          await _apiService.buildMonitoringWsUri(examId, isInvigilator: false);
       final channel = WebSocketChannel.connect(wsUri);
       _wsChannel = channel;
       _wsSubscription = channel.stream.listen(
@@ -696,9 +765,11 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   }
 
   void _scheduleWsReconnect() {
-    if (!mounted || !_remoteSessionActive || _isSubmitted || _isTerminated) return;
+    if (!mounted || !_remoteSessionActive || _isSubmitted || _isTerminated)
+      return;
     _wsReconnectTimer?.cancel();
-    _wsReconnectTimer = Timer(const Duration(seconds: 4), _connectCandidateWebSocket);
+    _wsReconnectTimer =
+        Timer(const Duration(seconds: 4), _connectCandidateWebSocket);
   }
 
   void _sendWsTelemetry(Map<String, dynamic> payload) {
@@ -713,7 +784,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   Future<void> _handleCandidateWsMessage(Map<String, dynamic> envelope) async {
     if (!mounted) return;
     final event = (envelope['event'] ?? '').toString();
-    final data = envelope['data'] is Map ? Map<String, dynamic>.from(envelope['data']) : <String, dynamic>{};
+    final data = envelope['data'] is Map
+        ? Map<String, dynamic>.from(envelope['data'])
+        : <String, dynamic>{};
 
     if (event == 'heartbeat_ack') {
       setState(() {
@@ -725,7 +798,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         final unack = data['unacknowledged_announcements'];
         if (unack is List) {
           for (final a in unack) {
-            if (a is Map && !_pendingAnnouncements.any((x) => x['id'] == a['id'])) {
+            if (a is Map &&
+                !_pendingAnnouncements.any((x) => x['id'] == a['id'])) {
               _pendingAnnouncements.insert(0, Map<String, dynamic>.from(a));
             }
           }
@@ -748,7 +822,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       if (ctrl == 'pause_exam') {
         setState(() {
           _isPausedByProctor = true;
-          _pausedReason = data['reason']?.toString() ?? 'Examination paused by invigilator';
+          _pausedReason =
+              data['reason']?.toString() ?? 'Examination paused by invigilator';
         });
       } else if (ctrl == 'resume_exam') {
         setState(() {
@@ -761,7 +836,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         if (mins > 0) {
           setState(() => _remainingSeconds += mins * 60);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Exam deadline extended by $mins minute(s).'), backgroundColor: Theme.of(context).colorScheme.primary),
+            SnackBar(
+                content: Text('Exam deadline extended by $mins minute(s).'),
+                backgroundColor: Theme.of(context).colorScheme.primary),
           );
         }
       } else if (ctrl == 'emergency_submit_all') {
@@ -772,7 +849,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
 
     if (event == 'invigilator_command') {
       final cmd = (data['command'] ?? '').toString();
-      final msg = data['message']?.toString() ?? data['reason']?.toString() ?? '';
+      final msg =
+          data['message']?.toString() ?? data['reason']?.toString() ?? '';
       if (data['remaining_seconds'] != null) {
         _remainingSeconds = (data['remaining_seconds'] as num).toInt();
       }
@@ -783,9 +861,13 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       if (cmd == 'pause') {
         setState(() {
           _isPausedByProctor = true;
-          _pausedReason = msg.isNotEmpty ? msg : 'Your examination session was paused by the invigilator.';
+          _pausedReason = msg.isNotEmpty
+              ? msg
+              : 'Your examination session was paused by the invigilator.';
         });
-      } else if (cmd == 'resume' || cmd == 'approve_reentry' || cmd == 'reopen') {
+      } else if (cmd == 'resume' ||
+          cmd == 'approve_reentry' ||
+          cmd == 'reopen') {
         setState(() {
           _isPausedByProctor = false;
           _pausedReason = null;
@@ -795,17 +877,26 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         });
         _performPing();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg.isNotEmpty ? msg : 'Session resumed by invigilator.'), backgroundColor: const Color(0xFF16A34A)),
+          SnackBar(
+              content: Text(
+                  msg.isNotEmpty ? msg : 'Session resumed by invigilator.'),
+              backgroundColor: const Color(0xFF16A34A)),
         );
       } else if (cmd == 'reject_reentry') {
         setState(() {
           _reentryRequested = false;
-          _terminatedReason = msg.isNotEmpty ? msg : 'Re-entry request was declined by the invigilator.';
+          _terminatedReason = msg.isNotEmpty
+              ? msg
+              : 'Re-entry request was declined by the invigilator.';
         });
       } else if (cmd == 'extend_time') {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg.isNotEmpty ? msg : 'Additional time granted by invigilator.'), backgroundColor: Theme.of(context).colorScheme.primary),
+          SnackBar(
+              content: Text(msg.isNotEmpty
+                  ? msg
+                  : 'Additional time granted by invigilator.'),
+              backgroundColor: Theme.of(context).colorScheme.primary),
         );
       } else if (cmd == 'give_chance') {
         setState(() {
@@ -813,13 +904,25 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           _pausedReason = null;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg.isNotEmpty ? msg : 'Extra chance granted — stay focused.'), backgroundColor: const Color(0xFF16A34A)),
+          SnackBar(
+              content: Text(msg.isNotEmpty
+                  ? msg
+                  : 'Extra chance granted — stay focused.'),
+              backgroundColor: const Color(0xFF16A34A)),
         );
-      } else if (cmd == 'warn' || cmd == 'warning' || cmd == 'send_warning' || cmd == 'proctor_warning' || cmd.contains('warn')) {
-        final wMsg = msg.isNotEmpty ? msg : 'Invigilator issued an official proctoring warning. Please stay on the exam screen.';
+      } else if (cmd == 'warn' ||
+          cmd == 'warning' ||
+          cmd == 'send_warning' ||
+          cmd == 'proctor_warning' ||
+          cmd.contains('warn')) {
+        final wMsg = msg.isNotEmpty
+            ? msg
+            : 'Invigilator issued an official proctoring warning. Please stay on the exam screen.';
         setState(() {
           _activeWarningBannerMessage = wMsg;
-          _warningCount = data['warnings_count'] != null ? (data['warnings_count'] as num).toInt() : (_warningCount + 1);
+          _warningCount = data['warnings_count'] != null
+              ? (data['warnings_count'] as num).toInt()
+              : (_warningCount + 1);
         });
         _showOfficialWarningDialog(wMsg);
       } else if (cmd == 'terminate') {
@@ -828,14 +931,19 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         _disposeLivekit();
         setState(() {
           _isTerminated = true;
-          _terminatedReason = msg.isNotEmpty ? msg : 'Examination session terminated by invigilator.';
+          _terminatedReason = msg.isNotEmpty
+              ? msg
+              : 'Examination session terminated by invigilator.';
         });
       } else if (cmd == 'force_submit') {
         _submitExam(isAutoSubmit: true);
-      } else if (cmd == 'force_mute_mic' || cmd == 'mute_mic' || cmd == 'turn_off_mic') {
+      } else if (cmd == 'force_mute_mic' ||
+          cmd == 'mute_mic' ||
+          cmd == 'turn_off_mic') {
         _micForcedMuted = true;
         try {
-          for (final pub in List.from(_livekitRoom?.localParticipant?.audioTrackPublications ?? [])) {
+          for (final pub in List.from(
+              _livekitRoom?.localParticipant?.audioTrackPublications ?? [])) {
             await _livekitRoom?.localParticipant?.removePublishedTrack(pub.sid);
           }
           _micTrack?.mediaStreamTrack.stop();
@@ -850,24 +958,36 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         _sendWsTelemetry(_currentTelemetryMap());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Your microphone was turned off by the invigilator.'), backgroundColor: Color(0xFFD97706)),
+            const SnackBar(
+                content:
+                    Text('Your microphone was turned off by the invigilator.'),
+                backgroundColor: Color(0xFFD97706)),
           );
         }
-      } else if (cmd == 'unmute_mic' || cmd == 'enable_mic' || cmd == 'turn_on_mic') {
+      } else if (cmd == 'unmute_mic' ||
+          cmd == 'enable_mic' ||
+          cmd == 'turn_on_mic') {
         _micForcedMuted = false;
         await _enableAndPublishMic(reportDenied: false);
         _sendWsTelemetry(_currentTelemetryMap());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Your microphone was enabled by the invigilator.'), backgroundColor: Color(0xFF16A34A)),
+            const SnackBar(
+                content:
+                    Text('Your microphone was enabled by the invigilator.'),
+                backgroundColor: Color(0xFF16A34A)),
           );
         }
-      } else if (cmd == 'force_disable_cam' || cmd == 'disable_cam' || cmd == 'turn_off_cam') {
+      } else if (cmd == 'force_disable_cam' ||
+          cmd == 'disable_cam' ||
+          cmd == 'turn_off_cam') {
         _cameraForcedDisabled = true;
         try {
-          for (final pub in List.from(_livekitRoom?.localParticipant?.videoTrackPublications ?? [])) {
+          for (final pub in List.from(
+              _livekitRoom?.localParticipant?.videoTrackPublications ?? [])) {
             if (pub.source == lk.TrackSource.camera) {
-              await _livekitRoom?.localParticipant?.removePublishedTrack(pub.sid);
+              await _livekitRoom?.localParticipant
+                  ?.removePublishedTrack(pub.sid);
             }
           }
           _cameraTrack?.mediaStreamTrack.stop();
@@ -882,7 +1002,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         _sendWsTelemetry(_currentTelemetryMap());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Your camera was turned off by the invigilator.'), backgroundColor: Color(0xFFD97706)),
+            const SnackBar(
+                content: Text('Your camera was turned off by the invigilator.'),
+                backgroundColor: Color(0xFFD97706)),
           );
         }
       } else if (cmd == 'enable_cam' || cmd == 'turn_on_cam') {
@@ -891,10 +1013,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         _sendWsTelemetry(_currentTelemetryMap());
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Your camera was enabled by the invigilator.'), backgroundColor: Color(0xFF16A34A)),
+            const SnackBar(
+                content: Text('Your camera was enabled by the invigilator.'),
+                backgroundColor: Color(0xFF16A34A)),
           );
         }
-      } else if (cmd == 'request_camera' || cmd == 'request_mic' || cmd == 'request_screen_share') {
+      } else if (cmd == 'request_camera' ||
+          cmd == 'request_mic' ||
+          cmd == 'request_screen_share') {
         if (cmd == 'request_camera') _cameraForcedDisabled = false;
         if (cmd == 'request_mic') _micForcedMuted = false;
         _showConsentDevicePromptDialog(cmd, msg);
@@ -914,9 +1040,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 24),
+            const Icon(Icons.warning_amber_rounded,
+                color: Color(0xFFF59E0B), size: 24),
             const SizedBox(width: 10),
-            Text('Invigilator Warning', style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.bold, fontSize: 16)),
+            Text('Invigilator Warning',
+                style: TextStyle(
+                    color: palette.primaryText,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16)),
           ],
         ),
         content: ConstrainedBox(
@@ -927,24 +1058,31 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             children: [
               Text(
                 message,
-                style: TextStyle(color: palette.primaryText, fontSize: 14, height: 1.45),
+                style: TextStyle(
+                    color: palette.primaryText, fontSize: 14, height: 1.45),
               ),
               const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFFD97706)),
+                    const Icon(Icons.info_outline_rounded,
+                        size: 16, color: Color(0xFFD97706)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Total Warning Notices: $_warningCount',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFD97706)),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFD97706)),
                       ),
                     ),
                   ],
@@ -963,7 +1101,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             ),
-            child: const Text('I Understand', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('I Understand',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -985,7 +1124,11 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           children: [
             Icon(Icons.videocam_rounded, color: palette.accentBlue),
             const SizedBox(width: 8),
-            Text('$label Re-check Requested', style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.bold, fontSize: 16)),
+            Text('$label Re-check Requested',
+                style: TextStyle(
+                    color: palette.primaryText,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16)),
           ],
         ),
         content: Text(
@@ -1002,12 +1145,17 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           ElevatedButton(
             onPressed: () {
               Navigator.of(ctx).pop();
-              if (cmd == 'request_camera') _enableAndPublishCamera(reportDenied: false);
-              if (cmd == 'request_mic') _enableAndPublishMic(reportDenied: false);
-              if (cmd == 'request_screen_share') _enableAndPublishScreenShare(reportDenied: false);
+              if (cmd == 'request_camera')
+                _enableAndPublishCamera(reportDenied: false);
+              if (cmd == 'request_mic')
+                _enableAndPublishMic(reportDenied: false);
+              if (cmd == 'request_screen_share')
+                _enableAndPublishScreenShare(reportDenied: false);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-            child: Text('Enable $label', style: const TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
+            child: Text('Enable $label',
+                style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -1039,7 +1187,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         timer.cancel();
         return;
       }
-      if (_isPausedByProctor || _isTerminated || _requiresReentryApproval || _isSubmitted) {
+      if (_isPausedByProctor ||
+          _isTerminated ||
+          _requiresReentryApproval ||
+          _isSubmitted) {
         return;
       }
       if (_remainingSeconds > 0) {
@@ -1047,7 +1198,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         setState(() {
           _remainingSeconds--;
           if (qId != null) {
-            _questionTimeSpentSeconds[qId] = (_questionTimeSpentSeconds[qId] ?? 0) + 1;
+            _questionTimeSpentSeconds[qId] =
+                (_questionTimeSpentSeconds[qId] ?? 0) + 1;
           }
         });
       } else {
@@ -1089,7 +1241,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         questionTimings: _questionTimeSpentSeconds,
         flaggedQuestionIds: _markedForReview.toList(),
       );
-    } catch (_) {} finally {
+    } catch (_) {
+    } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
@@ -1107,11 +1260,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         _isPausedByProctor = res['is_paused'] == true;
         _pausedReason = res['paused_reason']?.toString();
         _isTerminated = res['terminated'] == true;
-        
-        final newWarnings = (res['warnings_count'] as num?)?.toInt() ?? _warningCount;
+
+        final newWarnings =
+            (res['warnings_count'] as num?)?.toInt() ?? _warningCount;
         final teacherMsg = res['teacher_message']?.toString();
         final hasNewWarning = newWarnings > _warningCount;
-        final hasNewTeacherMsg = teacherMsg != null && teacherMsg.trim().isNotEmpty && teacherMsg != _lastShownTeacherMessage;
+        final hasNewTeacherMsg = teacherMsg != null &&
+            teacherMsg.trim().isNotEmpty &&
+            teacherMsg != _lastShownTeacherMessage;
 
         if (hasNewWarning || hasNewTeacherMsg) {
           _lastShownTeacherMessage = teacherMsg;
@@ -1130,10 +1286,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         }
 
         // Synchronize remote camera toggling by invigilator
-        if (res['camera_active'] == false && (_cameraActive || !_cameraForcedDisabled)) {
+        if (res['camera_active'] == false &&
+            (_cameraActive || !_cameraForcedDisabled)) {
           _cameraForcedDisabled = true;
           try {
-            for (final pub in List.from(_livekitRoom?.localParticipant?.videoTrackPublications ?? [])) {
+            for (final pub in List.from(
+                _livekitRoom?.localParticipant?.videoTrackPublications ?? [])) {
               if (pub.source == lk.TrackSource.camera) {
                 _livekitRoom?.localParticipant?.removePublishedTrack(pub.sid);
               }
@@ -1145,7 +1303,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           _cameraTrack = null;
           _cameraActive = false;
           _cameraPermissionState = 'STOPPED';
-        } else if (res['camera_active'] == true && !_cameraActive && !_cameraForcedDisabled) {
+        } else if (res['camera_active'] == true &&
+            !_cameraActive &&
+            !_cameraForcedDisabled) {
           _enableAndPublishCamera(reportDenied: false);
         }
 
@@ -1153,7 +1313,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         if (res['mic_active'] == false && (_micActive || !_micForcedMuted)) {
           _micForcedMuted = true;
           try {
-            for (final pub in List.from(_livekitRoom?.localParticipant?.audioTrackPublications ?? [])) {
+            for (final pub in List.from(
+                _livekitRoom?.localParticipant?.audioTrackPublications ?? [])) {
               _livekitRoom?.localParticipant?.removePublishedTrack(pub.sid);
             }
             _micTrack?.mediaStreamTrack.stop();
@@ -1163,14 +1324,17 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           _micTrack = null;
           _micActive = false;
           _micPermissionState = 'STOPPED';
-        } else if (res['mic_active'] == true && !_micActive && !_micForcedMuted) {
+        } else if (res['mic_active'] == true &&
+            !_micActive &&
+            !_micForcedMuted) {
           _enableAndPublishMic(reportDenied: false);
         }
 
         final unack = res['unacknowledged_announcements'];
         if (unack is List) {
           for (final a in unack) {
-            if (a is Map && !_pendingAnnouncements.any((x) => x['id'] == a['id'])) {
+            if (a is Map &&
+                !_pendingAnnouncements.any((x) => x['id'] == a['id'])) {
               _pendingAnnouncements.insert(0, Map<String, dynamic>.from(a));
             }
           }
@@ -1189,7 +1353,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     String? eventType,
   }) async {
     final examId = widget.examId;
-    if (examId == null || !_remoteSessionActive || _isSubmitted || _isTerminated) return;
+    if (examId == null ||
+        !_remoteSessionActive ||
+        _isSubmitted ||
+        _isTerminated) return;
     if (mounted) setState(() => _warningCount++);
     final payload = {
       ..._currentTelemetryMap(),
@@ -1200,7 +1367,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     };
     _sendWsTelemetry(payload);
     try {
-      await _apiService.pingExamSession(examId, event: event, severity: severity);
+      await _apiService.pingExamSession(examId,
+          event: event, severity: severity);
     } catch (_) {}
   }
 
@@ -1228,12 +1396,16 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Row(
           children: [
-            Icon(Icons.assignment_turned_in_rounded, color: palette.accentBlue, size: 26),
+            Icon(Icons.assignment_turned_in_rounded,
+                color: palette.accentBlue, size: 26),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Submit Examination?',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: palette.primaryText),
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: palette.primaryText),
               ),
             ),
           ],
@@ -1247,7 +1419,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               children: [
                 Text(
                   'Are you sure you want to complete and submit your examination? Once submitted, your answers cannot be changed.',
-                  style: TextStyle(fontSize: 13.5, color: palette.secondaryText, height: 1.45),
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      color: palette.secondaryText,
+                      height: 1.45),
                 ),
                 const SizedBox(height: 16),
                 Container(
@@ -1259,39 +1434,51 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   ),
                   child: Column(
                     children: [
-                      _buildSummaryRow('Total Questions:', '$total', palette.primaryText, palette),
+                      _buildSummaryRow('Total Questions:', '$total',
+                          palette.primaryText, palette),
                       const SizedBox(height: 8),
-                      _buildSummaryRow('Answered Questions:', '$answered', palette.greenText, palette, isBold: true),
+                      _buildSummaryRow('Answered Questions:', '$answered',
+                          palette.greenText, palette,
+                          isBold: true),
                       const SizedBox(height: 8),
                       _buildSummaryRow(
                         'Unanswered Questions:',
                         '$unanswered',
-                        unanswered > 0 ? palette.redText : palette.secondaryText,
+                        unanswered > 0
+                            ? palette.redText
+                            : palette.secondaryText,
                         palette,
                         isBold: unanswered > 0,
                       ),
                       const SizedBox(height: 8),
-                      _buildSummaryRow('Marked for Review:', '$marked', palette.amberText, palette),
+                      _buildSummaryRow('Marked for Review:', '$marked',
+                          palette.amberText, palette),
                     ],
                   ),
                 ),
                 if (unanswered > 0) ...[
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: palette.redBg,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: palette.redText.withValues(alpha: 0.35)),
+                      border: Border.all(
+                          color: palette.redText.withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: palette.redText, size: 18),
+                        Icon(Icons.warning_amber_rounded,
+                            color: palette.redText, size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'You still have $unanswered unanswered questions!',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.redText),
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: palette.redText),
                           ),
                         ),
                       ],
@@ -1313,10 +1500,13 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 onPressed: () => Navigator.of(ctx).pop(),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: palette.borderColor),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
-                child: Text('Back to Exam', style: TextStyle(color: palette.secondaryText)),
+                child: Text('Back to Exam',
+                    style: TextStyle(color: palette.secondaryText)),
               ),
               ElevatedButton(
                 onPressed: () {
@@ -1325,10 +1515,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
-                child: const Text('Confirm & Submit', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                child: const Text('Confirm & Submit',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, color: Colors.white)),
               ),
             ],
           ),
@@ -1337,13 +1531,21 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     );
   }
 
-  Widget _buildSummaryRow(String label, String value, Color color, _TakeExamPalette palette, {bool isBold = false}) {
+  Widget _buildSummaryRow(
+      String label, String value, Color color, _TakeExamPalette palette,
+      {bool isBold = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Flexible(child: Text(label, style: TextStyle(fontSize: 13, color: palette.secondaryText))),
+        Flexible(
+            child: Text(label,
+                style: TextStyle(fontSize: 13, color: palette.secondaryText))),
         const SizedBox(width: 8),
-        Text(value, style: TextStyle(fontSize: 13, fontWeight: isBold ? FontWeight.bold : FontWeight.w600, color: color)),
+        Text(value,
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+                color: color)),
       ],
     );
   }
@@ -1402,7 +1604,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       setState(() => _isSubmitting = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error during submission: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Error during submission: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -1413,7 +1617,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   // ============================================================================
 
   Map<String, dynamic>? get _currentQuestion {
-    if (_questions.isEmpty || _currentQuestionIndex < 0 || _currentQuestionIndex >= _questions.length) {
+    if (_questions.isEmpty ||
+        _currentQuestionIndex < 0 ||
+        _currentQuestionIndex >= _questions.length) {
       return null;
     }
     return _questions[_currentQuestionIndex];
@@ -1480,7 +1686,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(strokeWidth: 3, color: palette.accentBlue),
+                CircularProgressIndicator(
+                    strokeWidth: 3, color: palette.accentBlue),
                 const SizedBox(height: 16),
                 Text(
                   'Initializing secure examination environment...',
@@ -1508,22 +1715,36 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: palette.borderColor),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: palette.isDark ? 0.2 : 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+                  BoxShadow(
+                      color: Colors.black
+                          .withValues(alpha: palette.isDark ? 0.2 : 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4)),
                 ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.error_outline_rounded, color: palette.redText, size: 48),
+                  Icon(Icons.error_outline_rounded,
+                      color: palette.redText, size: 48),
                   const SizedBox(height: 16),
-                  Text('Examination Error', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: palette.primaryText)),
+                  Text('Examination Error',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: palette.primaryText)),
                   const SizedBox(height: 10),
-                  Text(_errorMessage!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: palette.secondaryText)),
+                  Text(_errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 13, color: palette.secondaryText)),
                   const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: () => safeGoBack(context),
-                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-                    child: const Text('Return to Examinations', style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary),
+                    child: const Text('Return to Examinations',
+                        style: TextStyle(color: Colors.white)),
                   ),
                 ],
               ),
@@ -1565,177 +1786,209 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       child: Scaffold(
         backgroundColor: palette.scaffoldBg,
         body: SafeArea(
-        child: Stack(
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final maxWidth = constraints.maxWidth;
-                final maxHeight = constraints.maxHeight;
-                final isMobile = maxWidth < 680;
-                final isTablet = maxWidth >= 680 && maxWidth < 1080;
-                final isDesktop = maxWidth >= 1080;
+          child: Stack(
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final maxWidth = constraints.maxWidth;
+                  final maxHeight = constraints.maxHeight;
+                  final isMobile = maxWidth < 680;
+                  final isTablet = maxWidth >= 680 && maxWidth < 1080;
+                  final isDesktop = maxWidth >= 1080;
 
-                return Column(
-                  children: [
-                    // 1. Sleek Responsive Exam Header & Info Bar
-                    _buildResponsiveExamInfoBar(maxWidth, maxHeight, palette),
+                  return Column(
+                    children: [
+                      // 1. Sleek Responsive Exam Header & Info Bar
+                      _buildResponsiveExamInfoBar(maxWidth, maxHeight, palette),
 
-                    // Official Proctor Warning Banner (Alert strip)
-                    if (_activeWarningBannerMessage != null)
-                      _buildWarningAlertBanner(palette),
+                      // Official Proctor Warning Banner (Alert strip)
+                      if (_activeWarningBannerMessage != null)
+                        _buildWarningAlertBanner(palette),
 
-                    // Live Invigilator Announcement Banner if pending
-                    if (_pendingAnnouncements.isNotEmpty)
-                      _buildAnnouncementBanner(palette),
+                      // Live Invigilator Announcement Banner if pending
+                      if (_pendingAnnouncements.isNotEmpty)
+                        _buildAnnouncementBanner(palette),
 
-                    // 2. Responsive Main Question Workspace Area
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isMobile ? 8 : 14,
-                          vertical: isMobile ? 6 : 10,
-                        ),
-                        child: _buildResponsiveBody(
-                          maxWidth: maxWidth,
-                          maxHeight: maxHeight,
-                          isMobile: isMobile,
-                          isTablet: isTablet,
-                          isDesktop: isDesktop,
-                          palette: palette,
+                      // 2. Responsive Main Question Workspace Area
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isMobile ? 8 : 14,
+                            vertical: isMobile ? 6 : 10,
+                          ),
+                          child: _buildResponsiveBody(
+                            maxWidth: maxWidth,
+                            maxHeight: maxHeight,
+                            isMobile: isMobile,
+                            isTablet: isTablet,
+                            isDesktop: isDesktop,
+                            palette: palette,
+                          ),
                         ),
                       ),
-                    ),
 
-                    // 3. Sticky Bottom Action Bar
-                    _buildStickyBottomBar(maxWidth, isMobile, palette),
-                  ],
-                );
-              },
-            ),
+                      // 3. Sticky Bottom Action Bar
+                      _buildStickyBottomBar(maxWidth, isMobile, palette),
+                    ],
+                  );
+                },
+              ),
 
-            // Floating compact proctoring live status badge (top-right inside workspace or non-obstructive)
-            if (_remoteSessionActive && (_livekitConnected || _cameraActive || _micActive || _screenShareActive))
-              Positioned(
-                bottom: 66,
-                left: 16,
-                child: IgnorePointer(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: palette.cardBg.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: palette.borderColor),
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.fiber_manual_record_rounded,
-                          size: 10,
-                          color: _livekitConnected ? palette.greenText : palette.amberText,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          _livekitConnected ? 'Proctoring Live' : 'Monitoring Active',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: palette.primaryText),
-                        ),
-                        if (_cameraActive) ...[
-                          const SizedBox(width: 6),
-                          Icon(Icons.videocam_rounded, size: 13, color: palette.greenText),
+              // Floating compact proctoring live status badge (top-right inside workspace or non-obstructive)
+              if (_remoteSessionActive &&
+                  (_livekitConnected ||
+                      _cameraActive ||
+                      _micActive ||
+                      _screenShareActive))
+                Positioned(
+                  bottom: 66,
+                  left: 16,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: palette.cardBg.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: palette.borderColor),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 8),
                         ],
-                        if (_micActive) ...[
-                          const SizedBox(width: 4),
-                          Icon(Icons.mic_rounded, size: 13, color: palette.greenText),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.fiber_manual_record_rounded,
+                            size: 10,
+                            color: _livekitConnected
+                                ? palette.greenText
+                                : palette.amberText,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _livekitConnected
+                                ? 'Proctoring Live'
+                                : 'Monitoring Active',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: palette.primaryText),
+                          ),
+                          if (_cameraActive) ...[
+                            const SizedBox(width: 6),
+                            Icon(Icons.videocam_rounded,
+                                size: 13, color: palette.greenText),
+                          ],
+                          if (_micActive) ...[
+                            const SizedBox(width: 4),
+                            Icon(Icons.mic_rounded,
+                                size: 13, color: palette.greenText),
+                          ],
+                          if (_screenShareActive) ...[
+                            const SizedBox(width: 4),
+                            Icon(Icons.screen_share_rounded,
+                                size: 13, color: palette.accentBlue),
+                          ],
                         ],
-                        if (_screenShareActive) ...[
-                          const SizedBox(width: 4),
-                          Icon(Icons.screen_share_rounded, size: 13, color: palette.accentBlue),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
 
-            // Authoritative Pause Lock Overlay
-            if (_isPausedByProctor)
-              Positioned.fill(
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.72),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.all(24),
+              // Authoritative Pause Lock Overlay
+              if (_isPausedByProctor)
+                Positioned.fill(
                   child: Container(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    padding: const EdgeInsets.all(26),
-                    decoration: BoxDecoration(
-                      color: palette.cardBg,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: palette.amberText.withValues(alpha: 0.45)),
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: palette.amberBg,
-                            shape: BoxShape.circle,
+                    color: Colors.black.withValues(alpha: 0.72),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(24),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      padding: const EdgeInsets.all(26),
+                      decoration: BoxDecoration(
+                        color: palette.cardBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                            color: palette.amberText.withValues(alpha: 0.45)),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 24),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: palette.amberBg,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.pause_circle_filled_rounded,
+                                color: palette.amberText, size: 42),
                           ),
-                          child: Icon(Icons.pause_circle_filled_rounded, color: palette.amberText, size: 42),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Examination Paused by Invigilator',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: palette.primaryText),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _pausedReason?.isNotEmpty == true
-                              ? _pausedReason!
-                              : 'Your examination timer has been frozen while the invigilator reviews your session.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13.5, color: palette.secondaryText, height: 1.45),
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: palette.subtleBg,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: palette.borderColor),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Examination Paused by Invigilator',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                                color: palette.primaryText),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Saved Answers: $_answeredCount • Waiting for Resume',
-                                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: palette.primaryText),
-                              ),
-                            ],
+                          const SizedBox(height: 10),
+                          Text(
+                            _pausedReason?.isNotEmpty == true
+                                ? _pausedReason!
+                                : 'Your examination timer has been frozen while the invigilator reviews your session.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 13.5,
+                                color: palette.secondaryText,
+                                height: 1.45),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: palette.subtleBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: palette.borderColor),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Saved Answers: $_answeredCount • Waiting for Resume',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.primaryText),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -1764,7 +2017,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               children: [
                 Text(
                   ann['title']?.toString() ?? 'Announcement',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: palette.primaryText),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: palette.primaryText),
                 ),
                 Text(
                   ann['message']?.toString() ?? '',
@@ -1777,16 +2033,19 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           TextButton(
             onPressed: () async {
               final examId = widget.examId;
-              setState(() => _pendingAnnouncements.removeWhere((a) => a['id'] == annId));
+              setState(() =>
+                  _pendingAnnouncements.removeWhere((a) => a['id'] == annId));
               if (examId != null && annId.isNotEmpty) {
-                await _apiService.acknowledgeMonitoringAnnouncement(examId, annId);
+                await _apiService.acknowledgeMonitoringAnnouncement(
+                    examId, annId);
               }
             },
             style: TextButton.styleFrom(
               foregroundColor: fg,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             ),
-            child: const Text('Acknowledge', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            child: const Text('Acknowledge',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
           ),
         ],
       ),
@@ -1794,17 +2053,21 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   }
 
   Widget _buildWarningAlertBanner(_TakeExamPalette palette) {
-    final msg = _activeWarningBannerMessage ?? 'Invigilator issued an official proctoring warning. Please focus on your screen.';
+    final msg = _activeWarningBannerMessage ??
+        'Invigilator issued an official proctoring warning. Please focus on your screen.';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       decoration: BoxDecoration(
         color: const Color(0xFF7F1D1D),
-        border: Border(bottom: BorderSide(color: Colors.redAccent.withValues(alpha: 0.6), width: 1.5)),
+        border: Border(
+            bottom: BorderSide(
+                color: Colors.redAccent.withValues(alpha: 0.6), width: 1.5)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.warning_amber_rounded, color: Color(0xFFFCA5A5), size: 22),
+          const Icon(Icons.warning_amber_rounded,
+              color: Color(0xFFFCA5A5), size: 22),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1815,18 +2078,26 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   children: [
                     const Text(
                       'OFFICIAL INVIGILATOR WARNING',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFFEE2E2), letterSpacing: 0.5),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFFEE2E2),
+                          letterSpacing: 0.5),
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 1),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         'Total notices: $_warningCount',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFFCD34D)),
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFFCD34D)),
                       ),
                     ),
                   ],
@@ -1834,7 +2105,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 const SizedBox(height: 3),
                 Text(
                   msg,
-                  style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -1850,7 +2124,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               elevation: 0,
             ),
-            child: const Text('I Understand', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            child: const Text('I Understand',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1881,7 +2156,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               border: Border.all(color: palette.borderColor),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: palette.isDark ? 0.25 : 0.06),
+                  color: Colors.black
+                      .withValues(alpha: palette.isDark ? 0.25 : 0.06),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
@@ -1895,29 +2171,42 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: palette.primaryText),
+                  style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: palette.primaryText),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13.5, color: palette.secondaryText, height: 1.45),
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      color: palette.secondaryText,
+                      height: 1.45),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   secondaryText,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.accentBlue),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.accentBlue),
                 ),
                 const SizedBox(height: 22),
                 ElevatedButton(
                   onPressed: onAction,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: Text(actionLabel, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  child: Text(actionLabel,
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -1944,12 +2233,16 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_clock_rounded, color: palette.amberText, size: 50),
+                Icon(Icons.lock_clock_rounded,
+                    color: palette.amberText, size: 50),
                 const SizedBox(height: 14),
                 Text(
                   'Invigilator Re-Entry Approval Required',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.bold, color: palette.primaryText),
+                  style: TextStyle(
+                      fontSize: 18.5,
+                      fontWeight: FontWeight.bold,
+                      color: palette.primaryText),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -1957,7 +2250,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       ? 'The re-entry window for this examination has been closed by the invigilator.'
                       : 'Your session was interrupted after exceeding automatic rejoin attempts. Your $_answeredCount saved answer(s) remain safe.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13.5, color: palette.secondaryText, height: 1.45),
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      color: palette.secondaryText,
+                      height: 1.45),
                 ),
                 const SizedBox(height: 18),
                 if (!_reentryWindowClosed && !_reentryRequested) ...[
@@ -1968,7 +2264,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     decoration: InputDecoration(
                       labelText: 'Reason for disconnection',
                       hintText: 'e.g., Network drop or browser refresh',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -1992,11 +2289,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                                   ? 'Candidate requested examination re-entry'
                                   : _reentryReasonCtrl.text.trim(),
                             );
-                            if (mounted) setState(() => _reentryRequested = true);
+                            if (mounted)
+                              setState(() => _reentryRequested = true);
                           } catch (e) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('$e'), backgroundColor: Colors.red),
+                                SnackBar(
+                                    content: Text('$e'),
+                                    backgroundColor: Colors.red),
                               );
                             }
                           }
@@ -2004,7 +2304,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                         icon: const Icon(Icons.send_rounded, size: 16),
                         label: const Text('Request Re-Entry Approval'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                         ),
                       ),
@@ -2016,16 +2317,23 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     decoration: BoxDecoration(
                       color: palette.amberBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: palette.amberText.withValues(alpha: 0.35)),
+                      border: Border.all(
+                          color: palette.amberText.withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       children: [
-                        const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                        const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2)),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             'Re-entry request submitted. Waiting for your invigilator to approve... This screen will unlock automatically.',
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: palette.primaryText),
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: palette.primaryText),
                           ),
                         ),
                       ],
@@ -2049,7 +2357,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   // 1. RESPONSIVE EXAM HEADER & INFO BAR (ALL-SCREEN FRIENDLY)
   // ============================================================================
 
-  Widget _buildResponsiveExamInfoBar(double maxWidth, double maxHeight, _TakeExamPalette palette) {
+  Widget _buildResponsiveExamInfoBar(
+      double maxWidth, double maxHeight, _TakeExamPalette palette) {
     final title = _examData['title'] ?? 'Online Examination';
     final subject = _examData['subject'] ?? 'General';
     final classSec = _candidateData['class_name'] ?? 'General';
@@ -2067,7 +2376,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     final isTimerCritical = _remainingSeconds > 0 && _remainingSeconds <= 300;
 
     return Container(
-      margin: EdgeInsets.fromLTRB(isPhone ? 8 : 14, isPhone ? 6 : 10, isPhone ? 8 : 14, 0),
+      margin: EdgeInsets.fromLTRB(
+          isPhone ? 8 : 14, isPhone ? 6 : 10, isPhone ? 8 : 14, 0),
       padding: EdgeInsets.symmetric(
         horizontal: isPhone ? 10 : 16,
         vertical: isShortHeight ? 8 : (isPhone ? 9 : 11),
@@ -2100,7 +2410,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: palette.accentBlueBorder),
                   ),
-                  child: Icon(Icons.assignment_rounded, color: palette.accentBlue, size: isPhone ? 18 : 22),
+                  child: Icon(Icons.assignment_rounded,
+                      color: palette.accentBlue, size: isPhone ? 18 : 22),
                 ),
                 const SizedBox(width: 10),
               ],
@@ -2130,11 +2441,15 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                           SizedBox(
                             width: 10,
                             height: 10,
-                            child: CircularProgressIndicator(strokeWidth: 1.5, color: palette.accentBlue),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 1.5, color: palette.accentBlue),
                           ),
                           if (!isPhone) ...[
                             const SizedBox(width: 4),
-                            Text('Saving', style: TextStyle(fontSize: 10.5, color: palette.secondaryText)),
+                            Text('Saving',
+                                style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: palette.secondaryText)),
                           ],
                         ],
                       ],
@@ -2143,7 +2458,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       const SizedBox(height: 2),
                       Text(
                         'Universal Exam Portal • Answer questions and submit before timer ends.',
-                        style: TextStyle(fontSize: isPhone ? 11 : 12, color: palette.secondaryText),
+                        style: TextStyle(
+                            fontSize: isPhone ? 11 : 12,
+                            color: palette.secondaryText),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -2157,9 +2474,11 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               // Candidate pill (Tablet & Desktop)
               if (maxWidth >= 740) ...[
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth >= 1080 ? 190 : 145),
+                  constraints:
+                      BoxConstraints(maxWidth: maxWidth >= 1080 ? 190 : 145),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: palette.subtleBg,
                       borderRadius: BorderRadius.circular(20),
@@ -2170,17 +2489,26 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       children: [
                         CircleAvatar(
                           radius: 11,
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           child: Text(
-                            candidateName.isNotEmpty ? candidateName[0].toUpperCase() : 'C',
-                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                            candidateName.isNotEmpty
+                                ? candidateName[0].toUpperCase()
+                                : 'C',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold),
                           ),
                         ),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             candidateName,
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: palette.primaryText),
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: palette.primaryText),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -2196,21 +2524,28 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               if (isPhone || isShortHeight) ...[
                 IconButton(
                   icon: Icon(
-                    _showMobileMetaChips ? Icons.expand_less_rounded : Icons.info_outline_rounded,
+                    _showMobileMetaChips
+                        ? Icons.expand_less_rounded
+                        : Icons.info_outline_rounded,
                     color: palette.secondaryText,
                     size: 19,
                   ),
-                  tooltip: _showMobileMetaChips ? 'Hide Exam Details' : 'Show Exam Details',
+                  tooltip: _showMobileMetaChips
+                      ? 'Hide Exam Details'
+                      : 'Show Exam Details',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                  onPressed: () => setState(() => _showMobileMetaChips = !_showMobileMetaChips),
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: () => setState(
+                      () => _showMobileMetaChips = !_showMobileMetaChips),
                 ),
                 const SizedBox(width: 4),
               ],
 
               // Instructions / Help Button
               IconButton(
-                icon: Icon(Icons.help_outline_rounded, color: palette.secondaryText, size: 19),
+                icon: Icon(Icons.help_outline_rounded,
+                    color: palette.secondaryText, size: 19),
                 tooltip: 'Exam Instructions',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -2229,14 +2564,20 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   gradient: LinearGradient(
                     colors: isTimerCritical
                         ? const [Color(0xFFEF4444), Color(0xFFB91C1C)]
-                        : [Theme.of(context).colorScheme.primary, Color(0xFF1D4ED8)],
+                        : [
+                            Theme.of(context).colorScheme.primary,
+                            const Color(0xFF1D4ED8)
+                          ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: [
                     BoxShadow(
-                      color: (isTimerCritical ? Color(0xFFEF4444) : Theme.of(context).colorScheme.primary).withValues(alpha: 0.28),
+                      color: (isTimerCritical
+                              ? const Color(0xFFEF4444)
+                              : Theme.of(context).colorScheme.primary)
+                          .withValues(alpha: 0.28),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -2245,7 +2586,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.access_time_filled_rounded, color: Colors.white, size: isPhone ? 14 : 16),
+                    Icon(Icons.access_time_filled_rounded,
+                        color: Colors.white, size: isPhone ? 14 : 16),
                     const SizedBox(width: 5),
                     Text(
                       _formatTimer(_remainingSeconds),
@@ -2264,7 +2606,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           ),
 
           // Row 2: Metadata Badges
-          if ((!isPhone && !isShortHeight) || _showMobileMetaChips || _warningCount > 0) ...[
+          if ((!isPhone && !isShortHeight) ||
+              _showMobileMetaChips ||
+              _warningCount > 0) ...[
             const SizedBox(height: 8),
             Divider(height: 1, color: palette.dividerColor),
             const SizedBox(height: 7),
@@ -2274,8 +2618,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _buildResponsivePill(Icons.menu_book_rounded, subject, palette),
-                  _buildResponsivePill(Icons.verified_outlined, '$totalMarks Marks', palette),
+                  _buildResponsivePill(
+                      Icons.menu_book_rounded, subject, palette),
+                  _buildResponsivePill(
+                      Icons.verified_outlined, '$totalMarks Marks', palette),
                   if (_warningCount > 0) _buildWarningPill(palette),
                 ],
               )
@@ -2285,11 +2631,16 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _buildResponsivePill(Icons.menu_book_rounded, 'Subject: $subject', palette),
-                  _buildResponsivePill(Icons.groups_rounded, 'Target: $classSec', palette),
-                  _buildResponsivePill(Icons.format_list_numbered_rounded, 'Total Questions: $totalQ', palette),
-                  _buildResponsivePill(Icons.verified_outlined, 'Total Marks: $totalMarks', palette),
-                  _buildResponsivePill(Icons.schedule_rounded, 'Duration: $durationStr', palette),
+                  _buildResponsivePill(
+                      Icons.menu_book_rounded, 'Subject: $subject', palette),
+                  _buildResponsivePill(
+                      Icons.groups_rounded, 'Target: $classSec', palette),
+                  _buildResponsivePill(Icons.format_list_numbered_rounded,
+                      'Total Questions: $totalQ', palette),
+                  _buildResponsivePill(Icons.verified_outlined,
+                      'Total Marks: $totalMarks', palette),
+                  _buildResponsivePill(Icons.schedule_rounded,
+                      'Duration: $durationStr', palette),
                   if (_warningCount > 0) _buildWarningPill(palette),
                 ],
               ),
@@ -2314,14 +2665,18 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           const SizedBox(width: 4),
           Text(
             'Tab notices: $_warningCount',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: palette.amberText),
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: palette.amberText),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildResponsivePill(IconData icon, String text, _TakeExamPalette palette) {
+  Widget _buildResponsivePill(
+      IconData icon, String text, _TakeExamPalette palette) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
@@ -2337,7 +2692,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           Flexible(
             child: Text(
               text,
-              style: TextStyle(fontSize: 11.5, color: palette.bodyText, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                  fontSize: 11.5,
+                  color: palette.bodyText,
+                  fontWeight: FontWeight.w500),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -2373,7 +2731,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           if (_showLeftPalette) ...[
             SizedBox(
               width: leftWidth,
-              child: _buildLeftSectionPalette(palette: palette, canCollapse: true),
+              child:
+                  _buildLeftSectionPalette(palette: palette, canCollapse: true),
             ),
             const SizedBox(width: 12),
           ],
@@ -2388,7 +2747,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             const SizedBox(width: 12),
             SizedBox(
               width: rightWidth,
-              child: _buildRightProgressAndNavigator(palette: palette, canCollapse: true),
+              child: _buildRightProgressAndNavigator(
+                  palette: palette, canCollapse: true),
             ),
           ],
         ],
@@ -2432,18 +2792,24 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 Flexible(
                   child: OutlinedButton.icon(
                     onPressed: () => _openMobileSectionsSheet(palette),
-                    icon: Icon(Icons.list_alt_rounded, size: 15, color: palette.accentBlue),
+                    icon: Icon(Icons.list_alt_rounded,
+                        size: 15, color: palette.accentBlue),
                     label: Text(
                       'Sections',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: palette.accentBlue, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: palette.accentBlue,
+                          fontWeight: FontWeight.w600),
                     ),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       minimumSize: const Size(0, 34),
                       side: BorderSide(color: palette.accentBlueBorder),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ),
@@ -2451,25 +2817,34 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
                     'Q${_currentQuestionIndex + 1}/${_questions.length}',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: palette.primaryText),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: palette.primaryText),
                   ),
                 ),
                 const Spacer(),
                 Flexible(
                   child: ElevatedButton.icon(
                     onPressed: () => _openMobileNavigatorSheet(palette),
-                    icon: const Icon(Icons.grid_view_rounded, size: 14, color: Colors.white),
+                    icon: const Icon(Icons.grid_view_rounded,
+                        size: 14, color: Colors.white),
                     label: Text(
                       'Grid ($_answeredCount/${_questions.length})',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       minimumSize: const Size(0, 34),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ),
@@ -2508,7 +2883,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             border: Border.all(color: palette.borderColor),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: palette.isDark ? 0.22 : 0.04),
+                color: Colors.black
+                    .withValues(alpha: palette.isDark ? 0.22 : 0.04),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -2525,19 +2901,24 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   shape: BoxShape.circle,
                   border: Border.all(color: palette.accentBlueBorder),
                 ),
-                child: Icon(Icons.assignment_late_outlined, color: palette.accentBlue, size: 30),
+                child: Icon(Icons.assignment_late_outlined,
+                    color: palette.accentBlue, size: 30),
               ),
               const SizedBox(height: 16),
               Text(
                 'No Questions Configured Yet',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: palette.primaryText),
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: palette.primaryText),
               ),
               const SizedBox(height: 8),
               Text(
                 'Examination "$title" has no questions added to its paper yet. Add questions in the Paper Builder to take this test.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: palette.secondaryText, height: 1.45),
+                style: TextStyle(
+                    fontSize: 13, color: palette.secondaryText, height: 1.45),
               ),
               const SizedBox(height: 24),
               Wrap(
@@ -2547,22 +2928,29 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 children: [
                   OutlinedButton.icon(
                     onPressed: () => safeGoBack(context),
-                    icon: Icon(Icons.arrow_back_rounded, size: 16, color: palette.primaryText),
-                    label: Text('Back to Exams', style: TextStyle(color: palette.primaryText)),
+                    icon: Icon(Icons.arrow_back_rounded,
+                        size: 16, color: palette.primaryText),
+                    label: Text('Back to Exams',
+                        style: TextStyle(color: palette.primaryText)),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(color: palette.borderColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 12),
                     ),
                   ),
                   ElevatedButton.icon(
                     onPressed: () {
                       context.go('$base/paper-builder?examId=${widget.examId}');
                     },
-                    icon: const Icon(Icons.build_rounded, size: 16, color: Colors.white),
-                    label: const Text('Build Paper', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    icon: const Icon(Icons.build_rounded,
+                        size: 16, color: Colors.white),
+                    label: const Text('Build Paper',
+                        style: TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
                     ),
                   ),
                 ],
@@ -2578,7 +2966,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   // 3. LEFT COLUMN — SECTION PALETTE
   // ============================================================================
 
-  Widget _buildLeftSectionPalette({required _TakeExamPalette palette, bool canCollapse = false}) {
+  Widget _buildLeftSectionPalette(
+      {required _TakeExamPalette palette, bool canCollapse = false}) {
     return Container(
       decoration: BoxDecoration(
         color: palette.cardBg,
@@ -2592,35 +2981,42 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             child: Row(
               children: [
-                Icon(Icons.format_list_bulleted_rounded, size: 16, color: palette.accentBlue),
+                Icon(Icons.format_list_bulleted_rounded,
+                    size: 16, color: palette.accentBlue),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Sections',
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: palette.primaryText),
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: palette.primaryText),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (canCollapse)
                   IconButton(
-                    icon: Icon(Icons.first_page_rounded, size: 18, color: palette.secondaryText),
+                    icon: Icon(Icons.first_page_rounded,
+                        size: 18, color: palette.secondaryText),
                     tooltip: 'Collapse sections',
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
                     onPressed: () => setState(() => _showLeftPalette = false),
                   ),
               ],
             ),
           ),
           Divider(height: 1, color: palette.borderColor),
-
           Expanded(
             child: _sections.isEmpty
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text('Section A — All Questions', style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+                      child: Text('Section A — All Questions',
+                          style: TextStyle(
+                              fontSize: 12, color: palette.secondaryText)),
                     ),
                   )
                 : ListView.separated(
@@ -2630,10 +3026,13 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     itemBuilder: (context, index) {
                       final sec = _sections[index];
                       final secId = sec['id']?.toString() ?? 'sec-$index';
-                      final secName = sec['name']?.toString() ?? 'Section ${String.fromCharCode(65 + index)}';
+                      final secName = sec['name']?.toString() ??
+                          'Section ${String.fromCharCode(65 + index)}';
                       final isSelected = _expandedPaletteSectionId == secId;
 
-                      final secQuestions = _questions.where((q) => q['section_id']?.toString() == secId).toList();
+                      final secQuestions = _questions
+                          .where((q) => q['section_id']?.toString() == secId)
+                          .toList();
                       final rangeStr = secQuestions.isNotEmpty
                           ? '(${_questions.indexOf(secQuestions.first) + 1} - ${_questions.indexOf(secQuestions.last) + 1})'
                           : '';
@@ -2644,17 +3043,23 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                             _expandedPaletteSectionId = secId;
                           });
                           if (secQuestions.isNotEmpty) {
-                            _navigateToQuestion(_questions.indexOf(secQuestions.first));
+                            _navigateToQuestion(
+                                _questions.indexOf(secQuestions.first));
                           }
                         },
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 10),
                           decoration: BoxDecoration(
-                            color: isSelected ? Theme.of(context).colorScheme.primary : palette.subtleBg,
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : palette.subtleBg,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: isSelected ? Theme.of(context).colorScheme.primary : palette.borderColor,
+                              color: isSelected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : palette.borderColor,
                             ),
                           ),
                           child: Row(
@@ -2664,15 +3069,23 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                                   '$secName $rangeStr',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                    color: isSelected ? Colors.white : palette.bodyText,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : palette.bodyText,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 4),
                               Icon(
-                                isSelected ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_right_rounded,
-                                color: isSelected ? Colors.white : palette.secondaryText,
+                                isSelected
+                                    ? Icons.keyboard_arrow_down_rounded
+                                    : Icons.keyboard_arrow_right_rounded,
+                                color: isSelected
+                                    ? Colors.white
+                                    : palette.secondaryText,
                                 size: 16,
                               ),
                             ],
@@ -2704,12 +3117,15 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: palette.borderColor),
         ),
-        child: Center(child: Text('No active question.', style: TextStyle(color: palette.secondaryText))),
+        child: Center(
+            child: Text('No active question.',
+                style: TextStyle(color: palette.secondaryText))),
       );
     }
 
     final qId = curQ['id']?.toString() ?? 'q_$_currentQuestionIndex';
-    final secName = curQ['section_name']?.toString() ?? 'Section A — Multiple Choice Questions';
+    final secName = curQ['section_name']?.toString() ??
+        'Section A — Multiple Choice Questions';
     final marks = curQ['marks']?.toString() ?? '1';
     final negMarks = (curQ['negative_marks'] as num?)?.toDouble() ?? 0.0;
     final isMarked = _markedForReview.contains(qId);
@@ -2722,7 +3138,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       children: [
         // Section Header Strip
         Container(
-          padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 8 : 10),
+          padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 10 : 14, vertical: isMobile ? 8 : 10),
           decoration: BoxDecoration(
             color: palette.cardBg,
             borderRadius: BorderRadius.circular(10),
@@ -2732,10 +3149,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             children: [
               if (!_showLeftPalette && !isMobile && !isTablet) ...[
                 IconButton(
-                  icon: Icon(Icons.menu_rounded, size: 18, color: palette.accentBlue),
+                  icon: Icon(Icons.menu_rounded,
+                      size: 18, color: palette.accentBlue),
                   tooltip: 'Show sections',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 28),
                   onPressed: () => setState(() => _showLeftPalette = true),
                 ),
                 const SizedBox(width: 6),
@@ -2756,36 +3175,49 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 icon: Icon(
                   Icons.chevron_left_rounded,
                   size: 22,
-                  color: _currentQuestionIndex > 0 ? palette.accentBlue : palette.secondaryText.withValues(alpha: 0.4),
+                  color: _currentQuestionIndex > 0
+                      ? palette.accentBlue
+                      : palette.secondaryText.withValues(alpha: 0.4),
                 ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: _currentQuestionIndex > 0 ? () => _navigateToQuestion(_currentQuestionIndex - 1) : null,
+                onPressed: _currentQuestionIndex > 0
+                    ? () => _navigateToQuestion(_currentQuestionIndex - 1)
+                    : null,
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
                   '${_currentQuestionIndex + 1} / ${_questions.length}',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: palette.primaryText),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: palette.primaryText),
                 ),
               ),
               IconButton(
                 icon: Icon(
                   Icons.chevron_right_rounded,
                   size: 22,
-                  color: _currentQuestionIndex < _questions.length - 1 ? palette.accentBlue : palette.secondaryText.withValues(alpha: 0.4),
+                  color: _currentQuestionIndex < _questions.length - 1
+                      ? palette.accentBlue
+                      : palette.secondaryText.withValues(alpha: 0.4),
                 ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: _currentQuestionIndex < _questions.length - 1 ? () => _navigateToQuestion(_currentQuestionIndex + 1) : null,
+                onPressed: _currentQuestionIndex < _questions.length - 1
+                    ? () => _navigateToQuestion(_currentQuestionIndex + 1)
+                    : null,
               ),
               if (!_showRightNavigator && !isMobile && !isTablet) ...[
                 const SizedBox(width: 6),
                 IconButton(
-                  icon: Icon(Icons.grid_view_rounded, size: 18, color: palette.accentBlue),
+                  icon: Icon(Icons.grid_view_rounded,
+                      size: 18, color: palette.accentBlue),
                   tooltip: 'Show question grid',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 28),
                   onPressed: () => setState(() => _showRightNavigator = true),
                 ),
               ],
@@ -2793,14 +3225,20 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 const SizedBox(width: 6),
                 IconButton(
                   icon: Icon(
-                    _showTabletSidePanel ? Icons.last_page_rounded : Icons.view_sidebar_outlined,
+                    _showTabletSidePanel
+                        ? Icons.last_page_rounded
+                        : Icons.view_sidebar_outlined,
                     size: 18,
                     color: palette.accentBlue,
                   ),
-                  tooltip: _showTabletSidePanel ? 'Hide side panel' : 'Show side panel',
+                  tooltip: _showTabletSidePanel
+                      ? 'Hide side panel'
+                      : 'Show side panel',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                  onPressed: () => setState(() => _showTabletSidePanel = !_showTabletSidePanel),
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: () => setState(
+                      () => _showTabletSidePanel = !_showTabletSidePanel),
                 ),
               ],
             ],
@@ -2826,7 +3264,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
                             color: palette.accentBlueSoft,
                             borderRadius: BorderRadius.circular(6),
@@ -2834,13 +3273,17 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                           ),
                           child: Text(
                             'Q${_currentQuestionIndex + 1}',
-                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: palette.accentBlue),
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: palette.accentBlue),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            curQ['question_text']?.toString() ?? 'Question Statement',
+                            curQ['question_text']?.toString() ??
+                                'Question Statement',
                             style: TextStyle(
                               fontSize: isMobile ? 14 : 15,
                               fontWeight: FontWeight.w600,
@@ -2854,21 +3297,28 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
                                 color: palette.mutedBg,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 'Marks: $marks',
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: palette.bodyText),
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.bodyText),
                               ),
                             ),
                             if (negMarks > 0) ...[
                               const SizedBox(height: 4),
                               Text(
                                 '-$negMarks neg.',
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: palette.redText),
+                                style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.redText),
                               ),
                             ],
                           ],
@@ -2888,7 +3338,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(maxHeight: isMobile ? 190 : 260),
+                            constraints:
+                                BoxConstraints(maxHeight: isMobile ? 190 : 260),
                             child: Image.network(
                               diagramUrl,
                               fit: BoxFit.contain,
@@ -2896,7 +3347,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                                 padding: const EdgeInsets.all(12),
                                 child: Text(
                                   'Unable to load attached diagram.',
-                                  style: TextStyle(fontSize: 12, color: palette.secondaryText),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: palette.secondaryText),
                                 ),
                               ),
                             ),
@@ -2917,23 +3370,34 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     OutlinedButton.icon(
                       onPressed: () => _toggleMarkForReview(qId),
                       icon: Icon(
-                        isMarked ? Icons.bookmark_added_rounded : Icons.bookmark_border_rounded,
+                        isMarked
+                            ? Icons.bookmark_added_rounded
+                            : Icons.bookmark_border_rounded,
                         size: 15,
-                        color: isMarked ? palette.amberText : palette.secondaryText,
+                        color: isMarked
+                            ? palette.amberText
+                            : palette.secondaryText,
                       ),
                       label: Text(
                         isMarked ? 'Marked for Review' : 'Mark for Review',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: isMarked ? palette.amberText : palette.bodyText,
+                          color:
+                              isMarked ? palette.amberText : palette.bodyText,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: isMarked ? palette.amberBg : palette.cardBg,
-                        side: BorderSide(color: isMarked ? palette.amberText.withValues(alpha: 0.5) : palette.borderColor),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        backgroundColor:
+                            isMarked ? palette.amberBg : palette.cardBg,
+                        side: BorderSide(
+                            color: isMarked
+                                ? palette.amberText.withValues(alpha: 0.5)
+                                : palette.borderColor),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     OutlinedButton.icon(
@@ -2947,30 +3411,44 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                         });
                       },
                       icon: Icon(
-                        isReported ? Icons.flag_rounded : Icons.outlined_flag_rounded,
+                        isReported
+                            ? Icons.flag_rounded
+                            : Icons.outlined_flag_rounded,
                         size: 15,
-                        color: isReported ? palette.redText : palette.secondaryText,
+                        color: isReported
+                            ? palette.redText
+                            : palette.secondaryText,
                       ),
                       label: Text(
                         isReported ? 'Reported' : 'Report',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: isReported ? palette.redText : palette.bodyText,
+                          color:
+                              isReported ? palette.redText : palette.bodyText,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: isReported ? palette.redText.withValues(alpha: 0.5) : palette.borderColor),
-                        backgroundColor: isReported ? palette.redBg : palette.cardBg,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        side: BorderSide(
+                            color: isReported
+                                ? palette.redText.withValues(alpha: 0.5)
+                                : palette.borderColor),
+                        backgroundColor:
+                            isReported ? palette.redBg : palette.cardBg,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     if (_isQuestionAnswered(qId))
                       TextButton.icon(
                         onPressed: () => _clearResponse(qId),
-                        icon: Icon(Icons.clear_rounded, size: 15, color: palette.secondaryText),
-                        label: Text('Clear Response', style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+                        icon: Icon(Icons.clear_rounded,
+                            size: 15, color: palette.secondaryText),
+                        label: Text('Clear Response',
+                            style: TextStyle(
+                                fontSize: 12, color: palette.secondaryText)),
                       ),
                   ],
                 );
@@ -3021,8 +3499,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       final atts = snap['attachments'];
       if (atts is List && atts.isNotEmpty) {
         final first = atts.first;
-        if (first is String && (first.startsWith('http') || first.startsWith('data:image'))) return first;
-        if (first is Map && first['url'] != null && first['url'].toString().trim().isNotEmpty) {
+        if (first is String &&
+            (first.startsWith('http') || first.startsWith('data:image')))
+          return first;
+        if (first is Map &&
+            first['url'] != null &&
+            first['url'].toString().trim().isNotEmpty) {
           return first['url'].toString().trim();
         }
       }
@@ -3036,11 +3518,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   // QUESTION INPUT BUILDER (MCQ, MULTI-SELECT, DESCRIPTIVE, FILL BLANK, DIAGRAM)
   // ============================================================================
 
-  Widget _buildQuestionInputWidget(Map<String, dynamic> q, _TakeExamPalette palette) {
+  Widget _buildQuestionInputWidget(
+      Map<String, dynamic> q, _TakeExamPalette palette) {
     final qId = q['id']?.toString() ?? 'q_$_currentQuestionIndex';
     final qType = (q['question_type'] ?? 'mcq').toString().toLowerCase().trim();
     final rawOptions = q['options'];
-    final snap = q['snapshot_data'] is Map ? Map<String, dynamic>.from(q['snapshot_data']) : <String, dynamic>{};
+    final snap = q['snapshot_data'] is Map
+        ? Map<String, dynamic>.from(q['snapshot_data'])
+        : <String, dynamic>{};
 
     List<Map<String, dynamic>> options = [];
     if (rawOptions is List) {
@@ -3050,23 +3535,37 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       }).toList();
     }
 
-    if (qType == 'mcq' || qType == 'single_select' || qType == 'true_false' || qType == 'boolean' || qType == 'assertion_reason') {
+    if (qType == 'mcq' ||
+        qType == 'single_select' ||
+        qType == 'true_false' ||
+        qType == 'boolean' ||
+        qType == 'assertion_reason') {
       return _buildSingleSelectOptions(qId, options, palette);
-    } else if (qType == 'multi_select' || qType == 'multiple_choice' || qType.contains('multi')) {
+    } else if (qType == 'multi_select' ||
+        qType == 'multiple_choice' ||
+        qType.contains('multi')) {
       return _buildMultiSelectOptions(qId, options, palette);
     } else if (qType == 'diagram' || qType.contains('image')) {
-      final fmt = (snap['answer_format'] ?? (options.isNotEmpty ? 'mcq' : 'descriptive')).toString().toLowerCase();
-      if (fmt == 'multi_select') return _buildMultiSelectOptions(qId, options, palette);
-      if (fmt == 'mcq' && options.isNotEmpty) return _buildSingleSelectOptions(qId, options, palette);
+      final fmt = (snap['answer_format'] ??
+              (options.isNotEmpty ? 'mcq' : 'descriptive'))
+          .toString()
+          .toLowerCase();
+      if (fmt == 'multi_select')
+        return _buildMultiSelectOptions(qId, options, palette);
+      if (fmt == 'mcq' && options.isNotEmpty)
+        return _buildSingleSelectOptions(qId, options, palette);
       return _buildDescriptiveInput(qId, palette);
-    } else if (qType == 'fill_blank' || qType == 'fill_in_the_blanks' || qType == 'numerical') {
+    } else if (qType == 'fill_blank' ||
+        qType == 'fill_in_the_blanks' ||
+        qType == 'numerical') {
       return _buildFillBlankInput(qId, palette);
     } else {
       return _buildDescriptiveInput(qId, palette);
     }
   }
 
-  Widget _buildSingleSelectOptions(String qId, List<Map<String, dynamic>> options, _TakeExamPalette palette) {
+  Widget _buildSingleSelectOptions(String qId,
+      List<Map<String, dynamic>> options, _TakeExamPalette palette) {
     final currentSelection = _selectedAnswers[qId]?.toString();
 
     if (options.isEmpty) {
@@ -3080,10 +3579,13 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
 
     return Column(
       children: options.map((opt) {
-        final optVal = opt['value']?.toString() ?? opt['text']?.toString() ?? '';
+        final optVal =
+            opt['value']?.toString() ?? opt['text']?.toString() ?? '';
         final optText = opt['text']?.toString() ?? optVal;
-        final optLabel = opt['label']?.toString() ?? String.fromCharCode(65 + options.indexOf(opt));
-        final isSelected = currentSelection == optVal || currentSelection == optText;
+        final optLabel = opt['label']?.toString() ??
+            String.fromCharCode(65 + options.indexOf(opt));
+        final isSelected =
+            currentSelection == optVal || currentSelection == optText;
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -3114,7 +3616,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: isSelected ? palette.accentBlue : palette.secondaryText.withValues(alpha: 0.6),
+                        color: isSelected
+                            ? palette.accentBlue
+                            : palette.secondaryText.withValues(alpha: 0.6),
                         width: 2,
                       ),
                     ),
@@ -3137,7 +3641,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: isSelected ? palette.accentBlue : palette.primaryText,
+                      color:
+                          isSelected ? palette.accentBlue : palette.primaryText,
                     ),
                   ),
                   Expanded(
@@ -3145,8 +3650,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       optText,
                       style: TextStyle(
                         fontSize: 13.5,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                        color: isSelected ? palette.primaryText : palette.bodyText,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
+                        color:
+                            isSelected ? palette.primaryText : palette.bodyText,
                         height: 1.35,
                       ),
                     ),
@@ -3160,16 +3667,19 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     );
   }
 
-  Widget _buildMultiSelectOptions(String qId, List<Map<String, dynamic>> options, _TakeExamPalette palette) {
+  Widget _buildMultiSelectOptions(String qId,
+      List<Map<String, dynamic>> options, _TakeExamPalette palette) {
     final currentList = (_selectedAnswers[qId] is List)
         ? List<String>.from(_selectedAnswers[qId].map((e) => e.toString()))
         : <String>[];
 
     return Column(
       children: options.map((opt) {
-        final optVal = opt['value']?.toString() ?? opt['text']?.toString() ?? '';
+        final optVal =
+            opt['value']?.toString() ?? opt['text']?.toString() ?? '';
         final optText = opt['text']?.toString() ?? optVal;
-        final optLabel = opt['label']?.toString() ?? String.fromCharCode(65 + options.indexOf(opt));
+        final optLabel = opt['label']?.toString() ??
+            String.fromCharCode(65 + options.indexOf(opt));
         final isSelected = currentList.contains(optVal);
 
         return Padding(
@@ -3209,13 +3719,18 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     margin: const EdgeInsets.only(top: 1),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(4),
-                      color: isSelected ? palette.accentBlue : Colors.transparent,
+                      color:
+                          isSelected ? palette.accentBlue : Colors.transparent,
                       border: Border.all(
-                        color: isSelected ? palette.accentBlue : palette.secondaryText.withValues(alpha: 0.6),
+                        color: isSelected
+                            ? palette.accentBlue
+                            : palette.secondaryText.withValues(alpha: 0.6),
                         width: 2,
                       ),
                     ),
-                    child: isSelected ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
+                    child: isSelected
+                        ? const Icon(Icons.check, size: 14, color: Colors.white)
+                        : null,
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -3223,7 +3738,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: isSelected ? palette.accentBlue : palette.primaryText,
+                      color:
+                          isSelected ? palette.accentBlue : palette.primaryText,
                     ),
                   ),
                   Expanded(
@@ -3231,7 +3747,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       optText,
                       style: TextStyle(
                         fontSize: 13.5,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.normal,
                         color: palette.bodyText,
                         height: 1.35,
                       ),
@@ -3248,14 +3765,19 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
 
   Widget _buildFillBlankInput(String qId, _TakeExamPalette palette) {
     if (!_textControllers.containsKey(qId)) {
-      _textControllers[qId] = TextEditingController(text: _selectedAnswers[qId]?.toString() ?? '');
+      _textControllers[qId] =
+          TextEditingController(text: _selectedAnswers[qId]?.toString() ?? '');
     }
     final controller = _textControllers[qId]!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Your Answer / Calculation:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.bodyText)),
+        Text('Your Answer / Calculation:',
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: palette.bodyText)),
         const SizedBox(height: 8),
         TextField(
           controller: controller,
@@ -3274,10 +3796,17 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             fillColor: palette.subtleBg,
             hintText: 'Type your numerical or short response here...',
             hintStyle: TextStyle(color: palette.secondaryText, fontSize: 13.5),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: palette.borderColor)),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: palette.borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: palette.accentBlue, width: 1.5)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: palette.borderColor)),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: palette.borderColor)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: palette.accentBlue, width: 1.5)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           ),
         ),
       ],
@@ -3286,7 +3815,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
 
   Widget _buildDescriptiveInput(String qId, _TakeExamPalette palette) {
     if (!_textControllers.containsKey(qId)) {
-      _textControllers[qId] = TextEditingController(text: _selectedAnswers[qId]?.toString() ?? '');
+      _textControllers[qId] =
+          TextEditingController(text: _selectedAnswers[qId]?.toString() ?? '');
     }
     final controller = _textControllers[qId]!;
 
@@ -3299,7 +3829,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             Flexible(
               child: Text(
                 'Detailed Answer / Solution:',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.bodyText),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.bodyText),
               ),
             ),
             const SizedBox(width: 8),
@@ -3327,11 +3860,18 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           decoration: InputDecoration(
             filled: true,
             fillColor: palette.subtleBg,
-            hintText: 'Write your comprehensive explanation, derivations, and solutions here...',
+            hintText:
+                'Write your comprehensive explanation, derivations, and solutions here...',
             hintStyle: TextStyle(color: palette.secondaryText, fontSize: 13.5),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: palette.borderColor)),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: palette.borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: palette.accentBlue, width: 1.5)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: palette.borderColor)),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: palette.borderColor)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: palette.accentBlue, width: 1.5)),
             contentPadding: const EdgeInsets.all(14),
           ),
         ),
@@ -3343,12 +3883,15 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   // 5. RIGHT COLUMN — PROGRESS & QUESTION NAVIGATOR (DESKTOP & TABLET)
   // ============================================================================
 
-  Widget _buildRightProgressAndNavigator({required _TakeExamPalette palette, bool canCollapse = false}) {
+  Widget _buildRightProgressAndNavigator(
+      {required _TakeExamPalette palette, bool canCollapse = false}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isTightHeight = constraints.maxHeight < 430;
-        final progressCard = _buildProgressSummaryCard(palette: palette, canCollapse: canCollapse);
-        final gridCard = _buildQuestionGridCard(palette: palette, scrollable: !isTightHeight);
+        final progressCard = _buildProgressSummaryCard(
+            palette: palette, canCollapse: canCollapse);
+        final gridCard = _buildQuestionGridCard(
+            palette: palette, scrollable: !isTightHeight);
 
         if (isTightHeight) {
           return SingleChildScrollView(
@@ -3381,8 +3924,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     final total = _questions.length;
     final answeredCount = _answeredCount;
     final notAnsweredCount = total - answeredCount;
-    final markedCount = _markedForReview.where((id) => !_isQuestionAnswered(id)).length;
-    final answeredAndMarkedCount = _markedForReview.where((id) => _isQuestionAnswered(id)).length;
+    final markedCount =
+        _markedForReview.where((id) => !_isQuestionAnswered(id)).length;
+    final answeredAndMarkedCount =
+        _markedForReview.where((id) => _isQuestionAnswered(id)).length;
     final progressPct = total > 0 ? (answeredCount / total) : 0.0;
 
     return Container(
@@ -3401,7 +3946,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               Expanded(
                 child: Text(
                   'Your Progress',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: palette.primaryText),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: palette.primaryText),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -3409,15 +3957,20 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               const SizedBox(width: 6),
               Text(
                 '${(progressPct * 100).toInt()}%',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: palette.primaryText),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: palette.primaryText),
               ),
               if (canCollapse) ...[
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: Icon(Icons.last_page_rounded, size: 18, color: palette.secondaryText),
+                  icon: Icon(Icons.last_page_rounded,
+                      size: 18, color: palette.secondaryText),
                   tooltip: 'Collapse panel',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  constraints:
+                      const BoxConstraints(minWidth: 26, minHeight: 26),
                   onPressed: () => setState(() => _showRightNavigator = false),
                 ),
               ],
@@ -3434,7 +3987,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             child: LinearProgressIndicator(
               value: progressPct,
               backgroundColor: palette.mutedBg,
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+              valueColor:
+                  const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
               minHeight: 5,
             ),
           ),
@@ -3443,10 +3997,18 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             spacing: 10,
             runSpacing: 6,
             children: [
-              _buildLegendItem(const Color(0xFF10B981), 'Answered ($answeredCount)', palette, isFilled: true),
-              _buildLegendItem(palette.secondaryText, 'Not Answered ($notAnsweredCount)', palette, isFilled: false),
-              _buildLegendItem(const Color(0xFFF59E0B), 'Review ($markedCount)', palette, isFilled: true),
-              _buildLegendItem(const Color(0xFF8B5CF6), 'Answered & Review ($answeredAndMarkedCount)', palette, isFilled: true),
+              _buildLegendItem(
+                  const Color(0xFF10B981), 'Answered ($answeredCount)', palette,
+                  isFilled: true),
+              _buildLegendItem(palette.secondaryText,
+                  'Not Answered ($notAnsweredCount)', palette,
+                  isFilled: false),
+              _buildLegendItem(
+                  const Color(0xFFF59E0B), 'Review ($markedCount)', palette,
+                  isFilled: true),
+              _buildLegendItem(const Color(0xFF8B5CF6),
+                  'Answered & Review ($answeredAndMarkedCount)', palette,
+                  isFilled: true),
             ],
           ),
         ],
@@ -3478,7 +4040,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   children: [
                     Text(
                       'Question Grid',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: palette.primaryText),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: palette.primaryText),
                     ),
                     const SizedBox(height: 6),
                     _buildSectionFilterDropdown(palette: palette),
@@ -3489,7 +4054,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 children: [
                   Text(
                     'Question Grid',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: palette.primaryText),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: palette.primaryText),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -3531,8 +4099,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           isExpanded: true,
           isDense: true,
           dropdownColor: palette.cardBg,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: palette.secondaryText),
-          style: TextStyle(fontSize: 11.5, color: palette.bodyText, fontWeight: FontWeight.w500),
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
+              size: 16, color: palette.secondaryText),
+          style: TextStyle(
+              fontSize: 11.5,
+              color: palette.bodyText,
+              fontWeight: FontWeight.w500),
           selectedItemBuilder: (ctx) => [
             Align(
               alignment: Alignment.centerLeft,
@@ -3605,10 +4177,15 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               unselectedLabelColor: palette.secondaryText,
               indicatorColor: palette.accentBlue,
               dividerColor: palette.borderColor,
-              labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              labelStyle:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               tabs: const [
-                Tab(icon: Icon(Icons.grid_view_rounded, size: 16), text: 'Questions'),
-                Tab(icon: Icon(Icons.list_alt_rounded, size: 16), text: 'Sections'),
+                Tab(
+                    icon: Icon(Icons.grid_view_rounded, size: 16),
+                    text: 'Questions'),
+                Tab(
+                    icon: Icon(Icons.list_alt_rounded, size: 16),
+                    text: 'Sections'),
               ],
             ),
             Expanded(
@@ -3620,16 +4197,22 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildProgressSummaryCard(palette: palette, compact: true),
+                        _buildProgressSummaryCard(
+                            palette: palette, compact: true),
                         const SizedBox(height: 10),
                         Row(
                           children: [
                             Text(
                               'Grid',
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: palette.primaryText),
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: palette.primaryText),
                             ),
                             const SizedBox(width: 8),
-                            Expanded(child: _buildSectionFilterDropdown(palette: palette)),
+                            Expanded(
+                                child: _buildSectionFilterDropdown(
+                                    palette: palette)),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -3645,7 +4228,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   // Tab 2: Sections List
                   Padding(
                     padding: const EdgeInsets.all(6),
-                    child: _buildLeftSectionPalette(palette: palette, canCollapse: false),
+                    child: _buildLeftSectionPalette(
+                        palette: palette, canCollapse: false),
                   ),
                 ],
               ),
@@ -3656,7 +4240,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     );
   }
 
-  Widget _buildLegendItem(Color color, String label, _TakeExamPalette palette, {required bool isFilled}) {
+  Widget _buildLegendItem(Color color, String label, _TakeExamPalette palette,
+      {required bool isFilled}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -3678,18 +4263,22 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
     );
   }
 
-  Widget _buildQuestionNumberedGrid(_TakeExamPalette palette, {VoidCallback? onItemTap}) {
+  Widget _buildQuestionNumberedGrid(_TakeExamPalette palette,
+      {VoidCallback? onItemTap}) {
     final filterId = _safeSectionFilter;
     List<Map<String, dynamic>> filteredQuestions = _questions;
     if (filterId != 'All') {
-      filteredQuestions = _questions.where((q) => q['section_id']?.toString() == filterId).toList();
+      filteredQuestions = _questions
+          .where((q) => q['section_id']?.toString() == filterId)
+          .toList();
     }
 
     if (filteredQuestions.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('No questions found.', style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+          child: Text('No questions found.',
+              style: TextStyle(fontSize: 12, color: palette.secondaryText)),
         ),
       );
     }
@@ -3741,7 +4330,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               borderRadius: BorderRadius.circular(6),
               border: border,
               boxShadow: isCurrent && (hasAnswer || isMarked)
-                  ? [BoxShadow(color: palette.accentBlue.withValues(alpha: 0.45), blurRadius: 0, spreadRadius: 1.5)]
+                  ? [
+                      BoxShadow(
+                          color: palette.accentBlue.withValues(alpha: 0.45),
+                          blurRadius: 0,
+                          spreadRadius: 1.5)
+                    ]
                   : null,
             ),
             child: Center(
@@ -3749,7 +4343,9 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 '${globalIndex + 1}',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: (isCurrent || hasAnswer) ? FontWeight.bold : FontWeight.w500,
+                  fontWeight: (isCurrent || hasAnswer)
+                      ? FontWeight.bold
+                      : FontWeight.w500,
                   color: textColor,
                 ),
               ),
@@ -3764,11 +4360,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
   // 6. STICKY BOTTOM ACTION BAR (ALL-DEVICE FRIENDLY, ZERO OVERFLOW DOWN TO 280PX)
   // ============================================================================
 
-  Widget _buildStickyBottomBar(double maxWidth, bool isMobile, _TakeExamPalette palette) {
+  Widget _buildStickyBottomBar(
+      double maxWidth, bool isMobile, _TakeExamPalette palette) {
     final isUltraNarrow = maxWidth < 400;
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: isUltraNarrow ? 8 : (isMobile ? 10 : 18), vertical: isMobile ? 8 : 10),
+      padding: EdgeInsets.symmetric(
+          horizontal: isUltraNarrow ? 8 : (isMobile ? 10 : 18),
+          vertical: isMobile ? 8 : 10),
       decoration: BoxDecoration(
         color: palette.cardBg,
         border: Border(top: BorderSide(color: palette.borderColor)),
@@ -3787,27 +4386,35 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             IconButton(
               onPressed: () => _showSaveAndExitDialog(),
               tooltip: 'Save & Exit',
-              icon: Icon(Icons.exit_to_app_rounded, size: 18, color: palette.bodyText),
+              icon: Icon(Icons.exit_to_app_rounded,
+                  size: 18, color: palette.bodyText),
               style: IconButton.styleFrom(
                 side: BorderSide(color: palette.borderColor),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             )
           else
             OutlinedButton.icon(
               onPressed: () => _showSaveAndExitDialog(),
-              icon: Icon(Icons.exit_to_app_rounded, size: 15, color: palette.bodyText),
+              icon: Icon(Icons.exit_to_app_rounded,
+                  size: 15, color: palette.bodyText),
               label: Text(
                 isMobile ? 'Exit' : 'Save & Exit',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: palette.bodyText, fontWeight: FontWeight.w600, fontSize: 12.5),
+                style: TextStyle(
+                    color: palette.bodyText,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5),
               ),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: palette.borderColor),
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: 10),
+                padding: EdgeInsets.symmetric(
+                    horizontal: isMobile ? 10 : 14, vertical: 10),
                 minimumSize: const Size(0, 38),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
 
@@ -3820,21 +4427,30 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               children: [
                 Flexible(
                   child: OutlinedButton(
-                    onPressed: _currentQuestionIndex > 0 ? () => _navigateToQuestion(_currentQuestionIndex - 1) : null,
+                    onPressed: _currentQuestionIndex > 0
+                        ? () => _navigateToQuestion(_currentQuestionIndex - 1)
+                        : null,
                     style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.symmetric(horizontal: isUltraNarrow ? 8 : (isMobile ? 11 : 18), vertical: 10),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: isUltraNarrow ? 8 : (isMobile ? 11 : 18),
+                          vertical: 10),
                       minimumSize: const Size(0, 38),
                       side: BorderSide(
-                        color: _currentQuestionIndex > 0 ? palette.accentBlue : palette.borderColor,
+                        color: _currentQuestionIndex > 0
+                            ? palette.accentBlue
+                            : palette.borderColor,
                       ),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: Text(
                       isMobile ? '< Prev' : '< Previous',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _currentQuestionIndex > 0 ? palette.accentBlue : palette.secondaryText,
+                        color: _currentQuestionIndex > 0
+                            ? palette.accentBlue
+                            : palette.secondaryText,
                         fontWeight: FontWeight.bold,
                         fontSize: 12.5,
                       ),
@@ -3850,16 +4466,21 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       disabledBackgroundColor: palette.mutedBg,
-                      padding: EdgeInsets.symmetric(horizontal: isUltraNarrow ? 10 : (isMobile ? 14 : 22), vertical: 10),
+                      padding: EdgeInsets.symmetric(
+                          horizontal: isUltraNarrow ? 10 : (isMobile ? 14 : 22),
+                          vertical: 10),
                       minimumSize: const Size(0, 38),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: Text(
                       'Next >',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _currentQuestionIndex < _questions.length - 1 ? Colors.white : palette.secondaryText,
+                        color: _currentQuestionIndex < _questions.length - 1
+                            ? Colors.white
+                            : palette.secondaryText,
                         fontWeight: FontWeight.bold,
                         fontSize: 12.5,
                       ),
@@ -3874,21 +4495,35 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
 
           // Right: Submit Exam
           ElevatedButton.icon(
-            onPressed: (_isSubmitting || _questions.isEmpty) ? null : () => _showSubmitConfirmationDialog(),
+            onPressed: (_isSubmitting || _questions.isEmpty)
+                ? null
+                : () => _showSubmitConfirmationDialog(),
             icon: _isSubmitting
-                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white))
                 : const Icon(Icons.send_rounded, size: 15, color: Colors.white),
             label: Text(
-              _isSubmitting ? (isMobile ? 'Sending...' : 'Submitting...') : 'Submit',
+              _isSubmitting
+                  ? (isMobile ? 'Sending...' : 'Submitting...')
+                  : 'Submit',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12.5),
+              style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  fontSize: 12.5),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF1D4ED8),
-              padding: EdgeInsets.symmetric(horizontal: isUltraNarrow ? 10 : (isMobile ? 12 : 20), vertical: 10),
+              padding: EdgeInsets.symmetric(
+                  horizontal: isUltraNarrow ? 10 : (isMobile ? 12 : 20),
+                  vertical: 10),
               minimumSize: const Size(0, 38),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
           ),
         ],
@@ -3905,10 +4540,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       context: context,
       isScrollControlled: true,
       backgroundColor: palette.cardBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => SafeArea(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.75),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -3917,16 +4554,21 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               children: [
                 Row(
                   children: [
-                    Icon(Icons.list_alt_rounded, color: palette.accentBlue, size: 20),
+                    Icon(Icons.list_alt_rounded,
+                        color: palette.accentBlue, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Select Section',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: palette.primaryText),
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: palette.primaryText),
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close_rounded, color: palette.secondaryText),
+                      icon: Icon(Icons.close_rounded,
+                          color: palette.secondaryText),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
@@ -3940,32 +4582,45 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     itemBuilder: (_, index) {
                       final sec = _sections[index];
                       final secId = sec['id']?.toString() ?? 'sec-$index';
-                      final secName = sec['name']?.toString() ?? 'Section ${String.fromCharCode(65 + index)}';
+                      final secName = sec['name']?.toString() ??
+                          'Section ${String.fromCharCode(65 + index)}';
                       final isSelected = _expandedPaletteSectionId == secId;
-                      final secQuestions = _questions.where((q) => q['section_id']?.toString() == secId).toList();
+                      final secQuestions = _questions
+                          .where((q) => q['section_id']?.toString() == secId)
+                          .toList();
 
                       return ListTile(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(color: isSelected ? palette.accentBlue : palette.borderColor),
+                          side: BorderSide(
+                              color: isSelected
+                                  ? palette.accentBlue
+                                  : palette.borderColor),
                         ),
-                        tileColor: isSelected ? palette.accentBlueSoft : palette.subtleBg,
+                        tileColor: isSelected
+                            ? palette.accentBlueSoft
+                            : palette.subtleBg,
                         title: Text(
                           secName,
                           style: TextStyle(
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                            color: isSelected ? palette.accentBlue : palette.primaryText,
+                            fontWeight:
+                                isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected
+                                ? palette.accentBlue
+                                : palette.primaryText,
                           ),
                         ),
                         trailing: Text(
                           '${secQuestions.length} Qs',
-                          style: TextStyle(fontSize: 12, color: palette.secondaryText),
+                          style: TextStyle(
+                              fontSize: 12, color: palette.secondaryText),
                         ),
                         onTap: () {
                           setState(() => _expandedPaletteSectionId = secId);
                           Navigator.of(ctx).pop();
                           if (secQuestions.isNotEmpty) {
-                            _navigateToQuestion(_questions.indexOf(secQuestions.first));
+                            _navigateToQuestion(
+                                _questions.indexOf(secQuestions.first));
                           }
                         },
                       );
@@ -3985,11 +4640,13 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       context: context,
       isScrollControlled: true,
       backgroundColor: palette.cardBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (ctx) => StatefulBuilder(
         builder: (modalCtx, setModalState) => SafeArea(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.82),
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.82),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -3998,16 +4655,21 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.grid_view_rounded, color: palette.accentBlue, size: 20),
+                      Icon(Icons.grid_view_rounded,
+                          color: palette.accentBlue, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Question Palette',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: palette.primaryText),
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: palette.primaryText),
                         ),
                       ),
                       IconButton(
-                        icon: Icon(Icons.close_rounded, color: palette.secondaryText),
+                        icon: Icon(Icons.close_rounded,
+                            color: palette.secondaryText),
                         onPressed: () => Navigator.of(ctx).pop(),
                       ),
                     ],
@@ -4019,7 +4681,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     children: [
                       Text(
                         'Filter Section:',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: palette.bodyText),
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.bodyText),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -4077,7 +4742,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   border: Border.all(color: palette.borderColor),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: palette.isDark ? 0.24 : 0.05),
+                      color: Colors.black
+                          .withValues(alpha: palette.isDark ? 0.24 : 0.05),
                       blurRadius: 16,
                       offset: const Offset(0, 6),
                     ),
@@ -4093,22 +4759,28 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                         color: palette.greenBg,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.check_circle_rounded, color: palette.greenText, size: 36),
+                      child: Icon(Icons.check_circle_rounded,
+                          color: palette.greenText, size: 36),
                     ),
                     const SizedBox(height: 16),
                     Text(
                       'Exam Submitted Successfully!',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: palette.primaryText),
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: palette.primaryText),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Thank you, $candidateName. Your attempt for "$title" has been securely recorded.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: palette.secondaryText, height: 1.45),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: palette.secondaryText,
+                          height: 1.45),
                     ),
                     const SizedBox(height: 20),
-
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -4118,26 +4790,38 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       ),
                       child: Column(
                         children: [
-                          _buildSummaryRow('Questions Answered:', '$answeredCount of $totalQ', palette.primaryText, palette),
+                          _buildSummaryRow(
+                              'Questions Answered:',
+                              '$answeredCount of $totalQ',
+                              palette.primaryText,
+                              palette),
                           const SizedBox(height: 8),
                           if (score != null) ...[
-                            _buildSummaryRow('Marks Obtained:', '$score', palette.accentBlue, palette, isBold: true),
+                            _buildSummaryRow('Marks Obtained:', '$score',
+                                palette.accentBlue, palette,
+                                isBold: true),
                             const SizedBox(height: 8),
                             _buildSummaryRow(
                               'Result Status:',
                               isPass == true ? 'PASSED' : 'NOT QUALIFIED',
-                              isPass == true ? palette.greenText : palette.redText,
+                              isPass == true
+                                  ? palette.greenText
+                                  : palette.redText,
                               palette,
                               isBold: true,
                             ),
                           ] else ...[
-                            _buildSummaryRow('Evaluation Status:', 'Under Teacher Evaluation', palette.amberText, palette, isBold: true),
+                            _buildSummaryRow(
+                                'Evaluation Status:',
+                                'Under Teacher Evaluation',
+                                palette.amberText,
+                                palette,
+                                isBold: true),
                           ],
                         ],
                       ),
                     ),
                     const SizedBox(height: 20),
-
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
@@ -4145,12 +4829,18 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       children: [
                         OutlinedButton.icon(
                           onPressed: () => safeGoBack(context),
-                          icon: Icon(Icons.arrow_back_rounded, size: 16, color: palette.primaryText),
-                          label: Text('Back to Examinations', style: TextStyle(fontWeight: FontWeight.bold, color: palette.primaryText)),
+                          icon: Icon(Icons.arrow_back_rounded,
+                              size: 16, color: palette.primaryText),
+                          label: Text('Back to Examinations',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: palette.primaryText)),
                           style: OutlinedButton.styleFrom(
                             side: BorderSide(color: palette.borderColor),
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
                         if (widget.examId != null)
@@ -4159,12 +4849,19 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                               final base = getExamsBaseRoute(context);
                               context.go('$base/review/${widget.examId}');
                             },
-                            icon: const Icon(Icons.fact_check_rounded, size: 16, color: Colors.white),
-                            label: const Text('Review Examination', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                            icon: const Icon(Icons.fact_check_rounded,
+                                size: 16, color: Colors.white),
+                            label: const Text('Review Examination',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
-                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 22, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                           ),
                       ],
@@ -4197,13 +4894,17 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text(
           'Save & Exit Examination?',
-          style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.bold, fontSize: 17),
+          style: TextStyle(
+              color: palette.primaryText,
+              fontWeight: FontWeight.bold,
+              fontSize: 17),
         ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Text(
             'Your current answers will be saved. You can resume this examination later if time permits.',
-            style: TextStyle(fontSize: 13.5, color: palette.secondaryText, height: 1.45),
+            style: TextStyle(
+                fontSize: 13.5, color: palette.secondaryText, height: 1.45),
           ),
         ),
         actions: [
@@ -4213,7 +4914,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             children: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: Text('Stay in Exam', style: TextStyle(color: palette.secondaryText)),
+                child: Text('Stay in Exam',
+                    style: TextStyle(color: palette.secondaryText)),
               ),
               ElevatedButton(
                 onPressed: () async {
@@ -4232,8 +4934,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   } catch (_) {}
                   if (mounted) safeGoBack(context);
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-                child: const Text('Save & Exit', style: TextStyle(color: Colors.white)),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary),
+                child: const Text('Save & Exit',
+                    style: TextStyle(color: Colors.white)),
               ),
             ],
           ),
@@ -4264,7 +4968,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
             Expanded(
               child: Text(
                 'Examination Instructions',
-                style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.bold, fontSize: 17),
+                style: TextStyle(
+                    color: palette.primaryText,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17),
               ),
             ),
           ],
@@ -4274,14 +4981,16 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
           child: SingleChildScrollView(
             child: Text(
               instructions,
-              style: TextStyle(fontSize: 13.5, height: 1.55, color: palette.bodyText),
+              style: TextStyle(
+                  fontSize: 13.5, height: 1.55, color: palette.bodyText),
             ),
           ),
         ),
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Got it', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -4298,27 +5007,49 @@ class _TakeExamPalette {
     return _TakeExamPalette(Theme.of(context).brightness == Brightness.dark);
   }
 
-  Color get scaffoldBg => isDark ? const Color(0xFF0A1022) : const Color(0xFFF1F5F9);
+  Color get scaffoldBg =>
+      isDark ? const Color(0xFF0A1022) : const Color(0xFFF1F5F9);
   Color get cardBg => isDark ? const Color(0xFF131D38) : Colors.white;
-  Color get subtleBg => isDark ? const Color(0xFF0E172E) : const Color(0xFFF8FAFC);
-  Color get mutedBg => isDark ? const Color(0xFF1A2747) : const Color(0xFFE2E8F0);
-  Color get borderColor => isDark ? const Color(0xFF233258) : const Color(0xFFE2E8F0);
-  Color get dividerColor => isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+  Color get subtleBg =>
+      isDark ? const Color(0xFF0E172E) : const Color(0xFFF8FAFC);
+  Color get mutedBg =>
+      isDark ? const Color(0xFF1A2747) : const Color(0xFFE2E8F0);
+  Color get borderColor =>
+      isDark ? const Color(0xFF233258) : const Color(0xFFE2E8F0);
+  Color get dividerColor =>
+      isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
 
-  Color get primaryText => isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
-  Color get bodyText => isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
-  Color get secondaryText => isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get primaryText =>
+      isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+  Color get bodyText =>
+      isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+  Color get secondaryText =>
+      isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-  Color get accentBlue => isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
-  Color get accentBlueSoft => isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF);
-  Color get accentBlueBorder => isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.45) : const Color(0xFFDBEAFE);
+  Color get accentBlue =>
+      isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+  Color get accentBlueSoft => isDark
+      ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+      : const Color(0xFFEFF6FF);
+  Color get accentBlueBorder => isDark
+      ? const Color(0xFF3B82F6).withValues(alpha: 0.45)
+      : const Color(0xFFDBEAFE);
 
-  Color get greenText => isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A);
-  Color get greenBg => isDark ? const Color(0xFF064E3B).withValues(alpha: 0.45) : const Color(0xFFDCFCE7);
+  Color get greenText =>
+      isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A);
+  Color get greenBg => isDark
+      ? const Color(0xFF064E3B).withValues(alpha: 0.45)
+      : const Color(0xFFDCFCE7);
 
-  Color get amberText => isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
-  Color get amberBg => isDark ? const Color(0xFF78350F).withValues(alpha: 0.4) : const Color(0xFFFFFBEB);
+  Color get amberText =>
+      isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+  Color get amberBg => isDark
+      ? const Color(0xFF78350F).withValues(alpha: 0.4)
+      : const Color(0xFFFFFBEB);
 
-  Color get redText => isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
-  Color get redBg => isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.45) : const Color(0xFFFEF2F2);
+  Color get redText =>
+      isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+  Color get redBg => isDark
+      ? const Color(0xFF7F1D1D).withValues(alpha: 0.45)
+      : const Color(0xFFFEF2F2);
 }

@@ -137,7 +137,8 @@ class LiveStreamingTabView extends StatelessWidget {
   // --------------------------------------------------------------------------
   // Stream Setup Card
   // --------------------------------------------------------------------------
-  Widget _buildStreamSetupCard(BuildContext context, LiveBroadcastItem? active) {
+  Widget _buildStreamSetupCard(
+      BuildContext context, LiveBroadcastItem? active) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -162,9 +163,10 @@ class LiveStreamingTabView extends StatelessWidget {
               // Header
               Row(
                 children: [
-                  Icon(Icons.sensors, color: Theme.of(context).colorScheme.primary, size: 18),
-                  SizedBox(width: 8),
-                  Text(
+                  Icon(Icons.sensors,
+                      color: Theme.of(context).colorScheme.primary, size: 18),
+                  const SizedBox(width: 8),
+                  const Text(
                     'Stream Setup',
                     style: TextStyle(
                       fontSize: 14,
@@ -180,7 +182,10 @@ class LiveStreamingTabView extends StatelessWidget {
               RichText(
                 text: const TextSpan(
                   text: 'Stream Title ',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF475569)),
                   children: [
                     TextSpan(text: '*', style: TextStyle(color: Colors.red)),
                   ],
@@ -197,7 +202,8 @@ class LiveStreamingTabView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                       borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
                 ),
               ),
@@ -206,7 +212,10 @@ class LiveStreamingTabView extends StatelessWidget {
               // Description
               const Text(
                 'Description',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF475569)),
               ),
               const SizedBox(height: 4),
               SizedBox(
@@ -220,7 +229,8 @@ class LiveStreamingTabView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                       borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   ),
                 ),
               ),
@@ -233,24 +243,44 @@ class LiveStreamingTabView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Category', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                        const Text('Category',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569))),
                         const SizedBox(height: 4),
                         SizedBox(
                           height: 34,
-                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                          child: AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: provider.selectedCategory,
                             isExpanded: true,
                             isDense: true,
                             items: const [
-                              DropdownMenuItem(value: 'Education', child: Text('Education', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: 'Science', child: Text('Science', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: 'Language', child: Text('Language', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: 'Education',
+                                  child: Text('Education',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: 'Science',
+                                  child: Text('Science',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: 'Language',
+                                  child: Text('Language',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
                             ],
-                            onChanged: (v) => provider.selectedCategory = v ?? 'Education',
+                            onChanged: (v) =>
+                                provider.selectedCategory = v ?? 'Education',
                             decoration: InputDecoration(
                               isDense: true,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 6),
                             ),
                           ),
                         ),
@@ -262,24 +292,44 @@ class LiveStreamingTabView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Privacy', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                        const Text('Privacy',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569))),
                         const SizedBox(height: 4),
                         SizedBox(
                           height: 34,
-                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                          child: AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: provider.selectedPrivacy,
                             isExpanded: true,
                             isDense: true,
                             items: const [
-                              DropdownMenuItem(value: 'Public', child: Text('Public', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: 'Unlisted', child: Text('Unlisted', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: 'Private', child: Text('Private', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: 'Public',
+                                  child: Text('Public',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: 'Unlisted',
+                                  child: Text('Unlisted',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: 'Private',
+                                  child: Text('Private',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
                             ],
-                            onChanged: (v) => provider.selectedPrivacy = v ?? 'Public',
+                            onChanged: (v) =>
+                                provider.selectedPrivacy = v ?? 'Public',
                             decoration: InputDecoration(
                               isDense: true,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 6),
                             ),
                           ),
                         ),
@@ -297,24 +347,44 @@ class LiveStreamingTabView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Stream Quality', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                        const Text('Stream Quality',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569))),
                         const SizedBox(height: 4),
                         SizedBox(
                           height: 34,
-                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                          child: AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: provider.selectedQuality,
                             isExpanded: true,
                             isDense: true,
                             items: const [
-                              DropdownMenuItem(value: '1080p (Full HD)', child: Text('1080p', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: '720p (HD)', child: Text('720p', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: '4K (Ultra HD)', child: Text('4K', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: '1080p (Full HD)',
+                                  child: Text('1080p',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: '720p (HD)',
+                                  child: Text('720p',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: '4K (Ultra HD)',
+                                  child: Text('4K',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
                             ],
-                            onChanged: (v) => provider.selectedQuality = v ?? '1080p (Full HD)',
+                            onChanged: (v) => provider.selectedQuality =
+                                v ?? '1080p (Full HD)',
                             decoration: InputDecoration(
                               isDense: true,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 6),
                             ),
                           ),
                         ),
@@ -326,24 +396,44 @@ class LiveStreamingTabView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Bitrate', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                        const Text('Bitrate',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569))),
                         const SizedBox(height: 4),
                         SizedBox(
                           height: 34,
-                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                          child: AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: provider.selectedBitrate,
                             isExpanded: true,
                             isDense: true,
                             items: const [
-                              DropdownMenuItem(value: 'Auto (Recommended)', child: Text('Auto', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: '4500 Kbps', child: Text('4.5 Mbps', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: '6000 Kbps', child: Text('6.0 Mbps', style: TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: 'Auto (Recommended)',
+                                  child: Text('Auto',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: '4500 Kbps',
+                                  child: Text('4.5 Mbps',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(
+                                  value: '6000 Kbps',
+                                  child: Text('6.0 Mbps',
+                                      style: TextStyle(fontSize: 11),
+                                      overflow: TextOverflow.ellipsis)),
                             ],
-                            onChanged: (v) => provider.selectedBitrate = v ?? 'Auto (Recommended)',
+                            onChanged: (v) => provider.selectedBitrate =
+                                v ?? 'Auto (Recommended)',
                             decoration: InputDecoration(
                               isDense: true,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 6),
                             ),
                           ),
                         ),
@@ -374,12 +464,16 @@ class LiveStreamingTabView extends StatelessWidget {
                     }
                   },
                   icon: const Icon(Icons.stop, size: 14),
-                  label: const Text('Stop Stream', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: const Text('Stop Stream',
+                      style:
+                          TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFDC2626),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     elevation: 0,
                   ),
                 ),
@@ -394,16 +488,23 @@ class LiveStreamingTabView extends StatelessWidget {
                       await provider.pauseBroadcast();
                     }
                   },
-                  icon: Icon(active?.status == 'paused' ? Icons.play_arrow : Icons.pause, size: 14),
+                  icon: Icon(
+                      active?.status == 'paused'
+                          ? Icons.play_arrow
+                          : Icons.pause,
+                      size: 14),
                   label: Text(
                     active?.status == 'paused' ? 'Resume' : 'Pause Stream',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF334155),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     side: const BorderSide(color: Color(0xFFCBD5E1)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -414,16 +515,25 @@ class LiveStreamingTabView extends StatelessWidget {
                     final ok = await provider.startBroadcast();
                     if (context.mounted && ok) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Stream is now LIVE!'), backgroundColor: Color(0xFF16A34A)),
+                        const SnackBar(
+                            content: Text('Stream is now LIVE!'),
+                            backgroundColor: Color(0xFF16A34A)),
                       );
                     }
                   },
-                  icon: Icon(Icons.sensors, size: 14, color: Theme.of(context).colorScheme.primary),
-                  label: Text('Go Live', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                  icon: Icon(Icons.sensors,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
+                  label: Text('Go Live',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     side: const BorderSide(color: Color(0xFF93C5FD)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -434,16 +544,27 @@ class LiveStreamingTabView extends StatelessWidget {
                     final ok = await provider.endAndSaveBroadcast();
                     if (context.mounted && ok) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Stream ended and saved to Recordings catalog!'), backgroundColor: Theme.of(context).colorScheme.primary),
+                        SnackBar(
+                            content: const Text(
+                                'Stream ended and saved to Recordings catalog!'),
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary),
                       );
                     }
                   },
-                  icon: Icon(Icons.save_alt, size: 14, color: Theme.of(context).colorScheme.primary),
-                  label: Text('End & Save', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                  icon: Icon(Icons.save_alt,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
+                  label: Text('End & Save',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     side: const BorderSide(color: Color(0xFF93C5FD)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -457,7 +578,8 @@ class LiveStreamingTabView extends StatelessWidget {
   // --------------------------------------------------------------------------
   // Broadcast Destinations Card
   // --------------------------------------------------------------------------
-  Widget _buildDestinationsCard(BuildContext context, List<BroadcastDestinationItem> destinations) {
+  Widget _buildDestinationsCard(
+      BuildContext context, List<BroadcastDestinationItem> destinations) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -481,9 +603,10 @@ class LiveStreamingTabView extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.layers, color: Theme.of(context).colorScheme.primary, size: 18),
-                  SizedBox(width: 8),
-                  Expanded(
+                  Icon(Icons.layers,
+                      color: Theme.of(context).colorScheme.primary, size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
                     child: Text(
                       'Broadcast Destinations',
                       style: TextStyle(
@@ -511,7 +634,8 @@ class LiveStreamingTabView extends StatelessWidget {
                         child: Checkbox(
                           value: d.isActive,
                           activeColor: Theme.of(context).colorScheme.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4)),
                           onChanged: (val) {
                             if (val != null) {
                               provider.toggleDestination(d.id, val);
@@ -544,8 +668,10 @@ class LiveStreamingTabView extends StatelessWidget {
 
                       // Gear Settings Icon
                       IconButton(
-                        icon: const Icon(Icons.settings, size: 14, color: Color(0xFF94A3B8)),
-                        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                        icon: const Icon(Icons.settings,
+                            size: 14, color: Color(0xFF94A3B8)),
+                        constraints:
+                            const BoxConstraints(minWidth: 18, minHeight: 18),
                         padding: EdgeInsets.zero,
                         onPressed: () {
                           // Quick view details
@@ -557,15 +683,21 @@ class LiveStreamingTabView extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('RTMP Server: ${d.rtmpUrl}', style: const TextStyle(fontSize: 12)),
+                                  Text('RTMP Server: ${d.rtmpUrl}',
+                                      style: const TextStyle(fontSize: 12)),
                                   const SizedBox(height: 6),
-                                  Text('Stream Key: ${d.streamKey.substring(0, (d.streamKey.length * 0.3).round())}******', style: const TextStyle(fontSize: 12)),
+                                  Text(
+                                      'Stream Key: ${d.streamKey.substring(0, (d.streamKey.length * 0.3).round())}******',
+                                      style: const TextStyle(fontSize: 12)),
                                   const SizedBox(height: 6),
-                                  Text('Sync Status: ${d.syncStatus}', style: const TextStyle(fontSize: 12)),
+                                  Text('Sync Status: ${d.syncStatus}',
+                                      style: const TextStyle(fontSize: 12)),
                                 ],
                               ),
                               actions: [
-                                TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                                TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(),
+                                    child: const Text('Close')),
                               ],
                             ),
                           );
@@ -590,12 +722,18 @@ class LiveStreamingTabView extends StatelessWidget {
                     builder: (ctx) => AddDestinationDialog(provider: provider),
                   );
                 },
-                icon: Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
-                label: Text('Add Platform', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                icon: Icon(Icons.add,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('Add Platform',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   side: const BorderSide(color: Color(0xFF93C5FD)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ),
@@ -609,31 +747,38 @@ class LiveStreamingTabView extends StatelessWidget {
     if (platformKey == 'youtube') {
       return Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(
+            color: Colors.red.shade50, borderRadius: BorderRadius.circular(4)),
         child: const Icon(Icons.play_circle_fill, color: Colors.red, size: 16),
       );
     } else if (platformKey == 'facebook') {
       return Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(
+            color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
         child: const Icon(Icons.facebook, color: Color(0xFF1877F2), size: 16),
       );
     } else if (platformKey == 'teams') {
       return Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.purple.shade50, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(
+            color: Colors.purple.shade50,
+            borderRadius: BorderRadius.circular(4)),
         child: const Icon(Icons.groups, color: Color(0xFF6264A7), size: 16),
       );
     } else if (platformKey == 'zoom') {
       return Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(
+            color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
         child: const Icon(Icons.videocam, color: Color(0xFF2D8CFF), size: 16),
       );
     } else {
       return Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.indigo.shade50, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(
+            color: Colors.indigo.shade50,
+            borderRadius: BorderRadius.circular(4)),
         child: const Icon(Icons.link, color: Color(0xFF4F46E5), size: 16),
       );
     }
@@ -662,7 +807,8 @@ class LiveStreamingTabView extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
       child: Text(
         label,
         style: TextStyle(color: fg, fontSize: 9.5, fontWeight: FontWeight.bold),
@@ -717,16 +863,23 @@ class LiveStreamingTabView extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF16A34A), shape: BoxShape.circle)),
+                    Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                            color: Color(0xFF16A34A), shape: BoxShape.circle)),
                     const SizedBox(width: 4),
-                    const Text('Live', style: TextStyle(color: Color(0xFF16A34A), fontSize: 10, fontWeight: FontWeight.bold)),
+                    const Text('Live',
+                        style: TextStyle(
+                            color: Color(0xFF16A34A),
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-
           _buildMetricRow(
             icon: Icons.health_and_safety,
             label: 'Stream Health',
@@ -780,7 +933,11 @@ class LiveStreamingTabView extends StatelessWidget {
         ),
         const Spacer(),
         if (hasIndicatorDot) ...[
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: valueColor, shape: BoxShape.circle)),
+          Container(
+              width: 6,
+              height: 6,
+              decoration:
+                  BoxDecoration(color: valueColor, shape: BoxShape.circle)),
           const SizedBox(width: 4),
         ],
         Text(
@@ -798,7 +955,8 @@ class LiveStreamingTabView extends StatelessWidget {
   // --------------------------------------------------------------------------
   // Live Analytics Card
   // --------------------------------------------------------------------------
-  Widget _buildLiveAnalyticsCard(LiveBroadcastItem? active, List<AnalyticsPoint> points) {
+  Widget _buildLiveAnalyticsCard(
+      LiveBroadcastItem? active, List<AnalyticsPoint> points) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -927,7 +1085,8 @@ class LiveStreamingTabView extends StatelessWidget {
   // --------------------------------------------------------------------------
   // Scheduled Broadcasts Upcoming Card
   // --------------------------------------------------------------------------
-  Widget _buildScheduledUpcomingCard(BuildContext context, List<ScheduledBroadcastItem> scheduled) {
+  Widget _buildScheduledUpcomingCard(
+      BuildContext context, List<ScheduledBroadcastItem> scheduled) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -951,9 +1110,10 @@ class LiveStreamingTabView extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
-                    Icon(Icons.event_note, color: Theme.of(context).colorScheme.primary, size: 18),
-                    SizedBox(width: 8),
-                    Expanded(
+                    Icon(Icons.event_note,
+                        color: Theme.of(context).colorScheme.primary, size: 18),
+                    const SizedBox(width: 8),
+                    const Expanded(
                       child: Text(
                         'Scheduled Broadcasts (Upcoming)',
                         style: TextStyle(
@@ -980,7 +1140,8 @@ class LiveStreamingTabView extends StatelessWidget {
                         color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
-                    Icon(Icons.arrow_forward, size: 13, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.arrow_forward,
+                        size: 13, color: Theme.of(context).colorScheme.primary),
                   ],
                 ),
               ),
@@ -997,10 +1158,34 @@ class LiveStreamingTabView extends StatelessWidget {
             ),
             child: const Row(
               children: [
-                Expanded(flex: 4, child: Text('Date & Time', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                Expanded(flex: 4, child: Text('Class / Subject', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                Expanded(flex: 2, child: Text('Platform', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                Expanded(flex: 3, child: Text('Status', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
+                Expanded(
+                    flex: 4,
+                    child: Text('Date & Time',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF64748B)))),
+                Expanded(
+                    flex: 4,
+                    child: Text('Class / Subject',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF64748B)))),
+                Expanded(
+                    flex: 2,
+                    child: Text('Platform',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF64748B)))),
+                Expanded(
+                    flex: 3,
+                    child: Text('Status',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF64748B)))),
               ],
             ),
           ),
@@ -1017,8 +1202,14 @@ class LiveStreamingTabView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(item.scheduledDate, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
-                        Text(item.scheduledTime, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                        Text(item.scheduledDate,
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF1E293B))),
+                        Text(item.scheduledTime,
+                            style: const TextStyle(
+                                fontSize: 10, color: Color(0xFF64748B))),
                       ],
                     ),
                   ),
@@ -1026,7 +1217,10 @@ class LiveStreamingTabView extends StatelessWidget {
                     flex: 4,
                     child: Text(
                       item.classSubject,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF334155)),
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF334155)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1040,18 +1234,23 @@ class LiveStreamingTabView extends StatelessWidget {
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: const Color(0xFFEFF6FF),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
                             'Scheduled',
-                            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold),
                           ),
                         ),
                         const Spacer(),
-                        const Icon(Icons.more_vert, size: 16, color: Color(0xFF94A3B8)),
+                        const Icon(Icons.more_vert,
+                            size: 16, color: Color(0xFF94A3B8)),
                       ],
                     ),
                   ),
@@ -1083,7 +1282,8 @@ class LiveStreamingTabView extends StatelessWidget {
       ),
       _ActionCardData(
         title: 'Manage Destinations',
-        subtitle: 'Connect and manage YouTube, Facebook, Teams, Zoom or custom RTMP.',
+        subtitle:
+            'Connect and manage YouTube, Facebook, Teams, Zoom or custom RTMP.',
         icon: Icons.settings_input_antenna,
         color: const Color(0xFF0284C7),
         onTap: () {
@@ -1095,7 +1295,8 @@ class LiveStreamingTabView extends StatelessWidget {
       ),
       _ActionCardData(
         title: 'View Stream Analytics',
-        subtitle: 'Live and past stream performance, views, engagement and reach.',
+        subtitle:
+            'Live and past stream performance, views, engagement and reach.',
         icon: Icons.insights,
         color: const Color(0xFF7C3AED),
         onTap: () => provider.setTabIndex(3),
@@ -1111,7 +1312,11 @@ class LiveStreamingTabView extends StatelessWidget {
 
     if (isNarrow) {
       return Column(
-        children: cards.map((c) => Padding(padding: const EdgeInsets.only(bottom: 10), child: _buildActionCard(c))).toList(),
+        children: cards
+            .map((c) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildActionCard(c)))
+            .toList(),
       );
     }
 

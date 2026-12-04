@@ -9,11 +9,13 @@ class EndHostelStaffDialog extends ConsumerStatefulWidget {
   const EndHostelStaffDialog({super.key, required this.staff});
 
   @override
-  ConsumerState<EndHostelStaffDialog> createState() => _EndHostelStaffDialogState();
+  ConsumerState<EndHostelStaffDialog> createState() =>
+      _EndHostelStaffDialogState();
 }
 
 class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
-  final _reasonController = TextEditingController(text: 'Duty Completed / Relieved from Hostel Assignment');
+  final _reasonController = TextEditingController(
+      text: 'Duty Completed / Relieved from Hostel Assignment');
   DateTime _endDate = DateTime.now();
   bool _isSubmitting = false;
 
@@ -44,7 +46,8 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                       color: const Color(0xFFFEF2F2),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_off_outlined, color: Color(0xFFDC2626), size: 20),
+                    child: const Icon(Icons.person_off_outlined,
+                        color: Color(0xFFDC2626), size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -53,11 +56,13 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                       children: [
                         Text(
                           'End Hostel Assignment - ${widget.staff.name}',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           'Facility: ${widget.staff.hostelName} (${widget.staff.role})',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -81,12 +86,14 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 10),
-                    Expanded(
+                    Icon(Icons.info_outline_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 10),
+                    const Expanded(
                       child: Text(
                         'Ending this hostel assignment will relieve the staff member from duties and archive their hostel record. Their main employee profile in School Management will remain ACTIVE.',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF)),
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFF1E40AF)),
                       ),
                     ),
                   ],
@@ -95,7 +102,9 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
               const SizedBox(height: 16),
 
               // End Date
-              const Text('Effective End Date', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const Text('Effective End Date',
+                  style:
+                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               InkWell(
                 onTap: () async {
@@ -108,7 +117,8 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                   if (picked != null) setState(() => _endDate = picked);
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     border: Border.all(color: const Color(0xFFCBD5E1)),
                     borderRadius: BorderRadius.circular(8),
@@ -116,8 +126,10 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('${_endDate.day}/${_endDate.month}/${_endDate.year}', style: const TextStyle(fontSize: 13)),
-                      const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF64748B)),
+                      Text('${_endDate.day}/${_endDate.month}/${_endDate.year}',
+                          style: const TextStyle(fontSize: 13)),
+                      const Icon(Icons.calendar_today_outlined,
+                          size: 16, color: Color(0xFF64748B)),
                     ],
                   ),
                 ),
@@ -125,13 +137,16 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
               const SizedBox(height: 16),
 
               // Reason
-              const Text('Reason / Handover Remarks', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const Text('Reason / Handover Remarks',
+                  style:
+                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _reasonController,
                 maxLines: 2,
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   contentPadding: const EdgeInsets.all(12),
                 ),
               ),
@@ -154,7 +169,11 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                       elevation: 0,
                     ),
                     child: _isSubmitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
                         : const Text('End Assignment'),
                   ),
                 ],
@@ -170,14 +189,15 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
     setState(() => _isSubmitting = true);
     final payload = {
       'assignment_id': widget.staff.assignmentId,
-      'end_date': '${_endDate.year}-${_endDate.month.toString().padLeft(2, '0')}-${_endDate.day.toString().padLeft(2, '0')}',
+      'end_date':
+          '${_endDate.year}-${_endDate.month.toString().padLeft(2, '0')}-${_endDate.day.toString().padLeft(2, '0')}',
       'reason': _reasonController.text.trim(),
     };
 
     final success = await ref.read(hostelProvider.notifier).endStaffAssignment(
-      widget.staff.assignmentId,
-      payload,
-    );
+          widget.staff.assignmentId,
+          payload,
+        );
     if (mounted) {
       setState(() => _isSubmitting = false);
       if (success) Navigator.of(context).pop();

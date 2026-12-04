@@ -43,13 +43,20 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
   // Theme helper getters
   bool get isDark => Theme.of(context).brightness == Brightness.dark;
   Color get cardBg => isDark ? const Color(0xFF13182C) : Colors.white;
-  Color get cardBorder => isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
-  Color get cardDivider => isDark ? const Color(0xFF1F293D) : const Color(0xFFF1F5F9);
+  Color get cardBorder =>
+      isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+  Color get cardDivider =>
+      isDark ? const Color(0xFF1F293D) : const Color(0xFFF1F5F9);
   Color get textPrimary => isDark ? Colors.white : const Color(0xFF0F172A);
-  Color get textSecondary => isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  Color get headerRowBg => isDark ? const Color(0xFF1A2238) : const Color(0xFFF8FAFC);
-  Color get inputBg => isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-  Color get selectedRowBg => isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF);
+  Color get textSecondary =>
+      isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get headerRowBg =>
+      isDark ? const Color(0xFF1A2238) : const Color(0xFFF8FAFC);
+  Color get inputBg =>
+      isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+  Color get selectedRowBg => isDark
+      ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+      : const Color(0xFFEFF6FF);
 
   @override
   void dispose() {
@@ -68,14 +75,17 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
 
   Future<void> _openFullscreenPlayer(RecordingItem item) async {
     final api = ref.read(liveClassApiServiceProvider);
-    final url = _resolvedStreamUrls[item.id] ?? await api.resolveAuthenticatedMediaUrl(item);
+    final url = _resolvedStreamUrls[item.id] ??
+        await api.resolveAuthenticatedMediaUrl(item);
     if (!mounted) return;
     setState(() => _resolvedStreamUrls[item.id] = url);
     await RecordingFullscreenDialog.show(
       context,
       item: item,
       resolvedUrl: url,
-      onFirstPlay: () => ref.read(liveClassManagementProvider.notifier).trackRecordingView(item.id),
+      onFirstPlay: () => ref
+          .read(liveClassManagementProvider.notifier)
+          .trackRecordingView(item.id),
       onDownload: () => _downloadRecording(item),
     );
   }
@@ -90,7 +100,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
     );
     try {
       final api = ref.read(liveClassApiServiceProvider);
-      final url = await api.resolveAuthenticatedMediaUrl(item, isDownload: true);
+      final url =
+          await api.resolveAuthenticatedMediaUrl(item, isDownload: true);
       final cleanName = item.title
           .replaceAll(RegExp(r'[^a-zA-Z0-9_\-\s]+'), '')
           .trim()
@@ -100,7 +111,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
       final ext = isWebm ? 'webm' : 'mp4';
       final filename = '${cleanName.isNotEmpty ? cleanName : 'recording'}.$ext';
       await getDownloadHelper().downloadFile(url, filename);
-      await ref.read(liveClassManagementProvider.notifier).refreshRecordings(selectRecordingId: item.id);
+      await ref
+          .read(liveClassManagementProvider.notifier)
+          .refreshRecordings(selectRecordingId: item.id);
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
@@ -140,12 +153,16 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         ),
         title: Row(
           children: [
-            const Icon(Icons.info_outline_rounded, color: Color(0xFF3B82F6), size: 20),
+            const Icon(Icons.info_outline_rounded,
+                color: Color(0xFF3B82F6), size: 20),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 item.title,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: textPrimary),
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary),
               ),
             ),
           ],
@@ -156,25 +173,39 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildDetailRow(Icons.school_outlined, 'Class / Section', item.classSection),
-              _buildDetailRow(Icons.menu_book_outlined, 'Subject', item.subjectName),
-              _buildDetailRow(Icons.person_outline_rounded, 'Instructor', item.teacherName),
-              _buildDetailRow(Icons.calendar_today_rounded, 'Recorded On', item.dateTimeStr),
-              _buildDetailRow(Icons.schedule_rounded, 'Duration', item.durationStr),
+              _buildDetailRow(
+                  Icons.school_outlined, 'Class / Section', item.classSection),
+              _buildDetailRow(
+                  Icons.menu_book_outlined, 'Subject', item.subjectName),
+              _buildDetailRow(
+                  Icons.person_outline_rounded, 'Instructor', item.teacherName),
+              _buildDetailRow(Icons.calendar_today_rounded, 'Recorded On',
+                  item.dateTimeStr),
+              _buildDetailRow(
+                  Icons.schedule_rounded, 'Duration', item.durationStr),
               _buildDetailRow(Icons.storage_rounded, 'File Size', item.sizeStr),
-              _buildDetailRow(Icons.visibility_outlined, 'Views / Downloads', '${item.views} views • ${item.downloadsCount} downloads'),
-              _buildDetailRow(Icons.share_outlined, 'Shared With', '${item.sharedCount} group/user share(s)'),
+              _buildDetailRow(Icons.visibility_outlined, 'Views / Downloads',
+                  '${item.views} views • ${item.downloadsCount} downloads'),
+              _buildDetailRow(Icons.share_outlined, 'Shared With',
+                  '${item.sharedCount} group/user share(s)'),
               if ((item.description ?? '').trim().isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text('Lesson Summary & Notes', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: textPrimary)),
+                Text('Lesson Summary & Notes',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary)),
                 const SizedBox(height: 4),
-                Text(item.description!, style: TextStyle(fontSize: 12, color: textSecondary, height: 1.4)),
+                Text(item.description!,
+                    style: TextStyle(
+                        fontSize: 12, color: textSecondary, height: 1.4)),
               ],
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
           TextButton.icon(
             onPressed: () {
               Navigator.pop(ctx);
@@ -190,7 +221,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             },
             icon: const Icon(Icons.play_arrow_rounded, size: 16),
             label: const Text('Play Video'),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -208,21 +241,29 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           style: TextStyle(color: textSecondary),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () async {
               Navigator.pop(ctx);
-              final ok = await ref.read(liveClassManagementProvider.notifier).deleteRecording(item.id);
+              final ok = await ref
+                  .read(liveClassManagementProvider.notifier)
+                  .deleteRecording(item.id);
               if (mounted) {
                 setState(() {
                   _selectedIds.remove(item.id);
-                  if (_selectedRecording?.id == item.id) _selectedRecording = null;
+                  if (_selectedRecording?.id == item.id)
+                    _selectedRecording = null;
                 });
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(ok ? 'Recording "${item.title}" deleted.' : 'Failed to delete recording.'),
-                    backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    content: Text(ok
+                        ? 'Recording "${item.title}" deleted.'
+                        : 'Failed to delete recording.'),
+                    backgroundColor:
+                        ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
                   ),
                 );
               }
@@ -246,23 +287,29 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
       if (cloudStorage != null) _cloudStorage = cloudStorage;
       if (retentionPeriod != null) _retentionPeriod = retentionPeriod;
       if (recordingQuality != null) _recordingQuality = recordingQuality;
-      if (allowStudentDownload != null) _allowStudentDownload = allowStudentDownload;
+      if (allowStudentDownload != null)
+        _allowStudentDownload = allowStudentDownload;
       _isSavingSettings = true;
     });
 
-    final days = int.tryParse(RegExp(r'\d+').firstMatch(_retentionPeriod)?.group(0) ?? '180') ?? 3650;
-    final ok = await ref.read(liveClassManagementProvider.notifier).saveRecordingSettings(
-      autoRecording: _autoRecording,
-      cloudStorage: _cloudStorage,
-      defaultRetentionDays: days,
-      recordingQuality: _recordingQuality,
-      allowStudentDownload: _allowStudentDownload,
-    );
+    final days = int.tryParse(
+            RegExp(r'\d+').firstMatch(_retentionPeriod)?.group(0) ?? '180') ??
+        3650;
+    final ok = await ref
+        .read(liveClassManagementProvider.notifier)
+        .saveRecordingSettings(
+          autoRecording: _autoRecording,
+          cloudStorage: _cloudStorage,
+          defaultRetentionDays: days,
+          recordingQuality: _recordingQuality,
+          allowStudentDownload: _allowStudentDownload,
+        );
     if (!mounted) return;
     setState(() => _isSavingSettings = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok ? 'Recording settings saved.' : 'Could not save settings.'),
+        content:
+            Text(ok ? 'Recording settings saved.' : 'Could not save settings.'),
         backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
         duration: const Duration(seconds: 2),
       ),
@@ -282,18 +329,25 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
       _allowStudentDownload = dashboard.settings.allowStudentDownload;
       _recordingQuality = dashboard.settings.recordingQuality;
       final d = dashboard.settings.defaultRetentionDays;
-      _retentionPeriod = d >= 3650 ? 'Unlimited' : (d == 365 ? '365 Days' : (d == 90 ? '90 Days' : '180 Days'));
+      _retentionPeriod = d >= 3650
+          ? 'Unlimited'
+          : (d == 365 ? '365 Days' : (d == 90 ? '90 Days' : '180 Days'));
     }
 
     RecordingItem? currentSelected;
     if (_selectedRecording != null) {
-      currentSelected = recordings.where((r) => r.id == _selectedRecording!.id).firstOrNull;
+      currentSelected =
+          recordings.where((r) => r.id == _selectedRecording!.id).firstOrNull;
     }
     currentSelected ??= state.selectedRecordingForPreview != null
-        ? (recordings.where((r) => r.id == state.selectedRecordingForPreview!.id).firstOrNull ?? state.selectedRecordingForPreview)
+        ? (recordings
+                .where((r) => r.id == state.selectedRecordingForPreview!.id)
+                .firstOrNull ??
+            state.selectedRecordingForPreview)
         : (recordings.isNotEmpty ? recordings.first : null);
 
-    if (currentSelected != null && !_resolvedStreamUrls.containsKey(currentSelected.id)) {
+    if (currentSelected != null &&
+        !_resolvedStreamUrls.containsKey(currentSelected.id)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && currentSelected != null) {
           _ensureStreamUrl(currentSelected);
@@ -320,7 +374,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildRecordingsTableSection(recordings, state, currentSelected),
+                    _buildRecordingsTableSection(
+                        recordings, state, currentSelected),
                     const SizedBox(height: 16),
                     _buildPreviewAndDetailsSection(currentSelected),
                   ],
@@ -332,7 +387,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 children: [
                   Expanded(
                     flex: 7,
-                    child: _buildRecordingsTableSection(recordings, state, currentSelected),
+                    child: _buildRecordingsTableSection(
+                        recordings, state, currentSelected),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -352,7 +408,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildAnalyticsChartCard(dashboard?.analytics30Days ?? const []),
+                    _buildAnalyticsChartCard(
+                        dashboard?.analytics30Days ?? const []),
                     const SizedBox(height: 12),
                     _buildStorageUsageCard(dashboard),
                     const SizedBox(height: 12),
@@ -365,7 +422,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 children: [
                   Expanded(
                     flex: 4,
-                    child: _buildAnalyticsChartCard(dashboard?.analytics30Days ?? const []),
+                    child: _buildAnalyticsChartCard(
+                        dashboard?.analytics30Days ?? const []),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -385,8 +443,6 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
       ),
     );
   }
-
-
 
   Widget _buildKpiRow(RecordingsDashboardData? data) {
     final totalRecStr = '${data?.totalRecordings ?? 0}';
@@ -558,19 +614,29 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
 
     final upper = visibility.toUpperCase();
     if (upper == 'SCHOOL' || upper == 'SHARED') {
-      bg = isDark ? const Color(0xFF312E81).withValues(alpha: 0.6) : const Color(0xFFEEF2FF);
-      fg = isDark ? Color(0xFFA5B4FC) : Theme.of(context).colorScheme.primary;
+      bg = isDark
+          ? const Color(0xFF312E81).withValues(alpha: 0.6)
+          : const Color(0xFFEEF2FF);
+      fg = isDark
+          ? const Color(0xFFA5B4FC)
+          : Theme.of(context).colorScheme.primary;
       icon = Icons.domain_rounded;
       label = 'Entire School';
     } else if (upper == 'PRIVATE') {
-      bg = isDark ? const Color(0xFF78350F).withValues(alpha: 0.5) : const Color(0xFFFEF3C7);
+      bg = isDark
+          ? const Color(0xFF78350F).withValues(alpha: 0.5)
+          : const Color(0xFFFEF3C7);
       fg = isDark ? const Color(0xFFFCD34D) : const Color(0xFFD97706);
       icon = Icons.lock_outline_rounded;
       label = 'Private';
     } else {
       // Default: CLASS
-      bg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF);
-      fg = isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary;
+      bg = isDark
+          ? const Color(0xFF1E3A8A).withValues(alpha: 0.5)
+          : const Color(0xFFEFF6FF);
+      fg = isDark
+          ? const Color(0xFF93C5FD)
+          : Theme.of(context).colorScheme.primary;
       icon = Icons.group_outlined;
       label = 'Class Only';
     }
@@ -589,7 +655,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           Flexible(
             child: Text(
               label,
-              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: fg),
+              style: TextStyle(
+                  fontSize: 9.5, fontWeight: FontWeight.w600, color: fg),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -609,7 +676,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
         ),
         child: Row(
@@ -653,29 +722,47 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           return false;
         }
       } else if (_selectedScope == 'Requests') {
-        if (rec.status.toLowerCase() != 'requested' && rec.status.toLowerCase() != 'pending') {
+        if (rec.status.toLowerCase() != 'requested' &&
+            rec.status.toLowerCase() != 'pending') {
           return false;
         }
       }
 
       if (_typeFilter == 'Auto (Live Class)') {
-        if (rec.type.toLowerCase().contains('upload') || rec.tags.contains('upload')) return false;
+        if (rec.type.toLowerCase().contains('upload') ||
+            rec.tags.contains('upload')) return false;
       } else if (_typeFilter == 'Uploaded') {
-        if (!rec.type.toLowerCase().contains('upload') && !rec.tags.contains('upload')) return false;
+        if (!rec.type.toLowerCase().contains('upload') &&
+            !rec.tags.contains('upload')) return false;
       }
 
       if (_visibilityFilter == 'Class Enrolled Only') {
         if (rec.visibility.toUpperCase() != 'CLASS') return false;
       } else if (_visibilityFilter == 'Entire School') {
-        if (rec.visibility.toUpperCase() != 'SCHOOL' && rec.visibility.toUpperCase() != 'SHARED') return false;
+        if (rec.visibility.toUpperCase() != 'SCHOOL' &&
+            rec.visibility.toUpperCase() != 'SHARED') return false;
       } else if (_visibilityFilter == 'Private (Teachers)') {
         if (rec.visibility.toUpperCase() != 'PRIVATE') return false;
       }
 
       if (_dateFilter != 'All Dates') {
         final now = DateTime.now();
-        const months = {'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6, 'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12};
-        final parts = RegExp(r'^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})').firstMatch(rec.dateTimeStr.trim());
+        const months = {
+          'jan': 1,
+          'feb': 2,
+          'mar': 3,
+          'apr': 4,
+          'may': 5,
+          'jun': 6,
+          'jul': 7,
+          'aug': 8,
+          'sep': 9,
+          'oct': 10,
+          'nov': 11,
+          'dec': 12
+        };
+        final parts = RegExp(r'^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})')
+            .firstMatch(rec.dateTimeStr.trim());
         if (parts != null) {
           final d = int.tryParse(parts.group(1)!) ?? now.day;
           final m = months[parts.group(2)!.toLowerCase()] ?? now.month;
@@ -684,7 +771,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           final diffDays = now.difference(recDate).inDays;
           if (_dateFilter == 'Today' && diffDays > 0) return false;
           if (_dateFilter == 'This Week' && diffDays > 7) return false;
-          if (_dateFilter == 'This Month' && (recDate.month != now.month || recDate.year != now.year)) return false;
+          if (_dateFilter == 'This Month' &&
+              (recDate.month != now.month || recDate.year != now.year))
+            return false;
         }
       }
 
@@ -730,7 +819,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                     Container(
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(color: cardBorder),
                       ),
@@ -739,10 +830,13 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _buildScopePill('My Recordings', Icons.video_library_rounded),
-                            _buildScopePill('All Recordings', Icons.grid_view_rounded),
+                            _buildScopePill(
+                                'My Recordings', Icons.video_library_rounded),
+                            _buildScopePill(
+                                'All Recordings', Icons.grid_view_rounded),
                             _buildScopePill('Shared', Icons.share_rounded),
-                            _buildScopePill('Requests', Icons.assignment_turned_in_rounded),
+                            _buildScopePill(
+                                'Requests', Icons.assignment_turned_in_rounded),
                           ],
                         ),
                       ),
@@ -755,8 +849,10 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                       children: [
                         // Auto Recording Rules Button
                         OutlinedButton.icon(
-                          onPressed: () => AutoRecordingRulesDialog.show(context),
-                          icon: const Icon(Icons.tune_rounded, size: 15, color: Color(0xFF3B82F6)),
+                          onPressed: () =>
+                              AutoRecordingRulesDialog.show(context),
+                          icon: const Icon(Icons.tune_rounded,
+                              size: 15, color: Color(0xFF3B82F6)),
                           label: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -764,43 +860,62 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                 child: Text(
                                   'Auto Recording Rules',
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF3B82F6)),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF3B82F6)),
                                 ),
                               ),
                               if (state.autoRecordingRules.hasActiveRules) ...[
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 5, vertical: 1),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF10B981).withValues(alpha: 0.18),
+                                    color: const Color(0xFF10B981)
+                                        .withValues(alpha: 0.18),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFF10B981), width: 0.8),
+                                    border: Border.all(
+                                        color: const Color(0xFF10B981),
+                                        width: 0.8),
                                   ),
-                                  child: const Text('Active', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+                                  child: const Text('Active',
+                                      style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF10B981))),
                                 ),
                               ],
                             ],
                           ),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF3B82F6), width: 1.2),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            side: const BorderSide(
+                                color: Color(0xFF3B82F6), width: 1.2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
 
                         // Upload Recording Button
                         ElevatedButton.icon(
                           onPressed: () => UploadRecordingDialog.show(context),
-                          icon: const Icon(Icons.cloud_upload_rounded, size: 16),
+                          icon:
+                              const Icon(Icons.cloud_upload_rounded, size: 16),
                           label: const Text(
                             'Upload Recording',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 10),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                             elevation: 1,
                           ),
                         ),
@@ -817,7 +932,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.45) : const Color(0xFFF8FAFC),
+              color: isDark
+                  ? const Color(0xFF0F172A).withValues(alpha: 0.45)
+                  : const Color(0xFFF8FAFC),
               border: Border(bottom: BorderSide(color: cardBorder)),
             ),
             child: Wrap(
@@ -826,47 +943,83 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _buildFilterDropdown(
-                  value: classes.where((c) => c.id == state.recordingClassFilter).firstOrNull?.name ?? 'All Classes',
+                  value: classes
+                          .where((c) => c.id == state.recordingClassFilter)
+                          .firstOrNull
+                          ?.name ??
+                      'All Classes',
                   items: ['All Classes', ...classes.map((e) => e.name)],
                   width: 125,
                   onChanged: (v) {
                     if (v == null || v == 'All Classes') {
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsClassFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsClassFilter(null);
                     } else {
-                      final match = classes.where((c) => c.name == v).firstOrNull;
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsClassFilter(match?.id ?? v);
+                      final match =
+                          classes.where((c) => c.name == v).firstOrNull;
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsClassFilter(match?.id ?? v);
                     }
                   },
                 ),
                 _buildFilterDropdown(
-                  value: subjects.where((s) => s.id == state.recordingSubjectFilter).firstOrNull?.name ?? 'All Subjects',
+                  value: subjects
+                          .where((s) => s.id == state.recordingSubjectFilter)
+                          .firstOrNull
+                          ?.name ??
+                      'All Subjects',
                   items: ['All Subjects', ...subjects.map((e) => e.name)],
                   width: 130,
                   onChanged: (v) {
                     if (v == null || v == 'All Subjects') {
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsSubjectFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsSubjectFilter(null);
                     } else {
-                      final match = subjects.where((s) => s.name == v).firstOrNull;
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsSubjectFilter(match?.id ?? v);
+                      final match =
+                          subjects.where((s) => s.name == v).firstOrNull;
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsSubjectFilter(match?.id ?? v);
                     }
                   },
                 ),
                 _buildFilterDropdown(
-                  value: (meta?.teachers ?? []).where((t) => t.id == state.recordingTeacherFilter).firstOrNull?.name ?? 'All Teachers',
-                  items: ['All Teachers', ...(meta?.teachers.map((t) => t.name) ?? ['R. Kumar', 'P. Sharma', 'A. Gupta', 'King Doe'])],
+                  value: (meta?.teachers ?? [])
+                          .where((t) => t.id == state.recordingTeacherFilter)
+                          .firstOrNull
+                          ?.name ??
+                      'All Teachers',
+                  items: [
+                    'All Teachers',
+                    ...(meta?.teachers.map((t) => t.name) ??
+                        ['R. Kumar', 'P. Sharma', 'A. Gupta', 'King Doe'])
+                  ],
                   width: 125,
                   onChanged: (v) {
                     if (v == null || v == 'All Teachers') {
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsTeacherFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsTeacherFilter(null);
                     } else {
-                      final match = meta?.teachers.where((t) => t.name == v).firstOrNull;
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsTeacherFilter(match?.id ?? v);
+                      final match =
+                          meta?.teachers.where((t) => t.name == v).firstOrNull;
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsTeacherFilter(match?.id ?? v);
                     }
                   },
                 ),
                 _buildFilterDropdown(
                   value: _dateFilter,
-                  items: const ['All Dates', 'Today', 'This Week', 'This Month'],
+                  items: const [
+                    'All Dates',
+                    'Today',
+                    'This Week',
+                    'This Month'
+                  ],
                   width: 110,
                   onChanged: (v) {
                     if (v != null) setState(() => _dateFilter = v);
@@ -882,7 +1035,12 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 ),
                 _buildFilterDropdown(
                   value: _visibilityFilter,
-                  items: const ['All Visibility', 'Class Enrolled Only', 'Entire School', 'Private (Teachers)'],
+                  items: const [
+                    'All Visibility',
+                    'Class Enrolled Only',
+                    'Entire School',
+                    'Private (Teachers)'
+                  ],
                   width: 140,
                   onChanged: (v) {
                     if (v != null) setState(() => _visibilityFilter = v);
@@ -895,13 +1053,16 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                     controller: _searchCtrl,
                     onChanged: (v) {
                       setState(() {});
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsSearch(v);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsSearch(v);
                     },
                     style: TextStyle(fontSize: 11, color: textPrimary),
                     decoration: InputDecoration(
                       hintText: 'Search recordings...',
                       hintStyle: TextStyle(fontSize: 11, color: textSecondary),
-                      prefixIcon: Icon(Icons.search, size: 14, color: textSecondary),
+                      prefixIcon:
+                          Icon(Icons.search, size: 14, color: textSecondary),
                       contentPadding: EdgeInsets.zero,
                       filled: true,
                       fillColor: inputBg,
@@ -931,10 +1092,18 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                         _visibilityFilter = 'All Visibility';
                         _searchCtrl.clear();
                       });
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsClassFilter(null);
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsSubjectFilter(null);
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsTeacherFilter(null);
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsSearch('');
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsClassFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsSubjectFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsTeacherFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsSearch('');
                     },
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
@@ -943,14 +1112,20 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                       decoration: BoxDecoration(
                         color: Colors.redAccent.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: Colors.redAccent.withValues(alpha: 0.3)),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.clear_rounded, size: 13, color: Colors.redAccent),
+                          Icon(Icons.clear_rounded,
+                              size: 13, color: Colors.redAccent),
                           SizedBox(width: 4),
-                          Text('Reset', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.redAccent)),
+                          Text('Reset',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.redAccent)),
                         ],
                       ),
                     ),
@@ -965,41 +1140,54 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.4)),
+                border: Border.all(
+                    color: const Color(0xFF3B82F6).withValues(alpha: 0.4)),
               ),
               child: Row(
                 children: [
                   Text(
                     '${_selectedIds.length} recording(s) selected',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary),
                   ),
                   const Spacer(),
                   TextButton(
                     onPressed: () => setState(() => _selectedIds.clear()),
-                    child: const Text('Clear Selection', style: TextStyle(fontSize: 11.5)),
+                    child: const Text('Clear Selection',
+                        style: TextStyle(fontSize: 11.5)),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: () async {
                       final ids = _selectedIds.toList();
-                      final count = await ref.read(liveClassManagementProvider.notifier).bulkDeleteRecordings(ids);
+                      final count = await ref
+                          .read(liveClassManagementProvider.notifier)
+                          .bulkDeleteRecordings(ids);
                       if (!mounted) return;
                       setState(() => _selectedIds.clear());
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Deleted $count selected recording(s).'),
+                          content:
+                              Text('Deleted $count selected recording(s).'),
                           backgroundColor: const Color(0xFF10B981),
                         ),
                       );
                     },
                     icon: const Icon(Icons.delete_outline, size: 15),
-                    label: const Text('Delete Selected', style: TextStyle(fontSize: 11.5)),
+                    label: const Text('Delete Selected',
+                        style: TextStyle(fontSize: 11.5)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFEF4444),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                     ),
                   ),
                 ],
@@ -1013,11 +1201,15 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.video_library_outlined, size: 48, color: textSecondary.withValues(alpha: 0.4)),
+                  Icon(Icons.video_library_outlined,
+                      size: 48, color: textSecondary.withValues(alpha: 0.4)),
                   const SizedBox(height: 12),
                   Text(
                     'No recordings found matching your current filter',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textSecondary),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: textSecondary),
                   ),
                   const SizedBox(height: 6),
                   TextButton.icon(
@@ -1029,13 +1221,22 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                         _visibilityFilter = 'All Visibility';
                         _searchCtrl.clear();
                       });
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsClassFilter(null);
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsSubjectFilter(null);
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsTeacherFilter(null);
-                      ref.read(liveClassManagementProvider.notifier).setRecordingsSearch('');
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsClassFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsSubjectFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsTeacherFilter(null);
+                      ref
+                          .read(liveClassManagementProvider.notifier)
+                          .setRecordingsSearch('');
                     },
                     icon: const Icon(Icons.refresh_rounded, size: 14),
-                    label: const Text('Reset All Filters', style: TextStyle(fontSize: 12)),
+                    label: const Text('Reset All Filters',
+                        style: TextStyle(fontSize: 12)),
                   ),
                 ],
               ),
@@ -1045,7 +1246,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             LayoutBuilder(
               builder: (context, tableConstraints) {
                 const minTableWidth = 1095.0;
-                final tableWidth = math.max(tableConstraints.maxWidth, minTableWidth);
+                final tableWidth =
+                    math.max(tableConstraints.maxWidth, minTableWidth);
                 final extraWidth = math.max(0.0, tableWidth - minTableWidth);
                 final titleWidth = 210.0 + extraWidth;
 
@@ -1062,7 +1264,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                         children: [
                           // Table Header
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
                             color: headerRowBg,
                             child: Row(
                               children: [
@@ -1071,8 +1274,11 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                   child: InkWell(
                                     onTap: () {
                                       setState(() {
-                                        final allVisibleSelected = filteredRecordings.isNotEmpty &&
-                                            filteredRecordings.every((r) => _selectedIds.contains(r.id));
+                                        final allVisibleSelected =
+                                            filteredRecordings.isNotEmpty &&
+                                                filteredRecordings.every((r) =>
+                                                    _selectedIds
+                                                        .contains(r.id));
                                         if (allVisibleSelected) {
                                           for (final r in filteredRecordings) {
                                             _selectedIds.remove(r.id);
@@ -1085,36 +1291,76 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                       });
                                     },
                                     child: Icon(
-                                      (filteredRecordings.isNotEmpty && filteredRecordings.every((r) => _selectedIds.contains(r.id)))
+                                      (filteredRecordings.isNotEmpty &&
+                                              filteredRecordings.every((r) =>
+                                                  _selectedIds.contains(r.id)))
                                           ? Icons.check_box_rounded
                                           : Icons.check_box_outline_blank,
                                       size: 16,
-                                      color: (filteredRecordings.isNotEmpty && filteredRecordings.every((r) => _selectedIds.contains(r.id)))
+                                      color: (filteredRecordings.isNotEmpty &&
+                                              filteredRecordings.every((r) =>
+                                                  _selectedIds.contains(r.id)))
                                           ? const Color(0xFF3B82F6)
                                           : textSecondary,
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                SizedBox(width: titleWidth, child: _buildSortableRecHeader('Recording Title', 'title', state)),
+                                SizedBox(
+                                    width: titleWidth,
+                                    child: _buildSortableRecHeader(
+                                        'Recording Title', 'title', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 95, child: _buildSortableRecHeader('Class / Section', 'class_section', state)),
+                                SizedBox(
+                                    width: 95,
+                                    child: _buildSortableRecHeader(
+                                        'Class / Section',
+                                        'class_section',
+                                        state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 100, child: _buildSortableRecHeader('Subject', 'subject_name', state)),
+                                SizedBox(
+                                    width: 100,
+                                    child: _buildSortableRecHeader(
+                                        'Subject', 'subject_name', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 130, child: _buildSortableRecHeader('Date & Time', 'created_at', state)),
+                                SizedBox(
+                                    width: 130,
+                                    child: _buildSortableRecHeader(
+                                        'Date & Time', 'created_at', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 65, child: _buildSortableRecHeader('Duration', 'duration', state)),
+                                SizedBox(
+                                    width: 65,
+                                    child: _buildSortableRecHeader(
+                                        'Duration', 'duration', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 50, child: _buildSortableRecHeader('Views', 'views', state)),
+                                SizedBox(
+                                    width: 50,
+                                    child: _buildSortableRecHeader(
+                                        'Views', 'views', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 60, child: _buildSortableRecHeader('Size', 'file_size', state)),
+                                SizedBox(
+                                    width: 60,
+                                    child: _buildSortableRecHeader(
+                                        'Size', 'file_size', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 90, child: _buildSortableRecHeader('Audience', 'visibility', state)),
+                                SizedBox(
+                                    width: 90,
+                                    child: _buildSortableRecHeader(
+                                        'Audience', 'visibility', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 70, child: _buildSortableRecHeader('Status', 'status', state)),
+                                SizedBox(
+                                    width: 70,
+                                    child: _buildSortableRecHeader(
+                                        'Status', 'status', state)),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 65, child: Text('Actions', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary))),
+                                SizedBox(
+                                    width: 65,
+                                    child: Text('Actions',
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: textSecondary))),
                               ],
                             ),
                           ),
@@ -1125,7 +1371,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: filteredRecordings.length,
-                            separatorBuilder: (_, __) => Divider(height: 1, color: cardDivider),
+                            separatorBuilder: (_, __) =>
+                                Divider(height: 1, color: cardDivider),
                             itemBuilder: (context, index) {
                               final rec = filteredRecordings[index];
                               final isSelected = currentSelected?.id == rec.id;
@@ -1135,8 +1382,11 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                   setState(() => _selectedRecording = rec);
                                 },
                                 child: Container(
-                                  color: isSelected ? selectedRowBg : Colors.transparent,
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                  color: isSelected
+                                      ? selectedRowBg
+                                      : Colors.transparent,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 10),
                                   child: Row(
                                     children: [
                                       SizedBox(
@@ -1144,7 +1394,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                         child: InkWell(
                                           onTap: () {
                                             setState(() {
-                                              if (_selectedIds.contains(rec.id)) {
+                                              if (_selectedIds
+                                                  .contains(rec.id)) {
                                                 _selectedIds.remove(rec.id);
                                               } else {
                                                 _selectedIds.add(rec.id);
@@ -1158,7 +1409,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                             size: 16,
                                             color: _selectedIds.contains(rec.id)
                                                 ? const Color(0xFF3B82F6)
-                                                : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                                                : (isDark
+                                                    ? const Color(0xFF475569)
+                                                    : const Color(0xFFCBD5E1)),
                                           ),
                                         ),
                                       ),
@@ -1168,12 +1421,19 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                         width: titleWidth,
                                         child: Row(
                                           children: [
-                                            Icon(Icons.play_circle_fill_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                                            Icon(Icons.play_circle_fill_rounded,
+                                                size: 16,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                             const SizedBox(width: 6),
                                             Expanded(
                                               child: Text(
                                                 rec.title,
-                                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary),
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: textPrimary),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
@@ -1181,42 +1441,81 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      SizedBox(width: 95, child: Text(rec.classSection, style: TextStyle(fontSize: 11, color: textSecondary), overflow: TextOverflow.ellipsis)),
+                                      SizedBox(
+                                          width: 95,
+                                          child: Text(rec.classSection,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: textSecondary),
+                                              overflow: TextOverflow.ellipsis)),
                                       const SizedBox(width: 8),
-                                      SizedBox(width: 100, child: Text(rec.subjectName, style: TextStyle(fontSize: 11, color: textSecondary), overflow: TextOverflow.ellipsis)),
+                                      SizedBox(
+                                          width: 100,
+                                          child: Text(rec.subjectName,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: textSecondary),
+                                              overflow: TextOverflow.ellipsis)),
                                       const SizedBox(width: 8),
                                       SizedBox(
                                         width: 130,
                                         child: Text(
                                           rec.dateTimeStr,
-                                          style: TextStyle(fontSize: 10, color: textSecondary),
+                                          style: TextStyle(
+                                              fontSize: 10,
+                                              color: textSecondary),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      SizedBox(width: 65, child: Text(rec.durationStr, style: TextStyle(fontSize: 11, color: textSecondary))),
+                                      SizedBox(
+                                          width: 65,
+                                          child: Text(rec.durationStr,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: textSecondary))),
                                       const SizedBox(width: 8),
-                                      SizedBox(width: 50, child: Text('${rec.views}', style: TextStyle(fontSize: 11, color: textSecondary))),
+                                      SizedBox(
+                                          width: 50,
+                                          child: Text('${rec.views}',
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: textSecondary))),
                                       const SizedBox(width: 8),
-                                      SizedBox(width: 60, child: Text(rec.sizeStr, style: TextStyle(fontSize: 11, color: textSecondary))),
+                                      SizedBox(
+                                          width: 60,
+                                          child: Text(rec.sizeStr,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: textSecondary))),
                                       const SizedBox(width: 8),
                                       SizedBox(
                                         width: 90,
-                                        child: _buildAudienceBadge(rec.visibility, isDark),
+                                        child: _buildAudienceBadge(
+                                            rec.visibility, isDark),
                                       ),
                                       const SizedBox(width: 8),
                                       SizedBox(
                                         width: 70,
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
                                           decoration: BoxDecoration(
-                                            color: isDark ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7),
-                                            borderRadius: BorderRadius.circular(4),
+                                            color: isDark
+                                                ? const Color(0xFF064E3B)
+                                                : const Color(0xFFDCFCE7),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
                                           ),
                                           child: Text(
                                             rec.status,
                                             textAlign: TextAlign.center,
-                                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFF34D399) : const Color(0xFF16A34A)),
+                                            style: TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.bold,
+                                                color: isDark
+                                                    ? const Color(0xFF34D399)
+                                                    : const Color(0xFF16A34A)),
                                           ),
                                         ),
                                       ),
@@ -1224,43 +1523,89 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                       SizedBox(
                                         width: 65,
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.end,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
                                           children: [
                                             InkWell(
-                                              onTap: () => _downloadRecording(rec),
-                                              child: Icon(Icons.file_download_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                                              onTap: () =>
+                                                  _downloadRecording(rec),
+                                              child: Icon(
+                                                  Icons.file_download_outlined,
+                                                  size: 16,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary),
                                             ),
                                             const SizedBox(width: 4),
                                             SizedBox(
                                               width: 24,
                                               height: 24,
                                               child: PopupMenuButton<String>(
-                                                icon: Icon(Icons.more_vert, size: 16, color: textSecondary),
+                                                icon: Icon(Icons.more_vert,
+                                                    size: 16,
+                                                    color: textSecondary),
                                                 padding: EdgeInsets.zero,
-                                                constraints: const BoxConstraints(),
+                                                constraints:
+                                                    const BoxConstraints(),
                                                 onSelected: (val) {
                                                   if (val == 'play') {
-                                                    setState(() => _selectedRecording = rec);
+                                                    setState(() =>
+                                                        _selectedRecording =
+                                                            rec);
                                                     _openFullscreenPlayer(rec);
                                                   } else if (val == 'share') {
                                                     _showShareDialog(rec);
                                                   } else if (val == 'edit') {
                                                     _showEditDialog(rec);
-                                                  } else if (val == 'download') {
+                                                  } else if (val ==
+                                                      'download') {
                                                     _downloadRecording(rec);
                                                   } else if (val == 'details') {
                                                     _showDetailsDialog(rec);
                                                   } else if (val == 'delete') {
-                                                    _confirmDeleteRecording(rec);
+                                                    _confirmDeleteRecording(
+                                                        rec);
                                                   }
                                                 },
                                                 itemBuilder: (ctx) => [
-                                                  const PopupMenuItem(value: 'play', child: Text('Play Fullscreen', style: TextStyle(fontSize: 12))),
-                                                  const PopupMenuItem(value: 'share', child: Text('Share Recording', style: TextStyle(fontSize: 12))),
-                                                  const PopupMenuItem(value: 'edit', child: Text('Edit Details', style: TextStyle(fontSize: 12))),
-                                                  const PopupMenuItem(value: 'download', child: Text('Download Video', style: TextStyle(fontSize: 12))),
-                                                  const PopupMenuItem(value: 'details', child: Text('View Details', style: TextStyle(fontSize: 12))),
-                                                  const PopupMenuItem(value: 'delete', child: Text('Delete Recording', style: TextStyle(fontSize: 12, color: Colors.red))),
+                                                  const PopupMenuItem(
+                                                      value: 'play',
+                                                      child: Text(
+                                                          'Play Fullscreen',
+                                                          style: TextStyle(
+                                                              fontSize: 12))),
+                                                  const PopupMenuItem(
+                                                      value: 'share',
+                                                      child: Text(
+                                                          'Share Recording',
+                                                          style: TextStyle(
+                                                              fontSize: 12))),
+                                                  const PopupMenuItem(
+                                                      value: 'edit',
+                                                      child: Text(
+                                                          'Edit Details',
+                                                          style: TextStyle(
+                                                              fontSize: 12))),
+                                                  const PopupMenuItem(
+                                                      value: 'download',
+                                                      child: Text(
+                                                          'Download Video',
+                                                          style: TextStyle(
+                                                              fontSize: 12))),
+                                                  const PopupMenuItem(
+                                                      value: 'details',
+                                                      child: Text(
+                                                          'View Details',
+                                                          style: TextStyle(
+                                                              fontSize: 12))),
+                                                  const PopupMenuItem(
+                                                      value: 'delete',
+                                                      child: Text(
+                                                          'Delete Recording',
+                                                          style: TextStyle(
+                                                              fontSize: 12,
+                                                              color:
+                                                                  Colors.red))),
                                                 ],
                                               ),
                                             ),
@@ -1289,7 +1634,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
 
               if (isNarrow) {
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: cardBorder)),
                   ),
@@ -1309,28 +1655,49 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                               '<',
                               false,
                               onTap: state.recordingsPage > 1
-                                  ? () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(state.recordingsPage - 1)
+                                  ? () => ref
+                                      .read(
+                                          liveClassManagementProvider.notifier)
+                                      .setRecordingsPage(
+                                          state.recordingsPage - 1)
                                   : null,
                             ),
-                            for (int p = 1; p <= math.min(state.recordingsTotalPages, 5); p++)
+                            for (int p = 1;
+                                p <= math.min(state.recordingsTotalPages, 5);
+                                p++)
                               _buildPageButton(
                                 '$p',
                                 p == state.recordingsPage,
-                                onTap: () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(p),
+                                onTap: () => ref
+                                    .read(liveClassManagementProvider.notifier)
+                                    .setRecordingsPage(p),
                               ),
                             if (state.recordingsTotalPages > 5) ...[
-                              Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text('...', style: TextStyle(color: textSecondary))),
+                              Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  child: Text('...',
+                                      style: TextStyle(color: textSecondary))),
                               _buildPageButton(
                                 '${state.recordingsTotalPages}',
-                                state.recordingsPage == state.recordingsTotalPages,
-                                onTap: () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(state.recordingsTotalPages),
+                                state.recordingsPage ==
+                                    state.recordingsTotalPages,
+                                onTap: () => ref
+                                    .read(liveClassManagementProvider.notifier)
+                                    .setRecordingsPage(
+                                        state.recordingsTotalPages),
                               ),
                             ],
                             _buildPageButton(
                               '>',
                               false,
-                              onTap: state.recordingsPage < state.recordingsTotalPages
-                                  ? () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(state.recordingsPage + 1)
+                              onTap: state.recordingsPage <
+                                      state.recordingsTotalPages
+                                  ? () => ref
+                                      .read(
+                                          liveClassManagementProvider.notifier)
+                                      .setRecordingsPage(
+                                          state.recordingsPage + 1)
                                   : null,
                             ),
                           ],
@@ -1342,7 +1709,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               }
 
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: cardBorder)),
                 ),
@@ -1359,48 +1727,71 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                           '<',
                           false,
                           onTap: state.recordingsPage > 1
-                              ? () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(state.recordingsPage - 1)
+                              ? () => ref
+                                  .read(liveClassManagementProvider.notifier)
+                                  .setRecordingsPage(state.recordingsPage - 1)
                               : null,
                         ),
-                        for (int p = 1; p <= math.min(state.recordingsTotalPages, 5); p++)
+                        for (int p = 1;
+                            p <= math.min(state.recordingsTotalPages, 5);
+                            p++)
                           _buildPageButton(
                             '$p',
                             p == state.recordingsPage,
-                            onTap: () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(p),
+                            onTap: () => ref
+                                .read(liveClassManagementProvider.notifier)
+                                .setRecordingsPage(p),
                           ),
                         if (state.recordingsTotalPages > 5) ...[
-                          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text('...', style: TextStyle(color: textSecondary))),
+                          Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              child: Text('...',
+                                  style: TextStyle(color: textSecondary))),
                           _buildPageButton(
                             '${state.recordingsTotalPages}',
                             state.recordingsPage == state.recordingsTotalPages,
-                            onTap: () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(state.recordingsTotalPages),
+                            onTap: () => ref
+                                .read(liveClassManagementProvider.notifier)
+                                .setRecordingsPage(state.recordingsTotalPages),
                           ),
                         ],
                         _buildPageButton(
                           '>',
                           false,
-                          onTap: state.recordingsPage < state.recordingsTotalPages
-                              ? () => ref.read(liveClassManagementProvider.notifier).setRecordingsPage(state.recordingsPage + 1)
+                          onTap: state.recordingsPage <
+                                  state.recordingsTotalPages
+                              ? () => ref
+                                  .read(liveClassManagementProvider.notifier)
+                                  .setRecordingsPage(state.recordingsPage + 1)
                               : null,
                         ),
                       ],
                     ),
                     Row(
                       children: [
-                        Text('Rows per page:', style: TextStyle(fontSize: 11, color: textSecondary)),
+                        Text('Rows per page:',
+                            style:
+                                TextStyle(fontSize: 11, color: textSecondary)),
                         const SizedBox(width: 6),
                         DropdownButtonHideUnderline(
                           child: DropdownButton<int>(
                             value: state.recordingsPageSize,
                             isDense: true,
                             dropdownColor: cardBg,
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textPrimary),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary),
                             items: const [8, 15, 25, 50]
-                                .map((n) => DropdownMenuItem<int>(value: n, child: Text('$n')))
+                                .map((n) => DropdownMenuItem<int>(
+                                    value: n, child: Text('$n')))
                                 .toList(),
                             onChanged: (v) {
                               if (v != null) {
-                                ref.read(liveClassManagementProvider.notifier).setRecordingsPageSize(v);
+                                ref
+                                    .read(liveClassManagementProvider.notifier)
+                                    .setRecordingsPageSize(v);
                               }
                             },
                           ),
@@ -1417,11 +1808,14 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
     );
   }
 
-  Widget _buildSortableRecHeader(String label, String sortKey, LiveClassState state) {
+  Widget _buildSortableRecHeader(
+      String label, String sortKey, LiveClassState state) {
     final isActive = state.recordingsSortBy == sortKey;
     final isAsc = state.recordingsSortOrder == 'ASC';
     return InkWell(
-      onTap: () => ref.read(liveClassManagementProvider.notifier).toggleRecordingsSort(sortKey),
+      onTap: () => ref
+          .read(liveClassManagementProvider.notifier)
+          .toggleRecordingsSort(sortKey),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1439,7 +1833,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           const SizedBox(width: 3),
           Icon(
             isActive
-                ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 12,
             color: isActive ? const Color(0xFF3B82F6) : textSecondary,
@@ -1497,7 +1893,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                        color: isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF334155),
                       ),
                     ),
                   ))
@@ -1517,9 +1915,11 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         height: 26,
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
-          color: isActive ? LiveClassTheme.primary(context) : Colors.transparent,
+          color:
+              isActive ? LiveClassTheme.primary(context) : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: isActive ? LiveClassTheme.primary(context) : cardBorder),
+          border: Border.all(
+              color: isActive ? LiveClassTheme.primary(context) : cardBorder),
         ),
         child: Center(
           child: Text(
@@ -1558,21 +1958,28 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFEFF6FF),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.video_library_rounded, size: 32, color: LiveClassTheme.primary(context)),
+                child: Icon(Icons.video_library_rounded,
+                    size: 32, color: LiveClassTheme.primary(context)),
               ),
               const SizedBox(height: 14),
               Text(
                 'No Recording Selected',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: textPrimary),
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary),
               ),
               const SizedBox(height: 8),
               Text(
                 'Select a recording from the table to preview playback and manage cloud storage.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: textSecondary, height: 1.4),
+                style:
+                    TextStyle(fontSize: 12, color: textSecondary, height: 1.4),
               ),
             ],
           ),
@@ -1592,7 +1999,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         ? 'Class Enrolled Only'
         : (upperVis == 'SCHOOL' || upperVis == 'SHARED'
             ? 'Entire School'
-            : (upperVis == 'PRIVATE' ? 'Private (Teachers Only)' : item.visibility));
+            : (upperVis == 'PRIVATE'
+                ? 'Private (Teachers Only)'
+                : item.visibility));
     final visibilityIcon = upperVis == 'PRIVATE'
         ? Icons.lock_outline_rounded
         : (upperVis == 'SCHOOL' || upperVis == 'SHARED'
@@ -1618,11 +2027,15 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Row(
             children: [
-              Icon(Icons.ondemand_video_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.ondemand_video_rounded,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Text(
                 'Recording Preview',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary),
               ),
             ],
           ),
@@ -1634,7 +2047,9 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             item: item,
             resolvedStreamUrl: _resolvedStreamUrls[item.id],
             height: 190,
-            onFirstPlay: () => ref.read(liveClassManagementProvider.notifier).trackRecordingView(item.id),
+            onFirstPlay: () => ref
+                .read(liveClassManagementProvider.notifier)
+                .trackRecordingView(item.id),
             onOpenFullscreenModal: () => _openFullscreenPlayer(item),
             onDownload: () => _downloadRecording(item),
           ),
@@ -1643,17 +2058,21 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           // Recording Details Section
           Text(
             'Recording Details',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
           ),
           const SizedBox(height: 8),
           _buildDetailRow(Icons.title_rounded, 'Title', title),
-          _buildDetailRow(Icons.school_outlined, 'Class / Section', classSection),
+          _buildDetailRow(
+              Icons.school_outlined, 'Class / Section', classSection),
           _buildDetailRow(Icons.menu_book_outlined, 'Subject', subject),
-          _buildDetailRow(Icons.calendar_today_rounded, 'Recorded On', recordedOn),
+          _buildDetailRow(
+              Icons.calendar_today_rounded, 'Recorded On', recordedOn),
           _buildDetailRow(Icons.schedule_rounded, 'Duration', duration),
           _buildDetailRow(Icons.storage_rounded, 'File Size', size),
           _buildDetailRow(Icons.videocam_outlined, 'Recording Type', recType),
-          _buildDetailRow(visibilityIcon, 'Audience Visibility', visibilityLabel),
+          _buildDetailRow(
+              visibilityIcon, 'Audience Visibility', visibilityLabel),
           const SizedBox(height: 14),
 
           // Action Buttons
@@ -1664,14 +2083,18 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                   onPressed: () => _showShareDialog(item),
                   icon: const Icon(Icons.share, size: 14),
                   label: Text(
-                    item.sharedCount > 0 ? 'Share (${item.sharedCount})' : 'Share',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    item.sharedCount > 0
+                        ? 'Share (${item.sharedCount})'
+                        : 'Share',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ),
@@ -1680,15 +2103,22 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 child: ElevatedButton.icon(
                   onPressed: () => _downloadRecording(item),
                   icon: const Icon(Icons.file_download_outlined, size: 14),
-                  label: const Text('Download', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: const Text('Download',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
+                    backgroundColor: isDark
+                        ? const Color(0xFF1E3A8A).withValues(alpha: 0.4)
+                        : const Color(0xFFEFF6FF),
                     foregroundColor: const Color(0xFF3B82F6),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
-                      side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE)),
+                      side: BorderSide(
+                          color: isDark
+                              ? Theme.of(context).colorScheme.primary
+                              : const Color(0xFFBFDBFE)),
                     ),
                   ),
                 ),
@@ -1702,11 +2132,13 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 child: OutlinedButton.icon(
                   onPressed: () => _showEditDialog(item),
                   icon: Icon(Icons.edit_outlined, size: 14, color: textPrimary),
-                  label: Text('Edit', style: TextStyle(fontSize: 12, color: textPrimary)),
+                  label: Text('Edit',
+                      style: TextStyle(fontSize: 12, color: textPrimary)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     side: BorderSide(color: cardBorder),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ),
@@ -1714,12 +2146,15 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => _confirmDeleteRecording(item),
-                  icon: const Icon(Icons.delete_outline, size: 14, color: Color(0xFFEF4444)),
-                  label: const Text('Delete', style: TextStyle(fontSize: 12, color: Color(0xFFEF4444))),
+                  icon: const Icon(Icons.delete_outline,
+                      size: 14, color: Color(0xFFEF4444)),
+                  label: const Text('Delete',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFEF4444))),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     side: const BorderSide(color: Color(0xFFFCA5A5)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ),
@@ -1739,12 +2174,16 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           const SizedBox(width: 6),
           SizedBox(
             width: 100,
-            child: Text(label, style: TextStyle(fontSize: 11, color: textSecondary)),
+            child: Text(label,
+                style: TextStyle(fontSize: 11, color: textSecondary)),
           ),
           Expanded(
             child: Text(
               value,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textPrimary),
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: textPrimary),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1758,7 +2197,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         ? points
         : List.generate(
             6,
-            (i) => AnalyticsDataPoint(date: 'Day ${i + 1}', views: 0, downloads: 0),
+            (i) => AnalyticsDataPoint(
+                date: 'Day ${i + 1}', views: 0, downloads: 0),
           );
 
     return Container(
@@ -1787,12 +2227,16 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.auto_graph_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.auto_graph_rounded,
+                      size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
                       'Recording Analytics (Last 30 Days)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: textPrimary),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -1801,13 +2245,24 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle)),
+                  Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          shape: BoxShape.circle)),
                   const SizedBox(width: 4),
-                  Text('Views', style: TextStyle(fontSize: 10, color: textSecondary)),
+                  Text('Views',
+                      style: TextStyle(fontSize: 10, color: textSecondary)),
                   const SizedBox(width: 10),
-                  Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF93C5FD), shape: BoxShape.circle)),
+                  Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                          color: Color(0xFF93C5FD), shape: BoxShape.circle)),
                   const SizedBox(width: 4),
-                  Text('Downloads', style: TextStyle(fontSize: 10, color: textSecondary)),
+                  Text('Downloads',
+                      style: TextStyle(fontSize: 10, color: textSecondary)),
                 ],
               ),
             ],
@@ -1872,11 +2327,15 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Row(
             children: [
-              Icon(Icons.pie_chart_outline_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.pie_chart_outline_rounded,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Storage Usage',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary),
               ),
             ],
           ),
@@ -1895,8 +2354,11 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                       child: CircularProgressIndicator(
                         value: progressVal > 0 ? progressVal : 0.02,
                         strokeWidth: 10,
-                        backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                        backgroundColor: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                            Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     Column(
@@ -1904,7 +2366,10 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                       children: [
                         Text(
                           '${usedGb.toStringAsFixed(2)} GB',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textPrimary),
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: textPrimary),
                         ),
                         Text(
                           'Used ($usedPct%)',
@@ -1919,13 +2384,25 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Expanded(
                 child: Column(
                   children: [
-                    _buildStorageLegendRow('Recordings', '${recGb.toStringAsFixed(2)} GB (${recPct.toStringAsFixed(1)}%)', Theme.of(context).colorScheme.primary),
+                    _buildStorageLegendRow(
+                        'Recordings',
+                        '${recGb.toStringAsFixed(2)} GB (${recPct.toStringAsFixed(1)}%)',
+                        Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 4),
-                    _buildStorageLegendRow('Class Resources', '${resGb.toStringAsFixed(2)} GB (${resPct.toStringAsFixed(1)}%)', const Color(0xFF10B981)),
+                    _buildStorageLegendRow(
+                        'Class Resources',
+                        '${resGb.toStringAsFixed(2)} GB (${resPct.toStringAsFixed(1)}%)',
+                        const Color(0xFF10B981)),
                     const SizedBox(height: 4),
-                    _buildStorageLegendRow('Others', '${othGb.toStringAsFixed(2)} GB (${othPct.toStringAsFixed(1)}%)', const Color(0xFFF59E0B)),
+                    _buildStorageLegendRow(
+                        'Others',
+                        '${othGb.toStringAsFixed(2)} GB (${othPct.toStringAsFixed(1)}%)',
+                        const Color(0xFFF59E0B)),
                     const SizedBox(height: 4),
-                    _buildStorageLegendRow('Free Space', '${freeGb.toStringAsFixed(1)} GB (${freePct.toStringAsFixed(1)}%)', textSecondary),
+                    _buildStorageLegendRow(
+                        'Free Space',
+                        '${freeGb.toStringAsFixed(1)} GB (${freePct.toStringAsFixed(1)}%)',
+                        textSecondary),
                   ],
                 ),
               ),
@@ -1938,8 +2415,13 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Total Storage: ${totalTb.toStringAsFixed(0)} TB', style: TextStyle(fontSize: 10, color: textSecondary)),
-                  Text('$usedPct% Used', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textPrimary)),
+                  Text('Total Storage: ${totalTb.toStringAsFixed(0)} TB',
+                      style: TextStyle(fontSize: 10, color: textSecondary)),
+                  Text('$usedPct% Used',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: textPrimary)),
                 ],
               ),
               const SizedBox(height: 4),
@@ -1948,8 +2430,11 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 child: LinearProgressIndicator(
                   value: progressVal,
                   minHeight: 6,
-                  backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                  backgroundColor: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                      Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -1962,10 +2447,17 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
   Widget _buildStorageLegendRow(String label, String value, Color color) {
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Expanded(child: Text(label, style: TextStyle(fontSize: 10, color: textSecondary))),
-        Text(value, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: textPrimary)),
+        Expanded(
+            child: Text(label,
+                style: TextStyle(fontSize: 10, color: textSecondary))),
+        Text(value,
+            style: TextStyle(
+                fontSize: 10, fontWeight: FontWeight.w600, color: textPrimary)),
       ],
     );
   }
@@ -1990,11 +2482,15 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Row(
             children: [
-              Icon(Icons.tune_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.tune_rounded,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Recording Settings',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary),
               ),
               const Spacer(),
               if (_isSavingSettings)
@@ -2059,7 +2555,13 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Icon(icon, size: 14, color: textSecondary),
           const SizedBox(width: 8),
-          Expanded(child: Text(title, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)))),
+          Expanded(
+              child: Text(title,
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155)))),
           Switch(
             value: value,
             onChanged: onChanged,
@@ -2095,7 +2597,13 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Icon(icon, size: 14, color: textSecondary),
           const SizedBox(width: 8),
-          Expanded(child: Text(title, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)))),
+          Expanded(
+              child: Text(title,
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155)))),
           AppSearchableDropdown<String>.fromMenuItems(
             value: effectiveValue,
             width: 135,
@@ -2104,8 +2612,11 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             compact: true,
             underline: const SizedBox(),
             dropdownColor: cardBg,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textPrimary),
-            items: uniqueOptions.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.bold, color: textPrimary),
+            items: uniqueOptions
+                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                .toList(),
             onChanged: onChanged,
           ),
         ],
@@ -2146,7 +2657,8 @@ class _AnalyticsLineChartPainter extends CustomPainter {
     for (int i = 0; i < count; i++) {
       final fracX = count == 1 ? 0.5 : (0.05 + (i / (count - 1)) * 0.90);
       final fracY = 1.0 - (dataPoints[i].views / maxVal) * 0.78 - 0.08;
-      points.add(Offset(size.width * fracX, size.height * fracY.clamp(0.08, 0.92)));
+      points.add(
+          Offset(size.width * fracX, size.height * fracY.clamp(0.08, 0.92)));
     }
 
     for (int i = 0; i < points.length; i++) {
@@ -2154,7 +2666,8 @@ class _AnalyticsLineChartPainter extends CustomPainter {
       final dlFrac = (dataPoints[i].downloads / maxVal).clamp(0.0, 1.0);
       final barH = (size.height - 10) * dlFrac * 0.78;
       final barRect = Rect.fromLTWH(p.dx - 7, size.height - barH, 14, barH);
-      canvas.drawRRect(RRect.fromRectAndRadius(barRect, const Radius.circular(2)), barPaint);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(barRect, const Radius.circular(2)), barPaint);
     }
 
     final path = Path()..moveTo(points.first.dx, points.first.dy);

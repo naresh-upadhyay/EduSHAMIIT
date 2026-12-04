@@ -395,11 +395,16 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
                     .withValues(alpha: isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.4)),
               ),
               child: Wrap(
                 spacing: 8,
@@ -488,9 +493,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
           // Server-Side Paginated Data Table
           if (state.isLoading)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
+              padding: const EdgeInsets.symmetric(vertical: 48),
               child: Center(
-                  child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+                  child: CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.primary)),
             )
           else if (state.error != null)
             Padding(
@@ -860,7 +866,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
           tooltip:
               canSend ? 'Send Now' : 'Send Now not available in ${item.status}',
           icon: Icon(Icons.send_rounded,
-              size: 16, color: canSend ? Theme.of(context).colorScheme.primary : Colors.grey),
+              size: 16,
+              color: canSend
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.grey),
           onPressed: canSend
               ? () async {
                   try {
@@ -1339,7 +1348,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: active ? Theme.of(context).colorScheme.primary : null)),
+                  color:
+                      active ? Theme.of(context).colorScheme.primary : null)),
           const SizedBox(width: 3),
           Icon(
             active
@@ -1348,7 +1358,9 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                     : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: active ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+            color: active
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
           ),
         ],
       ),

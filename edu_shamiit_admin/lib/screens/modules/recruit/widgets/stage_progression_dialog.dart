@@ -91,7 +91,8 @@ class RecruitmentPipelineStage {
     if (stageName == null || stageName.trim().isEmpty) return null;
     final normalized = stageName.trim().toLowerCase();
     for (final s in allStages) {
-      if (s.key.toLowerCase() == normalized || s.label.toLowerCase() == normalized) {
+      if (s.key.toLowerCase() == normalized ||
+          s.label.toLowerCase() == normalized) {
         return s;
       }
       if (normalized == 'selected candidates' && s.key == 'Selected') {
@@ -190,11 +191,14 @@ class RecruitmentPipelineStage {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.account_tree_rounded, size: 14, color: Color(0xFF38BDF8)),
+                  const Icon(Icons.account_tree_rounded,
+                      size: 14, color: Color(0xFF38BDF8)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      isBulk ? 'BULK MOVE ($bulkCount SELECTED)' : 'RECRUITMENT PIPELINE FLOW',
+                      isBulk
+                          ? 'BULK MOVE ($bulkCount SELECTED)'
+                          : 'RECRUITMENT PIPELINE FLOW',
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
@@ -207,17 +211,23 @@ class RecruitmentPipelineStage {
                   ),
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: (currentInfo?.color ?? const Color(0xFF6366F1)).withValues(alpha: 0.25),
+                      color: (currentInfo?.color ?? const Color(0xFF6366F1))
+                          .withValues(alpha: 0.25),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: (currentInfo?.color ?? const Color(0xFF6366F1)).withValues(alpha: 0.6),
+                        color: (currentInfo?.color ?? const Color(0xFF6366F1))
+                            .withValues(alpha: 0.6),
                       ),
                     ),
                     child: Text(
                       'Step $currentStep of 8',
-                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                      style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white),
                     ),
                   ),
                 ],
@@ -227,8 +237,13 @@ class RecruitmentPipelineStage {
                 children: [
                   Expanded(
                     child: Text(
-                      isBulk ? 'From: ${currentInfo?.label ?? currentStage}' : 'Current: ${currentInfo?.label ?? currentStage}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
+                      isBulk
+                          ? 'From: ${currentInfo?.label ?? currentStage}'
+                          : 'Current: ${currentInfo?.label ?? currentStage}',
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 1,
                     ),
@@ -248,7 +263,9 @@ class RecruitmentPipelineStage {
                         decoration: BoxDecoration(
                           color: isStepCurrent
                               ? const Color(0xFF38BDF8)
-                              : (isStepPassed ? const Color(0xFF10B981) : const Color(0xFF475569)),
+                              : (isStepPassed
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF475569)),
                           borderRadius: BorderRadius.circular(3),
                         ),
                       );
@@ -285,7 +302,8 @@ class RecruitmentPipelineStage {
                     color: const Color(0xFF10B981),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Icon(Icons.arrow_forward_rounded, size: 15, color: Colors.white),
+                  child: const Icon(Icons.arrow_forward_rounded,
+                      size: 15, color: Colors.white),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -295,13 +313,19 @@ class RecruitmentPipelineStage {
                     children: [
                       Text(
                         'Advance to: ${nextInfo.label}',
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF065F46)),
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF065F46)),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                       ),
                       Text(
                         'Next step • Step ${nextInfo.step} of 8',
-                        style: const TextStyle(fontSize: 9.5, color: Color(0xFF047857), fontWeight: FontWeight.w500),
+                        style: const TextStyle(
+                            fontSize: 9.5,
+                            color: Color(0xFF047857),
+                            fontWeight: FontWeight.w500),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                       ),
@@ -310,14 +334,18 @@ class RecruitmentPipelineStage {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFF10B981),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Text(
                     'NEXT',
-                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Colors.white),
+                    style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white),
                   ),
                 ),
               ],
@@ -350,7 +378,8 @@ class RecruitmentPipelineStage {
                     color: const Color(0xFFF59E0B),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Icon(Icons.arrow_back_rounded, size: 15, color: Colors.white),
+                  child: const Icon(Icons.arrow_back_rounded,
+                      size: 15, color: Colors.white),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -360,13 +389,17 @@ class RecruitmentPipelineStage {
                     children: [
                       Text(
                         'Rollback to: ${prevInfo.label}',
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF92400E)),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                       ),
                       Text(
                         'Return to previous • Step ${prevInfo.step} of 8',
-                        style: const TextStyle(fontSize: 9.5, color: Color(0xFFB45309)),
+                        style: const TextStyle(
+                            fontSize: 9.5, color: Color(0xFFB45309)),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
                       ),
@@ -375,14 +408,18 @@ class RecruitmentPipelineStage {
                 ),
                 const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text(
                     'PREVIOUS',
-                    style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                    style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB45309)),
                   ),
                 ),
               ],
@@ -405,7 +442,11 @@ class RecruitmentPipelineStage {
               padding: EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 'ALL PIPELINE STAGES (1 – 8)',
-                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF94A3B8), letterSpacing: 0.5),
+                style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF94A3B8),
+                    letterSpacing: 0.5),
               ),
             ),
             Expanded(child: Divider(height: 1, color: Color(0xFFE2E8F0))),
@@ -435,29 +476,36 @@ class RecruitmentPipelineStage {
                   shape: BoxShape.circle,
                   color: isCur
                       ? const Color(0xFF4F46E5)
-                      : (isPsd ? const Color(0xFF10B981).withValues(alpha: 0.15) : const Color(0xFFF1F5F9)),
+                      : (isPsd
+                          ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                          : const Color(0xFFF1F5F9)),
                   border: Border.all(
                     color: isCur
                         ? const Color(0xFF4F46E5)
-                        : (isPsd ? const Color(0xFF10B981) : const Color(0xFFCBD5E1)),
+                        : (isPsd
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFFCBD5E1)),
                     width: isCur ? 1.5 : 1,
                   ),
                 ),
                 child: Center(
                   child: isPsd
-                      ? const Icon(Icons.check, size: 12, color: Color(0xFF10B981))
+                      ? const Icon(Icons.check,
+                          size: 12, color: Color(0xFF10B981))
                       : Text(
                           '${s.step}',
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            color: isCur ? Colors.white : const Color(0xFF64748B),
+                            color:
+                                isCur ? Colors.white : const Color(0xFF64748B),
                           ),
                         ),
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(s.icon, size: 15, color: isCur ? const Color(0xFF4F46E5) : s.color),
+              Icon(s.icon,
+                  size: 15, color: isCur ? const Color(0xFF4F46E5) : s.color),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -467,7 +515,9 @@ class RecruitmentPipelineStage {
                     fontWeight: isCur ? FontWeight.w800 : FontWeight.w600,
                     color: isCur
                         ? const Color(0xFF4F46E5)
-                        : (isPsd ? const Color(0xFF475569) : const Color(0xFF1E293B)),
+                        : (isPsd
+                            ? const Color(0xFF475569)
+                            : const Color(0xFF1E293B)),
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
@@ -476,7 +526,8 @@ class RecruitmentPipelineStage {
               const SizedBox(width: 6),
               if (isCur)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -484,11 +535,15 @@ class RecruitmentPipelineStage {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle_rounded, size: 11, color: Color(0xFF4F46E5)),
+                      Icon(Icons.check_circle_rounded,
+                          size: 11, color: Color(0xFF4F46E5)),
                       SizedBox(width: 3),
                       Text(
                         'CURRENT',
-                        style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)),
+                        style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF4F46E5)),
                       ),
                     ],
                   ),
@@ -496,12 +551,18 @@ class RecruitmentPipelineStage {
               else if (isPsd)
                 const Text(
                   'Passed',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8)),
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF94A3B8)),
                 )
               else
                 Text(
                   'Step ${s.step}',
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8)),
+                  style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF94A3B8)),
                 ),
             ],
           ),
@@ -533,10 +594,14 @@ class RecruitmentPipelineStage {
                 Expanded(
                   child: Text(
                     'Interactive Pipeline Stepper...',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF4F46E5)),
                   ),
                 ),
-                Icon(Icons.open_in_new_rounded, size: 13, color: Color(0xFF4F46E5)),
+                Icon(Icons.open_in_new_rounded,
+                    size: 13, color: Color(0xFF4F46E5)),
               ],
             ),
           ),
@@ -555,7 +620,10 @@ class RecruitmentPipelineStage {
                 SizedBox(width: 10),
                 Text(
                   'Reject Application',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEF4444)),
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFEF4444)),
                 ),
               ],
             ),
@@ -575,7 +643,8 @@ class StageProgressionDialog extends StatefulWidget {
   final String? candidateCode;
   final String? jobTitle;
   final String currentStage;
-  final Future<void> Function(String targetStage, String? notes, bool notifyCandidate) onConfirm;
+  final Future<void> Function(
+      String targetStage, String? notes, bool notifyCandidate) onConfirm;
 
   const StageProgressionDialog({
     super.key,
@@ -613,7 +682,8 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
   Future<void> _handleSubmit() async {
     if (_selectedStage == widget.currentStage) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please choose a different target stage.')),
+        const SnackBar(
+            content: Text('Please choose a different target stage.')),
       );
       return;
     }
@@ -622,7 +692,9 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
     try {
       await widget.onConfirm(
         _selectedStage,
-        _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+        _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
         _notifyCandidate,
       );
       if (mounted) {
@@ -632,7 +704,9 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
       if (mounted) {
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text(e.toString()),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -643,7 +717,8 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
     final currentInfo = RecruitmentPipelineStage.find(widget.currentStage);
     final selectedInfo = RecruitmentPipelineStage.find(_selectedStage);
     final nextInfo = RecruitmentPipelineStage.getNextStage(widget.currentStage);
-    final prevInfo = RecruitmentPipelineStage.getPreviousStage(widget.currentStage);
+    final prevInfo =
+        RecruitmentPipelineStage.getPreviousStage(widget.currentStage);
 
     final isAdvance = (selectedInfo?.step ?? 0) > (currentInfo?.step ?? 0);
     final isRollback = (selectedInfo?.step ?? 0) < (currentInfo?.step ?? 0);
@@ -676,7 +751,8 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                       color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.account_tree_rounded, size: 20, color: Colors.white),
+                    child: const Icon(Icons.account_tree_rounded,
+                        size: 20, color: Colors.white),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -685,12 +761,16 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                       children: [
                         const Text(
                           'Recruitment Pipeline Progression',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${widget.candidateName} ${widget.candidateCode != null ? "• ${widget.candidateCode}" : ""} • ${widget.jobTitle ?? "General Application"}',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF94A3B8)),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -726,29 +806,52 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                             children: [
                               const Text(
                                 'CURRENT STAGE',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.5),
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF64748B),
+                                    letterSpacing: 0.5),
                               ),
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Icon(currentInfo?.icon ?? Icons.circle, size: 16, color: currentInfo?.color ?? Theme.of(context).colorScheme.primary),
+                                  Icon(currentInfo?.icon ?? Icons.circle,
+                                      size: 16,
+                                      color: currentInfo?.color ??
+                                          Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       currentInfo?.label ?? widget.currentStage,
-                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F172A)),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: (currentInfo?.color ?? Theme.of(context).colorScheme.primary).withValues(alpha: 0.12),
+                                      color: (currentInfo?.color ??
+                                              Theme.of(context)
+                                                  .colorScheme
+                                                  .primary)
+                                          .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       'Step ${currentInfo?.step ?? 0}/8',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: currentInfo?.color ?? Theme.of(context).colorScheme.primary),
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: currentInfo?.color ??
+                                              Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                     ),
                                   ),
                                 ],
@@ -761,8 +864,14 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Icon(
-                            isRollback ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
-                            color: isAdvance ? const Color(0xFF10B981) : (isRollback ? const Color(0xFFF59E0B) : const Color(0xFF94A3B8)),
+                            isRollback
+                                ? Icons.arrow_back_rounded
+                                : Icons.arrow_forward_rounded,
+                            color: isAdvance
+                                ? const Color(0xFF10B981)
+                                : (isRollback
+                                    ? const Color(0xFFF59E0B)
+                                    : const Color(0xFF94A3B8)),
                             size: 22,
                           ),
                         ),
@@ -773,35 +882,62 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isAdvance ? 'TARGET STAGE (ADVANCE)' : (isRollback ? 'TARGET STAGE (ROLLBACK)' : 'TARGET STAGE'),
+                                isAdvance
+                                    ? 'TARGET STAGE (ADVANCE)'
+                                    : (isRollback
+                                        ? 'TARGET STAGE (ROLLBACK)'
+                                        : 'TARGET STAGE'),
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w800,
-                                  color: isAdvance ? const Color(0xFF059669) : (isRollback ? const Color(0xFFD97706) : const Color(0xFF64748B)),
+                                  color: isAdvance
+                                      ? const Color(0xFF059669)
+                                      : (isRollback
+                                          ? const Color(0xFFD97706)
+                                          : const Color(0xFF64748B)),
                                   letterSpacing: 0.5,
                                 ),
                               ),
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Icon(selectedInfo?.icon ?? Icons.circle, size: 16, color: selectedInfo?.color ?? Theme.of(context).colorScheme.primary),
+                                  Icon(selectedInfo?.icon ?? Icons.circle,
+                                      size: 16,
+                                      color: selectedInfo?.color ??
+                                          Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       selectedInfo?.label ?? _selectedStage,
-                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                      style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F172A)),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: (selectedInfo?.color ?? Theme.of(context).colorScheme.primary).withValues(alpha: 0.12),
+                                      color: (selectedInfo?.color ??
+                                              Theme.of(context)
+                                                  .colorScheme
+                                                  .primary)
+                                          .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       'Step ${selectedInfo?.step ?? 0}/8',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: selectedInfo?.color ?? Theme.of(context).colorScheme.primary),
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: selectedInfo?.color ??
+                                              Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                     ),
                                   ),
                                 ],
@@ -820,28 +956,44 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                       if (nextInfo != null)
                         Expanded(
                           child: InkWell(
-                            onTap: () => setState(() => _selectedStage = nextInfo.key),
+                            onTap: () =>
+                                setState(() => _selectedStage = nextInfo.key),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: _selectedStage == nextInfo.key ? const Color(0xFFECFDF5) : Colors.white,
+                                color: _selectedStage == nextInfo.key
+                                    ? const Color(0xFFECFDF5)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: _selectedStage == nextInfo.key ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
-                                  width: _selectedStage == nextInfo.key ? 1.5 : 1,
+                                  color: _selectedStage == nextInfo.key
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFE2E8F0),
+                                  width:
+                                      _selectedStage == nextInfo.key ? 1.5 : 1,
                                 ),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.arrow_forward_rounded, color: Color(0xFF10B981), size: 18),
+                                  const Icon(Icons.arrow_forward_rounded,
+                                      color: Color(0xFF10B981), size: 18),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        const Text('Next Recommended Step', style: TextStyle(fontSize: 10, color: Color(0xFF059669), fontWeight: FontWeight.w700)),
-                                        Text(nextInfo.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                                        const Text('Next Recommended Step',
+                                            style: TextStyle(
+                                                fontSize: 10,
+                                                color: Color(0xFF059669),
+                                                fontWeight: FontWeight.w700)),
+                                        Text(nextInfo.label,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF0F172A))),
                                       ],
                                     ),
                                   ),
@@ -850,32 +1002,49 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                             ),
                           ),
                         ),
-                      if (nextInfo != null && prevInfo != null) const SizedBox(width: 12),
+                      if (nextInfo != null && prevInfo != null)
+                        const SizedBox(width: 12),
                       if (prevInfo != null)
                         Expanded(
                           child: InkWell(
-                            onTap: () => setState(() => _selectedStage = prevInfo.key),
+                            onTap: () =>
+                                setState(() => _selectedStage = prevInfo.key),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: _selectedStage == prevInfo.key ? const Color(0xFFFFFBEB) : Colors.white,
+                                color: _selectedStage == prevInfo.key
+                                    ? const Color(0xFFFFFBEB)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: _selectedStage == prevInfo.key ? const Color(0xFFF59E0B) : const Color(0xFFE2E8F0),
-                                  width: _selectedStage == prevInfo.key ? 1.5 : 1,
+                                  color: _selectedStage == prevInfo.key
+                                      ? const Color(0xFFF59E0B)
+                                      : const Color(0xFFE2E8F0),
+                                  width:
+                                      _selectedStage == prevInfo.key ? 1.5 : 1,
                                 ),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.arrow_back_rounded, color: Color(0xFFF59E0B), size: 18),
+                                  const Icon(Icons.arrow_back_rounded,
+                                      color: Color(0xFFF59E0B), size: 18),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        const Text('Rollback to Previous', style: TextStyle(fontSize: 10, color: Color(0xFFD97706), fontWeight: FontWeight.w700)),
-                                        Text(prevInfo.label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                                        const Text('Rollback to Previous',
+                                            style: TextStyle(
+                                                fontSize: 10,
+                                                color: Color(0xFFD97706),
+                                                fontWeight: FontWeight.w700)),
+                                        Text(prevInfo.label,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF0F172A))),
                                       ],
                                     ),
                                   ),
@@ -891,7 +1060,11 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                   // All 8 Pipeline Stages Interactive Stepper
                   const Text(
                     'SELECT TARGET PIPELINE STAGE',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.5),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF64748B),
+                        letterSpacing: 0.5),
                   ),
                   const SizedBox(height: 10),
 
@@ -900,8 +1073,10 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                     runSpacing: 8,
                     children: RecruitmentPipelineStage.allStages.map((stage) {
                       final isSelected = _selectedStage == stage.key;
-                      final isCur = RecruitmentPipelineStage.isCurrent(stage.key, widget.currentStage);
-                      final isPsd = RecruitmentPipelineStage.isPassed(stage.key, widget.currentStage);
+                      final isCur = RecruitmentPipelineStage.isCurrent(
+                          stage.key, widget.currentStage);
+                      final isPsd = RecruitmentPipelineStage.isPassed(
+                          stage.key, widget.currentStage);
 
                       Color bg = Colors.white;
                       Color borderCol = const Color(0xFFE2E8F0);
@@ -918,11 +1093,13 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           width: 148,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
                             color: bg,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: borderCol, width: isSelected ? 2 : 1),
+                            border: Border.all(
+                                color: borderCol, width: isSelected ? 2 : 1),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -934,17 +1111,26 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                                     height: 18,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: isCur ? Theme.of(context).colorScheme.primary : (isPsd ? Color(0xFF10B981) : Color(0xFFE2E8F0)),
+                                      color: isCur
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : (isPsd
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFE2E8F0)),
                                     ),
                                     child: Center(
                                       child: isPsd
-                                          ? const Icon(Icons.check, size: 11, color: Colors.white)
+                                          ? const Icon(Icons.check,
+                                              size: 11, color: Colors.white)
                                           : Text(
                                               '${stage.step}',
                                               style: TextStyle(
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.bold,
-                                                color: isCur ? Colors.white : const Color(0xFF475569),
+                                                color: isCur
+                                                    ? Colors.white
+                                                    : const Color(0xFF475569),
                                               ),
                                             ),
                                     ),
@@ -952,26 +1138,36 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                                   const Spacer(),
                                   if (isCur)
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 4, vertical: 1),
                                       decoration: BoxDecoration(
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: const Text('CURRENT', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.white)),
+                                      child: const Text('CURRENT',
+                                          style: TextStyle(
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white)),
                                     ),
                                 ],
                               ),
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Icon(stage.icon, size: 14, color: stage.color),
+                                  Icon(stage.icon,
+                                      size: 14, color: stage.color),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
                                       stage.label,
                                       style: TextStyle(
                                         fontSize: 11.5,
-                                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w800
+                                            : FontWeight.w700,
                                         color: const Color(0xFF0F172A),
                                       ),
                                       maxLines: 1,
@@ -991,16 +1187,25 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                   // Stage Notes & Optional Transition Reason
                   const Text(
                     'STAGE TRANSITION NOTE & AUDIT LOG',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.5),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF64748B),
+                        letterSpacing: 0.5),
                   ),
                   const SizedBox(height: 6),
                   TextField(
                     controller: _notesController,
                     maxLines: 3,
                     decoration: InputDecoration(
-                      hintText: 'Enter reason or feedback for moving candidate to $_selectedStage... (e.g. Cleared technical interview with 4.5/5 rating)',
-                      hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                      hintText:
+                          'Enter reason or feedback for moving candidate to $_selectedStage... (e.g. Cleared technical interview with 4.5/5 rating)',
+                      hintStyle: const TextStyle(
+                          fontSize: 12, color: Color(0xFF94A3B8)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide:
+                              const BorderSide(color: Color(0xFFCBD5E1))),
                       contentPadding: const EdgeInsets.all(12),
                     ),
                   ),
@@ -1009,9 +1214,15 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                   // Candidate Email Notification Toggle
                   CheckboxListTile(
                     value: _notifyCandidate,
-                    onChanged: (v) => setState(() => _notifyCandidate = v ?? true),
-                    title: const Text('Send Stage Update Email to Candidate', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Candidate will receive a branded update notification regarding their application status.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    onChanged: (v) =>
+                        setState(() => _notifyCandidate = v ?? true),
+                    title: const Text('Send Stage Update Email to Candidate',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                    subtitle: const Text(
+                        'Candidate will receive a branded update notification regarding their application status.',
+                        style:
+                            TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
                     dense: true,
@@ -1026,36 +1237,58 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
               decoration: const BoxDecoration(
                 color: Color(0xFFF8FAFC),
                 border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
+                borderRadius:
+                    BorderRadius.vertical(bottom: Radius.circular(16)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 10),
                   ElevatedButton.icon(
-                    onPressed: _isSubmitting || _selectedStage == widget.currentStage ? null : _handleSubmit,
+                    onPressed:
+                        _isSubmitting || _selectedStage == widget.currentStage
+                            ? null
+                            : _handleSubmit,
                     icon: _isSubmitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : Icon(isRollback ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, size: 16),
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
+                        : Icon(
+                            isRollback
+                                ? Icons.arrow_back_rounded
+                                : Icons.arrow_forward_rounded,
+                            size: 16),
                     label: Text(
                       _isSubmitting
                           ? 'Moving Stage...'
-                          : (_selectedStage == widget.currentStage ? 'Select a Target Stage' : 'Confirm Move to $_selectedStage'),
+                          : (_selectedStage == widget.currentStage
+                              ? 'Select a Target Stage'
+                              : 'Confirm Move to $_selectedStage'),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isRollback ? Color(0xFFF59E0B) : Theme.of(context).colorScheme.primary,
+                      backgroundColor: isRollback
+                          ? const Color(0xFFF59E0B)
+                          : Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],

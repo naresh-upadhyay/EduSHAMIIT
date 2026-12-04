@@ -10,7 +10,8 @@ class BroadcastSettingsTabView extends StatefulWidget {
   const BroadcastSettingsTabView({super.key, required this.provider});
 
   @override
-  State<BroadcastSettingsTabView> createState() => _BroadcastSettingsTabViewState();
+  State<BroadcastSettingsTabView> createState() =>
+      _BroadcastSettingsTabViewState();
 }
 
 class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
@@ -25,8 +26,10 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
   bool _lowLatency = true;
   bool _dvr = true;
   bool _chatRelay = true;
-  final _customRtmpController = TextEditingController(text: 'rtmp://live.edushamiit.internal/stream');
-  final _customKeyController = TextEditingController(text: 'shamiit_live_key_sec_884920');
+  final _customRtmpController =
+      TextEditingController(text: 'rtmp://live.edushamiit.internal/stream');
+  final _customKeyController =
+      TextEditingController(text: 'shamiit_live_key_sec_884920');
 
   @override
   void initState() {
@@ -74,11 +77,15 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
       setState(() => _isSaving = false);
       if (ok) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Broadcast settings saved!'), backgroundColor: Color(0xFF16A34A)),
+          const SnackBar(
+              content: Text('Broadcast settings saved!'),
+              backgroundColor: Color(0xFF16A34A)),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to save settings.'), backgroundColor: Color(0xFFDC2626)),
+          const SnackBar(
+              content: Text('Failed to save settings.'),
+              backgroundColor: Color(0xFFDC2626)),
         );
       }
     }
@@ -110,11 +117,13 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.tune, color: Theme.of(context).colorScheme.primary, size: 20),
-                    SizedBox(width: 8),
-                    Text(
+                    Icon(Icons.tune,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
+                    const SizedBox(width: 8),
+                    const Text(
                       'Broadcast Stream Configuration & Encoder Defaults',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -132,17 +141,26 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Default Stream Quality', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          const Text('Default Stream Quality',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 13)),
                           const SizedBox(height: 6),
                           AppSearchableDropdownFormField<String>.fromMenuItems(
                             initialValue: _quality,
                             items: const [
-                              DropdownMenuItem(value: '1080p (Full HD)', child: Text('1080p (Full HD)')),
-                              DropdownMenuItem(value: '720p (HD)', child: Text('720p (HD)')),
-                              DropdownMenuItem(value: '4K (Ultra HD)', child: Text('4K (Ultra HD)')),
+                              DropdownMenuItem(
+                                  value: '1080p (Full HD)',
+                                  child: Text('1080p (Full HD)')),
+                              DropdownMenuItem(
+                                  value: '720p (HD)', child: Text('720p (HD)')),
+                              DropdownMenuItem(
+                                  value: '4K (Ultra HD)',
+                                  child: Text('4K (Ultra HD)')),
                             ],
                             onChanged: (v) => setState(() => _quality = v!),
-                            decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                            decoration: InputDecoration(
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8))),
                           ),
                         ],
                       ),
@@ -152,17 +170,27 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Bitrate Mode', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          const Text('Bitrate Mode',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 13)),
                           const SizedBox(height: 6),
                           AppSearchableDropdownFormField<String>.fromMenuItems(
                             initialValue: _bitrate,
                             items: const [
-                              DropdownMenuItem(value: 'Auto (Recommended)', child: Text('Auto (Recommended)')),
-                              DropdownMenuItem(value: 'Constant (CBR)', child: Text('Constant (CBR)')),
-                              DropdownMenuItem(value: 'Variable (VBR)', child: Text('Variable (VBR)')),
+                              DropdownMenuItem(
+                                  value: 'Auto (Recommended)',
+                                  child: Text('Auto (Recommended)')),
+                              DropdownMenuItem(
+                                  value: 'Constant (CBR)',
+                                  child: Text('Constant (CBR)')),
+                              DropdownMenuItem(
+                                  value: 'Variable (VBR)',
+                                  child: Text('Variable (VBR)')),
                             ],
                             onChanged: (v) => setState(() => _bitrate = v!),
-                            decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                            decoration: InputDecoration(
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8))),
                           ),
                         ],
                       ),
@@ -177,17 +205,24 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Default Privacy', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          const Text('Default Privacy',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 13)),
                           const SizedBox(height: 6),
                           AppSearchableDropdownFormField<String>.fromMenuItems(
                             initialValue: _privacy,
                             items: const [
-                              DropdownMenuItem(value: 'Public', child: Text('Public')),
-                              DropdownMenuItem(value: 'Unlisted', child: Text('Unlisted')),
-                              DropdownMenuItem(value: 'Private', child: Text('Private')),
+                              DropdownMenuItem(
+                                  value: 'Public', child: Text('Public')),
+                              DropdownMenuItem(
+                                  value: 'Unlisted', child: Text('Unlisted')),
+                              DropdownMenuItem(
+                                  value: 'Private', child: Text('Private')),
                             ],
                             onChanged: (v) => setState(() => _privacy = v!),
-                            decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                            decoration: InputDecoration(
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8))),
                           ),
                         ],
                       ),
@@ -197,17 +232,24 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Default Category', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          const Text('Default Category',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600, fontSize: 13)),
                           const SizedBox(height: 6),
                           AppSearchableDropdownFormField<String>.fromMenuItems(
                             initialValue: _category,
                             items: const [
-                              DropdownMenuItem(value: 'Education', child: Text('Education')),
-                              DropdownMenuItem(value: 'Science', child: Text('Science')),
-                              DropdownMenuItem(value: 'Language', child: Text('Language')),
+                              DropdownMenuItem(
+                                  value: 'Education', child: Text('Education')),
+                              DropdownMenuItem(
+                                  value: 'Science', child: Text('Science')),
+                              DropdownMenuItem(
+                                  value: 'Language', child: Text('Language')),
                             ],
                             onChanged: (v) => setState(() => _category = v!),
-                            decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                            decoration: InputDecoration(
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8))),
                           ),
                         ],
                       ),
@@ -218,29 +260,45 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
 
                 // Toggles
                 SwitchListTile(
-                  title: const Text('Auto-record broadcasts', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Automatically save live broadcast to Recordings tab upon stream completion.', style: TextStyle(fontSize: 11)),
+                  title: const Text('Auto-record broadcasts',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                      'Automatically save live broadcast to Recordings tab upon stream completion.',
+                      style: TextStyle(fontSize: 11)),
                   value: _autoRecord,
                   activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _autoRecord = v),
                 ),
                 SwitchListTile(
-                  title: const Text('Low-Latency Mode', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Reduces broadcast delay to under 2 seconds for real-time Q&A interaction.', style: TextStyle(fontSize: 11)),
+                  title: const Text('Low-Latency Mode',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                      'Reduces broadcast delay to under 2 seconds for real-time Q&A interaction.',
+                      style: TextStyle(fontSize: 11)),
                   value: _lowLatency,
                   activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _lowLatency = v),
                 ),
                 SwitchListTile(
-                  title: const Text('DVR Time-Shift Buffer', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Allows students and viewers to pause and seek back during live stream.', style: TextStyle(fontSize: 11)),
+                  title: const Text('DVR Time-Shift Buffer',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                      'Allows students and viewers to pause and seek back during live stream.',
+                      style: TextStyle(fontSize: 11)),
                   value: _dvr,
                   activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _dvr = v),
                 ),
                 SwitchListTile(
-                  title: const Text('Live Chat & Reactions Relay', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Relays YouTube and Facebook comments directly into classroom chat.', style: TextStyle(fontSize: 11)),
+                  title: const Text('Live Chat & Reactions Relay',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                      'Relays YouTube and Facebook comments directly into classroom chat.',
+                      style: TextStyle(fontSize: 11)),
                   value: _chatRelay,
                   activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _chatRelay = v),
@@ -248,14 +306,18 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                 const Divider(height: 32),
 
                 // Custom RTMP Ingest & Stream Key
-                const Text('Custom RTMP Ingest URL', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const Text('Custom RTMP Ingest URL',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _customRtmpController,
-                        decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                        decoration: InputDecoration(
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8))),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -263,15 +325,19 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                       icon: const Icon(Icons.copy, size: 20),
                       tooltip: 'Copy RTMP URL',
                       onPressed: () {
-                        Clipboard.setData(ClipboardData(text: _customRtmpController.text));
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('RTMP URL copied!')));
+                        Clipboard.setData(
+                            ClipboardData(text: _customRtmpController.text));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('RTMP URL copied!')));
                       },
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
 
-                const Text('Stream Key (Secret)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const Text('Stream Key (Secret)',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -279,20 +345,30 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                       child: TextField(
                         controller: _customKeyController,
                         obscureText: _hideStreamKey,
-                        decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                        decoration: InputDecoration(
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8))),
                       ),
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: Icon(_hideStreamKey ? Icons.visibility : Icons.visibility_off, size: 20),
-                      onPressed: () => setState(() => _hideStreamKey = !_hideStreamKey),
+                      icon: Icon(
+                          _hideStreamKey
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                          size: 20),
+                      onPressed: () =>
+                          setState(() => _hideStreamKey = !_hideStreamKey),
                     ),
                     IconButton(
                       icon: const Icon(Icons.copy, size: 20),
                       tooltip: 'Copy Stream Key',
                       onPressed: () {
-                        Clipboard.setData(ClipboardData(text: _customKeyController.text));
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Stream key copied!')));
+                        Clipboard.setData(
+                            ClipboardData(text: _customKeyController.text));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text('Stream key copied!')));
                       },
                     ),
                   ],
@@ -305,14 +381,20 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                   child: ElevatedButton.icon(
                     onPressed: _isSaving ? null : _save,
                     icon: _isSaving
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.check, size: 16),
                     label: const Text('Save Changes'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ),

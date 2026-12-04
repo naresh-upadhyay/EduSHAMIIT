@@ -194,11 +194,15 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                     Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(Icons.fact_check_rounded,
-                          size: 20, color: Theme.of(context).colorScheme.primary),
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -402,7 +406,8 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                         child: Row(
                           children: [
                             Icon(Icons.person_pin_rounded,
-                                size: 16, color: Theme.of(context).colorScheme.primary),
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 6),
                             Text(
                               'Inspector & Role Assignment (From User Profiles & Roles Master)',
@@ -457,14 +462,18 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                             child: Row(
                               children: [
                                 Icon(Icons.edit_note_rounded,
-                                    size: 16, color: Theme.of(context).colorScheme.primary),
-                                SizedBox(width: 6),
+                                    size: 16,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 6),
                                 Text(
                                     'Other / External Inspector (Manual Entry)',
                                     style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: Theme.of(context).colorScheme.primary)),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary)),
                               ],
                             ),
                           ),
@@ -638,7 +647,8 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                     Flexible(
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           disabledBackgroundColor: const Color(0xFF93C5FD),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 18, vertical: 10),

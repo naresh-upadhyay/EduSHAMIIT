@@ -52,8 +52,10 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
   @override
   void initState() {
     super.initState();
-    final uploadableIds = widget.folders.where((f) => f.canUpload).map((f) => f.id).toSet();
-    _selectedFolderId = (widget.initialFolderId != null && uploadableIds.contains(widget.initialFolderId))
+    final uploadableIds =
+        widget.folders.where((f) => f.canUpload).map((f) => f.id).toSet();
+    _selectedFolderId = (widget.initialFolderId != null &&
+            uploadableIds.contains(widget.initialFolderId))
         ? widget.initialFolderId
         : null;
   }
@@ -70,7 +72,20 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'txt', 'csv'],
+        allowedExtensions: [
+          'pdf',
+          'doc',
+          'docx',
+          'xls',
+          'xlsx',
+          'ppt',
+          'pptx',
+          'jpg',
+          'jpeg',
+          'png',
+          'txt',
+          'csv'
+        ],
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
@@ -78,7 +93,8 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
         setState(() {
           _pickedFile = f;
           if (_titleController.text.trim().isEmpty) {
-            _titleController.text = f.name.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
+            _titleController.text =
+                f.name.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
           }
           _error = null;
         });
@@ -149,7 +165,9 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                           color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.cloud_upload_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                        child: Icon(Icons.cloud_upload_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 22),
                       ),
                       const SizedBox(width: 12),
                       const Text(
@@ -173,12 +191,15 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
 
               if (_error != null) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFEE2E2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(_error!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
+                  child: Text(_error!,
+                      style: const TextStyle(
+                          color: Color(0xFFDC2626), fontSize: 12)),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -188,12 +209,15 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                 onTap: _pickFile,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _pickedFile != null ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
+                      color: _pickedFile != null
+                          ? Theme.of(context).colorScheme.primary
+                          : const Color(0xFFCBD5E1),
                       width: 1.5,
                       style: BorderStyle.solid,
                     ),
@@ -201,13 +225,19 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                   child: Column(
                     children: [
                       Icon(
-                        _pickedFile != null ? Icons.check_circle_rounded : Icons.upload_file_rounded,
+                        _pickedFile != null
+                            ? Icons.check_circle_rounded
+                            : Icons.upload_file_rounded,
                         size: 36,
-                        color: _pickedFile != null ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
+                        color: _pickedFile != null
+                            ? const Color(0xFF16A34A)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _pickedFile != null ? _pickedFile!.name : 'Click to browse or drag file here',
+                        _pickedFile != null
+                            ? _pickedFile!.name
+                            : 'Click to browse or drag file here',
                         style: const TextStyle(
                           fontFamily: AppFonts.heading,
                           fontSize: 13,
@@ -220,7 +250,10 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                         _pickedFile != null
                             ? '${(_pickedFile!.size / (1024 * 1024)).toStringAsFixed(2)} MB'
                             : 'Supported: PDF, DOCX, XLSX, PPTX, JPG, PNG, CSV, TXT (Max 50 MB)',
-                        style: const TextStyle(fontFamily: AppFonts.body, fontSize: 11, color: Color(0xFF64748B)),
+                        style: const TextStyle(
+                            fontFamily: AppFonts.body,
+                            fontSize: 11,
+                            color: Color(0xFF64748B)),
                       ),
                     ],
                   ),
@@ -236,7 +269,8 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                   labelText: 'Document Title *',
                   hintText: 'e.g. Annual Academic Calendar 2025-26',
                   border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
               ),
               const SizedBox(height: 12),
@@ -249,7 +283,8 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                   labelText: 'Description (Optional)',
                   hintText: 'Provide context or summary for this document',
                   border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 ),
               ),
               const SizedBox(height: 12),
@@ -259,38 +294,71 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                 builder: (context, box) {
                   final isTight = box.maxWidth < 450;
 
-                  final catField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                  final catField =
+                      AppSearchableDropdownFormField<String>.fromMenuItems(
                     isExpanded: true,
                     initialValue: _category,
                     decoration: const InputDecoration(
                       labelText: 'Category',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'academic', child: Text('Academic', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'administration', child: Text('Administration', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'student_records', child: Text('Student Related', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'finance', child: Text('Fee & Accounts', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'library', child: Text('Library', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'transport', child: Text('Transport', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'policies', child: Text('Policies', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'others', child: Text('Others', overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'academic',
+                          child: Text('Academic',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'administration',
+                          child: Text('Administration',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'student_records',
+                          child: Text('Student Related',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'finance',
+                          child: Text('Fee & Accounts',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'library',
+                          child:
+                              Text('Library', overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'transport',
+                          child: Text('Transport',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'policies',
+                          child: Text('Policies',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'others',
+                          child:
+                              Text('Others', overflow: TextOverflow.ellipsis)),
                     ],
-                    onChanged: (val) => setState(() => _category = val ?? 'academic'),
+                    onChanged: (val) =>
+                        setState(() => _category = val ?? 'academic'),
                   );
 
-                  final uploadableFolders = widget.folders.where((f) => f.canUpload).toList();
-                  final folderField = AppSearchableDropdownFormField<String?>.fromMenuItems(
+                  final uploadableFolders =
+                      widget.folders.where((f) => f.canUpload).toList();
+                  final folderField =
+                      AppSearchableDropdownFormField<String?>.fromMenuItems(
                     isExpanded: true,
                     initialValue: _selectedFolderId,
                     decoration: const InputDecoration(
                       labelText: 'Folder Location',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('📁 My Drive (Root)', overflow: TextOverflow.ellipsis)),
+                      const DropdownMenuItem(
+                          value: null,
+                          child: Text('📁 My Drive (Root)',
+                              overflow: TextOverflow.ellipsis)),
                       ...uploadableFolders.map(
                         (f) => DropdownMenuItem(
                           value: f.id,
@@ -330,23 +398,44 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                 builder: (context, box) {
                   final isTight = box.maxWidth < 450;
 
-                  final deptField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                  final deptField =
+                      AppSearchableDropdownFormField<String>.fromMenuItems(
                     isExpanded: true,
                     initialValue: _department,
                     decoration: const InputDecoration(
                       labelText: 'Department',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'Academics', child: Text('Academics', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'Administration', child: Text('Administration', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'Finance', child: Text('Finance & Accounts', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'HR Management', child: Text('HR Management', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'Examination', child: Text('Examination', overflow: TextOverflow.ellipsis)),
-                      DropdownMenuItem(value: 'All', child: Text('All Departments', overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'Academics',
+                          child: Text('Academics',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'Administration',
+                          child: Text('Administration',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'Finance',
+                          child: Text('Finance & Accounts',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'HR Management',
+                          child: Text('HR Management',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'Examination',
+                          child: Text('Examination',
+                              overflow: TextOverflow.ellipsis)),
+                      DropdownMenuItem(
+                          value: 'All',
+                          child: Text('All Departments',
+                              overflow: TextOverflow.ellipsis)),
                     ],
-                    onChanged: (val) => setState(() => _department = val ?? 'Academics'),
+                    onChanged: (val) =>
+                        setState(() => _department = val ?? 'Academics'),
                   );
 
                   final tagsField = TextField(
@@ -355,7 +444,8 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                       labelText: 'Tags (comma separated)',
                       hintText: 'curriculum, term1, urgent',
                       border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     ),
                   );
 
@@ -386,26 +476,37 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                   Expanded(
                     child: SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Require Approval', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Route to administrator review before publishing', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                      title: const Text('Require Approval',
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w600)),
+                      subtitle: const Text(
+                          'Route to administrator review before publishing',
+                          style: TextStyle(
+                              fontSize: 10.5, color: Color(0xFF64748B))),
                       value: _approvalRequired,
                       activeThumbColor: Theme.of(context).colorScheme.primary,
-                      onChanged: (val) => setState(() => _approvalRequired = val),
+                      onChanged: (val) =>
+                          setState(() => _approvalRequired = val),
                     ),
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 12),
                     ),
                     icon: const Icon(Icons.event_outlined, size: 16),
-                    label: Text(_expiryDate != null ? '${_expiryDate!.day}/${_expiryDate!.month}/${_expiryDate!.year}' : 'Set Expiry Date'),
+                    label: Text(_expiryDate != null
+                        ? '${_expiryDate!.day}/${_expiryDate!.month}/${_expiryDate!.year}'
+                        : 'Set Expiry Date'),
                     onPressed: () async {
                       final picked = await showDatePicker(
                         context: context,
-                        initialDate: DateTime.now().add(const Duration(days: 365)),
+                        initialDate:
+                            DateTime.now().add(const Duration(days: 365)),
                         firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 3650)),
+                        lastDate:
+                            DateTime.now().add(const Duration(days: 3650)),
                       );
                       if (picked != null) setState(() => _expiryDate = picked);
                     },
@@ -419,7 +520,8 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: _isUploading ? null : () => Navigator.of(context).pop(),
+                    onPressed:
+                        _isUploading ? null : () => Navigator.of(context).pop(),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
@@ -427,12 +529,18 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
                     ),
                     onPressed: _isUploading ? null : _submit,
                     child: _isUploading
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Text('Upload Document', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
+                        : const Text('Upload Document',
+                            style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -483,8 +591,10 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
   @override
   void initState() {
     super.initState();
-    final uploadableIds = widget.folders.where((f) => f.canUpload).map((f) => f.id).toSet();
-    _parentId = (widget.initialParentId != null && uploadableIds.contains(widget.initialParentId))
+    final uploadableIds =
+        widget.folders.where((f) => f.canUpload).map((f) => f.id).toSet();
+    _parentId = (widget.initialParentId != null &&
+            uploadableIds.contains(widget.initialParentId))
         ? widget.initialParentId
         : null;
   }
@@ -521,7 +631,8 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
       setState(() {
         _isCreating = false;
         if (!success) {
-          _error = 'Failed to create folder. A folder with this name may already exist in this location.';
+          _error =
+              'Failed to create folder. A folder with this name may already exist in this location.';
         }
       });
       if (success) {
@@ -546,9 +657,10 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.create_new_folder_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
-                    SizedBox(width: 10),
-                    Text(
+                    Icon(Icons.create_new_folder_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
+                    const SizedBox(width: 10),
+                    const Text(
                       'Create New Folder',
                       style: TextStyle(
                         fontFamily: AppFonts.heading,
@@ -559,7 +671,9 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
                     ),
                   ],
                 ),
-                IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.of(context).pop()),
+                IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.of(context).pop()),
               ],
             ),
             const SizedBox(height: 16),
@@ -567,8 +681,12 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
             if (_error != null) ...[
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(8)),
-                child: Text(_error!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12)),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text(_error!,
+                    style: const TextStyle(
+                        color: Color(0xFFDC2626), fontSize: 12)),
               ),
               const SizedBox(height: 12),
             ],
@@ -586,9 +704,13 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
             AppSearchableDropdownFormField<String?>.fromMenuItems(
               isExpanded: true,
               initialValue: _parentId,
-              decoration: const InputDecoration(labelText: 'Parent Folder', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  labelText: 'Parent Folder', border: OutlineInputBorder()),
               items: [
-                const DropdownMenuItem(value: null, child: Text('📁 My Drive (Root)', overflow: TextOverflow.ellipsis)),
+                const DropdownMenuItem(
+                    value: null,
+                    child: Text('📁 My Drive (Root)',
+                        overflow: TextOverflow.ellipsis)),
                 ...widget.folders
                     .where((f) => f.canUpload)
                     .map((f) => DropdownMenuItem(
@@ -606,9 +728,18 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
             // Color Palette Selector
             Row(
               children: [
-                const Text('Color Accent: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                const Text('Color Accent: ',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 8),
-                ...['#2563EB', '#059669', '#7C3AED', '#EA580C', '#D97706', '#64748B'].map((cHex) {
+                ...[
+                  '#2563EB',
+                  '#059669',
+                  '#7C3AED',
+                  '#EA580C',
+                  '#D97706',
+                  '#64748B'
+                ].map((cHex) {
                   final hex = cHex.replaceAll('#', '');
                   final col = Color(int.parse('FF$hex', radix: 16));
                   final isSelected = _color == cHex;
@@ -621,9 +752,15 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
                       decoration: BoxDecoration(
                         color: col,
                         shape: BoxShape.circle,
-                        border: Border.all(color: isSelected ? Colors.black : Colors.transparent, width: 2),
+                        border: Border.all(
+                            color:
+                                isSelected ? Colors.black : Colors.transparent,
+                            width: 2),
                       ),
-                      child: isSelected ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
+                      child: isSelected
+                          ? const Icon(Icons.check,
+                              size: 14, color: Colors.white)
+                          : null,
                     ),
                   );
                 }),
@@ -634,12 +771,22 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel')),
                 const SizedBox(width: 10),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white),
                   onPressed: _isCreating ? null : _submit,
-                  child: _isCreating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Create Folder'),
+                  child: _isCreating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : const Text('Create Folder'),
                 ),
               ],
             ),
@@ -659,7 +806,8 @@ class ShareDocumentDialog extends StatefulWidget {
   final FolderModel? folder;
   final List<DocumentShareModel> currentShares;
   final Future<List<DocumentShareModel>> Function()? onLoadShares;
-  final Future<List<Map<String, dynamic>>> Function(String query)? onSearchUsers;
+  final Future<List<Map<String, dynamic>>> Function(String query)?
+      onSearchUsers;
   final Future<bool> Function({
     required String docId,
     required String shareType,
@@ -805,7 +953,8 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
     if (_shareType == 'user') {
       if (_selectedUser != null) {
         targetId = _selectedUser!['id']?.toString();
-        targetName = _selectedUser!['full_name']?.toString() ?? _selectedUser!['email']?.toString();
+        targetName = _selectedUser!['full_name']?.toString() ??
+            _selectedUser!['email']?.toString();
       } else if (_searchController.text.trim().isNotEmpty) {
         targetId = _searchController.text.trim();
         targetName = _searchController.text.trim();
@@ -880,9 +1029,11 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderCol =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Dialog(
       backgroundColor: cardBg,
@@ -904,7 +1055,9 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                     child: Row(
                       children: [
                         Icon(
-                          widget.isFolder ? Icons.folder_shared_rounded : Icons.share_rounded,
+                          widget.isFolder
+                              ? Icons.folder_shared_rounded
+                              : Icons.share_rounded,
                           color: Theme.of(context).colorScheme.primary,
                           size: 20,
                         ),
@@ -938,14 +1091,18 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F3FF),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF5F3FF),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: const Color(0xFF7C3AED).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF7C3AED)),
+                      const Icon(Icons.info_outline_rounded,
+                          size: 16, color: Color(0xFF7C3AED)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -964,13 +1121,17 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildTypeChip('user', 'Individual User', Icons.person_outline_rounded, isDark),
+                    _buildTypeChip('user', 'Individual User',
+                        Icons.person_outline_rounded, isDark),
                     const SizedBox(width: 8),
-                    _buildTypeChip('role', 'By Role', Icons.badge_outlined, isDark),
+                    _buildTypeChip(
+                        'role', 'By Role', Icons.badge_outlined, isDark),
                     const SizedBox(width: 8),
-                    _buildTypeChip('department', 'Department', Icons.business_outlined, isDark),
+                    _buildTypeChip('department', 'Department',
+                        Icons.business_outlined, isDark),
                     const SizedBox(width: 8),
-                    _buildTypeChip('class', 'Class/Section', Icons.school_outlined, isDark),
+                    _buildTypeChip('class', 'Class/Section',
+                        Icons.school_outlined, isDark),
                   ],
                 ),
               ),
@@ -980,20 +1141,32 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
               if (_shareType == 'user') ...[
                 if (_selectedUser != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF),
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+                      border: Border.all(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       children: [
                         CircleAvatar(
                           radius: 16,
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           child: Text(
-                            (_selectedUser!['full_name'] as String? ?? 'U')[0].toUpperCase(),
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                            (_selectedUser!['full_name'] as String? ?? 'U')[0]
+                                .toUpperCase(),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1002,12 +1175,17 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _selectedUser!['full_name'] as String? ?? 'User',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: textPrimary),
+                                _selectedUser!['full_name'] as String? ??
+                                    'User',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                    color: textPrimary),
                               ),
                               Text(
                                 '${_selectedUser!['role'] ?? 'User'} • ${_selectedUser!['email'] ?? ''}',
-                                style: TextStyle(fontSize: 11, color: textMuted),
+                                style:
+                                    TextStyle(fontSize: 11, color: textMuted),
                               ),
                             ],
                           ),
@@ -1031,27 +1209,41 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                       suffixIcon: _isSearchingUsers
                           ? const Padding(
                               padding: EdgeInsets.all(12),
-                              child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                              child: SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2)),
                             )
                           : null,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: borderCol)),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: borderCol)),
                     ),
-                    style: TextStyle(fontFamily: AppFonts.body, fontSize: 13, color: textPrimary),
+                    style: TextStyle(
+                        fontFamily: AppFonts.body,
+                        fontSize: 13,
+                        color: textPrimary),
                   ),
                   if (_userSearchResults.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Container(
                       constraints: const BoxConstraints(maxHeight: 160),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: borderCol),
                       ),
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: _userSearchResults.length,
-                        separatorBuilder: (_, __) => Divider(height: 1, color: borderCol),
+                        separatorBuilder: (_, __) =>
+                            Divider(height: 1, color: borderCol),
                         itemBuilder: (ctx, idx) {
                           final u = _userSearchResults[idx];
                           final name = u['full_name'] as String? ?? 'User';
@@ -1062,14 +1254,24 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                             dense: true,
                             leading: CircleAvatar(
                               radius: 14,
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               child: Text(
                                 name.isNotEmpty ? name[0].toUpperCase() : 'U',
-                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700),
                               ),
                             ),
-                            title: Text(name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: textPrimary)),
-                            subtitle: Text('$role • $email', style: TextStyle(fontSize: 10.5, color: textMuted)),
+                            title: Text(name,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                    color: textPrimary)),
+                            subtitle: Text('$role • $email',
+                                style: TextStyle(
+                                    fontSize: 10.5, color: textMuted)),
                             onTap: () {
                               setState(() {
                                 _selectedUser = u;
@@ -1089,12 +1291,21 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                   initialValue: _selectedRole,
                   decoration: InputDecoration(
                     labelText: 'Select Role to Share With',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: borderCol)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: borderCol)),
                   ),
                   dropdownColor: cardBg,
-                  items: _availableRoles.map((r) => DropdownMenuItem(value: r, child: Text(r, style: TextStyle(color: textPrimary)))).toList(),
-                  onChanged: (val) => setState(() => _selectedRole = val ?? 'Teacher'),
+                  items: _availableRoles
+                      .map((r) => DropdownMenuItem(
+                          value: r,
+                          child: Text(r, style: TextStyle(color: textPrimary))))
+                      .toList(),
+                  onChanged: (val) =>
+                      setState(() => _selectedRole = val ?? 'Teacher'),
                 ),
               ] else if (_shareType == 'department') ...[
                 AppSearchableDropdownFormField<String>.fromMenuItems(
@@ -1102,12 +1313,21 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                   initialValue: _selectedDepartment,
                   decoration: InputDecoration(
                     labelText: 'Select Department to Share With',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: borderCol)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: borderCol)),
                   ),
                   dropdownColor: cardBg,
-                  items: _availableDepartments.map((d) => DropdownMenuItem(value: d, child: Text(d, style: TextStyle(color: textPrimary)))).toList(),
-                  onChanged: (val) => setState(() => _selectedDepartment = val ?? 'Academics'),
+                  items: _availableDepartments
+                      .map((d) => DropdownMenuItem(
+                          value: d,
+                          child: Text(d, style: TextStyle(color: textPrimary))))
+                      .toList(),
+                  onChanged: (val) =>
+                      setState(() => _selectedDepartment = val ?? 'Academics'),
                 ),
               ] else if (_shareType == 'class') ...[
                 AppSearchableDropdownFormField<String>.fromMenuItems(
@@ -1115,12 +1335,21 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                   initialValue: _selectedClass,
                   decoration: InputDecoration(
                     labelText: 'Select Class/Section to Share With',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: borderCol)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: borderCol)),
                   ),
                   dropdownColor: cardBg,
-                  items: _availableClasses.map((c) => DropdownMenuItem(value: c, child: Text(c, style: TextStyle(color: textPrimary)))).toList(),
-                  onChanged: (val) => setState(() => _selectedClass = val ?? 'Class 10-A'),
+                  items: _availableClasses
+                      .map((c) => DropdownMenuItem(
+                          value: c,
+                          child: Text(c, style: TextStyle(color: textPrimary))))
+                      .toList(),
+                  onChanged: (val) =>
+                      setState(() => _selectedClass = val ?? 'Class 10-A'),
                 ),
               ],
 
@@ -1135,21 +1364,34 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                       initialValue: _permissionLevel,
                       decoration: InputDecoration(
                         labelText: 'Access Level',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderCol)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: borderCol)),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: borderCol)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
                       ),
                       dropdownColor: cardBg,
                       items: [
-                        const DropdownMenuItem(value: 'Viewer', child: Text('Viewer (View only)')),
-                        const DropdownMenuItem(value: 'Commenter', child: Text('Commenter (View & notes)')),
+                        const DropdownMenuItem(
+                            value: 'Viewer', child: Text('Viewer (View only)')),
+                        const DropdownMenuItem(
+                            value: 'Commenter',
+                            child: Text('Commenter (View & notes)')),
                         DropdownMenuItem(
                           value: 'Editor',
-                          child: Text(widget.isFolder ? 'Editor (Upload & collaborate)' : 'Editor (Edit & update)'),
+                          child: Text(widget.isFolder
+                              ? 'Editor (Upload & collaborate)'
+                              : 'Editor (Edit & update)'),
                         ),
-                        const DropdownMenuItem(value: 'Manager', child: Text('Manager (Full access)')),
+                        const DropdownMenuItem(
+                            value: 'Manager',
+                            child: Text('Manager (Full access)')),
                       ],
-                      onChanged: (val) => setState(() => _permissionLevel = val ?? 'Viewer'),
+                      onChanged: (val) =>
+                          setState(() => _permissionLevel = val ?? 'Viewer'),
                     ),
                   ),
                 ],
@@ -1161,7 +1403,8 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                 children: [
                   Checkbox(
                     value: _allowDownload,
-                    onChanged: (v) => setState(() => _allowDownload = v ?? true),
+                    onChanged: (v) =>
+                        setState(() => _allowDownload = v ?? true),
                     activeColor: Theme.of(context).colorScheme.primary,
                   ),
                   Expanded(
@@ -1182,20 +1425,33 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 onPressed: _isSharing ? null : _share,
                 icon: _isSharing
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2))
                     : const Icon(Icons.send_rounded, size: 16),
-                label: Text(_isSharing ? 'Sharing...' : (widget.isFolder ? 'Share Folder' : 'Send Share Invitation')),
+                label: Text(_isSharing
+                    ? 'Sharing...'
+                    : (widget.isFolder
+                        ? 'Share Folder'
+                        : 'Send Share Invitation')),
               ),
 
               const SizedBox(height: 18),
               Divider(color: borderCol),
               Text(
                 'Current Shares (${_sharesList.length})',
-                style: TextStyle(fontFamily: AppFonts.heading, fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
+                style: TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: textPrimary),
               ),
               const SizedBox(height: 8),
 
@@ -1213,12 +1469,15 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                 ..._sharesList.map((s) {
                   IconData sIcon = Icons.person_rounded;
                   if (s.shareType == 'role') sIcon = Icons.badge_rounded;
-                  if (s.shareType == 'department') sIcon = Icons.business_rounded;
+                  if (s.shareType == 'department')
+                    sIcon = Icons.business_rounded;
                   if (s.shareType == 'class') sIcon = Icons.school_rounded;
 
                   Color badgeCol = const Color(0xFF2563EB);
-                  if (s.permissionLevel == 'Editor') badgeCol = const Color(0xFF059669);
-                  if (s.permissionLevel == 'Manager') badgeCol = const Color(0xFF7C3AED);
+                  if (s.permissionLevel == 'Editor')
+                    badgeCol = const Color(0xFF059669);
+                  if (s.permissionLevel == 'Manager')
+                    badgeCol = const Color(0xFF7C3AED);
 
                   return ListTile(
                     dense: true,
@@ -1230,14 +1489,18 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
                     ),
                     title: Text(
                       s.targetName ?? s.targetId ?? 'Recipient',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: textPrimary),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          color: textPrimary),
                     ),
                     subtitle: Text(
                       '${s.permissionLevel} • ${s.shareType.toUpperCase()}${s.allowDownload ? "" : " • Download restricted"}',
                       style: TextStyle(fontSize: 10.5, color: textMuted),
                     ),
                     trailing: IconButton(
-                      icon: const Icon(Icons.remove_circle_outline, color: Colors.red, size: 18),
+                      icon: const Icon(Icons.remove_circle_outline,
+                          color: Colors.red, size: 18),
                       tooltip: 'Revoke Access',
                       onPressed: () => _revokeShare(s.id),
                     ),
@@ -1253,18 +1516,25 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
   Widget _buildTypeChip(String type, String label, IconData icon, bool isDark) {
     final isSelected = _shareType == type;
     return ChoiceChip(
-      avatar: Icon(icon, size: 14, color: isSelected ? Colors.white : Theme.of(context).colorScheme.primary),
+      avatar: Icon(icon,
+          size: 14,
+          color: isSelected
+              ? Colors.white
+              : Theme.of(context).colorScheme.primary),
       label: Text(
         label,
         style: TextStyle(
           fontSize: 11,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF0F172A)),
+          color: isSelected
+              ? Colors.white
+              : (isDark ? Colors.white70 : const Color(0xFF0F172A)),
         ),
       ),
       selected: isSelected,
       selectedColor: Theme.of(context).colorScheme.primary,
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+      backgroundColor:
+          isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
       onSelected: (s) => setState(() => _shareType = type),
     );
   }
@@ -1277,7 +1547,11 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
 class VersionHistoryDialog extends StatefulWidget {
   final DocumentModel document;
   final List<DocumentVersionModel> versions;
-  final Future<bool> Function({required String docId, required List<int> bytes, required String filename, String changeSummary}) onUploadVersion;
+  final Future<bool> Function(
+      {required String docId,
+      required List<int> bytes,
+      required String filename,
+      String changeSummary}) onUploadVersion;
   final Future<bool> Function(String docId, String versionId) onRestoreVersion;
 
   const VersionHistoryDialog({
@@ -1326,25 +1600,34 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.history_rounded,
+                        color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
                     Text(
                       'Version History — ${widget.document.title}',
-                      style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 16, fontWeight: FontWeight.w800),
+                      style: const TextStyle(
+                          fontFamily: AppFonts.heading,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),
-                IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(context).pop()),
+                IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop()),
               ],
             ),
             const SizedBox(height: 12),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Total ${widget.versions.length} versions recorded', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                Text('Total ${widget.versions.length} versions recorded',
+                    style: const TextStyle(
+                        fontSize: 12, color: Color(0xFF64748B))),
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white),
                   onPressed: _isUploading ? null : _uploadNewVersion,
                   icon: const Icon(Icons.upload_file_rounded, size: 16),
                   label: const Text('Upload New Version'),
@@ -1352,7 +1635,6 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
               ],
             ),
             const SizedBox(height: 14),
-
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
@@ -1363,33 +1645,53 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
                   final isCurrent = idx == 0;
                   return ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFFE2E8F0),
-                      foregroundColor: isCurrent ? Colors.white : const Color(0xFF0F172A),
+                      backgroundColor: isCurrent
+                          ? Theme.of(context).colorScheme.primary
+                          : const Color(0xFFE2E8F0),
+                      foregroundColor:
+                          isCurrent ? Colors.white : const Color(0xFF0F172A),
                       radius: 16,
-                      child: Text('v${v.versionNumber}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      child: Text('v${v.versionNumber}',
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800)),
                     ),
                     title: Row(
                       children: [
-                        Text(v.fileName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        Text(v.fileName,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w700)),
                         if (isCurrent) ...[
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(4)),
-                            child: const Text('Current', style: TextStyle(color: Color(0xFF16A34A), fontSize: 9.5, fontWeight: FontWeight.w800)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 1.5),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFFDCFCE7),
+                                borderRadius: BorderRadius.circular(4)),
+                            child: const Text('Current',
+                                style: TextStyle(
+                                    color: Color(0xFF16A34A),
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ],
                     ),
                     subtitle: Text(
                       '${v.fileSizeLabel} • Uploaded by ${v.uploaderName} • ${v.createdAt.day}/${v.createdAt.month}/${v.createdAt.year}',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                      style: const TextStyle(
+                          fontSize: 11, color: Color(0xFF64748B)),
                     ),
                     trailing: isCurrent
                         ? null
                         : TextButton(
-                            onPressed: () => widget.onRestoreVersion(widget.document.id, v.id),
-                            child: Text('Restore', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
+                            onPressed: () => widget.onRestoreVersion(
+                                widget.document.id, v.id),
+                            child: Text('Restore',
+                                style: TextStyle(
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.w700)),
                           ),
                   );
                 },
@@ -1407,7 +1709,12 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
 // ============================================================================
 
 class DocumentRequestDialog extends StatefulWidget {
-  final Future<bool> Function({required String title, String? description, String category, String priority, String? requiredByDate}) onSubmit;
+  final Future<bool> Function(
+      {required String title,
+      String? description,
+      String category,
+      String priority,
+      String? requiredByDate}) onSubmit;
 
   const DocumentRequestDialog({super.key, required this.onSubmit});
 
@@ -1462,49 +1769,65 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.assignment_turned_in_rounded, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 10),
-                    Text('Request a Document', style: TextStyle(fontFamily: AppFonts.heading, fontSize: 17, fontWeight: FontWeight.w800)),
+                    Icon(Icons.assignment_turned_in_rounded,
+                        color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 10),
+                    const Text('Request a Document',
+                        style: TextStyle(
+                            fontFamily: AppFonts.heading,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800)),
                   ],
                 ),
-                IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(context).pop()),
+                IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop()),
               ],
             ),
             const SizedBox(height: 14),
-
             TextField(
               controller: _titleController,
-              decoration: const InputDecoration(labelText: 'Request Title *', hintText: 'e.g. Request Transfer Certificate', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  labelText: 'Request Title *',
+                  hintText: 'e.g. Request Transfer Certificate',
+                  border: OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
-
             TextField(
               controller: _descController,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Purpose / Remarks', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  labelText: 'Purpose / Remarks', border: OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
-
             Row(
               children: [
                 Expanded(
                   child: AppSearchableDropdownFormField<String>.fromMenuItems(
                     initialValue: _category,
-                    decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                        labelText: 'Category', border: OutlineInputBorder()),
                     items: const [
-                      DropdownMenuItem(value: 'Academic', child: Text('Academic')),
-                      DropdownMenuItem(value: 'Finance', child: Text('Fee Receipt')),
-                      DropdownMenuItem(value: 'Student Records', child: Text('Student Records')),
-                      DropdownMenuItem(value: 'General', child: Text('General')),
+                      DropdownMenuItem(
+                          value: 'Academic', child: Text('Academic')),
+                      DropdownMenuItem(
+                          value: 'Finance', child: Text('Fee Receipt')),
+                      DropdownMenuItem(
+                          value: 'Student Records',
+                          child: Text('Student Records')),
+                      DropdownMenuItem(
+                          value: 'General', child: Text('General')),
                     ],
-                    onChanged: (v) => setState(() => _category = v ?? 'Academic'),
+                    onChanged: (v) =>
+                        setState(() => _category = v ?? 'Academic'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: AppSearchableDropdownFormField<String>.fromMenuItems(
                     initialValue: _priority,
-                    decoration: const InputDecoration(labelText: 'Priority', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                        labelText: 'Priority', border: OutlineInputBorder()),
                     items: const [
                       DropdownMenuItem(value: 'Low', child: Text('Low')),
                       DropdownMenuItem(value: 'Medium', child: Text('Medium')),
@@ -1517,14 +1840,17 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
               ],
             ),
             const SizedBox(height: 18),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel')),
                 const SizedBox(width: 10),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white),
                   onPressed: _isSubmitting ? null : _submit,
                   child: const Text('Submit Request'),
                 ),
@@ -1588,32 +1914,46 @@ class BulkActionBar extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: isTrashTab ? Color(0xFFEF4444) : Theme.of(context).colorScheme.primary,
+                color: isTrashTab
+                    ? const Color(0xFFEF4444)
+                    : Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 '$selectedCount Selected',
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800),
               ),
             ),
             const SizedBox(width: 10),
-
             if (isTrashTab) ...[
               if (onBulkRestore != null)
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.white,
-                    backgroundColor: const Color(0xFF16A34A).withValues(alpha: 0.25),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    backgroundColor:
+                        const Color(0xFF16A34A).withValues(alpha: 0.25),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
-                  icon: const Icon(Icons.restore_from_trash_rounded, size: 16, color: Color(0xFF4ADE80)),
-                  label: const Text('Restore Selected', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  icon: const Icon(Icons.restore_from_trash_rounded,
+                      size: 16, color: Color(0xFF4ADE80)),
+                  label: const Text('Restore Selected',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white)),
                   onPressed: onBulkRestore,
                 ),
               TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: const Color(0xFFF87171)),
+                style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFF87171)),
                 icon: const Icon(Icons.delete_forever_rounded, size: 16),
-                label: const Text('Delete Permanently', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                label: const Text('Delete Permanently',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 onPressed: onBulkTrash,
               ),
             ] else ...[
@@ -1632,23 +1972,35 @@ class BulkActionBar extends StatelessWidget {
               TextButton.icon(
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.white,
-                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.25),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
-                icon: const Icon(Icons.archive_outlined, size: 16, color: Color(0xFF93C5FD)),
-                label: const Text('Download ZIP', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                icon: const Icon(Icons.archive_outlined,
+                    size: 16, color: Color(0xFF93C5FD)),
+                label: const Text('Download ZIP',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white)),
                 onPressed: onBulkDownload,
               ),
               TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: const Color(0xFFF87171)),
+                style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFF87171)),
                 icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                label: const Text('Move to Trash', style: TextStyle(fontSize: 12)),
+                label:
+                    const Text('Move to Trash', style: TextStyle(fontSize: 12)),
                 onPressed: onBulkTrash,
               ),
             ],
             const SizedBox(width: 8),
             IconButton(
-              icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 18),
+              icon: const Icon(Icons.close_rounded,
+                  color: Colors.white70, size: 18),
               tooltip: 'Clear Selection',
               onPressed: onClear,
             ),
@@ -1667,8 +2019,10 @@ class DocumentRequestsManagerDialog extends StatefulWidget {
   final List<DocumentRequestModel> requests;
   final List<DocumentModel> availableDocuments;
   final Future<void> Function({String? status}) onRefresh;
-  final Future<bool> Function(String requestId, {required String status, String? responseNotes}) onUpdateStatus;
-  final Future<bool> Function(String requestId, {required String documentId, String? responseNotes}) onFulfill;
+  final Future<bool> Function(String requestId,
+      {required String status, String? responseNotes}) onUpdateStatus;
+  final Future<bool> Function(String requestId,
+      {required String documentId, String? responseNotes}) onFulfill;
   final bool isDark;
 
   const DocumentRequestsManagerDialog({
@@ -1682,10 +2036,12 @@ class DocumentRequestsManagerDialog extends StatefulWidget {
   });
 
   @override
-  State<DocumentRequestsManagerDialog> createState() => _DocumentRequestsManagerDialogState();
+  State<DocumentRequestsManagerDialog> createState() =>
+      _DocumentRequestsManagerDialogState();
 }
 
-class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerDialog> {
+class _DocumentRequestsManagerDialogState
+    extends State<DocumentRequestsManagerDialog> {
   String _selectedStatusFilter = 'All';
   bool _isLoading = false;
 
@@ -1697,50 +2053,66 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
 
   Future<void> _refresh() async {
     setState(() => _isLoading = true);
-    await widget.onRefresh(status: _selectedStatusFilter == 'All' ? null : _selectedStatusFilter);
+    await widget.onRefresh(
+        status: _selectedStatusFilter == 'All' ? null : _selectedStatusFilter);
     if (mounted) setState(() => _isLoading = false);
   }
 
   Color _getPriorityColor(String priority) {
     switch (priority.toLowerCase()) {
-      case 'urgent': return const Color(0xFFDC2626);
-      case 'high': return const Color(0xFFEA580C);
-      case 'medium': return Theme.of(context).colorScheme.primary;
-      default: return const Color(0xFF64748B);
+      case 'urgent':
+        return const Color(0xFFDC2626);
+      case 'high':
+        return const Color(0xFFEA580C);
+      case 'medium':
+        return Theme.of(context).colorScheme.primary;
+      default:
+        return const Color(0xFF64748B);
     }
   }
 
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
-      case 'fulfilled': return const Color(0xFF16A34A);
-      case 'in progress': return Theme.of(context).colorScheme.primary;
-      case 'rejected': return const Color(0xFFDC2626);
-      default: return const Color(0xFFD97706);
+      case 'fulfilled':
+        return const Color(0xFF16A34A);
+      case 'in progress':
+        return Theme.of(context).colorScheme.primary;
+      case 'rejected':
+        return const Color(0xFFDC2626);
+      default:
+        return const Color(0xFFD97706);
     }
   }
 
   void _showStatusDialog(DocumentRequestModel req) {
     String currentStatus = req.status;
-    final notesController = TextEditingController(text: req.responseNotes ?? '');
+    final notesController =
+        TextEditingController(text: req.responseNotes ?? '');
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Update Request Status', style: TextStyle(fontFamily: AppFonts.heading, fontWeight: FontWeight.w700)),
+          title: const Text('Update Request Status',
+              style: TextStyle(
+                  fontFamily: AppFonts.heading, fontWeight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Request: ${req.title}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('Request: ${req.title}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: currentStatus,
-                decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    labelText: 'Status', border: OutlineInputBorder()),
                 items: const [
                   DropdownMenuItem(value: 'Pending', child: Text('Pending')),
-                  DropdownMenuItem(value: 'In Progress', child: Text('In Progress')),
-                  DropdownMenuItem(value: 'Fulfilled', child: Text('Fulfilled')),
+                  DropdownMenuItem(
+                      value: 'In Progress', child: Text('In Progress')),
+                  DropdownMenuItem(
+                      value: 'Fulfilled', child: Text('Fulfilled')),
                   DropdownMenuItem(value: 'Rejected', child: Text('Rejected')),
                 ],
                 onChanged: (val) {
@@ -1751,17 +2123,25 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
               TextField(
                 controller: notesController,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Response Notes (Optional)', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    labelText: 'Response Notes (Optional)',
+                    border: OutlineInputBorder()),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white),
               onPressed: () async {
                 Navigator.of(ctx).pop();
-                await widget.onUpdateStatus(req.id, status: currentStatus, responseNotes: notesController.text.trim());
+                await widget.onUpdateStatus(req.id,
+                    status: currentStatus,
+                    responseNotes: notesController.text.trim());
                 await _refresh();
               },
               child: const Text('Save Status'),
@@ -1773,27 +2153,36 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
   }
 
   void _showFulfillDialog(DocumentRequestModel req) {
-    String? selectedDocId = widget.availableDocuments.isNotEmpty ? widget.availableDocuments.first.id : null;
+    String? selectedDocId = widget.availableDocuments.isNotEmpty
+        ? widget.availableDocuments.first.id
+        : null;
     final notesController = TextEditingController();
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Fulfill Document Request', style: TextStyle(fontFamily: AppFonts.heading, fontWeight: FontWeight.w700)),
+          title: const Text('Fulfill Document Request',
+              style: TextStyle(
+                  fontFamily: AppFonts.heading, fontWeight: FontWeight.w700)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Fulfill: ${req.title} for ${req.requesterName ?? "User"}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('Fulfill: ${req.title} for ${req.requesterName ?? "User"}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               if (widget.availableDocuments.isEmpty)
-                const Text('No uploaded documents available to link. Please upload the requested file first.', style: TextStyle(color: Colors.red))
+                const Text(
+                    'No uploaded documents available to link. Please upload the requested file first.',
+                    style: TextStyle(color: Colors.red))
               else
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   isExpanded: true,
                   initialValue: selectedDocId,
-                  decoration: const InputDecoration(labelText: 'Select Institutional Document', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                      labelText: 'Select Institutional Document',
+                      border: OutlineInputBorder()),
                   items: widget.availableDocuments.map((doc) {
                     return DropdownMenuItem<String>(
                       value: doc.id,
@@ -1811,19 +2200,27 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
               TextField(
                 controller: notesController,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Fulfillment Note (Optional)', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    labelText: 'Fulfillment Note (Optional)',
+                    border: OutlineInputBorder()),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A),
+                  foregroundColor: Colors.white),
               onPressed: selectedDocId == null
                   ? null
                   : () async {
                       Navigator.of(ctx).pop();
-                      await widget.onFulfill(req.id, documentId: selectedDocId!, responseNotes: notesController.text.trim());
+                      await widget.onFulfill(req.id,
+                          documentId: selectedDocId!,
+                          responseNotes: notesController.text.trim());
                       await _refresh();
                     },
               child: const Text('Fulfill Request'),
@@ -1837,13 +2234,18 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
   @override
   Widget build(BuildContext context) {
     final bg = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderCol = widget.isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderCol =
+        widget.isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = widget.isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final filteredRequests = _selectedStatusFilter == 'All'
         ? widget.requests
-        : widget.requests.where((r) => r.status.toLowerCase() == _selectedStatusFilter.toLowerCase()).toList();
+        : widget.requests
+            .where((r) =>
+                r.status.toLowerCase() == _selectedStatusFilter.toLowerCase())
+            .toList();
 
     return Dialog(
       backgroundColor: bg,
@@ -1860,8 +2262,11 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
-                  child: Icon(Icons.assignment_turned_in_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(8)),
+                  child: Icon(Icons.assignment_turned_in_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1870,11 +2275,18 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
                     children: [
                       Text(
                         'Document Requests Review & Fulfillment',
-                        style: TextStyle(fontFamily: AppFonts.heading, fontSize: 16, fontWeight: FontWeight.w800, color: textPrimary),
+                        style: TextStyle(
+                            fontFamily: AppFonts.heading,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary),
                       ),
                       Text(
                         'Review requests submitted across departments and fulfill them with institutional files.',
-                        style: TextStyle(fontFamily: AppFonts.body, fontSize: 11.5, color: textMuted),
+                        style: TextStyle(
+                            fontFamily: AppFonts.body,
+                            fontSize: 11.5,
+                            color: textMuted),
                       ),
                     ],
                   ),
@@ -1897,16 +2309,30 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
 
             // Filter Tabs
             Row(
-              children: ['All', 'Pending', 'In Progress', 'Fulfilled', 'Rejected'].map((status) {
+              children: [
+                'All',
+                'Pending',
+                'In Progress',
+                'Fulfilled',
+                'Rejected'
+              ].map((status) {
                 final isSelected = _selectedStatusFilter == status;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(status, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500)),
+                    label: Text(status,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w500)),
                     selected: isSelected,
                     selectedColor: Theme.of(context).colorScheme.primary,
-                    labelStyle: TextStyle(color: isSelected ? Colors.white : textPrimary),
-                    backgroundColor: widget.isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    labelStyle: TextStyle(
+                        color: isSelected ? Colors.white : textPrimary),
+                    backgroundColor: widget.isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF1F5F9),
                     onSelected: (val) {
                       if (val) {
                         setState(() => _selectedStatusFilter = status);
@@ -1922,21 +2348,29 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
             // List of Requests
             Expanded(
               child: _isLoading
-                  ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
+                  ? Center(
+                      child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.primary))
                   : filteredRequests.isEmpty
                       ? Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.inbox_rounded, size: 48, color: textMuted),
+                              Icon(Icons.inbox_rounded,
+                                  size: 48, color: textMuted),
                               const SizedBox(height: 8),
-                              Text('No requests found for $_selectedStatusFilter status', style: TextStyle(fontWeight: FontWeight.w600, color: textMuted)),
+                              Text(
+                                  'No requests found for $_selectedStatusFilter status',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: textMuted)),
                             ],
                           ),
                         )
                       : ListView.separated(
                           itemCount: filteredRequests.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
                           itemBuilder: (ctx, idx) {
                             final req = filteredRequests[idx];
                             final priorityCol = _getPriorityColor(req.priority);
@@ -1945,7 +2379,9 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
                             return Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: widget.isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                color: widget.isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: borderCol),
                               ),
@@ -1956,39 +2392,66 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
                                   Container(
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: priorityCol.withValues(alpha: 0.12),
+                                      color:
+                                          priorityCol.withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    child: Icon(Icons.description_outlined, color: priorityCol, size: 20),
+                                    child: Icon(Icons.description_outlined,
+                                        color: priorityCol, size: 20),
                                   ),
                                   const SizedBox(width: 12),
                                   // Content
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
                                             Text(
                                               req.title,
-                                              style: TextStyle(fontFamily: AppFonts.heading, fontWeight: FontWeight.w700, fontSize: 13, color: textPrimary),
+                                              style: TextStyle(
+                                                  fontFamily: AppFonts.heading,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 13,
+                                                  color: textPrimary),
                                             ),
                                             const SizedBox(width: 8),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(color: priorityCol.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                  color: priorityCol.withValues(
+                                                      alpha: 0.15),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4)),
                                               child: Text(
                                                 req.priority.toUpperCase(),
-                                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: priorityCol),
+                                                style: TextStyle(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: priorityCol),
                                               ),
                                             ),
                                             const SizedBox(width: 8),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(color: statusCol.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                  color: statusCol.withValues(
+                                                      alpha: 0.15),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4)),
                                               child: Text(
                                                 req.status,
-                                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: statusCol),
+                                                style: TextStyle(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: statusCol),
                                               ),
                                             ),
                                           ],
@@ -1996,24 +2459,38 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
                                         const SizedBox(height: 4),
                                         Text(
                                           'Requested by: ${req.requesterName ?? "User"} • Category: ${req.category}',
-                                          style: TextStyle(fontFamily: AppFonts.body, fontSize: 11.5, color: textMuted),
+                                          style: TextStyle(
+                                              fontFamily: AppFonts.body,
+                                              fontSize: 11.5,
+                                              color: textMuted),
                                         ),
-                                        if (req.description != null && req.description!.isNotEmpty) ...[
+                                        if (req.description != null &&
+                                            req.description!.isNotEmpty) ...[
                                           const SizedBox(height: 2),
                                           Text(
                                             req.description!,
-                                            style: TextStyle(fontFamily: AppFonts.body, fontSize: 11, color: textPrimary),
+                                            style: TextStyle(
+                                                fontFamily: AppFonts.body,
+                                                fontSize: 11,
+                                                color: textPrimary),
                                           ),
                                         ],
-                                        if (req.fulfilledDocumentId != null) ...[
+                                        if (req.fulfilledDocumentId !=
+                                            null) ...[
                                           const SizedBox(height: 4),
                                           Row(
                                             children: [
-                                              const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF16A34A)),
+                                              const Icon(
+                                                  Icons.check_circle_rounded,
+                                                  size: 14,
+                                                  color: Color(0xFF16A34A)),
                                               const SizedBox(width: 4),
                                               Text(
                                                 'Fulfilled with Doc ID: ${req.fulfilledDocumentId}',
-                                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                                                style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Color(0xFF16A34A)),
                                               ),
                                             ],
                                           ),
@@ -2028,22 +2505,30 @@ class _DocumentRequestsManagerDialogState extends State<DocumentRequestsManagerD
                                     children: [
                                       OutlinedButton(
                                         style: OutlinedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 4),
                                           side: BorderSide(color: borderCol),
                                         ),
                                         onPressed: () => _showStatusDialog(req),
-                                        child: const Text('Change Status', style: TextStyle(fontSize: 11)),
+                                        child: const Text('Change Status',
+                                            style: TextStyle(fontSize: 11)),
                                       ),
                                       if (req.status != 'Fulfilled') ...[
                                         const SizedBox(height: 4),
                                         ElevatedButton(
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor:
+                                                const Color(0xFF16A34A),
                                             foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 4),
                                           ),
-                                          onPressed: () => _showFulfillDialog(req),
-                                          child: const Text('Fulfill', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                          onPressed: () =>
+                                              _showFulfillDialog(req),
+                                          child: const Text('Fulfill',
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700)),
                                         ),
                                       ],
                                     ],

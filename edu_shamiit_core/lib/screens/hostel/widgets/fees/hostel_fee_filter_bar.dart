@@ -205,7 +205,9 @@ class HostelFeeFilterBar extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF))
+              ? (isDark
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)
+                  : const Color(0xFFEFF6FF))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
@@ -225,7 +227,9 @@ class HostelFeeFilterBar extends ConsumerWidget {
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                    : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF475569)),
               ),
             ),
             const SizedBox(width: 6),
@@ -235,8 +239,13 @@ class HostelFeeFilterBar extends ConsumerWidget {
                 color: badgeColor != null
                     ? badgeColor.withValues(alpha: 0.15)
                     : (isSelected
-                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
-                        : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))),
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15)
+                        : (isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFF1F5F9))),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -244,7 +253,10 @@ class HostelFeeFilterBar extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: badgeColor ?? (isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B)),
+                  color: badgeColor ??
+                      (isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : const Color(0xFF64748B)),
                 ),
               ),
             ),
@@ -254,27 +266,36 @@ class HostelFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildSearchField(HostelState state, HostelNotifier notifier, bool isDark) {
+  Widget _buildSearchField(
+      HostelState state, HostelNotifier notifier, bool isDark) {
     return SizedBox(
       height: 40,
       child: TextField(
         onChanged: (val) => notifier.setFeesSearch(val),
-        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+        style: TextStyle(
+            fontSize: 13,
+            color: isDark ? Colors.white : const Color(0xFF0F172A)),
         decoration: InputDecoration(
           hintText: 'Search student name, roll number, invoice...',
           hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-          prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+          prefixIcon: const Icon(Icons.search_rounded,
+              size: 18, color: Color(0xFF64748B)),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
           isDense: true,
           filled: true,
           fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            borderSide: BorderSide(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            borderSide: BorderSide(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
@@ -285,9 +306,17 @@ class HostelFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildHostelDropdown(HostelState state, HostelNotifier notifier, bool isDark) {
-    final hostels = ['All Hostels', 'Boys Hostel A', 'Girls Hostel A', 'Boys Hostel B'];
-    final current = hostels.contains(state.feesHostelFilter) ? state.feesHostelFilter : 'All Hostels';
+  Widget _buildHostelDropdown(
+      HostelState state, HostelNotifier notifier, bool isDark) {
+    final hostels = [
+      'All Hostels',
+      'Boys Hostel A',
+      'Girls Hostel A',
+      'Boys Hostel B'
+    ];
+    final current = hostels.contains(state.feesHostelFilter)
+        ? state.feesHostelFilter
+        : 'All Hostels';
 
     return Container(
       height: 40,
@@ -295,7 +324,8 @@ class HostelFeeFilterBar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
@@ -307,7 +337,9 @@ class HostelFeeFilterBar extends ConsumerWidget {
             fontWeight: FontWeight.w500,
             color: isDark ? Colors.white : const Color(0xFF1E293B),
           ),
-          items: hostels.map((h) => DropdownMenuItem(value: h, child: Text(h))).toList(),
+          items: hostels
+              .map((h) => DropdownMenuItem(value: h, child: Text(h)))
+              .toList(),
           onChanged: (val) {
             if (val != null) notifier.setFeesHostelFilter(val);
           },
@@ -316,7 +348,8 @@ class HostelFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildClassDropdown(HostelState state, HostelNotifier notifier, bool isDark) {
+  Widget _buildClassDropdown(
+      HostelState state, HostelNotifier notifier, bool isDark) {
     final classes = [
       'All Classes',
       'Class 10-A',
@@ -326,7 +359,9 @@ class HostelFeeFilterBar extends ConsumerWidget {
       'Class 12-A',
       'Class 12-B',
     ];
-    final current = classes.contains(state.feesClassFilter) ? state.feesClassFilter : 'All Classes';
+    final current = classes.contains(state.feesClassFilter)
+        ? state.feesClassFilter
+        : 'All Classes';
 
     return Container(
       height: 40,
@@ -334,7 +369,8 @@ class HostelFeeFilterBar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
@@ -346,7 +382,9 @@ class HostelFeeFilterBar extends ConsumerWidget {
             fontWeight: FontWeight.w500,
             color: isDark ? Colors.white : const Color(0xFF1E293B),
           ),
-          items: classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+          items: classes
+              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+              .toList(),
           onChanged: (val) {
             if (val != null) notifier.setFeesClassFilter(val);
           },
@@ -355,9 +393,12 @@ class HostelFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusDropdown(HostelState state, HostelNotifier notifier, bool isDark) {
+  Widget _buildStatusDropdown(
+      HostelState state, HostelNotifier notifier, bool isDark) {
     final statuses = ['All Status', 'Paid', 'Partial', 'Overdue', 'Over Paid'];
-    final current = statuses.contains(state.feesStatusFilter) ? state.feesStatusFilter : 'All Status';
+    final current = statuses.contains(state.feesStatusFilter)
+        ? state.feesStatusFilter
+        : 'All Status';
 
     return Container(
       height: 40,
@@ -365,7 +406,8 @@ class HostelFeeFilterBar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
@@ -377,7 +419,9 @@ class HostelFeeFilterBar extends ConsumerWidget {
             fontWeight: FontWeight.w500,
             color: isDark ? Colors.white : const Color(0xFF1E293B),
           ),
-          items: statuses.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+          items: statuses
+              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+              .toList(),
           onChanged: (val) {
             if (val != null) {
               notifier.setFeesStatusFilter(val);
@@ -427,10 +471,12 @@ class HostelFeeFilterBar extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: PopupMenuButton<String>(
-        icon: const Icon(Icons.more_vert_rounded, size: 20, color: Color(0xFF64748B)),
+        icon: const Icon(Icons.more_vert_rounded,
+            size: 20, color: Color(0xFF64748B)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         onSelected: (val) async {
           if (val == 'bulk_invoice') {
@@ -448,11 +494,15 @@ class HostelFeeFilterBar extends ConsumerWidget {
             if (state.selectedFeeAccountIds.isNotEmpty) {
               payload['student_ids'] = state.selectedFeeAccountIds.toList();
             } else {
-              final dueStudents = state.studentFeesRoster.where((s) => s.due > 0).map((s) => s.studentId).toList();
+              final dueStudents = state.studentFeesRoster
+                  .where((s) => s.due > 0)
+                  .map((s) => s.studentId)
+                  .toList();
               if (dueStudents.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('No visible students currently have pending fee dues to remind.'),
+                    content: Text(
+                        'No visible students currently have pending fee dues to remind.'),
                     backgroundColor: Color(0xFF64748B),
                   ),
                 );
@@ -463,7 +513,8 @@ class HostelFeeFilterBar extends ConsumerWidget {
             await notifier.sendFeeReminders(payload);
           } else if (val == 'export_csv') {
             final state = ref.read(hostelProvider);
-            await notifier.exportFeesCsv(onlySelected: state.selectedFeeAccountIds.isNotEmpty);
+            await notifier.exportFeesCsv(
+                onlySelected: state.selectedFeeAccountIds.isNotEmpty);
           }
         },
         itemBuilder: (context) => [
@@ -471,7 +522,8 @@ class HostelFeeFilterBar extends ConsumerWidget {
             value: 'bulk_invoice',
             child: Row(
               children: [
-                Icon(Icons.dynamic_feed_rounded, size: 16, color: Color(0xFF7C3AED)),
+                Icon(Icons.dynamic_feed_rounded,
+                    size: 16, color: Color(0xFF7C3AED)),
                 SizedBox(width: 8),
                 Text('Bulk Generate Invoices', style: TextStyle(fontSize: 13)),
               ],
@@ -481,9 +533,11 @@ class HostelFeeFilterBar extends ConsumerWidget {
             value: 'send_reminders',
             child: Row(
               children: [
-                Icon(Icons.send_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                SizedBox(width: 8),
-                Text('Send Due Reminders', style: TextStyle(fontSize: 13)),
+                Icon(Icons.send_rounded,
+                    size: 16, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Text('Send Due Reminders',
+                    style: TextStyle(fontSize: 13)),
               ],
             ),
           ),
@@ -491,7 +545,8 @@ class HostelFeeFilterBar extends ConsumerWidget {
             value: 'export_csv',
             child: Row(
               children: [
-                Icon(Icons.download_rounded, size: 16, color: Color(0xFF16A34A)),
+                Icon(Icons.download_rounded,
+                    size: 16, color: Color(0xFF16A34A)),
                 SizedBox(width: 8),
                 Text('Export Fees CSV', style: TextStyle(fontSize: 13)),
               ],

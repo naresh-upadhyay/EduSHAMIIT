@@ -20,40 +20,47 @@ class DepartmentOnboardingReportDialog extends StatefulWidget {
   });
 
   @override
-  State<DepartmentOnboardingReportDialog> createState() => _DepartmentOnboardingReportDialogState();
+  State<DepartmentOnboardingReportDialog> createState() =>
+      _DepartmentOnboardingReportDialogState();
 }
 
-class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingReportDialog> {
+class _DepartmentOnboardingReportDialogState
+    extends State<DepartmentOnboardingReportDialog> {
   String _searchQuery = '';
 
   IconData _getDepartmentIcon(String dept) {
     final lower = dept.toLowerCase();
-    if (lower.contains('teach') || lower.contains('faculty')) return Icons.school_rounded;
+    if (lower.contains('teach') || lower.contains('faculty'))
+      return Icons.school_rounded;
     if (lower.contains('admin')) return Icons.admin_panel_settings_rounded;
-    if (lower.contains('it') || lower.contains('tech')) return Icons.computer_rounded;
-    if (lower.contains('transport') || lower.contains('driver')) return Icons.directions_bus_rounded;
+    if (lower.contains('it') || lower.contains('tech'))
+      return Icons.computer_rounded;
+    if (lower.contains('transport') || lower.contains('driver'))
+      return Icons.directions_bus_rounded;
     if (lower.contains('academic')) return Icons.menu_book_rounded;
     if (lower.contains('math')) return Icons.calculate_rounded;
-    if (lower.contains('finance') || lower.contains('account')) return Icons.account_balance_wallet_rounded;
+    if (lower.contains('finance') || lower.contains('account'))
+      return Icons.account_balance_wallet_rounded;
     return Icons.business_rounded;
   }
 
   Color _getDepartmentColor(int index) {
     final colors = [
       Theme.of(context).colorScheme.primary,
-      Color(0xFF8B5CF6),
-      Color(0xFF0284C7),
-      Color(0xFFF59E0B),
-      Color(0xFF10B981),
-      Color(0xFFEC4899),
-      Color(0xFF64748B),
+      const Color(0xFF8B5CF6),
+      const Color(0xFF0284C7),
+      const Color(0xFFF59E0B),
+      const Color(0xFF10B981),
+      const Color(0xFFEC4899),
+      const Color(0xFF64748B),
     ];
     return colors[index % colors.length];
   }
 
   void _exportCSV(List<Map<String, dynamic>> rows) {
     final buffer = StringBuffer();
-    buffer.writeln('Department,Total Onboardings,Share (%),Completion Rate (%),Status');
+    buffer.writeln(
+        'Department,Total Onboardings,Share (%),Completion Rate (%),Status');
 
     for (final r in rows) {
       final dept = (r['department'] ?? '').replaceAll('"', '""');
@@ -62,15 +69,18 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
       final completion = (r['completion_pct'] as num?)?.toDouble() ?? 45.0;
       final status = r['status'] ?? 'Active';
 
-      buffer.writeln('"$dept",$count,$pct%,${completion.toStringAsFixed(1)}%,"$status"');
+      buffer.writeln(
+          '"$dept",$count,$pct%,${completion.toStringAsFixed(1)}%,"$status"');
     }
 
-    final filename = 'department_onboarding_report_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
+    final filename =
+        'department_onboarding_report_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
     downloadFile(buffer.toString(), filename);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Department Onboarding Report exported successfully ($filename).'),
+        content: Text(
+            'Department Onboarding Report exported successfully ($filename).'),
         backgroundColor: const Color(0xFF10B981),
       ),
     );
@@ -86,7 +96,8 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
       final count = (d['count'] as num?)?.toInt() ?? 0;
       final pct = (d['percentage'] as num?)?.toDouble() ?? 0.0;
       final completionPct = widget.totalOnboardings > 0
-          ? ((widget.completed / widget.totalOnboardings) * 100.0).clamp(20.0, 100.0)
+          ? ((widget.completed / widget.totalOnboardings) * 100.0)
+              .clamp(20.0, 100.0)
           : 50.0;
       return {
         'department': d['department'] ?? 'Other',
@@ -99,11 +110,15 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
 
     final filtered = rows.where((r) {
       if (_searchQuery.trim().isEmpty) return true;
-      return (r['department'] ?? '').toString().toLowerCase().contains(_searchQuery.trim().toLowerCase());
+      return (r['department'] ?? '')
+          .toString()
+          .toLowerCase()
+          .contains(_searchQuery.trim().toLowerCase());
     }).toList();
 
     final overallFulfillment = widget.totalOnboardings > 0
-        ? ((widget.completed / widget.totalOnboardings) * 100.0).toStringAsFixed(1)
+        ? ((widget.completed / widget.totalOnboardings) * 100.0)
+            .toStringAsFixed(1)
         : '100.0';
 
     return Dialog(
@@ -127,10 +142,15 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.pie_chart_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                        child: Icon(Icons.pie_chart_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -143,13 +163,19 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'Outfit',
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Breakdown of new hire distribution, completion progress, and onboarding share across departments.',
-                              style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ],
                         ),
@@ -161,12 +187,21 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                   children: [
                     OutlinedButton.icon(
                       onPressed: () => _exportCSV(rows),
-                      icon: Icon(Icons.download_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                      label: Text('Export CSV', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 13)),
+                      icon: Icon(Icons.download_rounded,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
+                      label: Text('Export CSV',
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13)),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        side: BorderSide(
+                            color: Theme.of(context).colorScheme.primary),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -220,7 +255,8 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                   child: _buildKpiCard(
                     title: 'Completion Rate',
                     value: '$overallFulfillment%',
-                    subtext: '${widget.completed} of ${widget.totalOnboardings} completed',
+                    subtext:
+                        '${widget.completed} of ${widget.totalOnboardings} completed',
                     icon: Icons.verified_outlined,
                     color: const Color(0xFF10B981),
                     isDark: isDark,
@@ -234,15 +270,26 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
             SizedBox(
               height: 38,
               child: TextField(
-                style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                style: TextStyle(
+                    fontSize: 13,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 decoration: InputDecoration(
                   hintText: 'Search department...',
-                  hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                  hintStyle: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search_rounded,
+                      size: 18, color: Color(0xFF94A3B8)),
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  fillColor: isDark
+                      ? const Color(0xFF0B0E1B)
+                      : const Color(0xFFF8FAFC),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 onChanged: (val) => setState(() => _searchQuery = val),
               ),
@@ -253,16 +300,50 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Row(
                 children: [
-                  Expanded(flex: 30, child: Text('Department', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 15, child: Text('Total Joiners', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 15, child: Text('Share of Total', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 25, child: Text('Completion Rate', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                  Expanded(flex: 15, child: Text('Action', textAlign: TextAlign.end, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 30,
+                      child: Text('Department',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 15,
+                      child: Text('Total Joiners',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 15,
+                      child: Text('Share of Total',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 25,
+                      child: Text('Completion Rate',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
+                  Expanded(
+                      flex: 15,
+                      child: Text('Action',
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF475569)))),
                 ],
               ),
             ),
@@ -272,21 +353,27 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
             Expanded(
               child: filtered.isEmpty
                   ? Center(
-                      child: Text('No departments found matching "$_searchQuery"', style: const TextStyle(color: Color(0xFF64748B))),
+                      child: Text(
+                          'No departments found matching "$_searchQuery"',
+                          style: const TextStyle(color: Color(0xFF64748B))),
                     )
                   : ListView.separated(
                       itemCount: filtered.length,
-                      separatorBuilder: (ctx, i) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                      separatorBuilder: (ctx, i) =>
+                          const Divider(height: 1, color: Color(0xFFE2E8F0)),
                       itemBuilder: (ctx, idx) {
                         final r = filtered[idx];
                         final dept = r['department'] ?? '';
                         final count = r['count'] ?? 0;
-                        final share = (r['percentage'] as num?)?.toDouble() ?? 0.0;
-                        final comp = (r['completion_pct'] as num?)?.toDouble() ?? 50.0;
+                        final share =
+                            (r['percentage'] as num?)?.toDouble() ?? 0.0;
+                        final comp =
+                            (r['completion_pct'] as num?)?.toDouble() ?? 50.0;
                         final color = _getDepartmentColor(idx);
 
                         return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
                           child: Row(
                             children: [
                               // Department & Icon
@@ -300,7 +387,8 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                         color: color.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: Icon(_getDepartmentIcon(dept), size: 18, color: color),
+                                      child: Icon(_getDepartmentIcon(dept),
+                                          size: 18, color: color),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -309,7 +397,9 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -327,7 +417,9 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                   ),
                                 ),
                               ),
@@ -338,7 +430,12 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                 child: Text(
                                   '${share.toStringAsFixed(1)}%',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                 ),
                               ),
 
@@ -346,22 +443,31 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                               Expanded(
                                 flex: 25,
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 8),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
                                         '${comp.toStringAsFixed(1)}%',
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: color),
                                       ),
                                       const SizedBox(height: 3),
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(3),
                                         child: LinearProgressIndicator(
                                           value: (comp / 100.0).clamp(0.0, 1.0),
-                                          backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                          valueColor: AlwaysStoppedAnimation<Color>(color),
+                                          backgroundColor: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFE2E8F0),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                  color),
                                           minHeight: 5,
                                         ),
                                       ),
@@ -381,7 +487,8 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                       showDialog(
                                         context: context,
                                         barrierDismissible: true,
-                                        builder: (c) => OnboardingPipelineDialog(
+                                        builder: (c) =>
+                                            OnboardingPipelineDialog(
                                           initialStage: 'All',
                                           initialDepartment: dept,
                                           onDataChanged: widget.onDataChanged,
@@ -389,11 +496,16 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                       );
                                     },
                                     style: TextButton.styleFrom(
-                                      foregroundColor: Theme.of(context).colorScheme.primary,
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      foregroundColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
                                       minimumSize: const Size(0, 28),
                                     ),
-                                    child: const Text('Joiners →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    child: const Text('Joiners →',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
                                   ),
                                 ),
                               ),
@@ -422,7 +534,8 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
@@ -440,11 +553,23 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500)),
                 const SizedBox(height: 2),
-                Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                Text(value,
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color:
+                            isDark ? Colors.white : const Color(0xFF0F172A))),
                 const SizedBox(height: 1),
-                Text(subtext, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)), overflow: TextOverflow.ellipsis),
+                Text(subtext,
+                    style:
+                        const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),

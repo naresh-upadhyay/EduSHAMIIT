@@ -114,8 +114,9 @@ class BookHeaderBar extends ConsumerWidget {
                         TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        Theme.of(context).colorScheme.primary, // Royal Purple / Indigo
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .primary, // Royal Purple / Indigo
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: EdgeInsets.symmetric(
@@ -165,7 +166,8 @@ class BookHeaderBar extends ConsumerWidget {
                         context: context,
                         builder: (_) => BulkDataTransferDialog(
                           title: 'Library — Bulk Upload & Export',
-                          subtitle: 'Download templates, bulk import Books or Library Members, and export your catalogue.',
+                          subtitle:
+                              'Download templates, bulk import Books or Library Members, and export your catalogue.',
                           icon: Icons.menu_book_rounded,
                           accentColor: Theme.of(context).colorScheme.primary,
                           entities: [
@@ -179,11 +181,14 @@ class BookHeaderBar extends ConsumerWidget {
                               exportBaseFileName: 'library_books_export',
                               extraFormFields: const {'entity': 'books'},
                               extraExportQuery: {
-                                if (state.searchQuery.isNotEmpty) 'search': state.searchQuery,
-                                if (state.selectedCategory != 'All Categories') 'category': state.selectedCategory,
+                                if (state.searchQuery.isNotEmpty)
+                                  'search': state.searchQuery,
+                                if (state.selectedCategory != 'All Categories')
+                                  'category': state.selectedCategory,
                                 'status': state.selectedStatus,
                               },
-                              sampleCsvText: 'Title,Subtitle,Author,Publisher,Category,ISBN13,ISBN10,Year,Pages,Copies,Rack,Shelf,Price,Supplier\nConcepts of Physics Vol 1,,H.C. Verma,Bharati Bhawan,Science,978-8177091878,,2021,462,4,Rack A,Shelf 1,480.00,Academic Distributors',
+                              sampleCsvText:
+                                  'Title,Subtitle,Author,Publisher,Category,ISBN13,ISBN10,Year,Pages,Copies,Rack,Shelf,Price,Supplier\nConcepts of Physics Vol 1,,H.C. Verma,Bharati Bhawan,Science,978-8177091878,,2021,462,4,Rack A,Shelf 1,480.00,Academic Distributors',
                             ),
                             const BulkTransferEntityConfig(
                               key: 'members',
@@ -195,7 +200,8 @@ class BookHeaderBar extends ConsumerWidget {
                               exportBaseFileName: 'library_members_export',
                               extraFormFields: {'entity': 'members'},
                               extraExportQuery: {'entity': 'members'},
-                              sampleCsvText: 'Email,Phone,Admission Number,Membership Type,Borrowing Limit\naarav@shamiit.com,,,Student,3',
+                              sampleCsvText:
+                                  'Email,Phone,Admission Number,Membership Type,Borrowing Limit\naarav@shamiit.com,,,Student,3',
                             ),
                           ],
                           onImportSuccess: () {
@@ -295,9 +301,10 @@ class BookHeaderBar extends ConsumerWidget {
                     child: Row(
                       children: [
                         Icon(Icons.qr_code_scanner_rounded,
-                            size: 18, color: Theme.of(context).colorScheme.primary),
-                        SizedBox(width: 10),
-                        Text('Scan Barcode / QR',
+                            size: 18,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 10),
+                        const Text('Scan Barcode / QR',
                             style: TextStyle(fontSize: 13)),
                       ],
                     ),
@@ -310,7 +317,8 @@ class BookHeaderBar extends ConsumerWidget {
                           children: [
                             Icon(Icons.file_upload_outlined, size: 18),
                             SizedBox(width: 10),
-                            Text('Import Books', style: TextStyle(fontSize: 13)),
+                            Text('Import Books',
+                                style: TextStyle(fontSize: 13)),
                           ],
                         ),
                       ),
@@ -362,7 +370,8 @@ class BookHeaderBar extends ConsumerWidget {
                         context: context,
                         builder: (_) => BulkDataTransferDialog(
                           title: 'Library Books — Bulk Upload & Export',
-                          subtitle: 'Download templates, bulk import books/copies, or export your library catalogue.',
+                          subtitle:
+                              'Download templates, bulk import books/copies, or export your library catalogue.',
                           icon: Icons.menu_book_rounded,
                           accentColor: Theme.of(context).colorScheme.primary,
                           entities: [
@@ -375,11 +384,14 @@ class BookHeaderBar extends ConsumerWidget {
                               templateBaseFileName: 'library_books_template',
                               exportBaseFileName: 'library_books_export',
                               extraExportQuery: {
-                                if (state.searchQuery.isNotEmpty) 'search': state.searchQuery,
-                                if (state.selectedCategory != 'All Categories') 'category': state.selectedCategory,
+                                if (state.searchQuery.isNotEmpty)
+                                  'search': state.searchQuery,
+                                if (state.selectedCategory != 'All Categories')
+                                  'category': state.selectedCategory,
                                 'status': state.selectedStatus,
                               },
-                              sampleCsvText: 'Title,Subtitle,Author,Publisher,Category,ISBN13,ISBN10,Year,Pages,Copies,Rack,Shelf,Price,Supplier\nConcepts of Physics Vol 1,,H.C. Verma,Bharati Bhawan,Science,978-8177091878,,2021,462,4,Rack A,Shelf 1,480.00,Academic Distributors',
+                              sampleCsvText:
+                                  'Title,Subtitle,Author,Publisher,Category,ISBN13,ISBN10,Year,Pages,Copies,Rack,Shelf,Price,Supplier\nConcepts of Physics Vol 1,,H.C. Verma,Bharati Bhawan,Science,978-8177091878,,2021,462,4,Rack A,Shelf 1,480.00,Academic Distributors',
                             ),
                           ],
                           onImportSuccess: () {

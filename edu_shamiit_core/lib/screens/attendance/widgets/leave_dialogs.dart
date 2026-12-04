@@ -345,12 +345,16 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                               Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
                                       .withValues(alpha: 0.12),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(Icons.calendar_month_rounded,
-                                    color: Theme.of(context).colorScheme.primary, size: 18),
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    size: 18),
                               ),
                               const SizedBox(width: 8),
                               Text(
@@ -553,8 +557,10 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                             bgColor = const Color(0xFF4338CA);
                             textColor = Colors.white;
                           } else if (isInSelectedRange) {
-                            bgColor =
-                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.85);
+                            bgColor = Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.85);
                             textColor = Colors.white;
                           } else if (holiday != null) {
                             // Emerald Green for Holiday
@@ -710,12 +716,17 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                             horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
                           color: breakdown.netBillableDays > 0
-                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.08)
                               : const Color(0xFFF59E0B).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: breakdown.netBillableDays > 0
-                                ? Theme.of(context).colorScheme.primary
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .primary
                                     .withValues(alpha: 0.25)
                                 : const Color(0xFFF59E0B)
                                     .withValues(alpha: 0.4),
@@ -755,7 +766,9 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w600,
                                       color: breakdown.netBillableDays > 0
-                                          ? Theme.of(context).colorScheme.primary
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
                                           : const Color(0xFFD97706),
                                     ),
                                   ),
@@ -792,7 +805,8 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                               Navigator.of(ctx).pop();
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 8),
@@ -1108,11 +1122,15 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(Icons.beach_access_rounded,
-                          color: Theme.of(context).colorScheme.primary, size: 20),
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1216,7 +1234,8 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                   Text('Leave Type *',
                                       style: _labelStyle(isDark)),
                                   const SizedBox(height: 5),
-                                  AppSearchableDropdownFormField<String>.fromMenuItems(
+                                  AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
                                     initialValue:
                                         leaveTypes.contains(_leaveType)
                                             ? _leaveType
@@ -1256,7 +1275,8 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                   Text('Duration Type',
                                       style: _labelStyle(isDark)),
                                   const SizedBox(height: 5),
-                                  AppSearchableDropdownFormField<String>.fromMenuItems(
+                                  AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
                                     initialValue: (policy?.allowHalfDay ?? true)
                                         ? ([
                                             'FULL_DAY',
@@ -1410,7 +1430,9 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                         children: [
                                           Icon(Icons.calendar_today,
                                               size: 15,
-                                              color: Theme.of(context).colorScheme.primary),
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                           const SizedBox(width: 8),
                                           Text(
                                               DateFormat('dd MMM yyyy')
@@ -1446,7 +1468,9 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                         children: [
                                           Icon(Icons.event,
                                               size: 15,
-                                              color: Theme.of(context).colorScheme.primary),
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                           const SizedBox(width: 8),
                                           Text(
                                               DateFormat('dd MMM yyyy')
@@ -1473,11 +1497,15 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: Theme.of(context).colorScheme.primary
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
                                     .withValues(alpha: 0.25)),
                           ),
                           child: Column(
@@ -1490,7 +1518,10 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                   Row(
                                     children: [
                                       Icon(Icons.info_outline,
-                                          size: 15, color: Theme.of(context).colorScheme.primary),
+                                          size: 15,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Leave Duration Breakdown',
@@ -1510,13 +1541,18 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                     child: Row(
                                       children: [
                                         Icon(Icons.calendar_month,
-                                            size: 13, color: Theme.of(context).colorScheme.primary),
-                                        SizedBox(width: 4),
+                                            size: 13,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
+                                        const SizedBox(width: 4),
                                         Text('Change Dates',
                                             style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: Theme.of(context).colorScheme.primary)),
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary)),
                                       ],
                                     ),
                                   ),
@@ -1603,7 +1639,9 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                     style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w900,
-                                        color: Theme.of(context).colorScheme.primary),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
                                   ),
                                 ],
                               ),
@@ -1783,7 +1821,9 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                             : const Color(0xFFF1F5F9),
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
-                                            color: Theme.of(context).colorScheme.primary
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
                                                 .withValues(alpha: 0.4)),
                                       ),
                                       child: const Row(
@@ -1940,7 +1980,8 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                     : const Color(0xFFE2E8F0))),
         focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(6),
-            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+            borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary, width: 1.5)),
       );
 
   BoxDecoration _boxDecoration(bool isDark) => BoxDecoration(
@@ -2578,8 +2619,10 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                         children: [
                           CircleAvatar(
                             radius: 24,
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.2),
                             backgroundImage: (req.avatarUrl != null &&
                                     req.avatarUrl!.isNotEmpty)
                                 ? NetworkImage(req.avatarUrl!)
@@ -2592,7 +2635,9 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                                         : 'A',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        color: Theme.of(context).colorScheme.primary))
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary))
                                 : null,
                           ),
                           const SizedBox(width: 14),
@@ -2704,7 +2749,9 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                               : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                              color: Theme.of(context).colorScheme.primary
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
                                   .withValues(alpha: 0.3)),
                         ),
                         child: Row(
@@ -2712,12 +2759,15 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
                                     .withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Icon(Icons.picture_as_pdf,
-                                  color: Theme.of(context).colorScheme.primary, size: 20),
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 20),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -2755,7 +2805,8 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                backgroundColor:
+                                    Theme.of(context).colorScheme.primary,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 8),
@@ -3692,7 +3743,10 @@ class _BalanceAdjustmentDialogState
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(Icons.tune_rounded,
@@ -4140,7 +4194,8 @@ class _LeaveTypeDialogState extends ConsumerState<LeaveTypeDialog> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700)),
                                 const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<String>.fromMenuItems(
+                                AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
                                   initialValue: const [
                                     'PAID',
                                     'UNPAID',
@@ -4518,11 +4573,15 @@ class _LeaveCalendarViewDialogState
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.12),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(Icons.calendar_month_rounded,
-                          color: Theme.of(context).colorScheme.primary, size: 22),
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 22),
                     ),
                     const SizedBox(width: 12),
                     Column(
@@ -4686,7 +4745,9 @@ class _LeaveCalendarViewDialogState
                                 child: Container(
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? Theme.of(context).colorScheme.primary
+                                        ? Theme.of(context)
+                                            .colorScheme
+                                            .primary
                                             .withValues(alpha: 0.15)
                                         : (isDark
                                             ? const Color(0xFF1E293B)
@@ -4694,9 +4755,13 @@ class _LeaveCalendarViewDialogState
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
                                       color: isSelected
-                                          ? Theme.of(context).colorScheme.primary
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
                                           : (isToday
-                                              ? Theme.of(context).colorScheme.primary
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
                                                   .withValues(alpha: 0.5)
                                               : (isDark
                                                   ? const Color(0xFF334155)
@@ -4717,7 +4782,9 @@ class _LeaveCalendarViewDialogState
                                               ? FontWeight.w800
                                               : FontWeight.w600,
                                           color: isToday
-                                              ? Theme.of(context).colorScheme.primary
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
                                               : (isDark
                                                   ? Colors.white
                                                   : const Color(0xFF0F172A)),

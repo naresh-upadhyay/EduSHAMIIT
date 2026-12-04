@@ -76,8 +76,22 @@ class LookupDetailView extends ConsumerWidget {
     if (dt == null) return 'N/A';
     // Format in Indian Standard Time (IST)
     final local = dt.toLocal();
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final hour = local.hour > 12 ? local.hour - 12 : (local.hour == 0 ? 12 : local.hour);
+    final months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+    final hour =
+        local.hour > 12 ? local.hour - 12 : (local.hour == 0 ? 12 : local.hour);
     final ampm = local.hour >= 12 ? 'PM' : 'AM';
     final minute = local.minute.toString().padLeft(2, '0');
     return '${local.day} ${months[local.month - 1]} ${local.year}, $hour:$minute $ampm';
@@ -96,8 +110,7 @@ class LookupDetailView extends ConsumerWidget {
     buffer.writeln("value_name,value_code,status,sort_order,description");
     for (final v in state.values) {
       buffer.writeln(
-        '"${v.valueName}","${v.valueCode}","${v.status}",${v.sortOrder},"${v.description}"'
-      );
+          '"${v.valueName}","${v.valueCode}","${v.status}",${v.sortOrder},"${v.description}"');
     }
 
     final uri = Uri.dataFromString(
@@ -133,7 +146,8 @@ class LookupDetailView extends ConsumerWidget {
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
               boxShadow: [
                 BoxShadow(
@@ -177,18 +191,24 @@ class LookupDetailView extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(width: 8),
 
                               // Status Badge
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: lookupKey.isActive
-                                      ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                      : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                                      ? const Color(0xFF10B981)
+                                          .withValues(alpha: 0.12)
+                                      : (isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFF1F5F9)),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -198,7 +218,9 @@ class LookupDetailView extends ConsumerWidget {
                                     fontWeight: FontWeight.w700,
                                     color: lookupKey.isActive
                                         ? const Color(0xFF10B981)
-                                        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                        : (isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B)),
                                   ),
                                 ),
                               ),
@@ -206,19 +228,28 @@ class LookupDetailView extends ConsumerWidget {
 
                               // Key Type Badge
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: lookupKey.isSystem
-                                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
-                                      : const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.12)
+                                      : const Color(0xFF0EA5E9)
+                                          .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  lookupKey.isSystem ? 'System Key' : 'Custom Key',
+                                  lookupKey.isSystem
+                                      ? 'System Key'
+                                      : 'Custom Key',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: lookupKey.isSystem ? Theme.of(context).colorScheme.primary : Color(0xFF0EA5E9),
+                                    color: lookupKey.isSystem
+                                        ? Theme.of(context).colorScheme.primary
+                                        : const Color(0xFF0EA5E9),
                                   ),
                                 ),
                               ),
@@ -239,7 +270,9 @@ class LookupDetailView extends ConsumerWidget {
                                     'Code: ',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                      color: isDark
+                                          ? const Color(0xFF64748B)
+                                          : const Color(0xFF94A3B8),
                                     ),
                                   ),
                                   Text(
@@ -248,18 +281,26 @@ class LookupDetailView extends ConsumerWidget {
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       fontFamily: 'monospace',
-                                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                                      color: isDark
+                                          ? const Color(0xFFCBD5E1)
+                                          : const Color(0xFF334155),
                                     ),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.copy_rounded, size: 13),
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    icon: const Icon(Icons.copy_rounded,
+                                        size: 13),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 4),
                                     constraints: const BoxConstraints(),
                                     tooltip: 'Copy Code',
                                     onPressed: () {
-                                      Clipboard.setData(ClipboardData(text: lookupKey.keyCode));
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Copied ${lookupKey.keyCode}')),
+                                      Clipboard.setData(ClipboardData(
+                                          text: lookupKey.keyCode));
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                'Copied ${lookupKey.keyCode}')),
                                       );
                                     },
                                   ),
@@ -269,14 +310,18 @@ class LookupDetailView extends ConsumerWidget {
                                 '• Created by ${lookupKey.creatorName}',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                               Text(
                                 '• ${_formatDate(lookupKey.createdAt)}',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -294,16 +339,23 @@ class LookupDetailView extends ConsumerWidget {
                             onPressed: () {
                               showDialog(
                                 context: context,
-                                builder: (ctx) => CreateEditLookupKeyDialog(lookupKey: lookupKey),
+                                builder: (ctx) => CreateEditLookupKeyDialog(
+                                    lookupKey: lookupKey),
                               );
                             },
                             icon: const Icon(Icons.edit_outlined, size: 15),
-                            label: const Text('Edit Key', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            label: const Text('Edit Key',
+                                style: TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w700)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Theme.of(context).colorScheme.primary,
-                              side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              foregroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              side: BorderSide(
+                                  color: Theme.of(context).colorScheme.primary),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6)),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -314,7 +366,8 @@ class LookupDetailView extends ConsumerWidget {
                           icon: Icon(
                             Icons.more_vert_rounded,
                             size: 18,
-                            color: isDark ? Colors.white : const Color(0xFF475569),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF475569),
                           ),
                           onSelected: (val) {
                             if (val == 'export_csv') {
@@ -324,19 +377,23 @@ class LookupDetailView extends ConsumerWidget {
                                 context: context,
                                 isScrollControlled: true,
                                 backgroundColor: Colors.transparent,
-                                builder: (ctx) => LookupAuditLogDrawer(lookupKey: lookupKey),
+                                builder: (ctx) =>
+                                    LookupAuditLogDrawer(lookupKey: lookupKey),
                               );
                             } else if (val == 'usage') {
                               showModalBottomSheet(
                                 context: context,
                                 isScrollControlled: true,
                                 backgroundColor: Colors.transparent,
-                                builder: (ctx) => LookupUsageDrawer(lookupKey: lookupKey),
+                                builder: (ctx) =>
+                                    LookupUsageDrawer(lookupKey: lookupKey),
                               );
                             } else if (val == 'delete') {
                               showDialog(
                                 context: context,
-                                builder: (ctx) => DeleteLookupConfirmationDialog(lookupKey: lookupKey),
+                                builder: (ctx) =>
+                                    DeleteLookupConfirmationDialog(
+                                        lookupKey: lookupKey),
                               );
                             }
                           },
@@ -345,9 +402,11 @@ class LookupDetailView extends ConsumerWidget {
                               value: 'export_csv',
                               child: Row(
                                 children: [
-                                  Icon(Icons.file_download_outlined, size: 16, color: Color(0xFF10B981)),
+                                  Icon(Icons.file_download_outlined,
+                                      size: 16, color: Color(0xFF10B981)),
                                   SizedBox(width: 8),
-                                  Text('Export Values to CSV', style: TextStyle(fontSize: 12)),
+                                  Text('Export Values to CSV',
+                                      style: TextStyle(fontSize: 12)),
                                 ],
                               ),
                             ),
@@ -355,9 +414,11 @@ class LookupDetailView extends ConsumerWidget {
                               value: 'usage',
                               child: Row(
                                 children: [
-                                  Icon(Icons.pie_chart_outline_rounded, size: 16, color: Color(0xFF0EA5E9)),
+                                  Icon(Icons.pie_chart_outline_rounded,
+                                      size: 16, color: Color(0xFF0EA5E9)),
                                   SizedBox(width: 8),
-                                  Text('Usage Breakdown', style: TextStyle(fontSize: 12)),
+                                  Text('Usage Breakdown',
+                                      style: TextStyle(fontSize: 12)),
                                 ],
                               ),
                             ),
@@ -365,9 +426,14 @@ class LookupDetailView extends ConsumerWidget {
                               value: 'audit_logs',
                               child: Row(
                                 children: [
-                                  Icon(Icons.history_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                                  SizedBox(width: 8),
-                                  Text('Audit Logs Timeline', style: TextStyle(fontSize: 12)),
+                                  Icon(Icons.history_rounded,
+                                      size: 16,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                  const SizedBox(width: 8),
+                                  const Text('Audit Logs Timeline',
+                                      style: TextStyle(fontSize: 12)),
                                 ],
                               ),
                             ),
@@ -377,9 +443,12 @@ class LookupDetailView extends ConsumerWidget {
                                 value: 'delete',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red),
+                                    Icon(Icons.delete_outline_rounded,
+                                        size: 16, color: Colors.red),
                                     SizedBox(width: 8),
-                                    Text('Delete Key', style: TextStyle(fontSize: 12, color: Colors.red)),
+                                    Text('Delete Key',
+                                        style: TextStyle(
+                                            fontSize: 12, color: Colors.red)),
                                   ],
                                 ),
                               ),
@@ -390,14 +459,15 @@ class LookupDetailView extends ConsumerWidget {
                     ),
                   ],
                 ),
-
                 if (lookupKey.description.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(
                     lookupKey.description,
                     style: TextStyle(
                       fontSize: 13,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569),
                     ),
                   ),
                 ],

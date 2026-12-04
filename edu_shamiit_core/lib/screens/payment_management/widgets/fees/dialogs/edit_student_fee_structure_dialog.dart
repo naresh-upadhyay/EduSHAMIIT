@@ -53,10 +53,12 @@ class EditStudentFeeStructureDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EditStudentFeeStructureDialog> createState() => _EditStudentFeeStructureDialogState();
+  ConsumerState<EditStudentFeeStructureDialog> createState() =>
+      _EditStudentFeeStructureDialogState();
 }
 
-class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeStructureDialog> {
+class _EditStudentFeeStructureDialogState
+    extends ConsumerState<EditStudentFeeStructureDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _amountController;
@@ -89,29 +91,60 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
   };
 
   List<PaymentLookupItem> _feeTypes = [];
-  final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+  final currencyFmt =
+      NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 
   final List<Map<String, String>> _frequencyOptions = [
-    {'type': 'Monthly', 'label': 'Monthly (12 Installments / Year)', 'cycle': 'Monthly'},
-    {'type': 'Quarterly', 'label': 'Quarterly (4 Installments / Year)', 'cycle': 'Quarterly'},
-    {'type': 'Half-Yearly', 'label': 'Half-Yearly (2 Installments / Year)', 'cycle': 'Half-Yearly'},
-    {'type': 'Annual', 'label': 'Annual (1 Installment / Year)', 'cycle': 'Annual'},
-    {'type': 'One-Time', 'label': 'One-Time / Admission (1 Installment)', 'cycle': 'One-Time'},
-    {'type': 'Custom', 'label': 'Custom Installment Schedule', 'cycle': 'Custom'},
+    {
+      'type': 'Monthly',
+      'label': 'Monthly (12 Installments / Year)',
+      'cycle': 'Monthly'
+    },
+    {
+      'type': 'Quarterly',
+      'label': 'Quarterly (4 Installments / Year)',
+      'cycle': 'Quarterly'
+    },
+    {
+      'type': 'Half-Yearly',
+      'label': 'Half-Yearly (2 Installments / Year)',
+      'cycle': 'Half-Yearly'
+    },
+    {
+      'type': 'Annual',
+      'label': 'Annual (1 Installment / Year)',
+      'cycle': 'Annual'
+    },
+    {
+      'type': 'One-Time',
+      'label': 'One-Time / Admission (1 Installment)',
+      'cycle': 'One-Time'
+    },
+    {
+      'type': 'Custom',
+      'label': 'Custom Installment Schedule',
+      'cycle': 'Custom'
+    },
   ];
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.initialName ?? 'Tuition Fee - Academic');
+    _nameController = TextEditingController(
+        text: widget.initialName ?? 'Tuition Fee - Academic');
     _amountController = TextEditingController(
-      text: widget.initialAmount != null ? widget.initialAmount!.toInt().toString() : '4500',
+      text: widget.initialAmount != null
+          ? widget.initialAmount!.toInt().toString()
+          : '4500',
     );
     _descController = TextEditingController(
-      text: widget.initialDescription ?? 'Mandatory academic & learning facility charge',
+      text: widget.initialDescription ??
+          'Mandatory academic & learning facility charge',
     );
-    _dueDayController = TextEditingController(text: (widget.initialDueDay ?? 10).toString());
-    _gracePeriodController = TextEditingController(text: (widget.initialGracePeriod ?? 5).toString());
+    _dueDayController =
+        TextEditingController(text: (widget.initialDueDay ?? 10).toString());
+    _gracePeriodController = TextEditingController(
+        text: (widget.initialGracePeriod ?? 5).toString());
     _lateFineAmountController = TextEditingController(
       text: (widget.initialLateFine ?? 50.0).toInt().toString(),
     );
@@ -127,7 +160,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
     _isRefundable = widget.initialRefundable ?? false;
     _academicYear = widget.initialAcademicYear ?? '2026 - 2027';
 
-    if (widget.initialAcademicStartDate != null && widget.initialAcademicStartDate!.isNotEmpty) {
+    if (widget.initialAcademicStartDate != null &&
+        widget.initialAcademicStartDate!.isNotEmpty) {
       final parsed = DateTime.tryParse(widget.initialAcademicStartDate!);
       if (parsed != null) _academicStartDate = parsed;
     }
@@ -138,7 +172,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
       });
     }
 
-    if (widget.initialInstallmentDates != null && widget.initialInstallmentDates!.isNotEmpty) {
+    if (widget.initialInstallmentDates != null &&
+        widget.initialInstallmentDates!.isNotEmpty) {
       _installmentDates = widget.initialInstallmentDates!
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -162,7 +197,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
         final curMonth = (totalMonth % 12) + 1;
         final lastDay = DateTime(curYear, curMonth + 1, 0).day;
         final d = DateTime(curYear, curMonth, lastDay);
-        final label = DateFormat('MMM yyyy').format(DateTime(curYear, curMonth, 1));
+        final label =
+            DateFormat('MMM yyyy').format(DateTime(curYear, curMonth, 1));
         dates.add({
           'seq': i + 1,
           'label': label,
@@ -178,7 +214,12 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
         final curMonth = (totalMonth % 12) + 1;
         final lastDay = DateTime(curYear, curMonth + 1, 0).day;
         final d = DateTime(curYear, curMonth, lastDay);
-        final qNames = ['Q1 (Apr-Jun)', 'Q2 (Jul-Sep)', 'Q3 (Oct-Dec)', 'Q4 (Jan-Mar)'];
+        final qNames = [
+          'Q1 (Apr-Jun)',
+          'Q2 (Jul-Sep)',
+          'Q3 (Oct-Dec)',
+          'Q4 (Jan-Mar)'
+        ];
         dates.add({
           'seq': q + 1,
           'label': q < qNames.length ? qNames[q] : 'Quarter ${q + 1}',
@@ -207,7 +248,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
       dates.add({
         'seq': 1,
         'label': 'Academic Year $startYear-${startYear + 1}',
-        'date': DateFormat('yyyy-MM-dd').format(DateTime(startYear, startMonth, lastDay)),
+        'date': DateFormat('yyyy-MM-dd')
+            .format(DateTime(startYear, startMonth, lastDay)),
         'amount': amt,
       });
     } else if (_frequencyType == 'One-Time') {
@@ -225,7 +267,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
   }
 
   Future<void> _loadLookups() async {
-    final types = await PaymentLookupHelper.instance.getActiveLookup('STUDENT_FEE_TYPE');
+    final types =
+        await PaymentLookupHelper.instance.getActiveLookup('STUDENT_FEE_TYPE');
     if (mounted) {
       setState(() {
         _feeTypes = types;
@@ -244,13 +287,15 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
     super.dispose();
   }
 
-  double get _currentAmount => double.tryParse(_amountController.text.trim()) ?? 0.0;
+  double get _currentAmount =>
+      double.tryParse(_amountController.text.trim()) ?? 0.0;
 
   double get _annualLiability {
     if (_installmentDates.isNotEmpty) {
       return _installmentDates.fold(
         0.0,
-        (sum, item) => sum + ((item['amount'] as num?)?.toDouble() ?? _currentAmount),
+        (sum, item) =>
+            sum + ((item['amount'] as num?)?.toDouble() ?? _currentAmount),
       );
     }
     final amt = _currentAmount;
@@ -299,7 +344,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
 
   Future<void> _editInstallmentDate(int index) async {
     final item = _installmentDates[index];
-    DateTime currentDate = DateTime.tryParse(item['date']?.toString() ?? '') ?? DateTime.now();
+    DateTime currentDate =
+        DateTime.tryParse(item['date']?.toString() ?? '') ?? DateTime.now();
 
     final picked = await showDatePicker(
       context: context,
@@ -319,9 +365,12 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
 
   void _addCustomInstallment() {
     final nextSeq = _installmentDates.length + 1;
-    final lastDateStr = _installmentDates.isNotEmpty ? _installmentDates.last['date']?.toString() : null;
+    final lastDateStr = _installmentDates.isNotEmpty
+        ? _installmentDates.last['date']?.toString()
+        : null;
     DateTime nextDate = lastDateStr != null
-        ? (DateTime.tryParse(lastDateStr)?.add(const Duration(days: 30)) ?? DateTime.now())
+        ? (DateTime.tryParse(lastDateStr)?.add(const Duration(days: 30)) ??
+            DateTime.now())
         : DateTime.now();
 
     setState(() {
@@ -339,7 +388,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
     if (_installmentDates.length <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('At least one installment date is required for a fee structure.'),
+          content: Text(
+              'At least one installment date is required for a fee structure.'),
           backgroundColor: Colors.orange,
         ),
       );
@@ -397,27 +447,40 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(Icons.account_balance_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                          child: Icon(Icons.account_balance_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 22),
                         ),
                         const SizedBox(width: 12),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              widget.isEditing ? 'Edit Fee Structure Head' : 'Add Dedicated Fee Structure Head',
+                              widget.isEditing
+                                  ? 'Edit Fee Structure Head'
+                                  : 'Add Dedicated Fee Structure Head',
                               style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Standardize school fee heads, flexible installment dates & automated parent notice rules',
-                              style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ],
                         ),
@@ -434,21 +497,40 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 // SECTION 1: IDENTIFICATION & ACADEMIC SESSION
                 Text(
                   '1. FEE HEAD IDENTIFICATION & ACADEMIC SESSION',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(height: 10),
 
-                Text('Fee Head Name', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                Text('Fee Head Name',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
                 const SizedBox(height: 6),
                 TextFormField(
                   controller: _nameController,
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a fee head name' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Please enter a fee head name'
+                      : null,
                   decoration: InputDecoration(
-                    hintText: 'e.g. Standard Tuition Fee, Science Lab & Practical, Exam Fee',
+                    hintText:
+                        'e.g. Standard Tuition Fee, Science Lab & Practical, Exam Fee',
                     filled: true,
-                    fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    fillColor: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 11),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -462,23 +544,38 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Fee Category Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Fee Category Type',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: AppSearchableDropdown<String>.fromMenuItems(
+                              child:
+                                  AppSearchableDropdown<String>.fromMenuItems(
                                 value: _feeType,
                                 isExpanded: true,
-                                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                dropdownColor: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
                                 items: _getCategoryItems(),
                                 onChanged: (val) {
-                                  if (val != null) setState(() => _feeType = val);
+                                  if (val != null)
+                                    setState(() => _feeType = val);
                                 },
                               ),
                             ),
@@ -494,44 +591,81 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Academic Session & Start Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Academic Session & Start Date',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           InkWell(
                             onTap: _pickAcademicStartDate,
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9.5),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 9.5),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+                                border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.4)),
                               ),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                                      Icon(Icons.calendar_today_rounded,
+                                          size: 16,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                       const SizedBox(width: 8),
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          Text(_academicYear, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                          Text(_academicYear,
+                                              style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700)),
                                           Text(
                                             'Starts: ${DateFormat('dd MMM yyyy').format(_academicStartDate)}',
-                                            style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+                                            style: TextStyle(
+                                                fontSize: 10.5,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                                fontWeight: FontWeight.w600),
                                           ),
                                         ],
                                       ),
                                     ],
                                   ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    child: Text('Change', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
+                                    child: Text('Change',
+                                        style: TextStyle(
+                                            fontSize: 10,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            fontWeight: FontWeight.w700)),
                                   ),
                                 ],
                               ),
@@ -547,7 +681,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 // SECTION 2: CLASS & SECTION COHORT TARGETING
                 Text(
                   '2. TARGET CLASS & SECTION COHORT',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(height: 10),
 
@@ -557,26 +697,49 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Applicable Class / Grade', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Applicable Class / Grade',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: AppSearchableDropdown<String>.fromMenuItems(
-                                value: availableClasses.contains(_classGrade) ? _classGrade : 'All Classes',
+                              child:
+                                  AppSearchableDropdown<String>.fromMenuItems(
+                                value: availableClasses.contains(_classGrade)
+                                    ? _classGrade
+                                    : 'All Classes',
                                 isExpanded: true,
-                                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                items: availableClasses.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12)))).toList(),
+                                dropdownColor: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
+                                items: availableClasses
+                                    .map((c) => DropdownMenuItem(
+                                        value: c,
+                                        child: Text(c,
+                                            style:
+                                                const TextStyle(fontSize: 12))))
+                                    .toList(),
                                 onChanged: (val) {
                                   if (val != null) {
                                     setState(() {
                                       _classGrade = val;
-                                      final newSections = _getAvailableSections(state);
+                                      final newSections =
+                                          _getAvailableSections(state);
                                       _sectionName = newSections.first;
                                     });
                                   }
@@ -592,23 +755,44 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Dedicated Section', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Dedicated Section',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: AppSearchableDropdown<String>.fromMenuItems(
+                              child:
+                                  AppSearchableDropdown<String>.fromMenuItems(
                                 value: _sectionName,
                                 isExpanded: true,
-                                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                items: availableSections.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))).toList(),
+                                dropdownColor: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
+                                items: availableSections
+                                    .map((s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s,
+                                            style:
+                                                const TextStyle(fontSize: 12))))
+                                    .toList(),
                                 onChanged: (val) {
-                                  if (val != null) setState(() => _sectionName = val);
+                                  if (val != null)
+                                    setState(() => _sectionName = val);
                                 },
                               ),
                             ),
@@ -623,7 +807,10 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                   _classGrade == 'All Classes'
                       ? '✓ Universal Fee Head: Applies across all classes and cohorts'
                       : '✓ Dedicated Cohort: Applies to $_classGrade ($_sectionName)',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF16A34A),
+                      fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 20),
 
@@ -633,17 +820,28 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                   children: [
                     Text(
                       '3. BILLING FREQUENCY & INSTALLMENT SCHEDULE',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: isDark
+                              ? const Color(0xFF60A5FA)
+                              : Theme.of(context).colorScheme.primary),
                     ),
                     InkWell(
                       onTap: _addCustomInstallment,
                       child: Row(
                         children: [
-                          Icon(Icons.add_circle_outline_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 4),
+                          Icon(Icons.add_circle_outline_rounded,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 4),
                           Text(
                             '+ Add Custom Date',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                         ],
                       ),
@@ -660,32 +858,54 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Collection Frequency', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Collection Frequency',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
                             ),
                             child: DropdownButtonHideUnderline(
-                              child: AppSearchableDropdown<String>.fromMenuItems(
-                                value: _frequencyOptions.any((f) => f['type'] == _frequencyType) ? _frequencyType : 'Custom',
+                              child:
+                                  AppSearchableDropdown<String>.fromMenuItems(
+                                value: _frequencyOptions
+                                        .any((f) => f['type'] == _frequencyType)
+                                    ? _frequencyType
+                                    : 'Custom',
                                 isExpanded: true,
-                                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                dropdownColor: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
                                 items: _frequencyOptions.map((f) {
                                   return DropdownMenuItem<String>(
                                     value: f['type'],
-                                    child: Text(f['label']!, style: const TextStyle(fontSize: 12)),
+                                    child: Text(f['label']!,
+                                        style: const TextStyle(fontSize: 12)),
                                   );
                                 }).toList(),
                                 onChanged: (val) {
                                   if (val != null) {
                                     setState(() {
                                       _frequencyType = val;
-                                      final match = _frequencyOptions.firstWhere((f) => f['type'] == val, orElse: () => {'cycle': 'Monthly'});
-                                      _billingCycle = match['cycle'] ?? 'Monthly';
+                                      final match = _frequencyOptions
+                                          .firstWhere((f) => f['type'] == val,
+                                              orElse: () =>
+                                                  {'cycle': 'Monthly'});
+                                      _billingCycle =
+                                          match['cycle'] ?? 'Monthly';
                                     });
                                     if (val != 'Custom') {
                                       _generateDefaultInstallments();
@@ -706,7 +926,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Amount Per Installment (₹)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Amount Per Installment (₹)',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _amountController,
@@ -721,16 +947,21 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                             },
                             validator: (v) {
                               final amt = double.tryParse(v ?? '');
-                              if (amt == null || amt <= 0) return 'Enter amount > 0';
+                              if (amt == null || amt <= 0)
+                                return 'Enter amount > 0';
                               return null;
                             },
                             decoration: InputDecoration(
                               prefixText: '₹ ',
                               hintText: '4500',
                               filled: true,
-                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              fillColor: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
                             ),
                           ),
                         ],
@@ -742,27 +973,41 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
 
                 // Annual Commitment Summary Card
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0B1329) : const Color(0xFFF0FDF4),
+                    color: isDark
+                        ? const Color(0xFF0B1329)
+                        : const Color(0xFFF0FDF4),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.3)),
+                    border: Border.all(
+                        color: const Color(0xFF22C55E).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.calculate_outlined, size: 20, color: Color(0xFF16A34A)),
+                          const Icon(Icons.calculate_outlined,
+                              size: 20, color: Color(0xFF16A34A)),
                           const SizedBox(width: 10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('ANNUAL LIABILITY COMMITMENT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: Color(0xFF16A34A))),
+                              const Text('ANNUAL LIABILITY COMMITMENT',
+                                  style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.5,
+                                      color: Color(0xFF16A34A))),
                               const SizedBox(height: 2),
                               Text(
                                 '${currencyFmt.format(_currentAmount)} × ${_installmentDates.length} scheduled installment(s)',
-                                style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF475569)),
                               ),
                             ],
                           ),
@@ -770,7 +1015,10 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       ),
                       Text(
                         currencyFmt.format(_annualLiability),
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF16A34A)),
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF16A34A)),
                       ),
                     ],
                   ),
@@ -781,9 +1029,14 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -793,35 +1046,55 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                         children: [
                           Text(
                             'SCHEDULED INSTALLMENT DATES (${_installmentDates.length})',
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                            style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                           Text(
                             'Tap any date to customize (e.g. Feb 20th)',
-                            style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                            style: TextStyle(
+                                fontSize: 10,
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8)),
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
-
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 180),
                         child: ListView.separated(
                           shrinkWrap: true,
                           itemCount: _installmentDates.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 6),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 6),
                           itemBuilder: (context, idx) {
                             final inst = _installmentDates[idx];
                             final dateStr = inst['date']?.toString() ?? '';
                             final parsedDate = DateTime.tryParse(dateStr);
-                            final formattedDate = parsedDate != null ? DateFormat('dd MMM yyyy').format(parsedDate) : dateStr;
-                            final instAmount = (inst['amount'] as num?)?.toDouble() ?? _currentAmount;
+                            final formattedDate = parsedDate != null
+                                ? DateFormat('dd MMM yyyy').format(parsedDate)
+                                : dateStr;
+                            final instAmount =
+                                (inst['amount'] as num?)?.toDouble() ??
+                                    _currentAmount;
 
                             return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                    color: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0)),
                               ),
                               child: Row(
                                 children: [
@@ -830,40 +1103,68 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                                     height: 24,
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.15),
                                       shape: BoxShape.circle,
                                     ),
                                     child: Text(
                                       '${idx + 1}',
-                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
+                                      style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     flex: 3,
                                     child: Text(
-                                      inst['label']?.toString() ?? 'Installment ${idx + 1}',
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                      inst['label']?.toString() ??
+                                          'Installment ${idx + 1}',
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                   InkWell(
                                     onTap: () => _editInstallmentDate(idx),
                                     borderRadius: BorderRadius.circular(6),
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.08),
                                         borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                                        border: Border.all(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withValues(alpha: 0.3)),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.edit_calendar_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
+                                          Icon(Icons.edit_calendar_rounded,
+                                              size: 13,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                           const SizedBox(width: 5),
                                           Text(
                                             formattedDate,
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                           ),
                                         ],
                                       ),
@@ -872,11 +1173,16 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                                   const SizedBox(width: 10),
                                   Text(
                                     currencyFmt.format(instAmount),
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700),
                                   ),
                                   const SizedBox(width: 6),
                                   IconButton(
-                                    icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                                    icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 16,
+                                        color: Color(0xFFEF4444)),
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
                                     tooltip: 'Remove Installment',
@@ -896,7 +1202,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 // SECTION 4: DUE DATE WINDOW, LATE FINES & AUTOMATED REMINDERS
                 Text(
                   '4. DUE DATE WINDOW, LATE FINES & AUTOMATED NOTICES',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(height: 10),
 
@@ -906,7 +1218,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Default Due Day of Cycle', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Default Due Day of Cycle',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _dueDayController,
@@ -914,9 +1232,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                             decoration: InputDecoration(
                               suffixText: 'th of cycle',
                               filled: true,
-                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              fillColor: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
                             ),
                           ),
                         ],
@@ -927,7 +1249,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Grace Period Window', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          Text('Grace Period Window',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B))),
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _gracePeriodController,
@@ -935,9 +1263,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                             decoration: InputDecoration(
                               suffixText: 'days',
                               filled: true,
-                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              fillColor: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
                             ),
                           ),
                         ],
@@ -951,9 +1283,14 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     children: [
@@ -962,13 +1299,21 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.gavel_rounded, size: 16, color: Color(0xFFEF4444)),
+                              Icon(Icons.gavel_rounded,
+                                  size: 16, color: Color(0xFFEF4444)),
                               SizedBox(width: 8),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Enforce Late Payment Fine Policy', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                                  Text('Auto-assess penalty if unpaid after due date + grace period', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                                  Text('Enforce Late Payment Fine Policy',
+                                      style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600)),
+                                  Text(
+                                      'Auto-assess penalty if unpaid after due date + grace period',
+                                      style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: Color(0xFF64748B))),
                                 ],
                               ),
                             ],
@@ -976,7 +1321,8 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                           Switch(
                             value: _enableLateFine,
                             activeTrackColor: const Color(0xFFEF4444),
-                            onChanged: (val) => setState(() => _enableLateFine = val),
+                            onChanged: (val) =>
+                                setState(() => _enableLateFine = val),
                           ),
                         ],
                       ),
@@ -989,7 +1335,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Fine Amount (₹)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                  Text('Fine Amount (₹)',
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B))),
                                   const SizedBox(height: 4),
                                   TextFormField(
                                     controller: _lateFineAmountController,
@@ -997,9 +1349,15 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                                     decoration: InputDecoration(
                                       prefixText: '₹ ',
                                       filled: true,
-                                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      fillColor: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white,
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 8),
                                     ),
                                   ),
                                 ],
@@ -1011,20 +1369,30 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Calculation Mode', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                  Text('Calculation Mode',
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B))),
                                   const SizedBox(height: 4),
                                   Row(
                                     children: [
                                       ChoiceChip(
-                                        label: const Text('Flat Surcharge', style: TextStyle(fontSize: 11)),
+                                        label: const Text('Flat Surcharge',
+                                            style: TextStyle(fontSize: 11)),
                                         selected: _lateFineType == 'FLAT',
-                                        onSelected: (s) => setState(() => _lateFineType = 'FLAT'),
+                                        onSelected: (s) => setState(
+                                            () => _lateFineType = 'FLAT'),
                                       ),
                                       const SizedBox(width: 6),
                                       ChoiceChip(
-                                        label: const Text('Daily Accrual', style: TextStyle(fontSize: 11)),
+                                        label: const Text('Daily Accrual',
+                                            style: TextStyle(fontSize: 11)),
                                         selected: _lateFineType == 'PER_DAY',
-                                        onSelected: (s) => setState(() => _lateFineType = 'PER_DAY'),
+                                        onSelected: (s) => setState(
+                                            () => _lateFineType = 'PER_DAY'),
                                       ),
                                     ],
                                   ),
@@ -1043,22 +1411,36 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.mark_email_read_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 8),
-                          Column(
+                          Icon(Icons.mark_email_read_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Automated Multi-Stage Parent Email Notices', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                              Text('Sends notifications with dynamic UPI QR code, advance wallet balance & late fine warnings', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                              Text('Automated Multi-Stage Parent Email Notices',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600)),
+                              Text(
+                                  'Sends notifications with dynamic UPI QR code, advance wallet balance & late fine warnings',
+                                  style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: Color(0xFF64748B))),
                             ],
                           ),
                         ],
@@ -1071,9 +1453,11 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                           _buildReminderChip('d_10', '10 Days Before', isDark),
                           _buildReminderChip('d_5', '5 Days Before', isDark),
                           _buildReminderChip('d_2', '2 Days Before', isDark),
-                          _buildReminderChip('d_1', '1 Day Before (Final)', isDark),
+                          _buildReminderChip(
+                              'd_1', '1 Day Before (Final)', isDark),
                           _buildReminderChip('d_due', 'On Due Date', isDark),
-                          _buildReminderChip('d_overdue', 'Overdue Alert', isDark),
+                          _buildReminderChip(
+                              'd_overdue', 'Overdue Alert', isDark),
                         ],
                       ),
                     ],
@@ -1084,7 +1468,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 // SECTION 5: POLICIES & DESCRIPTIONS
                 Text(
                   '5. POLICIES & DESCRIPTION',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(height: 8),
 
@@ -1094,8 +1484,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         dense: true,
-                        title: const Text('Mandatory Head', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                        subtitle: const Text('Auto-included in default class bills', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                        title: const Text('Mandatory Head',
+                            style: TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        subtitle: const Text(
+                            'Auto-included in default class bills',
+                            style: TextStyle(
+                                fontSize: 10.5, color: Color(0xFF64748B))),
                         value: _isMandatory,
                         activeTrackColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) => setState(() => _isMandatory = val),
@@ -1105,8 +1500,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       child: SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         dense: true,
-                        title: const Text('Refundable Deposit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                        subtitle: const Text('E.g. Caution money refundable on TC', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                        title: const Text('Refundable Deposit',
+                            style: TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        subtitle: const Text(
+                            'E.g. Caution money refundable on TC',
+                            style: TextStyle(
+                                fontSize: 10.5, color: Color(0xFF64748B))),
                         value: _isRefundable,
                         activeTrackColor: const Color(0xFF16A34A),
                         onChanged: (val) => setState(() => _isRefundable = val),
@@ -1116,17 +1516,28 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                 ),
                 const SizedBox(height: 10),
 
-                Text('Description / Policy Notes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                Text('Description / Policy Notes',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
                 const SizedBox(height: 6),
                 TextFormField(
                   controller: _descController,
                   maxLines: 2,
                   decoration: InputDecoration(
-                    hintText: 'Brief description shown on parent portal and fee slips',
+                    hintText:
+                        'Brief description shown on parent portal and fee slips',
                     filled: true,
-                    fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    fillColor: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -1144,13 +1555,24 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       onPressed: _submitting ? null : _submit,
                       child: _submitting
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : Text(widget.isEditing ? 'Save Changes' : 'Create Dedicated Fee Head', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
+                          : Text(
+                              widget.isEditing
+                                  ? 'Save Changes'
+                                  : 'Create Dedicated Fee Head',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
                     ),
                   ],
                 ),
@@ -1165,9 +1587,13 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
   Widget _buildReminderChip(String key, String label, bool isDark) {
     final active = _reminderStages[key] == true;
     return FilterChip(
-      label: Text(label, style: TextStyle(fontSize: 11, fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
+      label: Text(label,
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500)),
       selected: active,
-      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+      selectedColor:
+          Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
       checkmarkColor: Theme.of(context).colorScheme.primary,
       onSelected: (val) {
         setState(() {
@@ -1201,7 +1627,11 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
       catMap[_feeType] = _feeType;
     }
 
-    return catMap.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, style: const TextStyle(fontSize: 12)))).toList();
+    return catMap.entries
+        .map((e) => DropdownMenuItem(
+            value: e.key,
+            child: Text(e.value, style: const TextStyle(fontSize: 12))))
+        .toList();
   }
 
   Future<void> _submit() async {
@@ -1214,7 +1644,9 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
 
     final dueDay = int.tryParse(_dueDayController.text.trim()) ?? 10;
     final graceDays = int.tryParse(_gracePeriodController.text.trim()) ?? 5;
-    final lateFine = _enableLateFine ? (double.tryParse(_lateFineAmountController.text.trim()) ?? 0.0) : 0.0;
+    final lateFine = _enableLateFine
+        ? (double.tryParse(_lateFineAmountController.text.trim()) ?? 0.0)
+        : 0.0;
 
     final payload = {
       'fee_name': _nameController.text.trim(),
@@ -1232,16 +1664,19 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
       'is_refundable': _isRefundable,
       'description': _descController.text.trim(),
       'academic_year': _academicYear,
-      'academic_start_date': DateFormat('yyyy-MM-dd').format(_academicStartDate),
+      'academic_start_date':
+          DateFormat('yyyy-MM-dd').format(_academicStartDate),
       'installment_dates': _installmentDates,
       'reminder_stages': _reminderStages,
     };
 
     bool ok = false;
     if (widget.isEditing && widget.structureId != null) {
-      ok = await PaymentManagementApiService.instance.updateStudentFeeStructure(widget.structureId!, payload);
+      ok = await PaymentManagementApiService.instance
+          .updateStudentFeeStructure(widget.structureId!, payload);
     } else {
-      ok = await PaymentManagementApiService.instance.createStudentFeeStructure(payload);
+      ok = await PaymentManagementApiService.instance
+          .createStudentFeeStructure(payload);
     }
 
     if (mounted) {
@@ -1251,7 +1686,9 @@ class _EditStudentFeeStructureDialogState extends ConsumerState<EditStudentFeeSt
         ref.read(studentFeeProvider.notifier).loadAllData();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(widget.isEditing ? 'Fee structure head updated successfully!' : 'Dedicated fee structure head created successfully!'),
+            content: Text(widget.isEditing
+                ? 'Fee structure head updated successfully!'
+                : 'Dedicated fee structure head created successfully!'),
             backgroundColor: const Color(0xFF16A34A),
           ),
         );

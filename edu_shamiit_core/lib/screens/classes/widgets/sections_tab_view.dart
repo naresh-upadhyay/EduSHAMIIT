@@ -1103,7 +1103,9 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                                               style: TextStyle(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: Theme.of(context).colorScheme.primary,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
                                               ),
                                             ),
                                           ],
@@ -1185,9 +1187,10 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                                           children: [
                                             CircleAvatar(
                                               radius: 12,
-                                              backgroundColor:
-                                                  Theme.of(context).colorScheme.primary
-                                                      .withValues(alpha: 0.15),
+                                              backgroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                                  .withValues(alpha: 0.15),
                                               backgroundImage:
                                                   teacher.avatarUrl != null
                                                       ? NetworkImage(
@@ -1453,16 +1456,16 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
         .sort((a, b) => (b['count'] as int).compareTo(a['count'] as int));
 
     final colorPalette = [
-      Color(0xFF3B82F6), // Blue
-      Color(0xFF10B981), // Emerald
-      Color(0xFFF59E0B), // Amber
-      Color(0xFFEC4899), // Pink
-      Color(0xFF8B5CF6), // Purple
-      Color(0xFF06B6D4), // Cyan
-      Color(0xFFF97316), // Orange
-      Color(0xFF14B8A6), // Teal
+      const Color(0xFF3B82F6), // Blue
+      const Color(0xFF10B981), // Emerald
+      const Color(0xFFF59E0B), // Amber
+      const Color(0xFFEC4899), // Pink
+      const Color(0xFF8B5CF6), // Purple
+      const Color(0xFF06B6D4), // Cyan
+      const Color(0xFFF97316), // Orange
+      const Color(0xFF14B8A6), // Teal
       Theme.of(context).colorScheme.primary, // Indigo
-      Color(0xFFEAB308), // Yellow
+      const Color(0xFFEAB308), // Yellow
     ];
 
     final List<_SectionChartSlice> slices = [];

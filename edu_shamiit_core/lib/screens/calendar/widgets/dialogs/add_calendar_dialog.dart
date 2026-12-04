@@ -17,13 +17,13 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
 
   final List<Color> _colors = [
     const Color(0xFF4F46E5),
-    Color(0xFF10B981),
-    Color(0xFF3B82F6),
-    Color(0xFFF59E0B),
-    Color(0xFFEF4444),
-    Color(0xFF8B5CF6),
-    Color(0xFFEC4899),
-    Color(0xFF06B6D4),
+    const Color(0xFF10B981),
+    const Color(0xFF3B82F6),
+    const Color(0xFFF59E0B),
+    const Color(0xFFEF4444),
+    const Color(0xFF8B5CF6),
+    const Color(0xFFEC4899),
+    const Color(0xFF06B6D4),
   ];
 
   @override

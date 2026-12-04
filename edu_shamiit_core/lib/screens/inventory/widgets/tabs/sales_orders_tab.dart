@@ -33,23 +33,33 @@ class SalesOrdersTab extends ConsumerStatefulWidget {
 class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
   int? _getSoSortColumnIndex(String sortBy) {
     switch (sortBy.toLowerCase()) {
-      case 'so_number': return 1;
+      case 'so_number':
+        return 1;
       case 'order_date':
-      case 'date': return 2;
+      case 'date':
+        return 2;
       case 'customer':
-      case 'customer_name': return 3;
+      case 'customer_name':
+        return 3;
       case 'items':
-      case 'total_items': return 4;
+      case 'total_items':
+        return 4;
       case 'total_amount':
-      case 'amount': return 5;
-      case 'status': return 6;
+      case 'amount':
+        return 5;
+      case 'status':
+        return 6;
       case 'delivery_date':
-      case 'expected_delivery': return 7;
-      default: return null;
+      case 'expected_delivery':
+        return 7;
+      default:
+        return null;
     }
   }
+
   bool _isChartView = false;
-  String _dateRangeText = '01 Apr ${DateTime.now().month >= 4 ? DateTime.now().year : DateTime.now().year - 1} - 31 Mar ${DateTime.now().month >= 4 ? DateTime.now().year + 1 : DateTime.now().year}';
+  String _dateRangeText =
+      '01 Apr ${DateTime.now().month >= 4 ? DateTime.now().year : DateTime.now().year - 1} - 31 Mar ${DateTime.now().month >= 4 ? DateTime.now().year + 1 : DateTime.now().year}';
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +97,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
     );
   }
 
-  Widget _buildOrdersWorkspace(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildOrdersWorkspace(
+      BuildContext context, InventoryState state, bool isDark) {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -108,7 +119,6 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
         children: [
           _buildFilterToolbar(context, state, isDark),
           const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
           if (state.isLoadingSo)
             const SizedBox(
               height: 260,
@@ -120,14 +130,14 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
             _isChartView
                 ? _buildLargeChartView(context, state, isDark)
                 : _buildOrdersTable(context, state, isDark),
-
           _buildPaginationBar(context, state, isDark),
         ],
       ),
     );
   }
 
-  Widget _buildFilterToolbar(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildFilterToolbar(
+      BuildContext context, InventoryState state, bool isDark) {
     final metadata = state.metadata;
 
     return Padding(
@@ -145,10 +155,14 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 width: isNarrow ? constraints.maxWidth : 230,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: TextField(
@@ -159,12 +173,16 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                     prefixIcon: Icon(
                       Icons.search,
                       size: 18,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     hintText: 'Search sales orders...',
                     hintStyle: TextStyle(
                       fontSize: 12.5,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                       fontFamily: 'Inter',
                     ),
                     border: InputBorder.none,
@@ -178,10 +196,13 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 label: 'All Status',
                 value: state.selectedSoStatus,
                 items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All Status')),
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Status')),
                   ...?metadata?.salesStatuses.map(
                     (s) {
-                      final text = s.lookupValue.isNotEmpty ? s.lookupValue : s.lookupCode;
+                      final text = s.lookupValue.isNotEmpty
+                          ? s.lookupValue
+                          : s.lookupCode;
                       return DropdownMenuItem<String?>(
                         value: text,
                         child: Text(text),
@@ -189,7 +210,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                     },
                   ),
                 ],
-                onChanged: (val) => ref.read(inventoryProvider.notifier).setSoStatus(val),
+                onChanged: (val) =>
+                    ref.read(inventoryProvider.notifier).setSoStatus(val),
                 isDark: isDark,
               ),
 
@@ -207,7 +229,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                   if (range != null) {
                     final fmt = DateFormat('dd MMM yyyy');
                     setState(() {
-                      _dateRangeText = '${fmt.format(range.start)} - ${fmt.format(range.end)}';
+                      _dateRangeText =
+                          '${fmt.format(range.start)} - ${fmt.format(range.end)}';
                     });
                     ref.read(inventoryProvider.notifier).setSoDateRange(
                           range.start.toIso8601String().split('T')[0],
@@ -220,27 +243,41 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                   height: 38,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.calendar_today_outlined, size: 15, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      Icon(Icons.calendar_today_outlined,
+                          size: 15,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                       const SizedBox(width: 8),
                       Text(
                         _dateRangeText,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                          color: isDark
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF1E293B),
                           fontFamily: 'Inter',
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(Icons.keyboard_arrow_down, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      Icon(Icons.keyboard_arrow_down,
+                          size: 16,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ],
                   ),
                 ),
@@ -251,7 +288,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 onPressed: () {
                   ref.read(inventoryProvider.notifier).loadSalesOrders();
                 },
-                icon: Icon(Icons.filter_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.filter_alt_outlined,
+                    size: 16, color: Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Filter',
                   style: TextStyle(
@@ -262,10 +300,13 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                  side:
+                      BorderSide(color: Theme.of(context).colorScheme.primary),
                   minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
 
@@ -273,10 +314,14 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
               Container(
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: Row(
@@ -320,8 +365,11 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
 
     final matchedValue = customerNames.contains(state.selectedSoCustomerId)
         ? state.selectedSoCustomerId
-        : (customerNames.any((c) => state.selectedSoCustomerId != null && c.toLowerCase() == state.selectedSoCustomerId!.toLowerCase())
-            ? customerNames.firstWhere((c) => c.toLowerCase() == state.selectedSoCustomerId!.toLowerCase())
+        : (customerNames.any((c) =>
+                state.selectedSoCustomerId != null &&
+                c.toLowerCase() == state.selectedSoCustomerId!.toLowerCase())
+            ? customerNames.firstWhere((c) =>
+                c.toLowerCase() == state.selectedSoCustomerId!.toLowerCase())
             : null);
 
     return Container(
@@ -349,10 +397,13 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
           ),
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('All Customers')),
-            ...customerNames.map((c) => DropdownMenuItem<String?>(value: c, child: Text(c))),
+            const DropdownMenuItem<String?>(
+                value: null, child: Text('All Customers')),
+            ...customerNames.map(
+                (c) => DropdownMenuItem<String?>(value: c, child: Text(c))),
           ],
-          onChanged: (val) => ref.read(inventoryProvider.notifier).setSoCustomer(val),
+          onChanged: (val) =>
+              ref.read(inventoryProvider.notifier).setSoCustomer(val),
           style: TextStyle(
             fontSize: 12.5,
             color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
@@ -376,7 +427,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
         ),
         child: Row(
@@ -385,7 +438,11 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
             Icon(
               icon,
               size: 16,
-              color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: isSelected
+                  ? Colors.white
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 4),
             Text(
@@ -393,7 +450,11 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                color: isSelected
+                    ? Colors.white
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
                 fontFamily: 'Inter',
               ),
             ),
@@ -417,8 +478,18 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
     final safeItems = uniqueItems.values.toList();
     final matchedValue = safeItems.any((i) => i.value == value)
         ? value
-        : (safeItems.any((i) => i.value != null && value != null && i.value.toString().toLowerCase() == value.toString().toLowerCase())
-            ? safeItems.firstWhere((i) => i.value != null && value != null && i.value.toString().toLowerCase() == value.toString().toLowerCase()).value
+        : (safeItems.any((i) =>
+                i.value != null &&
+                value != null &&
+                i.value.toString().toLowerCase() ==
+                    value.toString().toLowerCase())
+            ? safeItems
+                .firstWhere((i) =>
+                    i.value != null &&
+                    value != null &&
+                    i.value.toString().toLowerCase() ==
+                        value.toString().toLowerCase())
+                .value
             : null);
 
     return Container(
@@ -457,8 +528,10 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
     );
   }
 
-  Widget _buildOrdersTable(BuildContext context, InventoryState state, bool isDark) {
-    final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '', decimalDigits: 2);
+  Widget _buildOrdersTable(
+      BuildContext context, InventoryState state, bool isDark) {
+    final currencyFmt =
+        NumberFormat.currency(locale: 'en_IN', symbol: '', decimalDigits: 2);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -475,54 +548,75 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
               sortColumnIndex: _getSoSortColumnIndex(state.soSortBy),
               sortAscending: state.soSortAscending,
               headingRowColor: WidgetStateProperty.all(
-                isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+                isDark
+                    ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                    : const Color(0xFFF8FAFC),
               ),
               columns: [
                 const DataColumn(label: Text('#', style: _headerStyle)),
                 DataColumn(
                   label: const Text('SO Number', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortSalesOrders('so_number'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortSalesOrders('so_number'),
                 ),
                 DataColumn(
                   label: const Text('Date', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortSalesOrders('order_date'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortSalesOrders('order_date'),
                 ),
                 DataColumn(
                   label: const Text('Customer', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortSalesOrders('customer'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortSalesOrders('customer'),
                 ),
                 DataColumn(
                   label: const Text('Items', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortSalesOrders('items'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortSalesOrders('items'),
                 ),
                 DataColumn(
                   label: const Text('Total Amount (₹)', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortSalesOrders('total_amount'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortSalesOrders('total_amount'),
                 ),
                 DataColumn(
                   label: const Text('Status', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortSalesOrders('status'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortSalesOrders('status'),
                 ),
                 DataColumn(
                   label: const Text('Delivery Date', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortSalesOrders('delivery_date'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortSalesOrders('delivery_date'),
                 ),
                 const DataColumn(label: Text('Actions', style: _headerStyle)),
               ],
               rows: state.salesOrders.asMap().entries.map((entry) {
-                final index = (state.soPage - 1) * state.soPageSize + entry.key + 1;
+                final index =
+                    (state.soPage - 1) * state.soPageSize + entry.key + 1;
                 final so = entry.value;
 
                 return DataRow(
                   cells: [
-                    DataCell(Text('$index', style: const TextStyle(fontSize: 12.5, fontFamily: 'Inter'))),
+                    DataCell(Text('$index',
+                        style: const TextStyle(
+                            fontSize: 12.5, fontFamily: 'Inter'))),
                     DataCell(
                       Text(
                         so.soNumber,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                          color: isDark
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF0F172A),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -532,7 +626,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                         so.formattedOrderDate,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -543,7 +639,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF1E293B),
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF1E293B),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -553,7 +651,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                         '${so.itemsCount} Items',
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -561,7 +661,10 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                     DataCell(
                       Text(
                         currencyFmt.format(so.totalAmount),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Inter'),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter'),
                       ),
                     ),
                     DataCell(_buildStatusBadge(so.status)),
@@ -570,7 +673,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                         so.formattedDeliveryDate,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -580,7 +685,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: Icon(Icons.remove_red_eye_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
+                            icon: Icon(Icons.remove_red_eye_outlined,
+                                size: 17,
+                                color: Theme.of(context).colorScheme.primary),
                             onPressed: () => widget.onViewOrder?.call(so),
                             tooltip: 'View Order',
                             padding: const EdgeInsets.all(4),
@@ -588,7 +695,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                           ),
                           const SizedBox(width: 4),
                           IconButton(
-                            icon: const Icon(Icons.file_download_outlined, size: 17, color: Color(0xFF64748B)),
+                            icon: const Icon(Icons.file_download_outlined,
+                                size: 17, color: Color(0xFF64748B)),
                             onPressed: () => widget.onDownloadOrder?.call(so),
                             tooltip: 'Download Invoice PDF',
                             padding: const EdgeInsets.all(4),
@@ -596,20 +704,31 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                           ),
                           const SizedBox(width: 4),
                           PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert, size: 17, color: Color(0xFF64748B)),
+                            icon: const Icon(Icons.more_vert,
+                                size: 17, color: Color(0xFF64748B)),
                             padding: EdgeInsets.zero,
                             itemBuilder: (ctx) {
-                              final statusUpper = so.status.trim().toUpperCase();
-                              final isAlreadyDelivered = statusUpper == 'DELIVERED' || statusUpper == 'COMPLETED' || statusUpper == 'FULFILLED' || statusUpper.contains('DELIVER') || statusUpper.contains('FULFILL');
-                              final canDeliver = !isAlreadyDelivered && statusUpper != 'CANCELLED';
-                              final canCancel = !isAlreadyDelivered && (statusUpper == 'PENDING' || statusUpper == 'DRAFT');
+                              final statusUpper =
+                                  so.status.trim().toUpperCase();
+                              final isAlreadyDelivered =
+                                  statusUpper == 'DELIVERED' ||
+                                      statusUpper == 'COMPLETED' ||
+                                      statusUpper == 'FULFILLED' ||
+                                      statusUpper.contains('DELIVER') ||
+                                      statusUpper.contains('FULFILL');
+                              final canDeliver = !isAlreadyDelivered &&
+                                  statusUpper != 'CANCELLED';
+                              final canCancel = !isAlreadyDelivered &&
+                                  (statusUpper == 'PENDING' ||
+                                      statusUpper == 'DRAFT');
                               return [
                                 if (canDeliver)
                                   const PopupMenuItem(
                                     value: 'deliver',
                                     child: Row(
                                       children: [
-                                        Icon(Icons.check_circle_outline_rounded, size: 16, color: Color(0xFF10B981)),
+                                        Icon(Icons.check_circle_outline_rounded,
+                                            size: 16, color: Color(0xFF10B981)),
                                         SizedBox(width: 8),
                                         Text('Deliver / Fulfill Order'),
                                       ],
@@ -620,7 +739,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                     value: 'cancel',
                                     child: Row(
                                       children: [
-                                        Icon(Icons.cancel_outlined, size: 16, color: Colors.red),
+                                        Icon(Icons.cancel_outlined,
+                                            size: 16, color: Colors.red),
                                         SizedBox(width: 8),
                                         Text('Cancel Order'),
                                       ],
@@ -630,9 +750,13 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                   value: 'edit',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
-                                      SizedBox(width: 8),
-                                      Text('Edit Order Details'),
+                                      Icon(Icons.edit_outlined,
+                                          size: 16,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
+                                      const SizedBox(width: 8),
+                                      const Text('Edit Order Details'),
                                     ],
                                   ),
                                 ),
@@ -640,7 +764,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                   value: 'pdf',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.picture_as_pdf_outlined, size: 16, color: Color(0xFFEF4444)),
+                                      Icon(Icons.picture_as_pdf_outlined,
+                                          size: 16, color: Color(0xFFEF4444)),
                                       SizedBox(width: 8),
                                       Text('Download Invoice PDF'),
                                     ],
@@ -650,9 +775,13 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                   value: 'view',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
-                                      SizedBox(width: 8),
-                                      Text('View Order Details'),
+                                      Icon(Icons.visibility_outlined,
+                                          size: 16,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
+                                      const SizedBox(width: 8),
+                                      const Text('View Order Details'),
                                     ],
                                   ),
                                 ),
@@ -660,35 +789,50 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                             },
                             onSelected: (val) async {
                               if (val == 'edit') widget.onEditOrder?.call(so);
-                              if (val == 'pdf') widget.onDownloadOrder?.call(so);
-                              if (val == 'deliver') widget.onFulfillOrder?.call(so);
+                              if (val == 'pdf')
+                                widget.onDownloadOrder?.call(so);
+                              if (val == 'deliver')
+                                widget.onFulfillOrder?.call(so);
                               if (val == 'view') widget.onViewOrder?.call(so);
                               if (val == 'cancel') {
                                 final confirm = await showDialog<bool>(
                                   context: context,
                                   builder: (ctx) => AlertDialog(
                                     title: const Text('Cancel Sales Order'),
-                                    content: Text('Are you sure you want to cancel sales order ${so.soNumber}? Any reserved stock will be released.'),
+                                    content: Text(
+                                        'Are you sure you want to cancel sales order ${so.soNumber}? Any reserved stock will be released.'),
                                     actions: [
                                       TextButton(
-                                        onPressed: () => Navigator.pop(ctx, false),
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, false),
                                         child: const Text('No, Keep Order'),
                                       ),
                                       ElevatedButton(
-                                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                        onPressed: () => Navigator.pop(ctx, true),
-                                        child: const Text('Yes, Cancel Order', style: TextStyle(color: Colors.white)),
+                                        style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.red),
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, true),
+                                        child: const Text('Yes, Cancel Order',
+                                            style:
+                                                TextStyle(color: Colors.white)),
                                       ),
                                     ],
                                   ),
                                 );
                                 if (confirm == true && mounted) {
-                                  final success = await ref.read(inventoryProvider.notifier).cancelSalesOrder(so.id, reason: 'Cancelled by user');
+                                  final success = await ref
+                                      .read(inventoryProvider.notifier)
+                                      .cancelSalesOrder(so.id,
+                                          reason: 'Cancelled by user');
                                   if (mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text(success ? 'Sales Order ${so.soNumber} cancelled successfully' : 'Failed to cancel sales order'),
-                                        backgroundColor: success ? const Color(0xFF10B981) : Colors.red,
+                                        content: Text(success
+                                            ? 'Sales Order ${so.soNumber} cancelled successfully'
+                                            : 'Failed to cancel sales order'),
+                                        backgroundColor: success
+                                            ? const Color(0xFF10B981)
+                                            : Colors.red,
                                       ),
                                     );
                                   }
@@ -760,7 +904,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
     );
   }
 
-  Widget _buildLargeChartView(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildLargeChartView(
+      BuildContext context, InventoryState state, bool isDark) {
     final trends = state.soSalesTrend;
     final statuses = state.soStatusDistribution;
     final topCust = state.soTopCustomers;
@@ -787,7 +932,7 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
 
       for (int i = 0; i < trends.length; i++) {
         final t = trends[i];
-        final m = t['month']?.toString() ?? 'M${i+1}';
+        final m = t['month']?.toString() ?? 'M${i + 1}';
         final val = ((t['value'] as num?)?.toDouble() ?? 0.0) / scale;
         months.add(m);
         barGroups.add(
@@ -807,11 +952,41 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
     } else {
       months = ['Jan', 'Feb', 'Mar', 'Apr', 'May'];
       barGroups = [
-        BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 3.2, color: Theme.of(context).colorScheme.primary, width: 18, borderRadius: BorderRadius.circular(4))]),
-        BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 9.6, color: Theme.of(context).colorScheme.primary, width: 18, borderRadius: BorderRadius.circular(4))]),
-        BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 18.5, color: Theme.of(context).colorScheme.primary, width: 18, borderRadius: BorderRadius.circular(4))]),
-        BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 21.9, color: Theme.of(context).colorScheme.primary, width: 18, borderRadius: BorderRadius.circular(4))]),
-        BarChartGroupData(x: 4, barRods: [BarChartRodData(toY: 11.3, color: Theme.of(context).colorScheme.primary, width: 18, borderRadius: BorderRadius.circular(4))]),
+        BarChartGroupData(x: 0, barRods: [
+          BarChartRodData(
+              toY: 3.2,
+              color: Theme.of(context).colorScheme.primary,
+              width: 18,
+              borderRadius: BorderRadius.circular(4))
+        ]),
+        BarChartGroupData(x: 1, barRods: [
+          BarChartRodData(
+              toY: 9.6,
+              color: Theme.of(context).colorScheme.primary,
+              width: 18,
+              borderRadius: BorderRadius.circular(4))
+        ]),
+        BarChartGroupData(x: 2, barRods: [
+          BarChartRodData(
+              toY: 18.5,
+              color: Theme.of(context).colorScheme.primary,
+              width: 18,
+              borderRadius: BorderRadius.circular(4))
+        ]),
+        BarChartGroupData(x: 3, barRods: [
+          BarChartRodData(
+              toY: 21.9,
+              color: Theme.of(context).colorScheme.primary,
+              width: 18,
+              borderRadius: BorderRadius.circular(4))
+        ]),
+        BarChartGroupData(x: 4, barRods: [
+          BarChartRodData(
+              toY: 11.3,
+              color: Theme.of(context).colorScheme.primary,
+              width: 18,
+              borderRadius: BorderRadius.circular(4))
+        ]),
       ];
       maxVal = 2500000;
     }
@@ -831,7 +1006,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
         Color col = const Color(0xFF0284C7);
         if (stName.contains('deliv')) {
           col = const Color(0xFF10B981);
-        } else if (stName.contains('pend')) col = const Color(0xFFF59E0B);
+        } else if (stName.contains('pend'))
+          col = const Color(0xFFF59E0B);
         else if (stName.contains('canc')) col = const Color(0xFFEF4444);
         pieSections.add(
           PieChartSectionData(
@@ -844,16 +1020,32 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
       }
     } else {
       pieSections.addAll([
-        PieChartSectionData(value: 112, color: const Color(0xFF10B981), radius: 24, showTitle: false),
-        PieChartSectionData(value: 10, color: const Color(0xFFF59E0B), radius: 24, showTitle: false),
-        PieChartSectionData(value: 6, color: const Color(0xFF0284C7), radius: 24, showTitle: false),
+        PieChartSectionData(
+            value: 112,
+            color: const Color(0xFF10B981),
+            radius: 24,
+            showTitle: false),
+        PieChartSectionData(
+            value: 10,
+            color: const Color(0xFFF59E0B),
+            radius: 24,
+            showTitle: false),
+        PieChartSectionData(
+            value: 6,
+            color: const Color(0xFF0284C7),
+            radius: 24,
+            showTitle: false),
       ]);
     }
 
-    final totalVal = (state.soKPIs['total_sales_value'] as num?)?.toDouble() ?? 6473850.0;
-    final completedOrders = (state.soKPIs['completed_orders'] as num?)?.toInt() ?? 112;
+    final totalVal =
+        (state.soKPIs['total_sales_value'] as num?)?.toDouble() ?? 6473850.0;
+    final completedOrders =
+        (state.soKPIs['completed_orders'] as num?)?.toInt() ?? 112;
     final totalOrders = state.soTotal > 0 ? state.soTotal : 128;
-    final completionPct = totalOrders > 0 ? ((completedOrders / totalOrders) * 100).toStringAsFixed(0) : '0';
+    final completionPct = totalOrders > 0
+        ? ((completedOrders / totalOrders) * 100).toStringAsFixed(0)
+        : '0';
 
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -876,7 +1068,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
               Expanded(
                 child: _buildAnalyticsMetricCard(
                   title: 'Total Revenue',
-                  value: '₹${NumberFormat('#,##,###').format(totalVal.round())}',
+                  value:
+                      '₹${NumberFormat('#,##,###').format(totalVal.round())}',
                   badgeText: 'Live Aggregate',
                   badgeColor: const Color(0xFF10B981),
                   isDark: isDark,
@@ -907,9 +1100,14 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                   height: 320,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -922,7 +1120,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? const Color(0xFFF8FAFC)
+                                  : const Color(0xFF0F172A),
                               fontFamily: 'Inter',
                             ),
                           ),
@@ -930,7 +1130,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                             'Values in ₹ $unit',
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                               fontFamily: 'Inter',
                             ),
                           ),
@@ -945,12 +1147,19 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                             barTouchData: BarTouchData(
                               enabled: true,
                               touchTooltipData: BarTouchTooltipData(
-                                getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                                  final m = groupIndex < months.length ? months[groupIndex] : '';
-                                  final valStr = (rod.toY * scale).toStringAsFixed(0);
+                                getTooltipItem:
+                                    (group, groupIndex, rod, rodIndex) {
+                                  final m = groupIndex < months.length
+                                      ? months[groupIndex]
+                                      : '';
+                                  final valStr =
+                                      (rod.toY * scale).toStringAsFixed(0);
                                   return BarTooltipItem(
                                     '$m: ₹$valStr',
-                                    const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                    const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12),
                                   );
                                 },
                               ),
@@ -965,7 +1174,13 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                     if (idx >= 0 && idx < months.length) {
                                       return Padding(
                                         padding: const EdgeInsets.only(top: 6),
-                                        child: Text(months[idx], style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontFamily: 'Inter')),
+                                        child: Text(months[idx],
+                                            style: TextStyle(
+                                                fontSize: 11,
+                                                color: isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B),
+                                                fontFamily: 'Inter')),
                                       );
                                     }
                                     return const Text('');
@@ -976,14 +1191,26 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                 sideTitles: SideTitles(
                                   showTitles: true,
                                   reservedSize: 32,
-                                  interval: maxY > 5 ? (maxY / 4).roundToDouble() : 1.0,
-                                  getTitlesWidget: (val, meta) => Text('${val.toStringAsFixed(val % 1 == 0 ? 0 : 1)}$unit', style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontFamily: 'Inter')),
+                                  interval: maxY > 5
+                                      ? (maxY / 4).roundToDouble()
+                                      : 1.0,
+                                  getTitlesWidget: (val, meta) => Text(
+                                      '${val.toStringAsFixed(val % 1 == 0 ? 0 : 1)}$unit',
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B),
+                                          fontFamily: 'Inter')),
                                 ),
                               ),
-                              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                              topTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false)),
+                              rightTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false)),
                             ),
-                            gridData: const FlGridData(show: true, drawVerticalLine: false),
+                            gridData: const FlGridData(
+                                show: true, drawVerticalLine: false),
                             borderData: FlBorderData(show: false),
                             barGroups: barGroups,
                           ),
@@ -1002,9 +1229,14 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                   height: 320,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1014,7 +1246,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                          color: isDark
+                              ? const Color(0xFFF8FAFC)
+                              : const Color(0xFF0F172A),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -1039,7 +1273,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? const Color(0xFFF8FAFC)
+                                          : const Color(0xFF0F172A),
                                       fontFamily: 'Inter',
                                     ),
                                   ),
@@ -1052,26 +1288,59 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
-                                children: (statuses.isNotEmpty ? statuses : [
-                                  {'status': 'Delivered', 'count': 112},
-                                  {'status': 'Pending', 'count': 10},
-                                  {'status': 'Processing', 'count': 6},
-                                ]).map((s) {
+                                children: (statuses.isNotEmpty
+                                        ? statuses
+                                        : [
+                                            {
+                                              'status': 'Delivered',
+                                              'count': 112
+                                            },
+                                            {'status': 'Pending', 'count': 10},
+                                            {
+                                              'status': 'Processing',
+                                              'count': 6
+                                            },
+                                          ])
+                                    .map((s) {
                                   final st = s['status']?.toString() ?? '';
                                   final cnt = s['count']?.toString() ?? '0';
                                   Color col = const Color(0xFF0284C7);
                                   if (st.toLowerCase().contains('deliv')) {
                                     col = const Color(0xFF10B981);
-                                  } else if (st.toLowerCase().contains('pend')) col = const Color(0xFFF59E0B);
-                                  else if (st.toLowerCase().contains('canc')) col = const Color(0xFFEF4444);
+                                  } else if (st.toLowerCase().contains('pend'))
+                                    col = const Color(0xFFF59E0B);
+                                  else if (st.toLowerCase().contains('canc'))
+                                    col = const Color(0xFFEF4444);
                                   return Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 4),
                                     child: Row(
                                       children: [
-                                        Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+                                        Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                                color: col,
+                                                shape: BoxShape.circle)),
                                         const SizedBox(width: 6),
-                                        Expanded(child: Text(st, style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B), fontFamily: 'Inter'), overflow: TextOverflow.ellipsis)),
-                                        Text(cnt, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: col, fontFamily: 'Inter')),
+                                        Expanded(
+                                            child: Text(st,
+                                                style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFFE2E8F0)
+                                                        : const Color(
+                                                            0xFF1E293B),
+                                                    fontFamily: 'Inter'),
+                                                overflow:
+                                                    TextOverflow.ellipsis)),
+                                        Text(cnt,
+                                            style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: col,
+                                                fontFamily: 'Inter')),
                                       ],
                                     ),
                                   );
@@ -1096,7 +1365,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                color:
+                    isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
                 fontFamily: 'Inter',
               ),
             ),
@@ -1110,22 +1380,49 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 final oCount = c['order_count']?.toString() ?? '1';
                 return Container(
                   width: 220,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A), fontFamily: 'Inter'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(name,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFF1F5F9)
+                                  : const Color(0xFF0F172A),
+                              fontFamily: 'Inter'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 4),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('₹${NumberFormat('#,##,###').format(amt.round())}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, fontFamily: 'Inter')),
-                          Text('$oCount Orders', style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontFamily: 'Inter')),
+                          Text(
+                              '₹${NumberFormat('#,##,###').format(amt.round())}',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontFamily: 'Inter')),
+                          Text('$oCount Orders',
+                              style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
+                                  fontFamily: 'Inter')),
                         ],
                       ),
                     ],
@@ -1151,7 +1448,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1159,16 +1457,36 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontFamily: 'Inter')),
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                      fontFamily: 'Inter')),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: badgeColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
-                child: Text(badgeText, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: badgeColor, fontFamily: 'Inter')),
+                decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4)),
+                child: Text(badgeText,
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: badgeColor,
+                        fontFamily: 'Inter')),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A), fontFamily: 'Inter')),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: isDark
+                      ? const Color(0xFFF8FAFC)
+                      : const Color(0xFF0F172A),
+                  fontFamily: 'Inter')),
         ],
       ),
     );
@@ -1179,7 +1497,10 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
         children: [
-          Icon(Icons.shopping_bag_outlined, size: 48, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          Icon(Icons.shopping_bag_outlined,
+              size: 48,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
           const SizedBox(height: 12),
           Text(
             'No sales orders found',
@@ -1204,10 +1525,12 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
     );
   }
 
-  Widget _buildPaginationBar(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildPaginationBar(
+      BuildContext context, InventoryState state, bool isDark) {
     final start = (state.soPage - 1) * state.soPageSize + 1;
     final end = (state.soPage * state.soPageSize).clamp(0, state.totalSoCount);
-    final totalPages = (state.totalSoCount / state.soPageSize).ceil().clamp(1, 9999);
+    final totalPages =
+        (state.totalSoCount / state.soPageSize).ceil().clamp(1, 9999);
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -1230,7 +1553,11 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
             children: [
               _buildPageArrow(
                 icon: Icons.keyboard_double_arrow_left,
-                onTap: state.soPage > 1 ? () => ref.read(inventoryProvider.notifier).setSoPage(state.soPage - 1) : null,
+                onTap: state.soPage > 1
+                    ? () => ref
+                        .read(inventoryProvider.notifier)
+                        .setSoPage(state.soPage - 1)
+                    : null,
                 isDark: isDark,
               ),
               const SizedBox(width: 6),
@@ -1238,7 +1565,11 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
               const SizedBox(width: 6),
               _buildPageArrow(
                 icon: Icons.keyboard_double_arrow_right,
-                onTap: state.soPage < totalPages ? () => ref.read(inventoryProvider.notifier).setSoPage(state.soPage + 1) : null,
+                onTap: state.soPage < totalPages
+                    ? () => ref
+                        .read(inventoryProvider.notifier)
+                        .setSoPage(state.soPage + 1)
+                    : null,
                 isDark: isDark,
               ),
             ],
@@ -1250,7 +1581,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 'Rows per page: ',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   fontFamily: 'Inter',
                 ),
               ),
@@ -1259,10 +1592,14 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: DropdownButtonHideUnderline(
@@ -1271,7 +1608,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                     icon: Icon(
                       Icons.keyboard_arrow_down,
                       size: 14,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     items: [5, 10, 25, 50]
                         .map((s) => DropdownMenuItem(
@@ -1280,7 +1619,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                 '$s',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                                  color: isDark
+                                      ? const Color(0xFFF1F5F9)
+                                      : const Color(0xFF1E293B),
                                   fontFamily: 'Inter',
                                 ),
                               ),
@@ -1318,12 +1659,16 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
             height: 30,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isCurrent
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: isCurrent
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
             ),
             alignment: Alignment.center,
@@ -1334,7 +1679,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                 color: isCurrent
                     ? Colors.white
-                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                    : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF334155)),
                 fontFamily: 'Inter',
               ),
             ),
@@ -1345,7 +1692,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
     return list;
   }
 
-  Widget _buildPageArrow({required IconData icon, VoidCallback? onTap, required bool isDark}) {
+  Widget _buildPageArrow(
+      {required IconData icon, VoidCallback? onTap, required bool isDark}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
@@ -1373,15 +1721,19 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
   // -------------------------------------------------------------
   // RIGHT SIDE PANEL: Summary + Trend + Quick Actions
   // -------------------------------------------------------------
-  Widget _buildRightSidePanel(BuildContext context, InventoryState state, bool isDark) {
-    final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+  Widget _buildRightSidePanel(
+      BuildContext context, InventoryState state, bool isDark) {
+    final currencyFmt =
+        NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 
     // Dynamic calculations from real status distribution and KPIs
     int soDelivered = (state.soKPIs['completed_orders'] as num?)?.toInt() ?? 0;
     int soPending = (state.soKPIs['pending_orders'] as num?)?.toInt() ?? 0;
-    int soProcessing = (state.soKPIs['processing_orders'] as num?)?.toInt() ?? 0;
+    int soProcessing =
+        (state.soKPIs['processing_orders'] as num?)?.toInt() ?? 0;
     int soCancelled = 0;
-    double soTotalValue = (state.soKPIs['total_sales_value'] as num?)?.toDouble() ?? 0.0;
+    double soTotalValue =
+        (state.soKPIs['total_sales_value'] as num?)?.toDouble() ?? 0.0;
     int soTotalStatic = (state.soKPIs['total_orders'] as num?)?.toInt() ?? 0;
 
     for (final it in state.soStatusDistribution) {
@@ -1399,8 +1751,12 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
         soCancelled += cnt;
       }
     }
-    if (soTotalValue == 0.0) soTotalValue = (state.soKPIs['total_sales_value'] as num?)?.toDouble() ?? (state.overview?.totalSalesValue ?? 0.0);
-    if (soTotalStatic == 0) soTotalStatic = (state.soKPIs['total_orders'] as num?)?.toInt() ?? (state.overview?.totalSalesOrders ?? state.soTotal);
+    if (soTotalValue == 0.0)
+      soTotalValue = (state.soKPIs['total_sales_value'] as num?)?.toDouble() ??
+          (state.overview?.totalSalesValue ?? 0.0);
+    if (soTotalStatic == 0)
+      soTotalStatic = (state.soKPIs['total_orders'] as num?)?.toInt() ??
+          (state.overview?.totalSalesOrders ?? state.soTotal);
 
     // Dynamic Monthly Trend max value
     double maxTrend = 0.0;
@@ -1441,16 +1797,24 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                      color: isDark
+                          ? const Color(0xFFF8FAFC)
+                          : const Color(0xFF0F172A),
                       fontFamily: 'Inter',
                     ),
                   ),
                   if (state.selectedSoStatus != null)
                     InkWell(
-                      onTap: () => ref.read(inventoryProvider.notifier).setSoStatus(null),
+                      onTap: () => ref
+                          .read(inventoryProvider.notifier)
+                          .setSoStatus(null),
                       child: Text(
                         'Clear',
-                        style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600, fontFamily: 'Inter'),
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter'),
                       ),
                     ),
                 ],
@@ -1462,7 +1826,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 label: 'Total Orders',
                 value: '$soTotalStatic',
                 isDark: isDark,
-                onTap: () => ref.read(inventoryProvider.notifier).setSoStatus(null),
+                onTap: () =>
+                    ref.read(inventoryProvider.notifier).setSoStatus(null),
               ),
               const SizedBox(height: 10),
               _buildSummaryRow(
@@ -1471,7 +1836,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 label: 'Total Value',
                 value: currencyFmt.format(soTotalValue),
                 isDark: isDark,
-                onTap: () => ref.read(inventoryProvider.notifier).setSoStatus(null),
+                onTap: () =>
+                    ref.read(inventoryProvider.notifier).setSoStatus(null),
               ),
               const SizedBox(height: 10),
               _buildSummaryRow(
@@ -1480,7 +1846,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 label: 'Delivered',
                 value: '$soDelivered',
                 isDark: isDark,
-                onTap: () => ref.read(inventoryProvider.notifier).setSoStatus('Delivered'),
+                onTap: () => ref
+                    .read(inventoryProvider.notifier)
+                    .setSoStatus('Delivered'),
               ),
               const SizedBox(height: 10),
               _buildSummaryRow(
@@ -1489,7 +1857,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 label: 'Pending',
                 value: '$soPending',
                 isDark: isDark,
-                onTap: () => ref.read(inventoryProvider.notifier).setSoStatus('Pending'),
+                onTap: () =>
+                    ref.read(inventoryProvider.notifier).setSoStatus('Pending'),
               ),
               const SizedBox(height: 10),
               _buildSummaryRow(
@@ -1498,7 +1867,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                 label: 'Processing',
                 value: '$soProcessing',
                 isDark: isDark,
-                onTap: () => ref.read(inventoryProvider.notifier).setSoStatus('Processing'),
+                onTap: () => ref
+                    .read(inventoryProvider.notifier)
+                    .setSoStatus('Processing'),
               ),
               if (soCancelled > 0) ...[
                 const SizedBox(height: 10),
@@ -1508,7 +1879,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                   label: 'Cancelled',
                   value: '$soCancelled',
                   isDark: isDark,
-                  onTap: () => ref.read(inventoryProvider.notifier).setSoStatus('Cancelled'),
+                  onTap: () => ref
+                      .read(inventoryProvider.notifier)
+                      .setSoStatus('Cancelled'),
                 ),
               ],
             ],
@@ -1544,7 +1917,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                      color: isDark
+                          ? const Color(0xFFF8FAFC)
+                          : const Color(0xFF0F172A),
                       fontFamily: 'Inter',
                     ),
                   ),
@@ -1562,7 +1937,12 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                           ),
                         ),
                         const SizedBox(width: 3),
-                        Icon(_isChartView ? Icons.table_chart_outlined : Icons.arrow_forward_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
+                        Icon(
+                            _isChartView
+                                ? Icons.table_chart_outlined
+                                : Icons.arrow_forward_rounded,
+                            size: 13,
+                            color: Theme.of(context).colorScheme.primary),
                       ],
                     ),
                   ),
@@ -1579,14 +1959,19 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                       enabled: true,
                       touchTooltipData: BarTouchTooltipData(
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                          final item = state.soSalesTrend.isNotEmpty && group.x < state.soSalesTrend.length
+                          final item = state.soSalesTrend.isNotEmpty &&
+                                  group.x < state.soSalesTrend.length
                               ? state.soSalesTrend[group.x]
                               : null;
-                          final month = item?['month'] ?? 'Month ${group.x + 1}';
+                          final month =
+                              item?['month'] ?? 'Month ${group.x + 1}';
                           final val = (rod.toY * 100000).toInt();
                           return BarTooltipItem(
                             '$month\n${currencyFmt.format(val)}',
-                            const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                            const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600),
                           );
                         },
                       ),
@@ -1598,13 +1983,19 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                           showTitles: true,
                           getTitlesWidget: (val, meta) {
                             final idx = val.toInt();
-                            if (state.soSalesTrend.isNotEmpty && idx >= 0 && idx < state.soSalesTrend.length) {
-                              final m = state.soSalesTrend[idx]['month']?.toString() ?? '';
+                            if (state.soSalesTrend.isNotEmpty &&
+                                idx >= 0 &&
+                                idx < state.soSalesTrend.length) {
+                              final m = state.soSalesTrend[idx]['month']
+                                      ?.toString() ??
+                                  '';
                               return Text(
                                 m,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                   fontFamily: 'Inter',
                                 ),
                               );
@@ -1615,7 +2006,9 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                                 months[idx],
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                   fontFamily: 'Inter',
                                 ),
                               );
@@ -1636,29 +2029,43 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                               t,
                               style: TextStyle(
                                 fontSize: 10,
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8),
                                 fontFamily: 'Inter',
                               ),
                             );
                           },
                         ),
                       ),
-                      topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
                     ),
                     gridData: FlGridData(
                       show: true,
                       drawVerticalLine: false,
                       horizontalInterval: trendMaxY > 6 ? 2.0 : 1.0,
                       getDrawingHorizontalLine: (val) => FlLine(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFF1F5F9),
                         strokeWidth: 1,
                       ),
                     ),
                     borderData: FlBorderData(show: false),
                     barGroups: state.soSalesTrend.isNotEmpty
-                        ? state.soSalesTrend.take(6).toList().asMap().entries.map((entry) {
-                            final val = ((entry.value['value'] as num?)?.toDouble() ?? 0.0) / 100000.0;
+                        ? state.soSalesTrend
+                            .take(6)
+                            .toList()
+                            .asMap()
+                            .entries
+                            .map((entry) {
+                            final val =
+                                ((entry.value['value'] as num?)?.toDouble() ??
+                                        0.0) /
+                                    100000.0;
                             return BarChartGroupData(
                               x: entry.key,
                               barRods: [
@@ -1672,10 +2079,34 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
                             );
                           }).toList()
                         : [
-                            BarChartGroupData(x: 0, barRods: [BarChartRodData(toY: 0, color: const Color(0xFF38BDF8), width: 14, borderRadius: BorderRadius.circular(4))]),
-                            BarChartGroupData(x: 1, barRods: [BarChartRodData(toY: 0, color: const Color(0xFF38BDF8), width: 14, borderRadius: BorderRadius.circular(4))]),
-                            BarChartGroupData(x: 2, barRods: [BarChartRodData(toY: 0, color: const Color(0xFF38BDF8), width: 14, borderRadius: BorderRadius.circular(4))]),
-                            BarChartGroupData(x: 3, barRods: [BarChartRodData(toY: 0, color: const Color(0xFF38BDF8), width: 14, borderRadius: BorderRadius.circular(4))]),
+                            BarChartGroupData(x: 0, barRods: [
+                              BarChartRodData(
+                                  toY: 0,
+                                  color: const Color(0xFF38BDF8),
+                                  width: 14,
+                                  borderRadius: BorderRadius.circular(4))
+                            ]),
+                            BarChartGroupData(x: 1, barRods: [
+                              BarChartRodData(
+                                  toY: 0,
+                                  color: const Color(0xFF38BDF8),
+                                  width: 14,
+                                  borderRadius: BorderRadius.circular(4))
+                            ]),
+                            BarChartGroupData(x: 2, barRods: [
+                              BarChartRodData(
+                                  toY: 0,
+                                  color: const Color(0xFF38BDF8),
+                                  width: 14,
+                                  borderRadius: BorderRadius.circular(4))
+                            ]),
+                            BarChartGroupData(x: 3, barRods: [
+                              BarChartRodData(
+                                  toY: 0,
+                                  color: const Color(0xFF38BDF8),
+                                  width: 14,
+                                  borderRadius: BorderRadius.circular(4))
+                            ]),
                           ],
                   ),
                 ),
@@ -1727,7 +2158,8 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(6),
-          hoverColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+          hoverColor:
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
             child: row,

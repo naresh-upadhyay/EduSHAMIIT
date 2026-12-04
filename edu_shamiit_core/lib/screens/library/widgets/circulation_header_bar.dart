@@ -82,17 +82,24 @@ class CirculationHeaderBar extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.storefront_rounded,
-                          size: 16, color: Theme.of(context).colorScheme.primary),
-                      SizedBox(width: 6),
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 6),
                       Text(
                         'Physical Returns at Library Desk',
                         style: TextStyle(
@@ -228,9 +235,10 @@ class CirculationHeaderBar extends ConsumerWidget {
                       child: Row(
                         children: [
                           Icon(Icons.assignment_outlined,
-                              size: 18, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 10),
-                          Text('Pending Requests'),
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 10),
+                          const Text('Pending Requests'),
                         ],
                       ),
                     ),

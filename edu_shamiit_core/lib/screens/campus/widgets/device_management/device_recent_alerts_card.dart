@@ -62,7 +62,8 @@ class DeviceRecentAlertsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 18),
+                const Icon(Icons.warning_amber_rounded,
+                    color: Color(0xFFDC2626), size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -86,14 +87,18 @@ class DeviceRecentAlertsCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                          color: isDark
+                              ? const Color(0xFF60A5FA)
+                              : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 2),
                       Icon(
                         Icons.arrow_forward_rounded,
                         size: 13,
-                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                     ],
                   ),
@@ -113,12 +118,17 @@ class DeviceRecentAlertsCard extends StatelessWidget {
                 final item = defaultAlerts[index];
 
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Row(
@@ -141,7 +151,9 @@ class DeviceRecentAlertsCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -150,7 +162,9 @@ class DeviceRecentAlertsCard extends StatelessWidget {
                               item.subtitle,
                               style: TextStyle(
                                 fontSize: 9.5,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -164,7 +178,9 @@ class DeviceRecentAlertsCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                       ),
                     ],

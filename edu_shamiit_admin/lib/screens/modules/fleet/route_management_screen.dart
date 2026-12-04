@@ -21,13 +21,15 @@ class RouteManagementScreen extends ConsumerStatefulWidget {
   const RouteManagementScreen({super.key, this.initialIndex = 1});
 
   @override
-  ConsumerState<RouteManagementScreen> createState() => _RouteManagementScreenState();
+  ConsumerState<RouteManagementScreen> createState() =>
+      _RouteManagementScreenState();
 }
 
-class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> with TickerProviderStateMixin {
+class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
+    with TickerProviderStateMixin {
   late TabController _tabController;
   bool _showStopNumbers = true;
-  
+
   // Theme styling constants
   static const _accent = Color(0xFF4F46E5);
   static const _green = Color(0xFF22C55E);
@@ -40,8 +42,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
   Color get _border => _isDark ? Colors.white10 : const Color(0xFFE2E8F0);
   Color get _textPrimary => _isDark ? Colors.white : const Color(0xFF0F172A);
-  Color get _textSecondary => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  Color get _inputBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+  Color get _textSecondary =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _inputBg =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
 
   // State lists
   List<dynamic> _routes = [];
@@ -60,7 +64,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   String _statusFilter = 'All';
   String _typeFilter = 'All';
   String _areaFilter = 'All';
-  
+
   // Overview Filters
   String _overviewAreaFilter = 'All';
   String _overviewTypeFilter = 'All';
@@ -69,7 +73,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     start: DateTime.now().subtract(const Duration(days: 30)),
     end: DateTime.now(),
   );
-  
+
   // Pagination
   int _currentPage = 1;
   int _pageSize = 8;
@@ -85,7 +89,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   dynamic _selectedPreviewRoute;
   int _stopsCurrentPage = 1;
   int _stopsPageSize = 10;
-  
+
   final TextEditingController _stopsSearchController = TextEditingController();
   String _stopsSearchQuery = '';
   String _stopsStatusFilter = 'All';
@@ -112,7 +116,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   bool _saIsSaving = false;
   int _saCurrentPage = 1;
   int _saPageSize = 10;
-  
+
   final TextEditingController _saSearchController = TextEditingController();
   String _saSearchQuery = '';
   String _saRoleFilter = 'All';
@@ -128,19 +132,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         set.add(r);
       }
     }
-    final sorted = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final sorted = set.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return ['All', ...sorted];
   }
 
   List<String> get _saAvailableClasses {
     final set = <String>{};
     for (var s in _saAllStudents) {
-      final c = (s['class_name'] ?? s['class'] ?? s['grade'] ?? '').toString().trim();
+      final c =
+          (s['class_name'] ?? s['class'] ?? s['grade'] ?? '').toString().trim();
       if (c.isNotEmpty && c != 'null' && c != '—') {
         set.add(c);
       }
     }
-    final sorted = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final sorted = set.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return ['All', ...sorted];
   }
 
@@ -152,7 +159,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         set.add(sec);
       }
     }
-    final sorted = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final sorted = set.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return ['All', ...sorted];
   }
 
@@ -164,10 +172,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         set.add(st);
       }
     }
-    final sorted = set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final sorted = set.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return ['All', ...sorted];
   }
-  
+
   final MapController _saMapController = MapController();
 
   void _focusSaMapOnStop(dynamic stop) {
@@ -185,9 +194,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       });
     }
   }
+
   final List<dynamic> _saRecentAssignmentsLog = [];
-
-
 
   // --- LIVE TRACKING TAB STATE VARIABLES ---
   Map<String, dynamic> _trackingSummary = {};
@@ -198,16 +206,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   List<LatLng> _trackingRoutePoints = [];
   bool _isLoadingLiveTracking = false;
   final MapController _trackingMapController = MapController();
-  final TextEditingController _trackingSearchController = TextEditingController();
+  final TextEditingController _trackingSearchController =
+      TextEditingController();
   String _trackingSearchQuery = '';
   String _trackingRouteFilter = 'All';
   String _trackingBusFilter = 'All';
   String _trackingStatusFilter = 'All';
   List<LatLng> _routeMapPolylinePoints = [];
   List<LatLng> _stopsTabPolylinePoints = [];
+  List<LatLng> _saRoutePolylinePoints = [];
   int _autoRefreshSeconds = 15;
   Timer? _autoRefreshTimer;
-  bool _isMapMaximized = false;
+  final bool _isMapMaximized = false;
   int _trackingCurrentPage = 1;
   int _trackingPageSize = 4;
 
@@ -218,7 +228,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   List<dynamic> _reportsRoutesPerformance = [];
   Map<String, dynamic> _reportsPerformanceSummary = {};
   bool _isLoadingReports = false;
-  
+
   DateTimeRange _reportsDateRange = DateTimeRange(
     start: DateTime.now().subtract(const Duration(days: 30)),
     end: DateTime.now(),
@@ -226,11 +236,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   String _reportsRouteFilter = 'All';
   String _reportsBusFilter = 'All';
   String _reportsStatusFilter = 'All';
-  
+
   int _reportsTableCurrentPage = 1;
   int _reportsTablePageSize = 8;
   final ScrollController _reportsTableScrollController = ScrollController();
-
 
   final Set<int> _loadedTabs = {};
   final Set<int> _visitedTabs = {};
@@ -241,7 +250,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final initIdx = widget.initialIndex.clamp(0, 5);
     _visitedTabs.add(initIdx);
     // 6 tabs: Overview, Route Management, Live Tracking, Route Reports, Stops, Passenger Assignment
-    _tabController = TabController(length: 6, vsync: this, initialIndex: initIdx);
+    _tabController =
+        TabController(length: 6, vsync: this, initialIndex: initIdx);
     _tabController.addListener(() {
       if (mounted && !_tabController.indexIsChanging) {
         _loadTabIfNeeded(_tabController.index);
@@ -328,7 +338,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     await _loadTabIfNeeded(_tabController.index, forceReload: true);
   }
 
-  Future<void> _loadTabIfNeeded(int tabIndex, {bool forceReload = false}) async {
+  Future<void> _loadTabIfNeeded(int tabIndex,
+      {bool forceReload = false}) async {
     if (!mounted) return;
     if (!forceReload && _loadedTabs.contains(tabIndex)) return;
 
@@ -343,7 +354,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         case 0: // Overview
         case 1: // Route List
           if (_routes.isNotEmpty) {
-            final match = _routes.firstWhere((r) => r['id'] == _selectedRoute?['id'], orElse: () => null);
+            final match = _routes.firstWhere(
+                (r) => r['id'] == _selectedRoute?['id'],
+                orElse: () => null);
             _selectedRoute = match ?? _routes.first;
             _selectedPreviewRoute = _selectedRoute;
             _loadStopsForRoute(_selectedRoute['id']);
@@ -380,9 +393,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Future<void> _refreshPendingChangeRequestsCount() async {
     try {
-      final res = await ApiService().get('/transport/change-requests', query: {'status': 'submitted'}, useCache: false);
+      final res = await ApiService().get('/transport/change-requests',
+          query: {'status': 'submitted'}, useCache: false);
       if (res['success'] == true && res['data'] is List && mounted) {
-        setState(() => _pendingChangeRequestsCount = (res['data'] as List).length);
+        setState(
+            () => _pendingChangeRequestsCount = (res['data'] as List).length);
       }
     } catch (_) {}
   }
@@ -397,10 +412,14 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           if (loading && requests.isEmpty && error == null) {
-            ApiService().get('/transport/change-requests', useCache: false).then((res) {
+            ApiService()
+                .get('/transport/change-requests', useCache: false)
+                .then((res) {
               if (res['success'] == true && res['data'] is List) {
                 setDialogState(() {
-                  requests = (res['data'] as List).whereType<Map<String, dynamic>>().toList();
+                  requests = (res['data'] as List)
+                      .whereType<Map<String, dynamic>>()
+                      .toList();
                   loading = false;
                 });
               } else {
@@ -422,7 +441,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             final ok = await showDialog<bool>(
               context: ctx,
               builder: (rCtx) => AlertDialog(
-                title: Text('Mark Request as ${newStatus.replaceAll('_', ' ').toUpperCase()}'),
+                title: Text(
+                    'Mark Request as ${newStatus.replaceAll('_', ' ').toUpperCase()}'),
                 content: TextField(
                   controller: remarksCtrl,
                   decoration: const InputDecoration(
@@ -431,7 +451,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                   ),
                 ),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(rCtx, false), child: const Text('Cancel')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(rCtx, false),
+                      child: const Text('Cancel')),
                   ElevatedButton(
                     onPressed: () => Navigator.pop(rCtx, true),
                     child: const Text('Confirm'),
@@ -444,9 +466,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               return;
             }
             try {
-              await ApiService().post('/transport/change-requests/$reqId/review', {
+              await ApiService()
+                  .post('/transport/change-requests/$reqId/review', {
                 'status': newStatus,
-                if (remarksCtrl.text.trim().isNotEmpty) 'remarks': remarksCtrl.text.trim(),
+                if (remarksCtrl.text.trim().isNotEmpty)
+                  'remarks': remarksCtrl.text.trim(),
               });
               remarksCtrl.dispose();
               setDialogState(() {
@@ -459,7 +483,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               remarksCtrl.dispose();
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Review failed: $e'), backgroundColor: _red),
+                  SnackBar(
+                      content: Text('Review failed: $e'),
+                      backgroundColor: _red),
                 );
               }
             }
@@ -472,7 +498,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 const SizedBox(width: 8),
                 Text(
                   'Route Change Requests',
-                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: GoogleFonts.inter(
+                      fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -480,21 +507,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               width: 560,
               height: 420,
               child: loading
-                  ? const Center(child: CircularProgressIndicator(color: _accent))
+                  ? const Center(
+                      child: CircularProgressIndicator(color: _accent))
                   : error != null
                       ? Center(child: Text(error!))
                       : requests.isEmpty
-                          ? const Center(child: Text('No student route change requests yet.'))
+                          ? const Center(
+                              child:
+                                  Text('No student route change requests yet.'))
                           : ListView.separated(
                               itemCount: requests.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
                               itemBuilder: (_, i) {
                                 final r = requests[i];
                                 final reqId = (r['id'] ?? '').toString();
-                                final status = (r['status'] ?? 'submitted').toString();
-                                final isDone = status == 'approved' || status == 'rejected' || status == 'completed';
+                                final status =
+                                    (r['status'] ?? 'submitted').toString();
+                                final isDone = status == 'approved' ||
+                                    status == 'rejected' ||
+                                    status == 'completed';
                                 Color stColor = _blue;
-                                if (status == 'approved' || status == 'completed') stColor = _green;
+                                if (status == 'approved' ||
+                                    status == 'completed') stColor = _green;
                                 if (status == 'rejected') stColor = _red;
                                 if (status == 'under_review') stColor = _orange;
 
@@ -506,25 +541,34 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                     border: Border.all(color: _border),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           Expanded(
                                             child: Text(
                                               '${r['student_name'] ?? 'Student'} (${r['class_name'] ?? ''})',
-                                              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+                                              style: GoogleFonts.inter(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 13),
                                             ),
                                           ),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
-                                              color: stColor.withValues(alpha: 0.14),
-                                              borderRadius: BorderRadius.circular(12),
+                                              color: stColor.withValues(
+                                                  alpha: 0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
                                             ),
                                             child: Text(
                                               status.toUpperCase(),
-                                              style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: stColor),
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: stColor),
                                             ),
                                           ),
                                         ],
@@ -532,16 +576,27 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                       const SizedBox(height: 6),
                                       Text(
                                         'From: ${r['current_route_name'] ?? '--'} (${r['current_stop_name'] ?? '--'})',
-                                        style: GoogleFonts.inter(fontSize: 11.5, color: _textSecondary),
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11.5,
+                                            color: _textSecondary),
                                       ),
                                       Text(
                                         'Requested: ${r['requested_route_name'] ?? '--'} (${r['requested_stop_name'] ?? '--'}) • Effective: ${r['effective_from'] ?? ''}',
-                                        style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: _textPrimary),
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: _textPrimary),
                                       ),
-                                      if ((r['reason'] ?? '').toString().isNotEmpty)
+                                      if ((r['reason'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
                                         Padding(
-                                          padding: const EdgeInsets.only(top: 4),
-                                          child: Text('Reason: ${r['reason']}', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                                          padding:
+                                              const EdgeInsets.only(top: 4),
+                                          child: Text('Reason: ${r['reason']}',
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  color: _textSecondary)),
                                         ),
                                       if (!isDone) ...[
                                         const SizedBox(height: 8),
@@ -549,18 +604,31 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                           spacing: 8,
                                           children: [
                                             OutlinedButton(
-                                              onPressed: () => reviewReq(reqId, 'under_review'),
-                                              child: const Text('Under Review', style: TextStyle(fontSize: 11)),
+                                              onPressed: () => reviewReq(
+                                                  reqId, 'under_review'),
+                                              child: const Text('Under Review',
+                                                  style:
+                                                      TextStyle(fontSize: 11)),
                                             ),
                                             ElevatedButton(
-                                              style: ElevatedButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
-                                              onPressed: () => reviewReq(reqId, 'approved'),
-                                              child: const Text('Approve', style: TextStyle(fontSize: 11)),
+                                              style: ElevatedButton.styleFrom(
+                                                  backgroundColor: _green,
+                                                  foregroundColor:
+                                                      Colors.white),
+                                              onPressed: () =>
+                                                  reviewReq(reqId, 'approved'),
+                                              child: const Text('Approve',
+                                                  style:
+                                                      TextStyle(fontSize: 11)),
                                             ),
                                             OutlinedButton(
-                                              style: OutlinedButton.styleFrom(foregroundColor: _red),
-                                              onPressed: () => reviewReq(reqId, 'rejected'),
-                                              child: const Text('Reject', style: TextStyle(fontSize: 11)),
+                                              style: OutlinedButton.styleFrom(
+                                                  foregroundColor: _red),
+                                              onPressed: () =>
+                                                  reviewReq(reqId, 'rejected'),
+                                              child: const Text('Reject',
+                                                  style:
+                                                      TextStyle(fontSize: 11)),
                                             ),
                                           ],
                                         ),
@@ -572,7 +640,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close')),
             ],
           );
         },
@@ -600,16 +670,24 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   Future<void> _loadStudentAssignmentRouteStops(dynamic routeId) async {
     try {
       final rIdStr = routeId.toString();
-      final stopsRes = await ApiService().get('/transport/stops', query: {'route_id': rIdStr}, useCache: false);
-      final summaryRes = await ApiService().get('/transport/passenger-assignment/routes/$rIdStr/summary', useCache: false);
-      
-      final rawStops = (stopsRes['data'] is Map ? stopsRes['data']['stops'] : stopsRes['data']) as List<dynamic>? ?? [];
-      final stopCounts = (summaryRes['data']?['stop_counts'] as Map<String, dynamic>?) ?? {};
-      
+      final stopsRes = await ApiService().get('/transport/stops',
+          query: {'route_id': rIdStr}, useCache: false);
+      final summaryRes = await ApiService().get(
+          '/transport/passenger-assignment/routes/$rIdStr/summary',
+          useCache: false);
+
+      final rawStops = (stopsRes['data'] is Map
+              ? stopsRes['data']['stops']
+              : stopsRes['data']) as List<dynamic>? ??
+          [];
+      final stopCounts =
+          (summaryRes['data']?['stop_counts'] as Map<String, dynamic>?) ?? {};
+
       if (mounted) {
         setState(() {
           _saStops = rawStops;
           _saStopStudentCounts = stopCounts;
+          _saRoutePolylinePoints = [];
           if (_saStops.isNotEmpty) {
             final currentStopId = _saSelectedStop?['id']?.toString();
             final match = (currentStopId != null)
@@ -628,6 +706,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           }
         });
       }
+      if (rawStops.length >= 2) {
+        final poly = await _fetchOsrmRoadPolyline(rawStops);
+        if (mounted) {
+          setState(() => _saRoutePolylinePoints = poly);
+        }
+      }
       await _loadAllStudentsList();
     } catch (e) {
       debugPrint('Error loading route stops for passenger assignment: $e');
@@ -638,7 +722,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     setState(() => _saIsLoadingStudents = true);
     try {
       final sIdStr = stopId.toString();
-      final res = await ApiService().get('/transport/passenger-assignment/stops/$sIdStr/passengers', useCache: false);
+      final res = await ApiService().get(
+          '/transport/passenger-assignment/stops/$sIdStr/passengers',
+          useCache: false);
       final assigned = (res['data'] as List<dynamic>?) ?? [];
       if (mounted) {
         setState(() {
@@ -653,7 +739,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Future<void> _loadAllStudentsList() async {
     try {
-      final res = await ApiService().get('/transport/passenger-assignment/passengers', useCache: false);
+      final res = await ApiService()
+          .get('/transport/passenger-assignment/passengers', useCache: false);
       final passengers = (res['data'] as List<dynamic>?) ?? [];
       if (mounted) {
         setState(() {
@@ -666,10 +753,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   Future<void> _assignSelectedStudentsToStop() async {
-    if (_saSelectedStop == null || _saSelectedRoute == null || _saSelectedStudentIds.isEmpty) return;
+    if (_saSelectedStop == null ||
+        _saSelectedRoute == null ||
+        _saSelectedStudentIds.isEmpty) return;
 
     // 1. Enforce Bus Capacity Check
-    final capacity = int.tryParse((_saSelectedRoute?['vehicle_capacity'] ?? _saSelectedRoute?['capacity'] ?? 28).toString()) ?? 28;
+    final capacity = int.tryParse((_saSelectedRoute?['vehicle_capacity'] ??
+                _saSelectedRoute?['capacity'] ??
+                28)
+            .toString()) ??
+        28;
     final currentAssignedInRoute = _saStops.fold<int>(0, (sum, s) {
       final c = _saStopStudentCounts[s['id']?.toString()] ?? 0;
       return sum + (c is int ? c : (int.tryParse(c.toString()) ?? 0));
@@ -679,15 +772,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
     if (totalAfterAssignment > capacity) {
       final remaining = capacity - currentAssignedInRoute;
-      final remainingStr = remaining > 0 ? '$remaining seat(s) remaining' : '0 seats remaining (Route is FULL)';
+      final remainingStr = remaining > 0
+          ? '$remaining seat(s) remaining'
+          : '0 seats remaining (Route is FULL)';
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Cannot assign passengers: Exceeds vehicle capacity! '
-            'Bus capacity is $capacity seats ($currentAssignedInRoute assigned, $remainingStr). '
-            'You selected $newlySelecting passenger(s).'
-          ),
+          content: Text('Cannot assign passengers: Exceeds vehicle capacity! '
+              'Bus capacity is $capacity seats ($currentAssignedInRoute assigned, $remainingStr). '
+              'You selected $newlySelecting passenger(s).'),
           backgroundColor: _red,
           duration: const Duration(seconds: 4),
         ),
@@ -701,7 +794,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       final stopId = _saSelectedStop!['id'].toString();
       final passengerIds = _saSelectedStudentIds.toList();
 
-      final res = await ApiService().post('/transport/passenger-assignment/assign', {
+      final res =
+          await ApiService().post('/transport/passenger-assignment/assign', {
         'route_id': routeId,
         'stop_id': stopId,
         'passenger_ids': passengerIds,
@@ -711,26 +805,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       if (res['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Successfully assigned ${passengerIds.length} passenger(s) to ${_saSelectedStop!['stop_name']}'),
+            content: Text(
+                'Successfully assigned ${passengerIds.length} passenger(s) to ${_saSelectedStop!['stop_name']}'),
             backgroundColor: _green,
           ),
         );
-        
+
         _saRecentAssignmentsLog.insert(0, {
           'stop_name': _saSelectedStop!['stop_name'] ?? 'Stop',
           'count': passengerIds.length,
           'time': 'Just now',
         });
-        
+
         setState(() {
           _saSelectedStudentIds.clear();
         });
-        
+
         await _loadStudentAssignmentRouteStops(routeId);
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to assign passengers: $e'), backgroundColor: _red),
+        SnackBar(
+            content: Text('Failed to assign passengers: $e'),
+            backgroundColor: _red),
       );
     } finally {
       if (mounted) setState(() => _saIsSaving = false);
@@ -741,7 +838,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     if (passengerIds.isEmpty) return;
     setState(() => _saIsSaving = true);
     try {
-      final res = await ApiService().post('/transport/passenger-assignment/unassign', {
+      final res =
+          await ApiService().post('/transport/passenger-assignment/unassign', {
         'passenger_ids': passengerIds,
         'student_ids': passengerIds,
       });
@@ -759,7 +857,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to unassign passengers: $e'), backgroundColor: _red),
+        SnackBar(
+            content: Text('Failed to unassign passengers: $e'),
+            backgroundColor: _red),
       );
     } finally {
       if (mounted) setState(() => _saIsSaving = false);
@@ -767,19 +867,34 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   Future<void> _ensureLookupsLoaded({bool forceReload = false}) async {
-    if (!forceReload && _routes.isNotEmpty && _vehicles.isNotEmpty && _drivers.isNotEmpty) {
+    if (!forceReload &&
+        _routes.isNotEmpty &&
+        _vehicles.isNotEmpty &&
+        _drivers.isNotEmpty) {
       return;
     }
     final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
     try {
-      final routesPath = schoolId != null ? '/transport/routes?school_id=$schoolId' : '/transport/routes';
-      final vehiclesPath = schoolId != null ? '/transport/vehicles?page_size=100&school_id=$schoolId' : '/transport/vehicles?page_size=100';
-      final driversPath = schoolId != null ? '/transport/drivers?page_size=100&school_id=$schoolId' : '/transport/drivers?page_size=100';
+      final routesPath = schoolId != null
+          ? '/transport/routes?school_id=$schoolId'
+          : '/transport/routes';
+      final vehiclesPath = schoolId != null
+          ? '/transport/vehicles?page_size=100&school_id=$schoolId'
+          : '/transport/vehicles?page_size=100';
+      final driversPath = schoolId != null
+          ? '/transport/drivers?page_size=100&school_id=$schoolId'
+          : '/transport/drivers?page_size=100';
 
       final results = await Future.wait([
-        (_routes.isEmpty || forceReload) ? ApiService().get(routesPath, useCache: !forceReload) : Future.value(null),
-        (_vehicles.isEmpty || forceReload) ? ApiService().get(vehiclesPath, useCache: !forceReload) : Future.value(null),
-        (_drivers.isEmpty || forceReload) ? ApiService().get(driversPath, useCache: !forceReload) : Future.value(null),
+        (_routes.isEmpty || forceReload)
+            ? ApiService().get(routesPath, useCache: !forceReload)
+            : Future.value(null),
+        (_vehicles.isEmpty || forceReload)
+            ? ApiService().get(vehiclesPath, useCache: !forceReload)
+            : Future.value(null),
+        (_drivers.isEmpty || forceReload)
+            ? ApiService().get(driversPath, useCache: !forceReload)
+            : Future.value(null),
       ]);
 
       final rRes = results[0];
@@ -814,20 +929,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   Future<void> _loadStops() async {
     setState(() => _isLoadingStopsTab = true);
     try {
-      final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
+      final schoolId =
+          ref.read(authProvider).userData?['school_id']?.toString();
       String path = '/transport/stops?page_size=200&include_deleted=true';
       if (schoolId != null) path += '&school_id=$schoolId';
       if (_stopsRouteFilter != 'All') path += '&route_id=$_stopsRouteFilter';
-      if (_stopsTypeFilter != 'All') path += '&stop_type=${Uri.encodeQueryComponent(_stopsTypeFilter)}';
-      if (_stopsSearchQuery.isNotEmpty) path += '&search=${Uri.encodeComponent(_stopsSearchQuery)}';
+      if (_stopsTypeFilter != 'All')
+        path += '&stop_type=${Uri.encodeQueryComponent(_stopsTypeFilter)}';
+      if (_stopsSearchQuery.isNotEmpty)
+        path += '&search=${Uri.encodeComponent(_stopsSearchQuery)}';
 
       final res = await ApiService().get(path, useCache: false);
       if (mounted) {
         setState(() {
           _stops = res['data']?['stops'] ?? [];
           // Pre-select first non-deleted stop if none currently selected
-          if (_stops.isNotEmpty && (_selectedStop == null || !_stops.any((s) => s['id'] == _selectedStop['id']))) {
-            _selectedStop = _stops.firstWhere((s) => s['status'] != 'Deleted', orElse: () => _stops[0]);
+          if (_stops.isNotEmpty &&
+              (_selectedStop == null ||
+                  !_stops.any((s) => s['id'] == _selectedStop['id']))) {
+            _selectedStop = _stops.firstWhere((s) => s['status'] != 'Deleted',
+                orElse: () => _stops[0]);
           }
           _isLoadingStopsTab = false;
         });
@@ -840,55 +961,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   Future<List<LatLng>> _fetchOsrmRoadPolyline(List<dynamic> stops) async {
-    if (stops.length < 2) return [];
-
-    final List<String> coordStrings = [];
-    for (var s in stops) {
+    final coords = <OsmCoord>[];
+    for (final s in stops) {
       final lat = double.tryParse(s['latitude']?.toString() ?? '');
       final lon = double.tryParse(s['longitude']?.toString() ?? '');
       if (lat != null && lon != null && lat != 0.0 && lon != 0.0) {
-        coordStrings.add('$lon,$lat');
+        coords.add(OsmCoord(lat, lon));
       }
     }
-
-    if (coordStrings.length < 2) return [];
-
-    try {
-      final coordsParam = coordStrings.join(';');
-      final url = Uri.parse('https://router.project-osrm.org/route/v1/driving/$coordsParam?overview=full&geometries=geojson');
-      final resp = await http.get(url, headers: {
-        'User-Agent': 'EduSHAMIIT-Admin/1.0 (com.edushamiit.admin)',
-      }).timeout(const Duration(seconds: 4));
-
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body);
-        if (data['code'] == 'Ok' && data['routes'] != null && (data['routes'] as List).isNotEmpty) {
-          final routeObj = data['routes'][0];
-          final geoCoords = routeObj['geometry']?['coordinates'] as List? ?? [];
-          final List<LatLng> osrmPoints = [];
-          for (var pt in geoCoords) {
-            if (pt is List && pt.length >= 2) {
-              final lon = double.tryParse(pt[0].toString()) ?? 0.0;
-              final lat = double.tryParse(pt[1].toString()) ?? 0.0;
-              if (lat != 0.0 && lon != 0.0) {
-                osrmPoints.add(LatLng(lat, lon));
-              }
-            }
-          }
-          if (osrmPoints.isNotEmpty) {
-            return osrmPoints;
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('OSRM polyline fetch error: $e');
-    }
-
-    return stops.map<LatLng>((s) {
-      final lat = double.tryParse(s['latitude']?.toString() ?? '') ?? 28.62;
-      final lon = double.tryParse(s['longitude']?.toString() ?? '') ?? 77.36;
-      return LatLng(lat, lon);
-    }).toList();
+    if (coords.length < 2) return [];
+    final osmPts = await OsmRoutingHelper.fetchRoadPolyline(
+      coords,
+      userAgent: 'EduSHAMIIT-Admin/1.0 (com.edushamiit.admin)',
+    );
+    return osmPts.map((c) => LatLng(c.lat, c.lng)).toList();
   }
 
   void _recalculateLocalTelemetry(
@@ -923,7 +1009,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       final dLat = (lat2 - lat1) * (math.pi / 180.0);
       final dLon = (lon2 - lon1) * (math.pi / 180.0);
       final a = (math.sin(dLat / 2) * math.sin(dLat / 2)) +
-          math.cos(lat1 * (math.pi / 180.0)) * math.cos(lat2 * (math.pi / 180.0)) * (math.sin(dLon / 2) * math.sin(dLon / 2));
+          math.cos(lat1 * (math.pi / 180.0)) *
+              math.cos(lat2 * (math.pi / 180.0)) *
+              (math.sin(dLon / 2) * math.sin(dLon / 2));
       final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
       return R * c * 1.3;
     }
@@ -938,10 +1026,14 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       } else {
         final prev = formStops[i - 1];
         final curr = formStops[i];
-        final lat1 = double.tryParse(prev['latitude']?.toString() ?? '') ?? 28.62;
-        final lon1 = double.tryParse(prev['longitude']?.toString() ?? '') ?? 77.36;
-        final lat2 = double.tryParse(curr['latitude']?.toString() ?? '') ?? 28.62;
-        final lon2 = double.tryParse(curr['longitude']?.toString() ?? '') ?? 77.36;
+        final lat1 =
+            double.tryParse(prev['latitude']?.toString() ?? '') ?? 28.62;
+        final lon1 =
+            double.tryParse(prev['longitude']?.toString() ?? '') ?? 77.36;
+        final lat2 =
+            double.tryParse(curr['latitude']?.toString() ?? '') ?? 28.62;
+        final lon2 =
+            double.tryParse(curr['longitude']?.toString() ?? '') ?? 77.36;
 
         final legDist = haversineKm(lat1, lon1, lat2, lon2);
         totalDist += legDist;
@@ -955,12 +1047,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     endCtrl.text = formatMinsToTime(currMins);
   }
 
-  Future<void> _selectStartTime(BuildContext context, TextEditingController startTimeController, VoidCallback onSelected) async {
+  Future<void> _selectStartTime(
+      BuildContext context,
+      TextEditingController startTimeController,
+      VoidCallback onSelected) async {
     TimeOfDay initial = const TimeOfDay(hour: 6, minute: 30);
     try {
       final parts = startTimeController.text.trim().split(':');
       if (parts.length >= 2) {
-        initial = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+        initial =
+            TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
       }
     } catch (_) {}
 
@@ -982,7 +1078,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     );
 
     if (picked != null) {
-      final String formatted = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}:00';
+      final String formatted =
+          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}:00';
       startTimeController.text = formatted;
       onSelected();
     }
@@ -990,7 +1087,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Future<void> _loadStopsPreviewRoute(String routeId) async {
     try {
-      final res = await ApiService().get('/transport/routes/$routeId', useCache: false);
+      final res =
+          await ApiService().get('/transport/routes/$routeId', useCache: false);
       if (mounted) {
         final fetchedStops = (res['data']?['stops'] as List? ?? []);
         setState(() {
@@ -1013,7 +1111,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   Future<void> _loadStopsForRoute(String routeId) async {
     setState(() => _isLoadingStops = true);
     try {
-      final res = await ApiService().get('/transport/routes/$routeId', useCache: false);
+      final res =
+          await ApiService().get('/transport/routes/$routeId', useCache: false);
       if (mounted) {
         final fetchedStops = (res['data']?['stops'] as List? ?? []);
         setState(() {
@@ -1057,8 +1156,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       // Type (Pickup/Drop/Both)
       if (_typeFilter != 'All') {
         final name = (r['route_name'] ?? '').toString().toLowerCase();
-        if (_typeFilter == 'Pickup' && !name.contains('morning') && !name.contains('pickup')) return false;
-        if (_typeFilter == 'Drop' && !name.contains('afternoon') && !name.contains('evening') && !name.contains('drop')) return false;
+        if (_typeFilter == 'Pickup' &&
+            !name.contains('morning') &&
+            !name.contains('pickup')) return false;
+        if (_typeFilter == 'Drop' &&
+            !name.contains('afternoon') &&
+            !name.contains('evening') &&
+            !name.contains('drop')) return false;
       }
       // Area / Zone
       if (_areaFilter != 'All') {
@@ -1074,13 +1178,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete Route', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-        content: Text('Are you sure you want to delete ${route['route_code']} - ${route['route_name']}? This will also delete all associated stops.'),
+        title: Text('Delete Route',
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+        content: Text(
+            'Are you sure you want to delete ${route['route_code']} - ${route['route_name']}? This will also delete all associated stops.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: _red, foregroundColor: Colors.white),
             child: const Text('Delete'),
           ),
         ],
@@ -1092,13 +1201,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         await ApiService().delete('/transport/routes/${route['id']}');
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Route deleted successfully'), backgroundColor: _green),
+          const SnackBar(
+              content: Text('Route deleted successfully'),
+              backgroundColor: _green),
         );
         _loadData();
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete route: $e'), backgroundColor: _red),
+          SnackBar(
+              content: Text('Failed to delete route: $e'),
+              backgroundColor: _red),
         );
       }
     }
@@ -1106,18 +1219,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Future<void> _duplicateRoute(dynamic route) async {
     try {
-      final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
+      final schoolId =
+          ref.read(authProvider).userData?['school_id']?.toString();
       // Fetch current stops
-      final res = await ApiService().get('/transport/routes/${route['id']}', useCache: false);
+      final res = await ApiService()
+          .get('/transport/routes/${route['id']}', useCache: false);
       final stops = res['data']?['stops'] as List? ?? [];
-      
-      final cleanStops = stops.map((s) => {
-        "stop_name": s["stop_name"],
-        "latitude": s["latitude"],
-        "longitude": s["longitude"],
-        "stop_order": s["stop_order"],
-        "estimated_arrival": s["estimated_arrival"],
-      }).toList();
+
+      final cleanStops = stops
+          .map((s) => {
+                "stop_name": s["stop_name"],
+                "latitude": s["latitude"],
+                "longitude": s["longitude"],
+                "stop_order": s["stop_order"],
+                "estimated_arrival": s["estimated_arrival"],
+              })
+          .toList();
 
       final payload = {
         "school_id": schoolId,
@@ -1136,13 +1253,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       await ApiService().post('/transport/routes', payload);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Route duplicated successfully as Draft'), backgroundColor: _green),
+        const SnackBar(
+            content: Text('Route duplicated successfully as Draft'),
+            backgroundColor: _green),
       );
       _loadData();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to duplicate route: $e'), backgroundColor: _red),
+        SnackBar(
+            content: Text('Failed to duplicate route: $e'),
+            backgroundColor: _red),
       );
     }
   }
@@ -1151,13 +1272,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete Stop', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-        content: Text('Are you sure you want to delete ${stop['stop_code'] ?? 'this stop'} - ${stop['stop_name']}?'),
+        title: Text('Delete Stop',
+            style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+        content: Text(
+            'Are you sure you want to delete ${stop['stop_code'] ?? 'this stop'} - ${stop['stop_name']}?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: _red, foregroundColor: Colors.white),
             child: const Text('Delete'),
           ),
         ],
@@ -1178,7 +1304,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Stop deleted successfully'), backgroundColor: _green),
+          const SnackBar(
+              content: Text('Stop deleted successfully'),
+              backgroundColor: _green),
         );
 
         _loadData();
@@ -1189,7 +1317,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete stop: $e'), backgroundColor: _red),
+          SnackBar(
+              content: Text('Failed to delete stop: $e'),
+              backgroundColor: _red),
         );
       }
     }
@@ -1203,13 +1333,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     if (_routes.isNotEmpty) {
       if (existing != null) {
         final rawRouteId = existing['route_id']?.toString();
-        final routeName = (existing['route_name'] ?? existing['transport_routes']?['route_name'] ?? '').toString().trim();
+        final routeName = (existing['route_name'] ??
+                existing['transport_routes']?['route_name'] ??
+                '')
+            .toString()
+            .trim();
 
-        if (rawRouteId != null && _routes.any((r) => r['id']?.toString() == rawRouteId)) {
+        if (rawRouteId != null &&
+            _routes.any((r) => r['id']?.toString() == rawRouteId)) {
           selectedRouteId = rawRouteId;
         } else if (routeName.isNotEmpty) {
           final matchByName = _routes.firstWhere(
-            (r) => (r['route_name'] ?? '').toString().trim().toLowerCase() == routeName.toLowerCase(),
+            (r) =>
+                (r['route_name'] ?? '').toString().trim().toLowerCase() ==
+                routeName.toLowerCase(),
             orElse: () => null,
           );
           if (matchByName != null) {
@@ -1220,23 +1357,34 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       selectedRouteId ??= _routes[0]['id']?.toString();
     }
 
-    double currentLat = double.tryParse(existing?['latitude']?.toString() ?? '') ?? 28.6139;
-    double currentLng = double.tryParse(existing?['longitude']?.toString() ?? '') ?? 77.3590;
+    double currentLat =
+        double.tryParse(existing?['latitude']?.toString() ?? '') ?? 28.6139;
+    double currentLng =
+        double.tryParse(existing?['longitude']?.toString() ?? '') ?? 77.3590;
 
-    final nameController = TextEditingController(text: existing?['stop_name'] ?? '');
-    final codeController = TextEditingController(text: existing?['stop_code'] ?? '');
-    final latController = TextEditingController(text: currentLat.toStringAsFixed(6));
-    final lngController = TextEditingController(text: currentLng.toStringAsFixed(6));
-    final orderController = TextEditingController(text: (existing?['stop_order'] ?? 1).toString());
-    final timeController = TextEditingController(text: existing?['estimated_arrival'] ?? '06:30:00');
-    final landmarkController = TextEditingController(text: existing?['landmark'] ?? '');
-    final radiusController = TextEditingController(text: (existing?['radius_meters'] ?? 200).toString());
+    final nameController =
+        TextEditingController(text: existing?['stop_name'] ?? '');
+    final codeController =
+        TextEditingController(text: existing?['stop_code'] ?? '');
+    final latController =
+        TextEditingController(text: currentLat.toStringAsFixed(6));
+    final lngController =
+        TextEditingController(text: currentLng.toStringAsFixed(6));
+    final orderController =
+        TextEditingController(text: (existing?['stop_order'] ?? 1).toString());
+    final timeController = TextEditingController(
+        text: existing?['estimated_arrival'] ?? '06:30:00');
+    final landmarkController =
+        TextEditingController(text: existing?['landmark'] ?? '');
+    final radiusController = TextEditingController(
+        text: (existing?['radius_meters'] ?? 200).toString());
     final mapSearchController = TextEditingController();
 
     String stopType = existing?['stop_type'] ?? 'Pickup';
     String status = existing?['status'] ?? 'Active';
 
-    String selectedAddress = existing?['landmark'] != null && existing['landmark'].toString().isNotEmpty
+    String selectedAddress = existing?['landmark'] != null &&
+            existing['landmark'].toString().isNotEmpty
         ? existing['landmark']
         : 'Sector 62, Phase 2, Community Center, Noida, Uttar Pradesh 201309';
 
@@ -1252,7 +1400,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           builder: (context, setDialogState) {
             Timer? searchDebounceTimer;
 
-            void updateLocation(double lat, double lng, {String? address, String? placeName, bool shouldMoveCamera = true}) {
+            void updateLocation(double lat, double lng,
+                {String? address,
+                String? placeName,
+                bool shouldMoveCamera = true}) {
               setDialogState(() {
                 currentLat = lat;
                 currentLng = lng;
@@ -1261,7 +1412,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 if (address != null && address.isNotEmpty) {
                   selectedAddress = address;
                   landmarkController.text = address;
-                  if (nameController.text.isEmpty && placeName != null && placeName.isNotEmpty) {
+                  if (nameController.text.isEmpty &&
+                      placeName != null &&
+                      placeName.isNotEmpty) {
                     nameController.text = placeName;
                   }
                 }
@@ -1284,13 +1437,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 if (res.statusCode == 200) {
                   final data = jsonDecode(res.body);
                   final addr = data['display_name'] ?? '$lat, $lng';
-                  final name = data['name'] ?? data['address']?['suburb'] ?? data['address']?['neighbourhood'] ?? data['address']?['road'];
-                  updateLocation(lat, lng, address: addr, placeName: name, shouldMoveCamera: false);
+                  final name = data['name'] ??
+                      data['address']?['suburb'] ??
+                      data['address']?['neighbourhood'] ??
+                      data['address']?['road'];
+                  updateLocation(lat, lng,
+                      address: addr, placeName: name, shouldMoveCamera: false);
                 }
               } catch (_) {}
             }
 
-            Future<void> performSearch(String query, {bool autoSelectTop = false}) async {
+            Future<void> performSearch(String query,
+                {bool autoSelectTop = false}) async {
               final trimmedQuery = query.trim();
               if (trimmedQuery.isEmpty) return;
               setDialogState(() {
@@ -1302,12 +1460,24 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
               try {
                 // Fire parallel multi-engine geocoding requests to Photon (Elasticsearch Geocoder) & Nominatim (OSM)
-                final photonUrl = Uri.parse('https://photon.komoot.io/api/?q=$encodedQuery&limit=10');
-                final nominatimUrl = Uri.parse('https://nominatim.openstreetmap.org/search?format=json&q=$encodedQuery&limit=10&addressdetails=1');
+                final photonUrl = Uri.parse(
+                    'https://photon.komoot.io/api/?q=$encodedQuery&limit=10');
+                final nominatimUrl = Uri.parse(
+                    'https://nominatim.openstreetmap.org/search?format=json&q=$encodedQuery&limit=10&addressdetails=1');
 
                 final responses = await Future.wait([
-                  http.get(photonUrl, headers: {'User-Agent': 'EduSHAMIIT-Admin/1.0'}).timeout(const Duration(seconds: 4)).catchError((_) => http.Response('', 500)),
-                  http.get(nominatimUrl, headers: {'User-Agent': 'EduSHAMIIT-Admin/1.0 (com.edushamiit.admin)'}).timeout(const Duration(seconds: 4)).catchError((_) => http.Response('', 500)),
+                  http
+                      .get(photonUrl,
+                          headers: {'User-Agent': 'EduSHAMIIT-Admin/1.0'})
+                      .timeout(const Duration(seconds: 4))
+                      .catchError((_) => http.Response('', 500)),
+                  http
+                      .get(nominatimUrl, headers: {
+                        'User-Agent':
+                            'EduSHAMIIT-Admin/1.0 (com.edushamiit.admin)'
+                      })
+                      .timeout(const Duration(seconds: 4))
+                      .catchError((_) => http.Response('', 500)),
                 ]);
 
                 final photonRes = responses[0];
@@ -1319,28 +1489,46 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     final data = jsonDecode(photonRes.body);
                     final features = data['features'] as List? ?? [];
                     for (final feat in features) {
-                      final props = feat['properties'] as Map<String, dynamic>? ?? {};
-                      final coords = feat['geometry']?['coordinates'] as List? ?? [];
+                      final props =
+                          feat['properties'] as Map<String, dynamic>? ?? {};
+                      final coords =
+                          feat['geometry']?['coordinates'] as List? ?? [];
                       if (coords.length >= 2) {
-                        final lon = double.tryParse(coords[0].toString()) ?? 0.0;
-                        final lat = double.tryParse(coords[1].toString()) ?? 0.0;
+                        final lon =
+                            double.tryParse(coords[0].toString()) ?? 0.0;
+                        final lat =
+                            double.tryParse(coords[1].toString()) ?? 0.0;
                         final name = (props['name'] ?? '').toString();
                         final street = (props['street'] ?? '').toString();
-                        final district = (props['district'] ?? props['suburb'] ?? '').toString();
-                        final city = (props['city'] ?? props['town'] ?? props['village'] ?? props['county'] ?? '').toString();
+                        final district =
+                            (props['district'] ?? props['suburb'] ?? '')
+                                .toString();
+                        final city = (props['city'] ??
+                                props['town'] ??
+                                props['village'] ??
+                                props['county'] ??
+                                '')
+                            .toString();
                         final state = (props['state'] ?? '').toString();
                         final country = (props['country'] ?? '').toString();
 
                         final parts = <String>[];
                         if (name.isNotEmpty) parts.add(name);
                         if (street.isNotEmpty) parts.add(street);
-                        if (district.isNotEmpty && district != name) parts.add(district);
+                        if (district.isNotEmpty && district != name)
+                          parts.add(district);
                         if (city.isNotEmpty && city != name) parts.add(city);
                         if (state.isNotEmpty) parts.add(state);
                         if (country.isNotEmpty) parts.add(country);
 
                         final fullAddress = parts.join(', ');
-                        final primaryTitle = name.isNotEmpty ? name : (city.isNotEmpty ? city : (parts.isNotEmpty ? parts.first : trimmedQuery));
+                        final primaryTitle = name.isNotEmpty
+                            ? name
+                            : (city.isNotEmpty
+                                ? city
+                                : (parts.isNotEmpty
+                                    ? parts.first
+                                    : trimmedQuery));
 
                         if (lat != 0.0 && lon != 0.0) {
                           combinedResults.add({
@@ -1357,13 +1545,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 }
 
                 // 2. Process Nominatim OSM Results
-                if (nominatimRes.statusCode == 200 && nominatimRes.body.isNotEmpty) {
+                if (nominatimRes.statusCode == 200 &&
+                    nominatimRes.body.isNotEmpty) {
                   try {
                     final List data = jsonDecode(nominatimRes.body);
                     for (final e in data) {
                       final String rawName = (e['name'] ?? '').toString();
-                      final String display = (e['display_name'] ?? '').toString();
-                      final String primaryTitle = rawName.isNotEmpty ? rawName : display.split(',').first;
+                      final String display =
+                          (e['display_name'] ?? '').toString();
+                      final String primaryTitle = rawName.isNotEmpty
+                          ? rawName
+                          : display.split(',').first;
                       final lat = double.tryParse(e['lat'].toString()) ?? 0.0;
                       final lon = double.tryParse(e['lon'].toString()) ?? 0.0;
 
@@ -1404,7 +1596,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
                 if (autoSelectTop && finalItems.isNotEmpty) {
                   final top = finalItems.first;
-                  updateLocation(top['lat'], top['lon'], address: top['display_name'], placeName: top['primary_title'], shouldMoveCamera: true);
+                  updateLocation(top['lat'], top['lon'],
+                      address: top['display_name'],
+                      placeName: top['primary_title'],
+                      shouldMoveCamera: true);
                   performReverseGeocode(top['lat'], top['lon']);
                   setDialogState(() => searchResults = []);
                 }
@@ -1413,41 +1608,62 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               }
             }
 
-            final mediaWidth = MediaQuery.of(context).size.width;
-            final dialogWidth = mediaWidth > 1200 ? 1100.0 : (mediaWidth * 0.92);
+            final mediaSize = MediaQuery.sizeOf(context);
+            final isMobileDlg = mediaSize.width < 800;
+            final dialogWidth = isMobileDlg
+                ? mediaSize.width
+                : (mediaSize.width > 1200 ? 1100.0 : (mediaSize.width * 0.92));
+            final dialogHeight = isMobileDlg ? mediaSize.height * 0.92 : 720.0;
 
             return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              insetPadding: isMobileDlg
+                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 16)
+                  : const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               clipBehavior: Clip.antiAlias,
               child: Container(
                 width: dialogWidth,
-                height: 720,
+                height: dialogHeight,
                 color: _cardBg,
                 child: Column(
                   children: [
                     // Header
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isMobileDlg ? 16 : 24,
+                        vertical: isMobileDlg ? 12 : 16,
+                      ),
                       decoration: BoxDecoration(
                         color: _cardBg,
                         border: Border(bottom: BorderSide(color: _border)),
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isEdit ? 'Edit Stop Details' : 'Add / Edit Stop Location',
-                                style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18, color: _textPrimary),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Click on map or drag pin to select stop location, or search location below.',
-                                style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                              ),
-                            ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isEdit
+                                      ? 'Edit Stop Details'
+                                      : 'Add / Edit Stop Location',
+                                  style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: isMobileDlg ? 16 : 18,
+                                    color: _textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Tap map or drag pin to select stop location, or search below.',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11.5, color: _textSecondary),
+                                ),
+                              ],
+                            ),
                           ),
                           IconButton(
                             onPressed: () => Navigator.pop(ctx),
@@ -1457,445 +1673,707 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       ),
                     ),
 
-                    // Body: 2 Columns (Map Picker + Form)
+                    // Body: Responsive Split (Map Picker + Form)
                     Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Left Side: Map Location Picker (Flex: 6)
-                          Expanded(
-                            flex: 6,
-                            child: Container(
-                              color: _bg,
-                              child: Column(
-                                children: [
-                                  // Map Search Bar with Smart Google-style Typeahead
-                                  Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: _cardBg,
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(color: _border),
-                                              boxShadow: [
-                                                BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 2)),
-                                              ],
-                                            ),
-                                            child: TextField(
-                                              controller: mapSearchController,
-                                              style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
-                                              onChanged: (val) {
-                                                searchDebounceTimer?.cancel();
-                                                if (val.trim().length >= 2) {
-                                                  setDialogState(() => isSearching = true);
-                                                  searchDebounceTimer = Timer(const Duration(milliseconds: 300), () {
-                                                    performSearch(val, autoSelectTop: false);
-                                                  });
-                                                } else {
-                                                  setDialogState(() {
-                                                    searchResults = [];
-                                                    isSearching = false;
-                                                  });
-                                                }
-                                              },
-                                              onSubmitted: (q) => performSearch(q, autoSelectTop: true),
-                                              decoration: InputDecoration(
-                                                hintText: 'Search location on map (e.g. Sector 62 Noida)...',
-                                                hintStyle: GoogleFonts.inter(fontSize: 13, color: _gray),
-                                                prefixIcon: const Icon(Icons.search, size: 18, color: _accent),
-                                                suffixIcon: isSearching
-                                                    ? const Padding(padding: EdgeInsets.all(10), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)))
-                                                    : (mapSearchController.text.isNotEmpty
-                                                        ? IconButton(icon: const Icon(Icons.clear, size: 16), onPressed: () => setDialogState(() { mapSearchController.clear(); searchResults = []; }))
-                                                        : null),
-                                                border: InputBorder.none,
-                                                contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                                              ),
-                                            ),
+                      child: Builder(
+                        builder: (context) {
+                          final mapPicker = Container(
+                            color: _bg,
+                            child: Column(
+                              children: [
+                                // Map Search Bar with Smart Google-style Typeahead
+                                Padding(
+                                  padding: EdgeInsets.all(isMobileDlg ? 8 : 12),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: _cardBg,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(color: _border),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.05),
+                                                  blurRadius: 4,
+                                                  offset: const Offset(0, 2)),
+                                            ],
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        ElevatedButton.icon(
-                                          onPressed: () => performSearch(mapSearchController.text, autoSelectTop: true),
-                                          icon: const Icon(Icons.search, size: 16),
-                                          label: const Text('Search'),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: _accent,
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  // Smart Search Results Dropdown List (Google Autocomplete Style)
-                                  if (searchResults.isNotEmpty)
-                                    Container(
-                                      constraints: const BoxConstraints(maxHeight: 180),
-                                      margin: const EdgeInsets.symmetric(horizontal: 12),
-                                      decoration: BoxDecoration(
-                                        color: _cardBg,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(color: _border),
-                                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 4))],
-                                      ),
-                                      child: Material(
-                                        color: Colors.transparent,
-                                        borderRadius: BorderRadius.circular(10),
-                                        clipBehavior: Clip.antiAlias,
-                                        child: ListView.separated(
-                                          shrinkWrap: true,
-                                          itemCount: searchResults.length,
-                                          separatorBuilder: (ctx, i) => Divider(height: 1, color: _border),
-                                          itemBuilder: (context, idx) {
-                                            final item = searchResults[idx];
-                                            return ListTile(
-                                              dense: true,
-                                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                                              leading: Container(
-                                                padding: const EdgeInsets.all(6),
-                                                decoration: BoxDecoration(color: _accent.withValues(alpha: 0.08), shape: BoxShape.circle),
-                                                child: const Icon(Icons.location_on, size: 16, color: _accent),
-                                              ),
-                                              title: Text(item['primary_title'], style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis),
-                                              subtitle: Text(item['display_name'], style: GoogleFonts.inter(fontSize: 10, color: _textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                              onTap: () {
-                                                mapSearchController.text = item['display_name'];
-                                                updateLocation(item['lat'], item['lon'], address: item['display_name'], placeName: item['primary_title'], shouldMoveCamera: true);
-                                                performReverseGeocode(item['lat'], item['lon']);
-                                                setDialogState(() { searchResults = []; });
-                                              },
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ),
-
-                                  // FlutterMap Area with Pinch-to-zoom, Draggable Pin & Center Tracking
-                                  Expanded(
-                                    child: Stack(
-                                      children: [
-                                        FlutterMap(
-                                          mapController: dialogMapController,
-                                          options: MapOptions(
-                                            initialCenter: LatLng(currentLat, currentLng),
-                                            initialZoom: 15.0,
-                                            interactionOptions: const InteractionOptions(
-                                              flags: InteractiveFlag.all,
-                                            ),
-                                            onPositionChanged: (position, hasGesture) {
-                                              if (hasGesture) {
+                                          child: TextField(
+                                            controller: mapSearchController,
+                                            style: GoogleFonts.inter(
+                                                fontSize: 13,
+                                                color: _textPrimary),
+                                            onChanged: (val) {
+                                              searchDebounceTimer?.cancel();
+                                              if (val.trim().length >= 2) {
+                                                setDialogState(
+                                                    () => isSearching = true);
+                                                searchDebounceTimer = Timer(
+                                                    const Duration(
+                                                        milliseconds: 300), () {
+                                                  performSearch(val,
+                                                      autoSelectTop: false);
+                                                });
+                                              } else {
                                                 setDialogState(() {
-                                                  currentLat = position.center.latitude;
-                                                  currentLng = position.center.longitude;
-                                                  latController.text = currentLat.toStringAsFixed(6);
-                                                  lngController.text = currentLng.toStringAsFixed(6);
+                                                  searchResults = [];
+                                                  isSearching = false;
                                                 });
                                               }
                                             },
-                                            onMapEvent: (event) {
-                                              if (event is MapEventMoveEnd) {
-                                                performReverseGeocode(currentLat, currentLng);
-                                              }
-                                            },
-                                            onTap: (tapPosition, point) {
-                                              updateLocation(point.latitude, point.longitude, shouldMoveCamera: true);
-                                              performReverseGeocode(point.latitude, point.longitude);
-                                            },
-                                          ),
-                                          children: [
-                                            TileLayer(
-                                              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                              userAgentPackageName: 'com.edushamiit.admin',
-                                              maxZoom: 19,
-                                              tileProvider: CancellableNetworkTileProvider(),
-                                            ),
-                                          ],
-                                        ),
-
-                                        // Fixed Center Pin & Callout Overlay (Google/Uber Style)
-                                        Center(
-                                          child: IgnorePointer(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                // Callout Popup Card
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                                  decoration: BoxDecoration(
-                                                    color: _cardBg,
-                                                    borderRadius: BorderRadius.circular(8),
-                                                    boxShadow: [
-                                                      BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 3)),
-                                                    ],
-                                                    border: Border.all(color: _accent.withValues(alpha: 0.3)),
-                                                  ),
-                                                  child: Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      Row(
-                                                        mainAxisSize: MainAxisSize.min,
-                                                        children: [
-                                                          const Icon(Icons.stars_rounded, size: 12, color: _accent),
-                                                          const SizedBox(width: 4),
-                                                          Text('Selected Location', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _accent)),
-                                                        ],
-                                                      ),
-                                                      const SizedBox(height: 2),
-                                                      SizedBox(
-                                                        width: 180,
-                                                        child: Text(selectedAddress, style: GoogleFonts.inter(fontSize: 9, color: _textPrimary), maxLines: 2, overflow: TextOverflow.ellipsis),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                const Icon(Icons.location_on, size: 42, color: _accent),
-                                              ],
+                                            onSubmitted: (q) => performSearch(q,
+                                                autoSelectTop: true),
+                                            decoration: InputDecoration(
+                                              hintText:
+                                                  'Search location (e.g. Sector 62)...',
+                                              hintStyle: GoogleFonts.inter(
+                                                  fontSize: 12.5, color: _gray),
+                                              prefixIcon: const Icon(
+                                                  Icons.search,
+                                                  size: 18,
+                                                  color: _accent),
+                                              suffixIcon: isSearching
+                                                  ? const Padding(
+                                                      padding:
+                                                          EdgeInsets.all(10),
+                                                      child: SizedBox(
+                                                          width: 14,
+                                                          height: 14,
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                                  strokeWidth:
+                                                                      2)))
+                                                  : (mapSearchController
+                                                          .text.isNotEmpty
+                                                      ? IconButton(
+                                                          icon: const Icon(
+                                                              Icons.clear,
+                                                              size: 16),
+                                                          onPressed: () =>
+                                                              setDialogState(
+                                                                  () {
+                                                                mapSearchController
+                                                                    .clear();
+                                                                searchResults =
+                                                                    [];
+                                                              }))
+                                                      : null),
+                                              border: InputBorder.none,
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                      vertical: 10,
+                                                      horizontal: 10),
                                             ),
                                           ),
                                         ),
-
-                                        // Map Controls (Zoom & Recenter buttons)
-                                        Positioned(
-                                          right: 12,
-                                          bottom: 12,
-                                          child: Column(
-                                            children: [
-                                              FloatingActionButton.small(
-                                                heroTag: 'dialogRecenter',
-                                                onPressed: () {
-                                                  try {
-                                                    dialogMapController.move(LatLng(currentLat, currentLng), 16.0);
-                                                    performReverseGeocode(currentLat, currentLng);
-                                                  } catch (_) {}
-                                                },
-                                                backgroundColor: _cardBg,
-                                                foregroundColor: _accent,
-                                                child: const Icon(Icons.my_location, size: 18),
-                                              ),
-                                              const SizedBox(height: 6),
-                                              FloatingActionButton.small(
-                                                heroTag: 'dialogZoomIn',
-                                                onPressed: () {
-                                                  try {
-                                                    final zoom = dialogMapController.camera.zoom + 1;
-                                                    dialogMapController.move(LatLng(currentLat, currentLng), zoom);
-                                                  } catch (_) {}
-                                                },
-                                                backgroundColor: _cardBg,
-                                                foregroundColor: _textPrimary,
-                                                child: const Icon(Icons.add, size: 18),
-                                              ),
-                                              const SizedBox(height: 6),
-                                              FloatingActionButton.small(
-                                                heroTag: 'dialogZoomOut',
-                                                onPressed: () {
-                                                  try {
-                                                    final zoom = dialogMapController.camera.zoom - 1;
-                                                    dialogMapController.move(LatLng(currentLat, currentLng), zoom);
-                                                  } catch (_) {}
-                                                },
-                                                backgroundColor: _cardBg,
-                                                foregroundColor: _textPrimary,
-                                                child: const Icon(Icons.remove, size: 18),
-                                              ),
-                                            ],
-                                          ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton(
+                                        onPressed: () => performSearch(
+                                            mapSearchController.text,
+                                            autoSelectTop: true),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: _accent,
+                                          foregroundColor: Colors.white,
+                                          padding: EdgeInsets.symmetric(
+                                              horizontal: isMobileDlg ? 12 : 16,
+                                              vertical: 12),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8)),
                                         ),
+                                        child: isMobileDlg
+                                            ? const Icon(Icons.search, size: 18)
+                                            : const Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.search, size: 16),
+                                                  SizedBox(width: 6),
+                                                  Text('Search'),
+                                                ],
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                if (searchResults.isNotEmpty)
+                                  Container(
+                                    constraints:
+                                        const BoxConstraints(maxHeight: 150),
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 10),
+                                    decoration: BoxDecoration(
+                                      color: _cardBg,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: _border),
+                                      boxShadow: [
+                                        BoxShadow(
+                                            color: Colors.black
+                                                .withValues(alpha: 0.12),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 4))
                                       ],
+                                    ),
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(10),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: ListView.separated(
+                                        shrinkWrap: true,
+                                        itemCount: searchResults.length,
+                                        separatorBuilder: (ctx, i) =>
+                                            Divider(height: 1, color: _border),
+                                        itemBuilder: (context, idx) {
+                                          final item = searchResults[idx];
+                                          return ListTile(
+                                            dense: true,
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 2),
+                                            leading: Container(
+                                              padding: const EdgeInsets.all(6),
+                                              decoration: BoxDecoration(
+                                                  color: _accent.withValues(
+                                                      alpha: 0.08),
+                                                  shape: BoxShape.circle),
+                                              child: const Icon(
+                                                  Icons.location_on,
+                                                  size: 16,
+                                                  color: _accent),
+                                            ),
+                                            title: Text(item['primary_title'],
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: _textPrimary),
+                                                overflow:
+                                                    TextOverflow.ellipsis),
+                                            subtitle: Text(item['display_name'],
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 10,
+                                                    color: _textSecondary),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis),
+                                            onTap: () {
+                                              mapSearchController.text =
+                                                  item['display_name'];
+                                              updateLocation(
+                                                  item['lat'], item['lon'],
+                                                  address: item['display_name'],
+                                                  placeName:
+                                                      item['primary_title'],
+                                                  shouldMoveCamera: true);
+                                              performReverseGeocode(
+                                                  item['lat'], item['lon']);
+                                              setDialogState(() {
+                                                searchResults = [];
+                                              });
+                                            },
+                                          );
+                                        },
+                                      ),
                                     ),
                                   ),
 
-                                  // Bottom Address & Coordinates Bar (Matches Screenshot 2)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                    decoration: BoxDecoration(
-                                      color: _cardBg,
-                                      border: Border(top: BorderSide(color: _border)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
+                                Expanded(
+                                  child: Stack(
+                                    children: [
+                                      FlutterMap(
+                                        mapController: dialogMapController,
+                                        options: MapOptions(
+                                          initialCenter:
+                                              LatLng(currentLat, currentLng),
+                                          initialZoom: 15.0,
+                                          interactionOptions:
+                                              const InteractionOptions(
+                                            flags: InteractiveFlag.all,
+                                          ),
+                                          onPositionChanged:
+                                              (position, hasGesture) {
+                                            if (hasGesture) {
+                                              setDialogState(() {
+                                                currentLat =
+                                                    position.center.latitude;
+                                                currentLng =
+                                                    position.center.longitude;
+                                                latController.text = currentLat
+                                                    .toStringAsFixed(6);
+                                                lngController.text = currentLng
+                                                    .toStringAsFixed(6);
+                                              });
+                                            }
+                                          },
+                                          onMapEvent: (event) {
+                                            if (event is MapEventMoveEnd) {
+                                              performReverseGeocode(
+                                                  currentLat, currentLng);
+                                            }
+                                          },
+                                          onTap: (tapPosition, point) {
+                                            updateLocation(
+                                                point.latitude, point.longitude,
+                                                shouldMoveCamera: true);
+                                            performReverseGeocode(
+                                                point.latitude,
+                                                point.longitude);
+                                          },
+                                        ),
+                                        children: [
+                                          TileLayer(
+                                            urlTemplate: kOsmTileUrlTemplate,
+                                            userAgentPackageName:
+                                                'com.edushamiit.admin',
+                                            maxZoom: 19,
+                                            tileProvider:
+                                                CancellableNetworkTileProvider(),
+                                          ),
+                                        ],
+                                      ),
+                                      Center(
+                                        child: IgnorePointer(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Text('Selected Address', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary, fontWeight: FontWeight.bold)),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                selectedAddress,
-                                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: _textPrimary),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 6),
+                                                decoration: BoxDecoration(
+                                                  color: _cardBg,
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                                alpha: 0.18),
+                                                        blurRadius: 8,
+                                                        offset:
+                                                            const Offset(0, 3)),
+                                                  ],
+                                                  border: Border.all(
+                                                      color: _accent.withValues(
+                                                          alpha: 0.3)),
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(
+                                                            Icons.stars_rounded,
+                                                            size: 12,
+                                                            color: _accent),
+                                                        const SizedBox(
+                                                            width: 4),
+                                                        Text(
+                                                            'Selected Location',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _accent)),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 2),
+                                                    SizedBox(
+                                                      width: 170,
+                                                      child: Text(
+                                                          selectedAddress,
+                                                          style: GoogleFonts.inter(
+                                                              fontSize: 9,
+                                                              color:
+                                                                  _textPrimary),
+                                                          maxLines: 2,
+                                                          overflow: TextOverflow
+                                                              .ellipsis),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
+                                              const SizedBox(height: 4),
+                                              const Icon(Icons.location_on,
+                                                  size: 40, color: _accent),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(width: 12),
-                                        Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                      ),
+                                      Positioned(
+                                        right: 10,
+                                        bottom: 10,
+                                        child: Column(
                                           children: [
-                                            Text('Coordinates', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary, fontWeight: FontWeight.bold)),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${currentLat.toStringAsFixed(4)}° N, ${currentLng.toStringAsFixed(4)}° E',
-                                              style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _accent),
+                                            FloatingActionButton.small(
+                                              heroTag: 'dialogRecenter',
+                                              onPressed: () {
+                                                try {
+                                                  dialogMapController.move(
+                                                      LatLng(currentLat,
+                                                          currentLng),
+                                                      16.0);
+                                                  performReverseGeocode(
+                                                      currentLat, currentLng);
+                                                } catch (_) {}
+                                              },
+                                              backgroundColor: _cardBg,
+                                              foregroundColor: _accent,
+                                              child: const Icon(
+                                                  Icons.my_location,
+                                                  size: 18),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            FloatingActionButton.small(
+                                              heroTag: 'dialogZoomIn',
+                                              onPressed: () {
+                                                try {
+                                                  final zoom =
+                                                      dialogMapController
+                                                              .camera.zoom +
+                                                          1;
+                                                  dialogMapController.move(
+                                                      LatLng(currentLat,
+                                                          currentLng),
+                                                      zoom);
+                                                } catch (_) {}
+                                              },
+                                              backgroundColor: _cardBg,
+                                              foregroundColor: _textPrimary,
+                                              child: const Icon(Icons.add,
+                                                  size: 18),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            FloatingActionButton.small(
+                                              heroTag: 'dialogZoomOut',
+                                              onPressed: () {
+                                                try {
+                                                  final zoom =
+                                                      dialogMapController
+                                                              .camera.zoom -
+                                                          1;
+                                                  dialogMapController.move(
+                                                      LatLng(currentLat,
+                                                          currentLng),
+                                                      zoom);
+                                                } catch (_) {}
+                                              },
+                                              backgroundColor: _cardBg,
+                                              foregroundColor: _textPrimary,
+                                              child: const Icon(Icons.remove,
+                                                  size: 18),
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(width: 12),
-                                        ElevatedButton.icon(
-                                          onPressed: () {
-                                            performReverseGeocode(currentLat, currentLng);
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text('Stop location updated: $selectedAddress'), backgroundColor: _accent, duration: const Duration(seconds: 2)),
-                                            );
-                                          },
-                                          icon: const Icon(Icons.check_circle_outline, size: 16),
-                                          label: const Text('Use Location'),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: _accent,
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                          ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _cardBg,
+                                    border:
+                                        Border(top: BorderSide(color: _border)),
+                                  ),
+                                  child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 10,
+                                    runSpacing: 6,
+                                    children: [
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                            maxWidth: isMobileDlg ? 210 : 280),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              selectedAddress,
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _textPrimary),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              '${currentLat.toStringAsFixed(4)}° N, ${currentLng.toStringAsFixed(4)}° E',
+                                              style: GoogleFonts.inter(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: _accent),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      ElevatedButton.icon(
+                                        onPressed: () {
+                                          performReverseGeocode(
+                                              currentLat, currentLng);
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                                content: Text(
+                                                    'Stop location updated: $selectedAddress'),
+                                                backgroundColor: _accent,
+                                                duration:
+                                                    const Duration(seconds: 2)),
+                                          );
+                                        },
+                                        icon: const Icon(
+                                            Icons.check_circle_outline,
+                                            size: 15),
+                                        label: const Text('Use Pin'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: _accent,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 8),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+
+                          final formPanel = SingleChildScrollView(
+                            padding: EdgeInsets.all(isMobileDlg ? 14 : 20),
+                            child: Form(
+                              key: formKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Stop Details & Configuration',
+                                      style: GoogleFonts.inter(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                          color: _textPrimary)),
+                                  const SizedBox(height: 16),
+                                  AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
+                                    initialValue: (selectedRouteId != null &&
+                                            _routes.any((r) =>
+                                                r['id'].toString() ==
+                                                selectedRouteId))
+                                        ? selectedRouteId
+                                        : null,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Select Route *',
+                                        border: OutlineInputBorder()),
+                                    items: _routes
+                                        .map((r) => DropdownMenuItem<String>(
+                                            value: r['id'].toString(),
+                                            child: Text(r['route_name'])))
+                                        .toList(),
+                                    onChanged: (val) => setDialogState(
+                                        () => selectedRouteId = val),
+                                    validator: (val) =>
+                                        val == null ? 'Required' : null,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: nameController,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Stop Name *',
+                                        border: OutlineInputBorder(),
+                                        hintText: 'e.g. Sector 62 Main Gate'),
+                                    validator: (val) =>
+                                        val == null || val.isEmpty
+                                            ? 'Required'
+                                            : null,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: codeController,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Stop Code (optional)',
+                                        border: OutlineInputBorder(),
+                                        hintText: 'e.g. ST-001'),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: latController,
+                                          readOnly: true,
+                                          decoration: const InputDecoration(
+                                              labelText: 'Latitude *',
+                                              border: OutlineInputBorder(),
+                                              suffixIcon: Icon(
+                                                  Icons.lock_outline,
+                                                  size: 16)),
+                                          validator: (val) =>
+                                              val == null || val.isEmpty
+                                                  ? 'Required'
+                                                  : null,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: lngController,
+                                          readOnly: true,
+                                          decoration: const InputDecoration(
+                                              labelText: 'Longitude *',
+                                              border: OutlineInputBorder(),
+                                              suffixIcon: Icon(
+                                                  Icons.lock_outline,
+                                                  size: 16)),
+                                          validator: (val) =>
+                                              val == null || val.isEmpty
+                                                  ? 'Required'
+                                                  : null,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: orderController,
+                                          decoration: const InputDecoration(
+                                              labelText:
+                                                  'Stop Order / Sequence *',
+                                              border: OutlineInputBorder()),
+                                          keyboardType: TextInputType.number,
+                                          validator: (val) =>
+                                              val == null || val.isEmpty
+                                                  ? 'Required'
+                                                  : null,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: timeController,
+                                          decoration: const InputDecoration(
+                                              labelText: 'Estimated Time *',
+                                              border: OutlineInputBorder(),
+                                              hintText: 'HH:MM:SS'),
+                                          validator: (val) =>
+                                              val == null || val.isEmpty
+                                                  ? 'Required'
+                                                  : null,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
+                                    initialValue: [
+                                      'Pickup',
+                                      'Drop',
+                                      'Pickup & Drop'
+                                    ].contains(stopType)
+                                        ? stopType
+                                        : 'Pickup',
+                                    decoration: const InputDecoration(
+                                        labelText: 'Stop Type *',
+                                        border: OutlineInputBorder()),
+                                    items: ['Pickup', 'Drop', 'Pickup & Drop']
+                                        .map((t) => DropdownMenuItem(
+                                            value: t, child: Text(t)))
+                                        .toList(),
+                                    onChanged: (val) =>
+                                        setDialogState(() => stopType = val!),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: landmarkController,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Landmark / Area',
+                                        border: OutlineInputBorder()),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: radiusController,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Geofence Radius (meters) *',
+                                        border: OutlineInputBorder()),
+                                    keyboardType: TextInputType.number,
+                                    validator: (val) =>
+                                        val == null || val.isEmpty
+                                            ? 'Required'
+                                            : null,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
+                                    initialValue: [
+                                      'Active',
+                                      'Inactive',
+                                      'Deleted'
+                                    ].contains(status)
+                                        ? status
+                                        : 'Active',
+                                    decoration: const InputDecoration(
+                                        labelText: 'Status *',
+                                        border: OutlineInputBorder()),
+                                    items: ['Active', 'Inactive', 'Deleted']
+                                        .map((s) => DropdownMenuItem(
+                                            value: s, child: Text(s)))
+                                        .toList(),
+                                    onChanged: (val) =>
+                                        setDialogState(() => status = val!),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
+                          );
 
-                          VerticalDivider(width: 1, color: _border),
-
-                          // Right Side: Form Fields (Flex: 5)
-                          Expanded(
-                            flex: 5,
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(20),
-                              child: Form(
-                                key: formKey,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Stop Details & Configuration', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: _textPrimary)),
-                                    const SizedBox(height: 16),
-
-                                    AppSearchableDropdownFormField<String>.fromMenuItems(
-                                      initialValue: (selectedRouteId != null && _routes.any((r) => r['id'].toString() == selectedRouteId)) ? selectedRouteId : null,
-                                      decoration: const InputDecoration(labelText: 'Select Route *', border: OutlineInputBorder()),
-                                      items: _routes.map((r) => DropdownMenuItem<String>(value: r['id'].toString(), child: Text(r['route_name']))).toList(),
-                                      onChanged: (val) => setDialogState(() => selectedRouteId = val),
-                                      validator: (val) => val == null ? 'Required' : null,
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    TextFormField(
-                                      controller: nameController,
-                                      decoration: const InputDecoration(labelText: 'Stop Name *', border: OutlineInputBorder(), hintText: 'e.g. Sector 62 Main Gate'),
-                                      validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    TextFormField(
-                                      controller: codeController,
-                                      decoration: const InputDecoration(labelText: 'Stop Code (optional)', border: OutlineInputBorder(), hintText: 'e.g. ST-001'),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: TextFormField(
-                                            controller: latController,
-                                            readOnly: true,
-                                            decoration: const InputDecoration(labelText: 'Latitude *', border: OutlineInputBorder(), suffixIcon: Icon(Icons.lock_outline, size: 16)),
-                                            validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: TextFormField(
-                                            controller: lngController,
-                                            readOnly: true,
-                                            decoration: const InputDecoration(labelText: 'Longitude *', border: OutlineInputBorder(), suffixIcon: Icon(Icons.lock_outline, size: 16)),
-                                            validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: TextFormField(
-                                            controller: orderController,
-                                            decoration: const InputDecoration(labelText: 'Stop Order / Sequence *', border: OutlineInputBorder()),
-                                            keyboardType: TextInputType.number,
-                                            validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: TextFormField(
-                                            controller: timeController,
-                                            decoration: const InputDecoration(labelText: 'Estimated Time *', border: OutlineInputBorder(), hintText: 'HH:MM:SS'),
-                                            validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    AppSearchableDropdownFormField<String>.fromMenuItems(
-                                      initialValue: ['Pickup', 'Drop', 'Pickup & Drop'].contains(stopType) ? stopType : 'Pickup',
-                                      decoration: const InputDecoration(labelText: 'Stop Type *', border: OutlineInputBorder()),
-                                      items: ['Pickup', 'Drop', 'Pickup & Drop'].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                                      onChanged: (val) => setDialogState(() => stopType = val!),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    TextFormField(
-                                      controller: landmarkController,
-                                      decoration: const InputDecoration(labelText: 'Landmark / Area', border: OutlineInputBorder()),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    TextFormField(
-                                      controller: radiusController,
-                                      decoration: const InputDecoration(labelText: 'Geofence Radius (meters) *', border: OutlineInputBorder()),
-                                      keyboardType: TextInputType.number,
-                                      validator: (val) => val == null || val.isEmpty ? 'Required' : null,
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    AppSearchableDropdownFormField<String>.fromMenuItems(
-                                      initialValue: ['Active', 'Inactive', 'Deleted'].contains(status) ? status : 'Active',
-                                      decoration: const InputDecoration(labelText: 'Status *', border: OutlineInputBorder()),
-                                      items: ['Active', 'Inactive', 'Deleted'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                      onChanged: (val) => setDialogState(() => status = val!),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                          if (isMobileDlg) {
+                            return Column(
+                              children: [
+                                SizedBox(height: 280, child: mapPicker),
+                                Divider(height: 1, color: _border),
+                                Expanded(child: formPanel),
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 6, child: mapPicker),
+                              VerticalDivider(width: 1, color: _border),
+                              Expanded(flex: 5, child: formPanel),
+                            ],
+                          );
+                        },
                       ),
                     ),
 
                     // Dialog Footer Actions
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isMobileDlg ? 14 : 24,
+                        vertical: isMobileDlg ? 10 : 14,
+                      ),
                       decoration: BoxDecoration(
                         color: _cardBg,
                         border: Border(top: BorderSide(color: _border)),
@@ -1905,49 +2383,79 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         children: [
                           OutlinedButton(
                             onPressed: () => Navigator.pop(ctx),
-                            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14)),
+                            style: OutlinedButton.styleFrom(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isMobileDlg ? 16 : 24,
+                                vertical: isMobileDlg ? 10 : 14,
+                              ),
+                            ),
                             child: const Text('Cancel'),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           ElevatedButton(
                             onPressed: () async {
                               if (formKey.currentState!.validate()) {
-                                final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
+                                final schoolId = ref
+                                    .read(authProvider)
+                                    .userData?['school_id']
+                                    ?.toString();
                                 final payload = {
                                   "school_id": schoolId,
                                   "route_id": selectedRouteId,
                                   "stop_name": nameController.text,
-                                  "stop_code": codeController.text.isEmpty ? null : codeController.text,
-                                  "latitude": double.tryParse(latController.text) ?? currentLat,
-                                  "longitude": double.tryParse(lngController.text) ?? currentLng,
-                                  "stop_order": int.tryParse(orderController.text) ?? 1,
+                                  "stop_code": codeController.text.isEmpty
+                                      ? null
+                                      : codeController.text,
+                                  "latitude":
+                                      double.tryParse(latController.text) ??
+                                          currentLat,
+                                  "longitude":
+                                      double.tryParse(lngController.text) ??
+                                          currentLng,
+                                  "stop_order":
+                                      int.tryParse(orderController.text) ?? 1,
                                   "estimated_arrival": timeController.text,
                                   "stop_type": stopType,
-                                  "landmark": landmarkController.text.isEmpty ? null : landmarkController.text,
-                                  "radius_meters": int.tryParse(radiusController.text) ?? 200,
+                                  "landmark": landmarkController.text.isEmpty
+                                      ? null
+                                      : landmarkController.text,
+                                  "radius_meters":
+                                      int.tryParse(radiusController.text) ??
+                                          200,
                                   "status": status
                                 };
 
                                 try {
                                   if (isEdit) {
-                                    await ApiService().put('/transport/stops/${existing['id']}', payload);
+                                    await ApiService().put(
+                                        '/transport/stops/${existing['id']}',
+                                        payload);
                                   } else {
-                                    await ApiService().post('/transport/stops', payload);
+                                    await ApiService()
+                                        .post('/transport/stops', payload);
                                   }
                                   if (ctx.mounted) Navigator.pop(ctx);
                                   if (!mounted) return;
                                   _loadData();
                                   _loadStops();
                                   if (_selectedPreviewRoute != null) {
-                                    _loadStopsPreviewRoute(_selectedPreviewRoute['id']);
+                                    _loadStopsPreviewRoute(
+                                        _selectedPreviewRoute['id']);
                                   }
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(isEdit ? 'Stop updated successfully' : 'Stop created successfully'), backgroundColor: _green),
+                                    SnackBar(
+                                        content: Text(isEdit
+                                            ? 'Stop updated successfully'
+                                            : 'Stop created successfully'),
+                                        backgroundColor: _green),
                                   );
                                 } catch (e) {
                                   if (mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Failed to save stop: $e'), backgroundColor: _red),
+                                      SnackBar(
+                                          content:
+                                              Text('Failed to save stop: $e'),
+                                          backgroundColor: _red),
                                     );
                                   }
                                 }
@@ -1956,10 +2464,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _accent,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 28, vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
-                            child: Text(isEdit ? 'Save Changes' : 'Create Stop'),
+                            child:
+                                Text(isEdit ? 'Save Changes' : 'Create Stop'),
                           ),
                         ],
                       ),
@@ -2012,8 +2523,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           indicatorColor: Theme.of(context).colorScheme.primary,
           indicatorWeight: 2.5,
           indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+          labelStyle:
+              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle:
+              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
           tabs: [
             _buildTabItem(Icons.grid_view_outlined, 'Overview'),
             _buildTabItem(Icons.alt_route_rounded, 'Route Management'),
@@ -2034,12 +2547,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     return IndexedStack(
       index: activeIdx,
       children: [
-        _visitedTabs.contains(0) ? _buildOverviewTab() : const SizedBox.shrink(),
-        _visitedTabs.contains(1) ? _buildRouteManagementTab() : const SizedBox.shrink(),
-        _visitedTabs.contains(2) ? _buildLiveTrackingTab() : const SizedBox.shrink(),
-        _visitedTabs.contains(3) ? _buildRouteReportsTab() : const SizedBox.shrink(),
+        _visitedTabs.contains(0)
+            ? _buildOverviewTab()
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(1)
+            ? _buildRouteManagementTab()
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(2)
+            ? _buildLiveTrackingTab()
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(3)
+            ? _buildRouteReportsTab()
+            : const SizedBox.shrink(),
         _visitedTabs.contains(4) ? _buildStopsTab() : const SizedBox.shrink(),
-        _visitedTabs.contains(5) ? _buildStudentAssignmentTab() : const SizedBox.shrink(),
+        _visitedTabs.contains(5)
+            ? _buildStudentAssignmentTab()
+            : const SizedBox.shrink(),
       ],
     );
   }
@@ -2053,42 +2576,313 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       );
     }
 
+    final isMobile = MediaQuery.of(context).size.width < 768;
+    final horizontalPad = isMobile ? 12.0 : 24.0;
+
     return Scaffold(
       backgroundColor: _bg,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Row
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-            child: _buildHeader(),
-          ),
-          const SizedBox(height: 20),
-          
-          // Navigation TabBar Card
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: _buildTabBar(),
-          ),
-          const SizedBox(height: 16),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header Row
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                isMobile ? 44 : 24,
+                horizontalPad,
+                0,
+              ),
+              child: _buildHeader(isMobile: isMobile),
+            ),
+            SizedBox(height: isMobile ? 10 : 20),
 
-          // Active Tab view
-          Expanded(
-            child: _buildTabContent(),
-          ),
-        ],
+            // Navigation TabBar Card
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+              child: _buildTabBar(),
+            ),
+            SizedBox(height: isMobile ? 10 : 16),
+
+            // Active Tab view
+            Expanded(
+              child: _buildTabContent(),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  void _openBulkTransferDialog() {
+    final initialKey = _tabController.index == 4 ? 'stops' : 'routes';
+    showDialog(
+      context: context,
+      builder: (_) => BulkDataTransferDialog(
+        title: 'Routes & Stops — Bulk Upload & Export',
+        subtitle:
+            'Download templates, import bus routes or stops, and export transport schedules tagged to your institute.',
+        icon: Icons.alt_route_rounded,
+        accentColor: _accent,
+        initialEntityKey: initialKey,
+        entities: const [
+          BulkTransferEntityConfig(
+            key: 'routes',
+            label: 'Bus Routes',
+            templateEndpoint: '/transport/bulk/template',
+            uploadEndpoint: '/transport/bulk-import/upload',
+            exportEndpoint: '/transport/bulk/export',
+            templateBaseFileName: 'transport_routes_template',
+            exportBaseFileName: 'transport_routes_export',
+            extraFormFields: {'entity': 'routes'},
+            extraExportQuery: {'entity': 'routes'},
+            sampleCsvText:
+                'Route Code,Route Name,Area Zone,Distance KM,Start Time,End Time,Vehicle No,Status\nRT-NORTH-01,North Campus Express,North Zone,18.5,07:15,08:25,KA01-EDU-1001,Active',
+          ),
+          BulkTransferEntityConfig(
+            key: 'stops',
+            label: 'Route Stops',
+            templateEndpoint: '/transport/bulk/template',
+            uploadEndpoint: '/transport/bulk-import/upload',
+            exportEndpoint: '/transport/bulk/export',
+            templateBaseFileName: 'transport_stops_template',
+            exportBaseFileName: 'transport_stops_export',
+            extraFormFields: {'entity': 'stops'},
+            extraExportQuery: {'entity': 'stops'},
+            sampleCsvText:
+                'Route Code,Stop Code,Stop Name,Stop Order,Stop Type,Landmark,Latitude,Longitude,Estimated Arrival,Radius Meters,Status\nRT-NORTH-01,STP-01,City Center Gate,1,Pickup,Near Metro Exit 2,12.9716,77.5946,07:25,200,Active',
+          ),
+        ],
+        onImportSuccess: () {
+          _loadTabIfNeeded(1, forceReload: true);
+          _loadStops();
+        },
+      ),
+    );
+  }
+
+  void _openFullscreenOsmMap({
+    required String title,
+    String? subtitle,
+    required LatLng initialCenter,
+    required List<LatLng> polylinePoints,
+    required List<Marker> markers,
+    List<LatLng> fitPoints = const [],
+    Widget? bottomCard,
+  }) {
+    final fsController = MapController();
+    showDialog(
+      context: context,
+      useSafeArea: false,
+      builder: (ctx) => Dialog(
+        insetPadding: EdgeInsets.zero,
+        backgroundColor: _bg,
+        child: Stack(
+          children: [
+            FlutterMap(
+              mapController: fsController,
+              options: MapOptions(
+                initialCenter: initialCenter,
+                initialZoom: 13.8,
+                interactionOptions:
+                    const InteractionOptions(flags: InteractiveFlag.all),
+                onMapReady: () {
+                  if (fitPoints.length >= 2) {
+                    try {
+                      fsController.fitCamera(
+                        CameraFit.bounds(
+                          bounds: LatLngBounds.fromPoints(fitPoints),
+                          padding: const EdgeInsets.fromLTRB(40, 100, 40, 120),
+                        ),
+                      );
+                    } catch (_) {}
+                  }
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: kOsmTileUrlTemplate,
+                  userAgentPackageName: 'com.edushamiit.admin',
+                  maxZoom: 19,
+                  tileProvider: CancellableNetworkTileProvider(),
+                ),
+                if (polylinePoints.length >= 2)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: polylinePoints,
+                        strokeWidth: 4.5,
+                        color: _accent,
+                      ),
+                    ],
+                  ),
+                MarkerLayer(markers: markers),
+              ],
+            ),
+
+            // Top Floating Bar
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _cardBg.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.14),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: Icon(Icons.arrow_back_rounded,
+                              color: _textPrimary, size: 20),
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 34, minHeight: 34),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textPrimary,
+                                ),
+                              ),
+                              if (subtitle != null && subtitle.isNotEmpty)
+                                Text(
+                                  subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textSecondary),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Bottom-Right Map Controls
+            Positioned(
+              right: 12,
+              bottom: bottomCard != null ? 130 : 24,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (fitPoints.length >= 2) ...[
+                      FloatingActionButton.small(
+                        heroTag: 'rmFsFit',
+                        onPressed: () {
+                          try {
+                            fsController.fitCamera(
+                              CameraFit.bounds(
+                                bounds: LatLngBounds.fromPoints(fitPoints),
+                                padding:
+                                    const EdgeInsets.fromLTRB(40, 100, 40, 120),
+                              ),
+                            );
+                          } catch (_) {}
+                        },
+                        backgroundColor: _cardBg,
+                        foregroundColor: _accent,
+                        child: const Icon(Icons.zoom_out_map_rounded, size: 18),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    FloatingActionButton.small(
+                      heroTag: 'rmFsRecenter',
+                      onPressed: () {
+                        try {
+                          fsController.move(initialCenter, 14.5);
+                        } catch (_) {}
+                      },
+                      backgroundColor: _cardBg,
+                      foregroundColor: _accent,
+                      child: const Icon(Icons.my_location_rounded, size: 18),
+                    ),
+                    const SizedBox(height: 8),
+                    FloatingActionButton.small(
+                      heroTag: 'rmFsZoomIn',
+                      onPressed: () {
+                        fsController.move(
+                          fsController.camera.center,
+                          (fsController.camera.zoom + 1.0).clamp(3.0, 18.5),
+                        );
+                      },
+                      backgroundColor: _cardBg,
+                      foregroundColor: _textPrimary,
+                      child: const Icon(Icons.add_rounded, size: 18),
+                    ),
+                    const SizedBox(height: 6),
+                    FloatingActionButton.small(
+                      heroTag: 'rmFsZoomOut',
+                      onPressed: () {
+                        fsController.move(
+                          fsController.camera.center,
+                          (fsController.camera.zoom - 1.0).clamp(3.0, 18.5),
+                        );
+                      },
+                      backgroundColor: _cardBg,
+                      foregroundColor: _textPrimary,
+                      child: const Icon(Icons.remove_rounded, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            if (bottomCard != null)
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 12,
+                child: SafeArea(top: false, child: bottomCard),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader({bool isMobile = false}) {
     String title = 'Overview';
-    String desc = 'Get a real-time overview of your entire route operations and performance.';
+    String desc =
+        'Get a real-time overview of your entire route operations and performance.';
 
     switch (_tabController.index) {
       case 0:
         title = 'Overview';
-        desc = 'Get a real-time overview of your entire route operations and performance.';
+        desc =
+            'Get a real-time overview of your entire route operations and performance.';
         break;
       case 1:
         title = 'Route Management';
@@ -2100,7 +2894,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         break;
       case 3:
         title = 'Route Reports';
-        desc = 'Comprehensive route analytics, delay metrics, and distance logs.';
+        desc =
+            'Comprehensive route analytics, delay metrics, and distance logs.';
         break;
       case 4:
         title = 'Stops Management';
@@ -2108,137 +2903,197 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         break;
       case 5:
         title = 'Passenger Assignment';
-        desc = 'Assign passengers to stops for route: ${_saSelectedRoute?['route_name'] ?? 'Select Route'}';
+        desc =
+            'Assign passengers to stops for route: ${_saSelectedRoute?['route_name'] ?? 'Select Route'}';
         break;
     }
 
     final now = DateTime.now();
     final dateStr = 'Today, ${now.day} ${_getMonthName(now.month)} ${now.year}';
+    final isBulkAdmin = ref.watch(isBulkAdminProvider);
+
+    if (isMobile) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary,
+                  ),
+                ),
+                Text(
+                  desc,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: _textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (isBulkAdmin)
+            IconButton(
+              tooltip: 'Bulk Upload / Export',
+              onPressed: _openBulkTransferDialog,
+              icon: const Icon(Icons.cloud_upload_outlined,
+                  size: 19, color: _accent),
+              style: IconButton.styleFrom(
+                backgroundColor: _cardBg,
+                side: BorderSide(color: _border),
+                padding: const EdgeInsets.all(8),
+                minimumSize: const Size(36, 36),
+              ),
+            ),
+          const SizedBox(width: 6),
+          InkWell(
+            onTap: _openChangeRequestsDialog,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _accent.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Badge(
+                    isLabelVisible: _pendingChangeRequestsCount > 0,
+                    label: Text('$_pendingChangeRequestsCount'),
+                    child: const Icon(Icons.swap_horiz_rounded,
+                        size: 16, color: _accent),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Requests',
+                    style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: _accent),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final titleColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.inter(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: _textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          desc,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            color: _textSecondary,
+          ),
+        ),
+      ],
+    );
+
+    final bulkButton = isBulkAdmin
+        ? OutlinedButton.icon(
+            onPressed: _openBulkTransferDialog,
+            icon: const Icon(Icons.cloud_upload_outlined,
+                size: 15, color: _accent),
+            label: Text(
+              'Bulk Upload / Templates',
+              style: GoogleFonts.inter(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: _accent),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          )
+        : null;
+
+    final changeRequestsButton = OutlinedButton.icon(
+      onPressed: _openChangeRequestsDialog,
+      icon: Badge(
+        isLabelVisible: _pendingChangeRequestsCount > 0,
+        label: Text('$_pendingChangeRequestsCount'),
+        child: const Icon(Icons.swap_horiz_rounded, size: 15, color: _accent),
+      ),
+      label: Text(
+        'Change Requests',
+        style: GoogleFonts.inter(
+            fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
+      ),
+      style: OutlinedButton.styleFrom(
+        side: const BorderSide(color: _accent),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      ),
+    );
+
+    final dateBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.calendar_today_rounded, size: 14, color: _textSecondary),
+          const SizedBox(width: 8),
+          Text(
+            dateStr,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: _textPrimary,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Icon(Icons.keyboard_arrow_down_rounded,
+              size: 16, color: _textSecondary),
+        ],
+      ),
+    );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Expanded(child: titleColumn),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                title,
-                style: GoogleFonts.inter(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                desc,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: _textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (ref.watch(isBulkAdminProvider)) ...[
-          OutlinedButton.icon(
-            onPressed: () {
-              final initialKey = _tabController.index == 4 ? 'stops' : 'routes';
-              showDialog(
-                context: context,
-                builder: (_) => BulkDataTransferDialog(
-                  title: 'Routes & Stops — Bulk Upload & Export',
-                  subtitle: 'Download templates, import bus routes or stops, and export transport schedules tagged to your institute.',
-                  icon: Icons.alt_route_rounded,
-                  accentColor: _accent,
-                  initialEntityKey: initialKey,
-                  entities: const [
-                    BulkTransferEntityConfig(
-                      key: 'routes',
-                      label: 'Bus Routes',
-                      templateEndpoint: '/transport/bulk/template',
-                      uploadEndpoint: '/transport/bulk-import/upload',
-                      exportEndpoint: '/transport/bulk/export',
-                      templateBaseFileName: 'transport_routes_template',
-                      exportBaseFileName: 'transport_routes_export',
-                      extraFormFields: {'entity': 'routes'},
-                      extraExportQuery: {'entity': 'routes'},
-                      sampleCsvText: 'Route Code,Route Name,Area Zone,Distance KM,Start Time,End Time,Vehicle No,Status\nRT-NORTH-01,North Campus Express,North Zone,18.5,07:15,08:25,KA01-EDU-1001,Active',
-                    ),
-                    BulkTransferEntityConfig(
-                      key: 'stops',
-                      label: 'Route Stops',
-                      templateEndpoint: '/transport/bulk/template',
-                      uploadEndpoint: '/transport/bulk-import/upload',
-                      exportEndpoint: '/transport/bulk/export',
-                      templateBaseFileName: 'transport_stops_template',
-                      exportBaseFileName: 'transport_stops_export',
-                      extraFormFields: {'entity': 'stops'},
-                      extraExportQuery: {'entity': 'stops'},
-                      sampleCsvText: 'Route Code,Stop Code,Stop Name,Stop Order,Stop Type,Landmark,Latitude,Longitude,Estimated Arrival,Radius Meters,Status\nRT-NORTH-01,STP-01,City Center Gate,1,Pickup,Near Metro Exit 2,12.9716,77.5946,07:25,200,Active',
-                    ),
-                  ],
-                  onImportSuccess: () {
-                    _loadTabIfNeeded(1, forceReload: true);
-                    _loadStops();
-                  },
-                ),
-              );
-            },
-            icon: const Icon(Icons.cloud_upload_outlined, size: 15, color: _accent),
-            label: Text(
-              'Bulk Upload / Templates',
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
-            ),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: _accent),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            ),
-          ),
-          const SizedBox(width: 10),
-        ],
-        OutlinedButton.icon(
-          onPressed: _openChangeRequestsDialog,
-          icon: Badge(
-            isLabelVisible: _pendingChangeRequestsCount > 0,
-            label: Text('$_pendingChangeRequestsCount'),
-            child: const Icon(Icons.swap_horiz_rounded, size: 15, color: _accent),
-          ),
-          label: Text(
-            'Change Requests',
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
-          ),
-          style: OutlinedButton.styleFrom(
-            side: const BorderSide(color: _accent),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.calendar_today_rounded, size: 14, color: _textSecondary),
-              const SizedBox(width: 8),
-              Text(
-                dateStr,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _textPrimary,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _textSecondary),
+              if (bulkButton != null) bulkButton,
+              changeRequestsButton,
+              dateBadge,
             ],
           ),
         ),
@@ -2249,7 +3104,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   // --- 1. OVERVIEW TAB ---
   // --- 1. OVERVIEW TAB HELPERS & COMPONENT IMPLEMENTATION ---
   String _getMonthName(int month) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     if (month >= 1 && month <= 12) return months[month - 1];
     return '';
   }
@@ -2261,7 +3129,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     if (r['area'] != null && r['area'].toString().isNotEmpty) {
       return r['area'].toString();
     }
-    if (r['start_location'] != null && r['start_location'].toString().isNotEmpty) {
+    if (r['start_location'] != null &&
+        r['start_location'].toString().isNotEmpty) {
       return r['start_location'].toString();
     }
     final name = (r['route_name'] ?? '').toString();
@@ -2281,7 +3150,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   String _extractType(Map<String, dynamic> r) {
     final type = (r['type'] ?? r['route_type'] ?? '').toString().toLowerCase();
-    if (type.contains('pickup') && type.contains('drop')) return 'Pickup & Drop';
+    if (type.contains('pickup') && type.contains('drop'))
+      return 'Pickup & Drop';
     if (type.contains('pickup')) return 'Pickup';
     if (type.contains('drop')) return 'Drop';
     return 'Pickup & Drop';
@@ -2294,13 +3164,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       final type = _extractType(r).toLowerCase();
       final status = _extractStatus(r).toLowerCase();
 
-      if (_overviewAreaFilter != 'All' && !area.contains(_overviewAreaFilter.toLowerCase())) {
+      if (_overviewAreaFilter != 'All' &&
+          !area.contains(_overviewAreaFilter.toLowerCase())) {
         return false;
       }
-      if (_overviewTypeFilter != 'All' && !type.contains(_overviewTypeFilter.toLowerCase())) {
+      if (_overviewTypeFilter != 'All' &&
+          !type.contains(_overviewTypeFilter.toLowerCase())) {
         return false;
       }
-      if (_overviewStatusFilter != 'All' && status != _overviewStatusFilter.toLowerCase()) {
+      if (_overviewStatusFilter != 'All' &&
+          status != _overviewStatusFilter.toLowerCase()) {
         return false;
       }
       return true;
@@ -2315,15 +3188,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           // 1. KPI Metrics
           _buildOverviewMetrics(filtered),
           const SizedBox(height: 12),
-          
+
           // 2. Filters
           _buildOverviewFilters(),
           const SizedBox(height: 12),
-          
+
           // 3. Charts
           _buildOverviewCharts(filtered),
           const SizedBox(height: 12),
-          
+
           // 4. Split Pane Details (Recent Routes & Sidebar Summary)
           _buildOverviewSplitLayout(filtered),
         ],
@@ -2333,22 +3206,75 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Widget _buildOverviewMetrics(List<dynamic> filteredRoutes) {
     final totalRoutes = filteredRoutes.length;
-    final activeRoutes = filteredRoutes.where((r) => _extractStatus(r) == 'Active').length;
-    final double totalDistance = filteredRoutes.fold(0.0, (sum, r) => sum + (double.tryParse((r['distance_km'] ?? r['distance'] ?? 0).toString()) ?? 0.0));
-    final int totalStops = filteredRoutes.fold(0, (sum, r) => sum + (int.tryParse((r['stops_count'] ?? r['total_stops'] ?? (r['stops'] as List?)?.length ?? 0).toString()) ?? 0));
-    final assignedBuses = filteredRoutes.where((r) => r['bus_number'] != null || r['vehicle_id'] != null || r['bus_routes'] != null || r['bus_id'] != null).length;
-    final assignedDrivers = filteredRoutes.where((r) => r['driver_name'] != null || r['driver_id'] != null || r['drivers'] != null).length;
+    final activeRoutes =
+        filteredRoutes.where((r) => _extractStatus(r) == 'Active').length;
+    final double totalDistance = filteredRoutes.fold(
+        0.0,
+        (sum, r) =>
+            sum +
+            (double.tryParse(
+                    (r['distance_km'] ?? r['distance'] ?? 0).toString()) ??
+                0.0));
+    final int totalStops = filteredRoutes.fold(
+        0,
+        (sum, r) =>
+            sum +
+            (int.tryParse((r['stops_count'] ??
+                        r['total_stops'] ??
+                        (r['stops'] as List?)?.length ??
+                        0)
+                    .toString()) ??
+                0));
+    final assignedBuses = filteredRoutes
+        .where((r) =>
+            r['bus_number'] != null ||
+            r['vehicle_id'] != null ||
+            r['bus_routes'] != null ||
+            r['bus_id'] != null)
+        .length;
+    final assignedDrivers = filteredRoutes
+        .where((r) =>
+            r['driver_name'] != null ||
+            r['driver_id'] != null ||
+            r['drivers'] != null)
+        .length;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final double width = constraints.maxWidth;
         final cards = [
-          _buildKPICard('Total Routes', '$totalRoutes', 'All Routes', Icons.directions_bus_rounded, Theme.of(context).colorScheme.primary),
-          _buildKPICard('Active Routes', '$activeRoutes', '${totalRoutes > 0 ? (activeRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.check_circle_rounded, const Color(0xFF10B981)),
-          _buildKPICard('Total Distance', '${totalDistance.toStringAsFixed(1)} km', 'All Routes', Icons.straighten_rounded, const Color(0xFFF59E0B)),
-          _buildKPICard('Total Stops', '$totalStops', 'All Routes', Icons.location_on_rounded, const Color(0xFF8B5CF6)),
-          _buildKPICard('Assigned Buses', '$assignedBuses', '${totalRoutes > 0 ? (assignedBuses / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.directions_bus_filled_rounded, const Color(0xFF3B82F6)),
-          _buildKPICard('Assigned Drivers', '$assignedDrivers', '${totalRoutes > 0 ? (assignedDrivers / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.person_rounded, const Color(0xFF10B981)),
+          _buildKPICard(
+              'Total Routes',
+              '$totalRoutes',
+              'All Routes',
+              Icons.directions_bus_rounded,
+              Theme.of(context).colorScheme.primary),
+          _buildKPICard(
+              'Active Routes',
+              '$activeRoutes',
+              '${totalRoutes > 0 ? (activeRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%',
+              Icons.check_circle_rounded,
+              const Color(0xFF10B981)),
+          _buildKPICard(
+              'Total Distance',
+              '${totalDistance.toStringAsFixed(1)} km',
+              'All Routes',
+              Icons.straighten_rounded,
+              const Color(0xFFF59E0B)),
+          _buildKPICard('Total Stops', '$totalStops', 'All Routes',
+              Icons.location_on_rounded, const Color(0xFF8B5CF6)),
+          _buildKPICard(
+              'Assigned Buses',
+              '$assignedBuses',
+              '${totalRoutes > 0 ? (assignedBuses / totalRoutes * 100).toStringAsFixed(1) : 0}%',
+              Icons.directions_bus_filled_rounded,
+              const Color(0xFF3B82F6)),
+          _buildKPICard(
+              'Assigned Drivers',
+              '$assignedDrivers',
+              '${totalRoutes > 0 ? (assignedDrivers / totalRoutes * 100).toStringAsFixed(1) : 0}%',
+              Icons.person_rounded,
+              const Color(0xFF10B981)),
         ];
 
         final int cols;
@@ -2364,25 +3290,34 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         }
 
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((width - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((width - totalSpacing) / cols).floorToDouble();
 
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+          children:
+              cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
         );
       },
     );
   }
 
   Widget _buildOverviewFilters() {
-    final startStr = "${_overviewDateRange.start.day.toString().padLeft(2, '0')} ${_getMonthName(_overviewDateRange.start.month)} ${_overviewDateRange.start.year}";
-    final endStr = "${_overviewDateRange.end.day.toString().padLeft(2, '0')} ${_getMonthName(_overviewDateRange.end.month)} ${_overviewDateRange.end.year}";
+    final startStr =
+        "${_overviewDateRange.start.day.toString().padLeft(2, '0')} ${_getMonthName(_overviewDateRange.start.month)} ${_overviewDateRange.start.year}";
+    final endStr =
+        "${_overviewDateRange.end.day.toString().padLeft(2, '0')} ${_getMonthName(_overviewDateRange.end.month)} ${_overviewDateRange.end.year}";
 
-    final extractedAreas = _routes.map((r) => _extractArea(r)).where((a) => a.isNotEmpty).toSet().toList();
+    final extractedAreas = _routes
+        .map((r) => _extractArea(r))
+        .where((a) => a.isNotEmpty)
+        .toSet()
+        .toList();
     final dynamicAreas = ['All', ...extractedAreas];
 
-    if (_overviewAreaFilter != 'All' && !dynamicAreas.contains(_overviewAreaFilter)) {
+    if (_overviewAreaFilter != 'All' &&
+        !dynamicAreas.contains(_overviewAreaFilter)) {
       _overviewAreaFilter = 'All';
     }
 
@@ -2403,8 +3338,6 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 850;
-
           final areaDropdown = Container(
             height: 38,
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -2509,9 +3442,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF64748B)),
+                  const Icon(Icons.calendar_today_rounded,
+                      size: 14, color: Color(0xFF64748B)),
                   const SizedBox(width: 8),
-                  Text('$startStr - $endStr', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: _textPrimary)),
+                  Flexible(
+                    child: Text(
+                      '$startStr - $endStr',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: _textPrimary),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -2530,106 +3474,99 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               icon: const Icon(Icons.filter_list_rounded, size: 15),
               label: const Text('Reset'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                foregroundColor: _isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
+                backgroundColor:
+                    _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
+                foregroundColor: _isDark
+                    ? const Color(0xFF818CF8)
+                    : Theme.of(context).colorScheme.primary,
                 elevation: 0,
                 shadowColor: Colors.transparent,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                textStyle: GoogleFonts.inter(
+                    fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
           );
 
           final refreshButton = IconButton(
             onPressed: _loadData,
-            icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF64748B)),
+            icon: const Icon(Icons.refresh_rounded,
+                size: 18, color: Color(0xFF64748B)),
             tooltip: 'Refresh Overview Data',
           );
 
-          if (isWide) {
-            return Row(
-              children: [
-                areaDropdown,
-                const SizedBox(width: 10),
-                typeDropdown,
-                const SizedBox(width: 10),
-                statusDropdown,
-                const SizedBox(width: 10),
-                datePickerWidget,
-                const SizedBox(width: 10),
-                resetButton,
-                const SizedBox(width: 8),
-                refreshButton,
-              ],
-            );
-          } else {
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                areaDropdown,
-                typeDropdown,
-                statusDropdown,
-                datePickerWidget,
-                resetButton,
-                refreshButton,
-              ],
-            );
-          }
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              areaDropdown,
+              typeDropdown,
+              statusDropdown,
+              datePickerWidget,
+              resetButton,
+              refreshButton,
+            ],
+          );
         },
       ),
     );
   }
 
   Widget _buildOverviewCharts(List<dynamic> filteredRoutes) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 1100;
-        
-        final children = [
-          Expanded(
-            flex: isNarrow ? 0 : 1,
-            child: _buildRouteStatusDonutCard(filteredRoutes),
-          ),
-          if (!isNarrow) const SizedBox(width: 12),
-          Expanded(
-            flex: isNarrow ? 0 : 1,
-            child: _buildRoutesByAreaBarCard(filteredRoutes),
-          ),
-          if (!isNarrow) const SizedBox(width: 12),
-          Expanded(
-            flex: isNarrow ? 0 : 1,
-            child: _buildRouteTypeDonutCard(filteredRoutes),
-          ),
-        ];
-        
-        if (isNarrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children.map((c) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: SizedBox(height: 280, child: c is Expanded ? c.child : c),
-            )).toList(),
-          );
-        }
-        
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
+    return LayoutBuilder(builder: (context, constraints) {
+      final isNarrow = constraints.maxWidth < 1100;
+
+      final children = [
+        Expanded(
+          flex: isNarrow ? 0 : 1,
+          child: _buildRouteStatusDonutCard(filteredRoutes),
+        ),
+        if (!isNarrow) const SizedBox(width: 12),
+        Expanded(
+          flex: isNarrow ? 0 : 1,
+          child: _buildRoutesByAreaBarCard(filteredRoutes),
+        ),
+        if (!isNarrow) const SizedBox(width: 12),
+        Expanded(
+          flex: isNarrow ? 0 : 1,
+          child: _buildRouteTypeDonutCard(filteredRoutes),
+        ),
+      ];
+
+      if (isNarrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children
+              .map((c) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: c is Expanded ? c.child : c,
+                  ))
+              .toList(),
         );
       }
-    );
+
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      );
+    });
   }
 
   Widget _buildRouteStatusDonutCard(List<dynamic> filteredRoutes) {
     final total = filteredRoutes.length;
-    final active = filteredRoutes.where((r) => _extractStatus(r) == 'Active').length;
-    final inactive = filteredRoutes.where((r) => _extractStatus(r) == 'Inactive').length;
-    final draft = filteredRoutes.where((r) => _extractStatus(r) == 'Draft').length;
+    final active =
+        filteredRoutes.where((r) => _extractStatus(r) == 'Active').length;
+    final inactive =
+        filteredRoutes.where((r) => _extractStatus(r) == 'Inactive').length;
+    final draft =
+        filteredRoutes.where((r) => _extractStatus(r) == 'Draft').length;
 
     return Container(
-      height: 280,
+      constraints: const BoxConstraints(minHeight: 240),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _cardBg,
@@ -2645,57 +3582,82 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Route Status Distribution', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Route Status Distribution',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 16),
-          Expanded(
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 120,
-                  height: 120,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: CustomRouteDonutPainter(
-                            val1: active.toDouble(),
-                            val2: inactive.toDouble(),
-                            val3: draft.toDouble(),
-                            col1: _green,
-                            col2: _orange,
-                            col3: _blue,
-                            total: total.toDouble(),
-                          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final donut = SizedBox(
+                width: 112,
+                height: 112,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: CustomRouteDonutPainter(
+                          val1: active.toDouble(),
+                          val2: inactive.toDouble(),
+                          val3: draft.toDouble(),
+                          col1: _green,
+                          col2: _orange,
+                          col3: _blue,
+                          total: total.toDouble(),
                         ),
                       ),
-                      Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('$total', style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.bold, color: _textPrimary, height: 1.1)),
-                            Text('Total Routes', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary, fontWeight: FontWeight.w500)),
-                          ],
-                        ),
+                    ),
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('$total',
+                              style: GoogleFonts.inter(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary,
+                                  height: 1.1)),
+                          Text('Total Routes',
+                              style: GoogleFonts.inter(
+                                  fontSize: 8,
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w500)),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildOverviewLegendRow('Active', active, total, _green),
-                      const SizedBox(height: 10),
-                      _buildOverviewLegendRow('Inactive', inactive, total, _orange),
-                      const SizedBox(height: 10),
-                      _buildOverviewLegendRow('Draft', draft, total, _blue),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              );
+              final legend = Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildOverviewLegendRow('Active', active, total, _green),
+                  const SizedBox(height: 10),
+                  _buildOverviewLegendRow('Inactive', inactive, total, _orange),
+                  const SizedBox(height: 10),
+                  _buildOverviewLegendRow('Draft', draft, total, _blue),
+                ],
+              );
+              if (constraints.maxWidth < 280) {
+                return Column(
+                  children: [
+                    donut,
+                    const SizedBox(height: 14),
+                    legend,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  donut,
+                  const SizedBox(width: 16),
+                  Expanded(child: legend),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -2704,12 +3666,14 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Widget _buildRouteTypeDonutCard(List<dynamic> filteredRoutes) {
     final total = filteredRoutes.length;
-    final pickup = filteredRoutes.where((r) => _extractType(r) == 'Pickup').length;
+    final pickup =
+        filteredRoutes.where((r) => _extractType(r) == 'Pickup').length;
     final drop = filteredRoutes.where((r) => _extractType(r) == 'Drop').length;
-    final both = filteredRoutes.where((r) => _extractType(r) == 'Pickup & Drop').length;
+    final both =
+        filteredRoutes.where((r) => _extractType(r) == 'Pickup & Drop').length;
 
     return Container(
-      height: 280,
+      constraints: const BoxConstraints(minHeight: 240),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _cardBg,
@@ -2725,73 +3689,116 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Route Type Distribution', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Route Type Distribution',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 16),
-          Expanded(
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 120,
-                  height: 120,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: CustomRouteDonutPainter(
-                            val1: pickup.toDouble(),
-                            val2: drop.toDouble(),
-                            val3: both.toDouble(),
-                            col1: _blue,
-                            col2: _green,
-                            col3: _orange,
-                            total: total.toDouble(),
-                          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final donut = SizedBox(
+                width: 112,
+                height: 112,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: CustomRouteDonutPainter(
+                          val1: pickup.toDouble(),
+                          val2: drop.toDouble(),
+                          val3: both.toDouble(),
+                          col1: _blue,
+                          col2: _green,
+                          col3: _orange,
+                          total: total.toDouble(),
                         ),
                       ),
-                      Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('$total', style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.bold, color: _textPrimary, height: 1.1)),
-                            Text('Total Routes', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary, fontWeight: FontWeight.w500)),
-                          ],
-                        ),
+                    ),
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('$total',
+                              style: GoogleFonts.inter(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary,
+                                  height: 1.1)),
+                          Text('Total Routes',
+                              style: GoogleFonts.inter(
+                                  fontSize: 8,
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w500)),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildOverviewLegendRow('Pickup', pickup, total, _blue),
-                      const SizedBox(height: 10),
-                      _buildOverviewLegendRow('Drop', drop, total, _green),
-                      const SizedBox(height: 10),
-                      _buildOverviewLegendRow('Pickup & Drop', both, total, _orange),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              );
+              final legend = Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _buildOverviewLegendRow('Pickup', pickup, total, _blue),
+                  const SizedBox(height: 10),
+                  _buildOverviewLegendRow('Drop', drop, total, _green),
+                  const SizedBox(height: 10),
+                  _buildOverviewLegendRow(
+                      'Pickup & Drop', both, total, _orange),
+                ],
+              );
+              if (constraints.maxWidth < 280) {
+                return Column(
+                  children: [
+                    donut,
+                    const SizedBox(height: 14),
+                    legend,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  donut,
+                  const SizedBox(width: 16),
+                  Expanded(child: legend),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildOverviewLegendRow(String label, int val, int total, Color color) {
+  Widget _buildOverviewLegendRow(
+      String label, int val, int total, Color color) {
     final pct = total > 0 ? (val / total * 100).toStringAsFixed(1) : '0.0';
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
-        Text(label, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500, color: _textPrimary)),
-        const Spacer(),
-        Text('$val ', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary)),
-        Text('($pct%)', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+                fontSize: 10, fontWeight: FontWeight.w500, color: _textPrimary),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text('$val ',
+            style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
+        Text('($pct%)',
+            style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
       ],
     );
   }
@@ -2802,7 +3809,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       final area = _extractArea(r);
       areaCounts[area] = (areaCounts[area] ?? 0) + 1;
     }
-    
+
     final sortedAreas = areaCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final topAreas = sortedAreas.take(6).toList();
@@ -2825,15 +3832,23 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Routes by Area / Zone', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Routes by Area / Zone',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 16),
           Expanded(
             child: topAreas.isEmpty
-                ? Center(child: Text('No routes for selected criteria', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8))))
+                ? Center(
+                    child: Text('No routes for selected criteria',
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: const Color(0xFF94A3B8))))
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: topAreas.map((entry) {
-                      final maxVal = topAreas.first.value > 0 ? topAreas.first.value : 1;
+                      final maxVal =
+                          topAreas.first.value > 0 ? topAreas.first.value : 1;
                       final ratio = (entry.value / maxVal).clamp(0.05, 1.0);
                       return Row(
                         children: [
@@ -2841,7 +3856,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             width: 120,
                             child: Text(
                               entry.key,
-                              style: GoogleFonts.inter(fontSize: 10, color: _textSecondary, fontWeight: FontWeight.w500),
+                              style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  color: _textSecondary,
+                                  fontWeight: FontWeight.w500),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -2861,7 +3879,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                   child: Container(
                                     height: 8,
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                   ),
@@ -2870,7 +3889,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text('${entry.value}', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary)),
+                          Text('${entry.value}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary)),
                         ],
                       );
                     }).toList(),
@@ -2882,48 +3905,46 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   Widget _buildOverviewSplitLayout(List<dynamic> filteredRoutes) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 1000;
-        
-        final children = [
-          Expanded(
-            flex: isNarrow ? 0 : 2,
-            child: _buildRecentRoutesTableCard(filteredRoutes),
-          ),
-          if (!isNarrow) const SizedBox(width: 12),
-          Expanded(
-            flex: isNarrow ? 0 : 1,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildRouteSummaryCard(filteredRoutes),
-                const SizedBox(height: 12),
-                _buildTopPerformingCard(),
-              ],
-            ),
-          ),
-        ];
+    return LayoutBuilder(builder: (context, constraints) {
+      final isNarrow = constraints.maxWidth < 1000;
 
-        if (isNarrow) {
-          return Column(
+      final children = [
+        Expanded(
+          flex: isNarrow ? 0 : 2,
+          child: _buildRecentRoutesTableCard(filteredRoutes),
+        ),
+        if (!isNarrow) const SizedBox(width: 12),
+        Expanded(
+          flex: isNarrow ? 0 : 1,
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildRecentRoutesTableCard(filteredRoutes),
-              const SizedBox(height: 12),
               _buildRouteSummaryCard(filteredRoutes),
               const SizedBox(height: 12),
               _buildTopPerformingCard(),
             ],
-          );
-        }
+          ),
+        ),
+      ];
 
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
+      if (isNarrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildRecentRoutesTableCard(filteredRoutes),
+            const SizedBox(height: 12),
+            _buildRouteSummaryCard(filteredRoutes),
+            const SizedBox(height: 12),
+            _buildTopPerformingCard(),
+          ],
         );
       }
-    );
+
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      );
+    });
   }
 
   Widget _buildRecentRoutesTableCard(List<dynamic> filteredRoutes) {
@@ -2947,33 +3968,88 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Recent Routes', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Recent Routes',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
-          
           Scrollbar(
             controller: _overviewTableScrollController,
             thumbVisibility: true,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               controller: _overviewTableScrollController,
-              child: SizedBox(
-                width: 1050,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 1050),
                 child: DataTable(
                   columnSpacing: 16,
-                  headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                  headingRowColor: WidgetStateProperty.all(_isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC)),
                   dataRowMinHeight: 48,
                   dataRowMaxHeight: 54,
                   columns: [
-                    DataColumn(label: Text('Route Code', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Route Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Area / Zone', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Type', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Distance', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Stops', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Assigned Bus', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Driver', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
-                    DataColumn(label: Text('Actions', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Route Code',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Route Name',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Area / Zone',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Type',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Distance',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Stops',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Assigned Bus',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Driver',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Status',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
+                    DataColumn(
+                        label: Text('Actions',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                color: _textPrimary))),
                   ],
                   rows: recent.map((r) {
                     final code = r['route_code'] ?? 'RT-001';
@@ -2981,9 +4057,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     final area = _extractArea(r);
                     final type = _extractType(r);
                     final distance = r['distance_km'] ?? r['distance'] ?? 0.0;
-                    final stops = r['stops_count'] ?? r['total_stops'] ?? ((r['stops'] is List) ? r['stops'].length : 0);
-                    final busNum = r['bus_number'] ?? r['registration_no'] ?? ((r['bus_routes'] is Map) ? r['bus_routes']['bus_number'] : null) ?? 'Unassigned';
-                    final driver = r['driver_name'] ?? ((r['drivers'] is Map) ? r['drivers']['name'] : null) ?? 'Unassigned';
+                    final stops = r['stops_count'] ??
+                        r['total_stops'] ??
+                        ((r['stops'] is List) ? r['stops'].length : 0);
+                    final busNum = r['bus_number'] ??
+                        r['registration_no'] ??
+                        ((r['bus_routes'] is Map)
+                            ? r['bus_routes']['bus_number']
+                            : null) ??
+                        'Unassigned';
+                    final driver = r['driver_name'] ??
+                        ((r['drivers'] is Map) ? r['drivers']['name'] : null) ??
+                        'Unassigned';
                     final status = _extractStatus(r);
 
                     Color codeCol = _accent;
@@ -2994,24 +4079,47 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     return DataRow(
                       cells: [
                         DataCell(Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(color: codeCol.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                          child: Text(code, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: codeCol)),
-                        )),
-                        DataCell(Text(name, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500))),
-                        DataCell(Text(area, style: GoogleFonts.inter(fontSize: 10))),
-                        DataCell(Text(type, style: GoogleFonts.inter(fontSize: 10))),
-                        DataCell(Text('$distance km', style: GoogleFonts.inter(fontSize: 10))),
-                        DataCell(Text('$stops', style: GoogleFonts.inter(fontSize: 10))),
-                        DataCell(Text(busNum, style: GoogleFonts.inter(fontSize: 10))),
-                        DataCell(Text(driver, style: GoogleFonts.inter(fontSize: 10))),
-                        DataCell(Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(
-                            color: status == 'Active' ? _green.withValues(alpha: 0.1) : _orange.withValues(alpha: 0.1),
+                              color: codeCol.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(4)),
+                          child: Text(code,
+                              style: GoogleFonts.inter(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: codeCol)),
+                        )),
+                        DataCell(Text(name,
+                            style: GoogleFonts.inter(
+                                fontSize: 10, fontWeight: FontWeight.w500))),
+                        DataCell(
+                            Text(area, style: GoogleFonts.inter(fontSize: 10))),
+                        DataCell(
+                            Text(type, style: GoogleFonts.inter(fontSize: 10))),
+                        DataCell(Text('$distance km',
+                            style: GoogleFonts.inter(fontSize: 10))),
+                        DataCell(Text('$stops',
+                            style: GoogleFonts.inter(fontSize: 10))),
+                        DataCell(Text(busNum,
+                            style: GoogleFonts.inter(fontSize: 10))),
+                        DataCell(Text(driver,
+                            style: GoogleFonts.inter(fontSize: 10))),
+                        DataCell(Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: status == 'Active'
+                                ? _green.withValues(alpha: 0.1)
+                                : _orange.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text(status, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: status == 'Active' ? _green : _orange)),
+                          child: Text(status,
+                              style: GoogleFonts.inter(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color:
+                                      status == 'Active' ? _green : _orange)),
                         )),
                         DataCell(Row(
                           mainAxisSize: MainAxisSize.min,
@@ -3019,7 +4127,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             IconButton(
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
-                              icon: const Icon(Icons.remove_red_eye_outlined, size: 14, color: Color(0xFF64748B)),
+                              icon: const Icon(Icons.remove_red_eye_outlined,
+                                  size: 14, color: Color(0xFF64748B)),
                               onPressed: () {
                                 setState(() {
                                   _selectedRoute = r;
@@ -3032,7 +4141,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             IconButton(
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
-                              icon: const Icon(Icons.edit_outlined, size: 14, color: Color(0xFF64748B)),
+                              icon: const Icon(Icons.edit_outlined,
+                                  size: 14, color: Color(0xFF64748B)),
                               onPressed: () {
                                 _showRouteFormDialog(r);
                               },
@@ -3046,21 +4156,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               ),
             ),
           ),
-          
           const SizedBox(height: 12),
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
           const SizedBox(height: 8),
-          
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Showing 1 to ${recent.length} of $total routes', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-              TextButton.icon(
-                icon: const Icon(Icons.arrow_forward_rounded, size: 14),
-                label: Text('View All Routes', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
-                onPressed: () => _tabController.animateTo(1),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text('Showing 1 to ${recent.length} of $total routes',
+                    style:
+                        GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                TextButton.icon(
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 14),
+                  label: Text('View All Routes',
+                      style: GoogleFonts.inter(
+                          fontSize: 11, fontWeight: FontWeight.bold)),
+                  onPressed: () => _tabController.animateTo(1),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -3069,22 +4187,48 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Widget _buildRouteSummaryCard(List<dynamic> filteredRoutes) {
     final total = filteredRoutes.length;
-    final avgDist = total > 0 ? filteredRoutes.fold(0.0, (sum, r) => sum + (double.tryParse(r['distance_km']?.toString() ?? '0') ?? 0.0)) / total : 0.0;
-    final avgStops = total > 0 ? filteredRoutes.fold(0.0, (sum, r) => sum + (int.tryParse(r['stops_count']?.toString() ?? '0') ?? 0)) / total : 0.0;
+    final avgDist = total > 0
+        ? filteredRoutes.fold(
+                0.0,
+                (sum, r) =>
+                    sum +
+                    (double.tryParse(r['distance_km']?.toString() ?? '0') ??
+                        0.0)) /
+            total
+        : 0.0;
+    final avgStops = total > 0
+        ? filteredRoutes.fold(
+                0.0,
+                (sum, r) =>
+                    sum +
+                    (int.tryParse(r['stops_count']?.toString() ?? '0') ?? 0)) /
+            total
+        : 0.0;
 
     dynamic longest = filteredRoutes.isNotEmpty ? filteredRoutes.first : null;
     dynamic shortest = filteredRoutes.isNotEmpty ? filteredRoutes.first : null;
     for (var r in filteredRoutes) {
       final dist = double.tryParse(r['distance_km']?.toString() ?? '0') ?? 0.0;
-      if (longest != null && dist > (double.tryParse(longest['distance_km']?.toString() ?? '0') ?? 0.0)) {
+      if (longest != null &&
+          dist >
+              (double.tryParse(longest['distance_km']?.toString() ?? '0') ??
+                  0.0)) {
         longest = r;
       }
-      if (shortest != null && dist < (double.tryParse(shortest['distance_km']?.toString() ?? '0') ?? 0.0) && dist > 0) {
+      if (shortest != null &&
+          dist <
+              (double.tryParse(shortest['distance_km']?.toString() ?? '0') ??
+                  0.0) &&
+          dist > 0) {
         shortest = r;
       }
     }
 
-    final uniqueAreas = filteredRoutes.map((r) => _extractArea(r)).where((a) => a.isNotEmpty).toSet().length;
+    final uniqueAreas = filteredRoutes
+        .map((r) => _extractArea(r))
+        .where((a) => a.isNotEmpty)
+        .toSet()
+        .length;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -3103,19 +4247,37 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Route Summary', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Route Summary',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
-          _buildSummaryRow('Route Code Range', filteredRoutes.isEmpty ? '—' : 'RT-001 to RT-${filteredRoutes.length.toString().padLeft(3, '0')}'),
+          _buildSummaryRow(
+              'Route Code Range',
+              filteredRoutes.isEmpty
+                  ? '—'
+                  : 'RT-001 to RT-${filteredRoutes.length.toString().padLeft(3, '0')}'),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryRow('Average Distance', '${avgDist.toStringAsFixed(2)} km'),
+          _buildSummaryRow(
+              'Average Distance', '${avgDist.toStringAsFixed(2)} km'),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
           _buildSummaryRow('Average Stops', avgStops.toStringAsFixed(2)),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryRow('Longest Route', longest != null ? '${longest['route_code'] ?? 'RT'} (${longest['distance_km'] ?? 0} km)' : '—'),
+          _buildSummaryRow(
+              'Longest Route',
+              longest != null
+                  ? '${longest['route_code'] ?? 'RT'} (${longest['distance_km'] ?? 0} km)'
+                  : '—'),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryRow('Shortest Route', shortest != null ? '${shortest['route_code'] ?? 'RT'} (${shortest['distance_km'] ?? 0} km)' : '—'),
+          _buildSummaryRow(
+              'Shortest Route',
+              shortest != null
+                  ? '${shortest['route_code'] ?? 'RT'} (${shortest['distance_km'] ?? 0} km)'
+                  : '—'),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryRow('Active Coverage Area', '$uniqueAreas Areas / Zones'),
+          _buildSummaryRow(
+              'Active Coverage Area', '$uniqueAreas Areas / Zones'),
         ],
       ),
     );
@@ -3123,17 +4285,34 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Widget _buildSummaryRow(String label, String value) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-        Text(value, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 11, color: _textSecondary),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: GoogleFonts.inter(
+                fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary),
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildTopPerformingCard() {
     final list = List<dynamic>.from(_routes);
-    list.sort((a, b) => (int.tryParse((b['stops_count'] ?? 0).toString()) ?? 0).compareTo(int.tryParse((a['stops_count'] ?? 0).toString()) ?? 0));
+    list.sort((a, b) => (int.tryParse((b['stops_count'] ?? 0).toString()) ?? 0)
+        .compareTo(int.tryParse((a['stops_count'] ?? 0).toString()) ?? 0));
     final top = list.take(5).toList();
 
     return Container(
@@ -3153,7 +4332,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Top Performing Routes', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Top Performing Routes',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           ...top.map((r) {
             final name = r['route_name'] ?? 'Route';
@@ -3163,10 +4346,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(child: Text(name, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: _textPrimary), overflow: TextOverflow.ellipsis)),
+                  Expanded(
+                      child: Text(name,
+                          style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: _textPrimary),
+                          overflow: TextOverflow.ellipsis)),
                   Row(
                     children: [
-                      Text(dist, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _green)),
+                      Text(dist,
+                          style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: _green)),
                       const SizedBox(width: 4),
                       const Icon(Icons.route_rounded, size: 12, color: _green),
                     ],
@@ -3188,15 +4381,23 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final safePage = _currentPage.clamp(1, totalPages);
     final startIdx = (safePage - 1) * _pageSize;
     final endIdx = math.min(startIdx + _pageSize, total);
-    final paginatedRoutes = startIdx < total ? filtered.sublist(startIdx, endIdx) : <dynamic>[];
+    final paginatedRoutes =
+        startIdx < total ? filtered.sublist(startIdx, endIdx) : <dynamic>[];
 
     // Compute metrics
     final totalRoutes = filtered.length;
     final activeRoutes = filtered.where((r) => r['status'] == 'Active').length;
-    final inactiveRoutes = filtered.where((r) => r['status'] == 'Inactive').length;
+    final inactiveRoutes =
+        filtered.where((r) => r['status'] == 'Inactive').length;
     final draftRoutes = filtered.where((r) => r['status'] == 'Draft').length;
-    final double totalDistance = filtered.fold(0.0, (sum, r) => sum + (double.tryParse((r['distance_km'] ?? 0).toString()) ?? 0.0));
-    final int totalStops = filtered.fold(0, (sum, r) => sum + (int.tryParse((r['stops_count'] ?? 0).toString()) ?? 0));
+    final double totalDistance = filtered.fold(
+        0.0,
+        (sum, r) =>
+            sum + (double.tryParse((r['distance_km'] ?? 0).toString()) ?? 0.0));
+    final int totalStops = filtered.fold(
+        0,
+        (sum, r) =>
+            sum + (int.tryParse((r['stops_count'] ?? 0).toString()) ?? 0));
 
     return SingleChildScrollView(
       child: Column(
@@ -3209,12 +4410,38 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               builder: (context, constraints) {
                 final double width = constraints.maxWidth;
                 final cards = [
-                  _buildKPICard('Total Routes', '$totalRoutes', 'All Routes', Icons.directions_bus_rounded, Theme.of(context).colorScheme.primary),
-                  _buildKPICard('Active Routes', '$activeRoutes', '${totalRoutes > 0 ? (activeRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.check_circle_rounded, const Color(0xFF10B981)),
-                  _buildKPICard('Inactive Routes', '$inactiveRoutes', '${totalRoutes > 0 ? (inactiveRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.pause_circle_rounded, const Color(0xFFF59E0B)),
-                  _buildKPICard('Draft Routes', '$draftRoutes', '${totalRoutes > 0 ? (draftRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.edit_note_rounded, const Color(0xFF3B82F6)),
-                  _buildKPICard('Total Distance', '${totalDistance.toStringAsFixed(1)} km', 'All Routes', Icons.straighten_rounded, const Color(0xFFF59E0B)),
-                  _buildKPICard('Total Stops', '$totalStops', 'All Routes', Icons.location_on_rounded, const Color(0xFF8B5CF6)),
+                  _buildKPICard(
+                      'Total Routes',
+                      '$totalRoutes',
+                      'All Routes',
+                      Icons.directions_bus_rounded,
+                      Theme.of(context).colorScheme.primary),
+                  _buildKPICard(
+                      'Active Routes',
+                      '$activeRoutes',
+                      '${totalRoutes > 0 ? (activeRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%',
+                      Icons.check_circle_rounded,
+                      const Color(0xFF10B981)),
+                  _buildKPICard(
+                      'Inactive Routes',
+                      '$inactiveRoutes',
+                      '${totalRoutes > 0 ? (inactiveRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%',
+                      Icons.pause_circle_rounded,
+                      const Color(0xFFF59E0B)),
+                  _buildKPICard(
+                      'Draft Routes',
+                      '$draftRoutes',
+                      '${totalRoutes > 0 ? (draftRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%',
+                      Icons.edit_note_rounded,
+                      const Color(0xFF3B82F6)),
+                  _buildKPICard(
+                      'Total Distance',
+                      '${totalDistance.toStringAsFixed(1)} km',
+                      'All Routes',
+                      Icons.straighten_rounded,
+                      const Color(0xFFF59E0B)),
+                  _buildKPICard('Total Stops', '$totalStops', 'All Routes',
+                      Icons.location_on_rounded, const Color(0xFF8B5CF6)),
                 ];
                 if (width >= 950) {
                   return Row(
@@ -3232,13 +4459,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       Expanded(child: cards[5]),
                     ],
                   );
+                } else if (width < 680) {
+                  return SizedBox(
+                    height: 108,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: cards.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) =>
+                          SizedBox(width: 158, child: cards[idx]),
+                    ),
+                  );
                 } else {
                   final double cardW = (width - 24) / 3;
                   final double finalW = cardW > 160 ? cardW : 160;
                   return Wrap(
                     spacing: 12,
                     runSpacing: 12,
-                    children: cards.map((c) => SizedBox(width: finalW, child: c)).toList(),
+                    children: cards
+                        .map((c) => SizedBox(width: finalW, child: c))
+                        .toList(),
                   );
                 }
               },
@@ -3265,30 +4505,36 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= 850;
                   final searchWidget = SizedBox(
                     height: 38,
                     child: TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
                         hintText: 'Search routes by name or code...',
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                        hintStyle: GoogleFonts.inter(
+                            fontSize: 12, color: const Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            size: 18, color: Color(0xFF94A3B8)),
                         filled: true,
                         fillColor: _inputBg,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide:
+                              const BorderSide(color: Color(0xFFE2E8F0)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide:
+                              const BorderSide(color: Color(0xFFE2E8F0)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                       ),
                     ),
                   );
@@ -3304,9 +4550,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _statusFilter,
-                        style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Active', 'Inactive', 'Draft'].map((s) => DropdownMenuItem(value: s, child: Text('$s Status'))).toList(),
-                        onChanged: (val) => setState(() { _statusFilter = val!; _currentPage = 1; }),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary),
+                        items: ['All', 'Active', 'Inactive', 'Draft']
+                            .map((s) => DropdownMenuItem(
+                                value: s, child: Text('$s Status')))
+                            .toList(),
+                        onChanged: (val) => setState(() {
+                          _statusFilter = val!;
+                          _currentPage = 1;
+                        }),
                       ),
                     ),
                   );
@@ -3322,9 +4575,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _typeFilter,
-                        style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Pickup', 'Drop'].map((s) => DropdownMenuItem(value: s, child: Text('$s Types'))).toList(),
-                        onChanged: (val) => setState(() { _typeFilter = val!; _currentPage = 1; }),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary),
+                        items: ['All', 'Pickup', 'Drop']
+                            .map((s) => DropdownMenuItem(
+                                value: s, child: Text('$s Types')))
+                            .toList(),
+                        onChanged: (val) => setState(() {
+                          _typeFilter = val!;
+                          _currentPage = 1;
+                        }),
                       ),
                     ),
                   );
@@ -3340,9 +4600,23 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _areaFilter,
-                        style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Noida', 'Greater Noida', 'Dadri', 'Knowledge Park'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Areas' : s))).toList(),
-                        onChanged: (val) => setState(() { _areaFilter = val!; _currentPage = 1; }),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary),
+                        items: [
+                          'All',
+                          'Noida',
+                          'Greater Noida',
+                          'Dadri',
+                          'Knowledge Park'
+                        ]
+                            .map((s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(s == 'All' ? 'All Areas' : s)))
+                            .toList(),
+                        onChanged: (val) => setState(() {
+                          _areaFilter = val!;
+                          _currentPage = 1;
+                        }),
                       ),
                     ),
                   );
@@ -3360,20 +4634,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       icon: const Icon(Icons.filter_list_rounded, size: 15),
                       label: const Text('Reset'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                        foregroundColor: _isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
+                        backgroundColor: _isDark
+                            ? const Color(0xFF312E81)
+                            : const Color(0xFFEEF2FF),
+                        foregroundColor: _isDark
+                            ? const Color(0xFF818CF8)
+                            : Theme.of(context).colorScheme.primary,
                         elevation: 0,
                         shadowColor: Colors.transparent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        textStyle: GoogleFonts.inter(
+                            fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   );
 
                   final refreshButton = IconButton(
                     onPressed: _loadData,
-                    icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.refresh_rounded,
+                        size: 18, color: Color(0xFF64748B)),
                     tooltip: 'Refresh Routes Data',
                   );
 
@@ -3384,252 +4666,842 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         elevation: 0,
                       ),
                       icon: const Icon(Icons.add_rounded, size: 16),
-                      label: Text('Create New Route', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                      label: Text('Create New Route',
+                          style: GoogleFonts.inter(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   );
 
-                  if (isWide) {
-                    return Row(
-                      children: [
-                        Expanded(child: searchWidget),
-                        const SizedBox(width: 10),
-                        statusDropdown,
-                        const SizedBox(width: 10),
-                        typeDropdown,
-                        const SizedBox(width: 10),
-                        areaDropdown,
-                        const SizedBox(width: 10),
-                        resetButton,
-                        const SizedBox(width: 8),
-                        refreshButton,
-                        const SizedBox(width: 12),
-                        createButton,
-                      ],
-                    );
-                  } else {
-                    return Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        searchWidget,
-                        statusDropdown,
-                        typeDropdown,
-                        areaDropdown,
-                        resetButton,
-                        refreshButton,
-                        createButton,
-                      ],
-                    );
-                  }
+                  final bool fillSearch = constraints.maxWidth < 520;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      fillSearch
+                          ? SizedBox(
+                              width: constraints.maxWidth, child: searchWidget)
+                          : ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                  minWidth: 220, maxWidth: 320),
+                              child: searchWidget,
+                            ),
+                      statusDropdown,
+                      typeDropdown,
+                      areaDropdown,
+                      resetButton,
+                      refreshButton,
+                      createButton,
+                    ],
+                  );
                 },
               ),
             ),
           ),
 
-          // 3. Main Split View Content
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: SizedBox(
-              height: 650,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Left Column: Table List
-                  Expanded(
-                    flex: 5,
-                    child: Container(
-                      decoration: BoxDecoration(color: _cardBg, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: _isLoading
-                                ? const Center(child: CircularProgressIndicator())
-                                : Scrollbar(
-                                    controller: _routeTableScrollController,
-                                    thumbVisibility: true,
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      controller: _routeTableScrollController,
-                                      child: SingleChildScrollView(
-                                        child: SizedBox(
-                                          width: 960,
-                                          child: DataTable(
-                                          showCheckboxColumn: false,
-                                          columnSpacing: 16,
-                                          horizontalMargin: 10,
-                                          columns: const [
-                                            DataColumn(label: Text('Route Code')),
-                                            DataColumn(label: Text('Route Name')),
-                                            DataColumn(label: Text('Area / Zone')),
-                                            DataColumn(label: Text('Distance')),
-                                            DataColumn(label: Text('Stops')),
-                                            DataColumn(label: Text('Assigned Bus')),
-                                            DataColumn(label: Text('Assigned Driver')),
-                                            DataColumn(label: Text('Status')),
-                                            DataColumn(label: Text('Actions')),
-                                          ],
-                                          rows: paginatedRoutes.map((r) {
-                                            final isSelected = _selectedRoute?['id'] == r['id'];
-                                            final statusColor = r['status'] == 'Active' ? _green : (r['status'] == 'Inactive' ? _red : _blue);
-                                            
-                                            String driverName = 'Unassigned';
-                                            final drvObj = r['drivers'];
-                                            if (drvObj is Map && drvObj['name'] != null && drvObj['name'].toString().trim().isNotEmpty) {
-                                              driverName = drvObj['name'].toString();
-                                            } else if (r['driver_name'] != null && r['driver_name'].toString().trim().isNotEmpty) {
-                                              driverName = r['driver_name'].toString();
-                                            } else if (r['driver_id'] != null) {
-                                              final match = _drivers.firstWhere(
-                                                (d) => d['id']?.toString() == r['driver_id']?.toString(),
-                                                orElse: () => null,
-                                              );
-                                              if (match != null && match['name'] != null) {
-                                                driverName = match['name'].toString();
-                                              }
-                                            }
+          // 3. Main Split View Content (Responsive: stacked on mobile/tablet, 3-col on desktop)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isDesktopSplit = constraints.maxWidth >= 1050;
+              final bool isCompactList = constraints.maxWidth < 768;
+              final double hPad = isCompactList ? 12.0 : 24.0;
 
-                                            String busName = 'Unassigned';
-                                            final vehObj = r['bus_routes'] ?? r['transport_routes'] ?? r['vehicles'];
-                                            if (vehObj is Map && (vehObj['registration_no'] != null || vehObj['bus_number'] != null)) {
-                                              busName = (vehObj['registration_no'] ?? vehObj['bus_number']).toString();
-                                            } else if (r['registration_no'] != null && r['registration_no'].toString().trim().isNotEmpty) {
-                                              busName = r['registration_no'].toString();
-                                            } else if (r['bus_number'] != null && r['bus_number'].toString().trim().isNotEmpty) {
-                                              busName = r['bus_number'].toString();
-                                            } else if (r['vehicle_id'] != null) {
-                                              final match = _vehicles.firstWhere(
-                                                (v) => v['id']?.toString() == r['vehicle_id']?.toString(),
-                                                orElse: () => null,
-                                              );
-                                              if (match != null) {
-                                                busName = (match['registration_no'] ?? match['bus_number'] ?? 'Assigned Bus').toString();
-                                              }
-                                            }
+              String resolveDriverName(dynamic r) {
+                final drvObj = r['drivers'];
+                if (drvObj is Map &&
+                    drvObj['name'] != null &&
+                    drvObj['name'].toString().trim().isNotEmpty) {
+                  return drvObj['name'].toString();
+                } else if (r['driver_name'] != null &&
+                    r['driver_name'].toString().trim().isNotEmpty) {
+                  return r['driver_name'].toString();
+                } else if (r['driver_id'] != null) {
+                  final match = _drivers.firstWhere(
+                    (d) => d['id']?.toString() == r['driver_id']?.toString(),
+                    orElse: () => null,
+                  );
+                  if (match != null && match['name'] != null) {
+                    return match['name'].toString();
+                  }
+                }
+                return 'Unassigned';
+              }
 
-                                            return DataRow(
-                                              selected: isSelected,
-                                              onSelectChanged: (_) {
-                                                setState(() {
-                                                  _selectedRoute = r;
-                                                });
-                                                _loadStopsForRoute(r['id']);
-                                              },
-                                              cells: [
-                                                DataCell(Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                  decoration: BoxDecoration(color: _accent.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-                                                  child: Text(r['route_code'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: _accent, fontSize: 11)),
-                                                )),
-                                                DataCell(Text(r['route_name'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12))),
-                                                DataCell(Text(r['area_zone'] ?? '—', style: GoogleFonts.inter(fontSize: 12))),
-                                              DataCell(Text('${r['distance_km'] ?? 0.0} km', style: GoogleFonts.inter(fontSize: 12))),
-                                              DataCell(Text('${r['stops_count'] ?? 0}', style: GoogleFonts.inter(fontSize: 12))),
-                                              DataCell(Text(busName, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500))),
-                                              DataCell(Text(driverName, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500))),
+              String resolveBusName(dynamic r) {
+                final vehObj =
+                    r['bus_routes'] ?? r['transport_routes'] ?? r['vehicles'];
+                if (vehObj is Map &&
+                    (vehObj['registration_no'] != null ||
+                        vehObj['bus_number'] != null)) {
+                  return (vehObj['registration_no'] ?? vehObj['bus_number'])
+                      .toString();
+                } else if (r['registration_no'] != null &&
+                    r['registration_no'].toString().trim().isNotEmpty) {
+                  return r['registration_no'].toString();
+                } else if (r['bus_number'] != null &&
+                    r['bus_number'].toString().trim().isNotEmpty) {
+                  return r['bus_number'].toString();
+                } else if (r['vehicle_id'] != null) {
+                  final match = _vehicles.firstWhere(
+                    (v) => v['id']?.toString() == r['vehicle_id']?.toString(),
+                    orElse: () => null,
+                  );
+                  if (match != null) {
+                    return (match['registration_no'] ??
+                            match['bus_number'] ??
+                            'Assigned Bus')
+                        .toString();
+                  }
+                }
+                return 'Unassigned';
+              }
+
+              final paginationFooter = Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Text(
+                        'Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total routes',
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: _textSecondary)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Show',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                        const SizedBox(width: 6),
+                        Container(
+                          height: 28,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: _cardBg,
+                            border: Border.all(color: _border),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: AppSearchableDropdown<int>.fromMenuItems(
+                              value: _pageSize,
+                              dropdownColor: _cardBg,
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: _textPrimary,
+                                  fontWeight: FontWeight.bold),
+                              items: [5, 8, 10, 15, 20, 50].map((int val) {
+                                return DropdownMenuItem<int>(
+                                    value: val, child: Text('$val'));
+                              }).toList(),
+                              onChanged: (val) {
+                                setState(() {
+                                  _pageSize = val!;
+                                  _currentPage = 1;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text('entries',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left, size: 18),
+                          onPressed: _currentPage > 1
+                              ? () => setState(() => _currentPage--)
+                              : null,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                            '$_currentPage / ${totalPages == 0 ? 1 : totalPages}',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right, size: 18),
+                          onPressed: _currentPage < totalPages
+                              ? () => setState(() => _currentPage++)
+                              : null,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+
+              final routesListCard = Container(
+                decoration: BoxDecoration(
+                    color: _cardBg,
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (isCompactList) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                        child: Text('Routes ($total)',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                color: _textPrimary)),
+                      ),
+                      const Divider(height: 1),
+                      if (_isLoading)
+                        const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()))
+                      else if (paginatedRoutes.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(
+                              child: Text('No routes found.',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12, color: _textSecondary))),
+                        )
+                      else
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: paginatedRoutes.length,
+                          separatorBuilder: (_, __) =>
+                              Divider(height: 1, color: _border),
+                          itemBuilder: (_, idx) {
+                            final r = paginatedRoutes[idx];
+                            final isSelected = _selectedRoute?['id'] == r['id'];
+                            final statusColor = r['status'] == 'Active'
+                                ? _green
+                                : (r['status'] == 'Inactive' ? _red : _blue);
+                            final busName = resolveBusName(r);
+                            final driverName = resolveDriverName(r);
+
+                            return InkWell(
+                              onTap: () {
+                                setState(() => _selectedRoute = r);
+                                _loadStopsForRoute(r['id']);
+                              },
+                              child: Container(
+                                color: isSelected
+                                    ? _accent.withValues(alpha: 0.06)
+                                    : Colors.transparent,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 10),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 2),
+                                                decoration: BoxDecoration(
+                                                    color: _accent.withValues(
+                                                        alpha: 0.1),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            6)),
+                                                child: Text(
+                                                    r['route_code'] ?? '—',
+                                                    style: GoogleFonts.inter(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: _accent,
+                                                        fontSize: 10)),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 7,
+                                                        vertical: 2),
+                                                decoration: BoxDecoration(
+                                                    color:
+                                                        statusColor.withValues(
+                                                            alpha: 0.12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            6)),
+                                                child: Text(
+                                                    r['status'] ?? 'Active',
+                                                    style: TextStyle(
+                                                        color: statusColor,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold)),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 5),
+                                          Text(r['route_name'] ?? '—',
+                                              style: GoogleFonts.inter(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 13,
+                                                  color: _textPrimary)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${r['stops_count'] ?? 0} stops • ${r['distance_km'] ?? 0} km • $busName • $driverName',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.inter(
+                                                fontSize: 11,
+                                                color: _textSecondary),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 17),
+                                      onPressed: () => Future.microtask(
+                                          () => _showRouteFormDialog(r)),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 17, color: _red),
+                                      onPressed: () => Future.microtask(
+                                          () => _deleteRoute(r)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                    ] else
+                      Expanded(
+                        child: _isLoading
+                            ? const Center(child: CircularProgressIndicator())
+                            : Scrollbar(
+                                controller: _routeTableScrollController,
+                                thumbVisibility: true,
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  controller: _routeTableScrollController,
+                                  child: SingleChildScrollView(
+                                    child: ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(minWidth: 960),
+                                      child: DataTable(
+                                        showCheckboxColumn: false,
+                                        columnSpacing: 16,
+                                        horizontalMargin: 10,
+                                        columns: const [
+                                          DataColumn(label: Text('Route Code')),
+                                          DataColumn(label: Text('Route Name')),
+                                          DataColumn(
+                                              label: Text('Area / Zone')),
+                                          DataColumn(label: Text('Distance')),
+                                          DataColumn(label: Text('Stops')),
+                                          DataColumn(
+                                              label: Text('Assigned Bus')),
+                                          DataColumn(
+                                              label: Text('Assigned Driver')),
+                                          DataColumn(label: Text('Status')),
+                                          DataColumn(label: Text('Actions')),
+                                        ],
+                                        rows: paginatedRoutes.map((r) {
+                                          final isSelected =
+                                              _selectedRoute?['id'] == r['id'];
+                                          final statusColor =
+                                              r['status'] == 'Active'
+                                                  ? _green
+                                                  : (r['status'] == 'Inactive'
+                                                      ? _red
+                                                      : _blue);
+                                          final driverName =
+                                              resolveDriverName(r);
+                                          final busName = resolveBusName(r);
+
+                                          return DataRow(
+                                            selected: isSelected,
+                                            onSelectChanged: (_) {
+                                              setState(
+                                                  () => _selectedRoute = r);
+                                              _loadStopsForRoute(r['id']);
+                                            },
+                                            cells: [
                                               DataCell(Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                                                child: Text(r['status'] ?? 'Active', style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 4),
+                                                decoration: BoxDecoration(
+                                                    color: _accent.withValues(
+                                                        alpha: 0.08),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            6)),
+                                                child: Text(
+                                                    r['route_code'] ?? '—',
+                                                    style: GoogleFonts.inter(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: _accent,
+                                                        fontSize: 11)),
+                                              )),
+                                              DataCell(Text(
+                                                  r['route_name'] ?? '—',
+                                                  style: GoogleFonts.inter(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 12))),
+                                              DataCell(Text(
+                                                  r['area_zone'] ?? '—',
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12))),
+                                              DataCell(Text(
+                                                  '${r['distance_km'] ?? 0.0} km',
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12))),
+                                              DataCell(Text(
+                                                  '${r['stops_count'] ?? 0}',
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12))),
+                                              DataCell(Text(busName,
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w500))),
+                                              DataCell(Text(driverName,
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w500))),
+                                              DataCell(Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 4),
+                                                decoration: BoxDecoration(
+                                                    color:
+                                                        statusColor.withValues(
+                                                            alpha: 0.12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            8)),
+                                                child: Text(
+                                                    r['status'] ?? 'Active',
+                                                    style: TextStyle(
+                                                        color: statusColor,
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.bold)),
                                               )),
                                               DataCell(Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   IconButton(
-                                                    icon: const Icon(Icons.edit, size: 16),
+                                                    icon: const Icon(Icons.edit,
+                                                        size: 16),
                                                     tooltip: 'Edit Route',
-                                                    onPressed: () {
-                                                      Future.microtask(() => _showRouteFormDialog(r));
-                                                    },
+                                                    onPressed: () =>
+                                                        Future.microtask(() =>
+                                                            _showRouteFormDialog(
+                                                                r)),
                                                   ),
                                                   IconButton(
-                                                    icon: const Icon(Icons.delete, size: 16, color: _red),
+                                                    icon: const Icon(
+                                                        Icons.delete,
+                                                        size: 16,
+                                                        color: _red),
                                                     tooltip: 'Delete Route',
-                                                    onPressed: () {
-                                                      Future.microtask(() => _deleteRoute(r));
-                                                    },
+                                                    onPressed: () =>
+                                                        Future.microtask(() =>
+                                                            _deleteRoute(r)),
                                                   ),
                                                 ],
                                               )),
                                             ],
                                           );
                                         }).toList(),
-                                        ),
-                                        ),
                                       ),
                                     ),
                                   ),
-                          ),
-                          // Pagination
-                          const Divider(height: 1),
+                                ),
+                              ),
+                      ),
+                    const Divider(height: 1),
+                    paginationFooter,
+                  ],
+                ),
+              );
+
+              final routeStopPoints = _selectedRouteStops
+                  .map((s) {
+                    final lat =
+                        double.tryParse(s['latitude']?.toString() ?? '');
+                    final lng =
+                        double.tryParse(s['longitude']?.toString() ?? '');
+                    if (lat == null || lng == null || lat == 0 || lng == 0)
+                      return null;
+                    return LatLng(lat, lng);
+                  })
+                  .whereType<LatLng>()
+                  .toList();
+
+              final routePolylinePts = _routeMapPolylinePoints.isNotEmpty
+                  ? _routeMapPolylinePoints
+                  : routeStopPoints;
+              final routeStopMarkers =
+                  _selectedRouteStops.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final stop = entry.value;
+                return Marker(
+                  point: LatLng(
+                    double.tryParse(stop['latitude'].toString()) ?? 28.62,
+                    double.tryParse(stop['longitude'].toString()) ?? 77.36,
+                  ),
+                  width: _showStopNumbers ? 28 : 16,
+                  height: _showStopNumbers ? 28 : 16,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: _accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: _showStopNumbers
+                        ? Center(
+                            child: Text('${idx + 1}',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11)),
+                          )
+                        : null,
+                  ),
+                );
+              }).toList();
+
+              final mapPreviewHeight = isDesktopSplit
+                  ? 240.0
+                  : (MediaQuery.sizeOf(context).height * 0.42)
+                      .clamp(300.0, 400.0);
+
+              final routePreviewCard = Container(
+                decoration: BoxDecoration(
+                    color: _cardBg,
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                child: _selectedRoute == null
+                    ? const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(
+                            child: Text('Select a route to view map preview')))
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 10),
                             child: Wrap(
                               alignment: WrapAlignment.spaceBetween,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               spacing: 8,
-                              runSpacing: 8,
+                              runSpacing: 6,
                               children: [
-                                Text('Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total routes', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                                Text('Route Map Preview',
+                                    style: GoogleFonts.inter(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14)),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text('Show', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      height: 28,
-                                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                                      decoration: BoxDecoration(
-                                        color: _cardBg,
-                                        border: Border.all(color: _border),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: DropdownButtonHideUnderline(
-                                        child: AppSearchableDropdown<int>.fromMenuItems(
-                                          value: _pageSize,
-                                          dropdownColor: _cardBg,
-                                          style: GoogleFonts.inter(fontSize: 11, color: _textPrimary, fontWeight: FontWeight.bold),
-                                          items: [5, 8, 10, 15, 20, 50].map((int val) {
-                                            return DropdownMenuItem<int>(
-                                              value: val,
-                                              child: Text('$val'),
-                                            );
-                                          }).toList(),
-                                          onChanged: (val) {
-                                            setState(() {
-                                              _pageSize = val!;
-                                              _currentPage = 1;
-                                            });
-                                          },
-                                        ),
-                                      ),
+                                    Text('Numbers',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: _textSecondary)),
+                                    const SizedBox(width: 4),
+                                    Switch(
+                                      value: _showStopNumbers,
+                                      onChanged: (val) => setState(
+                                          () => _showStopNumbers = val),
+                                      activeThumbColor: _accent,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text('entries', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                                    if (_selectedRouteStops.isNotEmpty) ...[
+                                      const SizedBox(width: 4),
+                                      IconButton(
+                                        tooltip: 'Fullscreen Map',
+                                        icon: const Icon(
+                                            Icons.fullscreen_rounded,
+                                            size: 20,
+                                            color: _accent),
+                                        onPressed: () {
+                                          final center =
+                                              routeStopPoints.isNotEmpty
+                                                  ? routeStopPoints.first
+                                                  : const LatLng(28.62, 77.36);
+                                          _openFullscreenOsmMap(
+                                            title:
+                                                _selectedRoute['route_name'] ??
+                                                    'Route Map',
+                                            subtitle:
+                                                '${_selectedRouteStops.length} Stops • ${_selectedRoute['distance_km'] ?? 0} km',
+                                            initialCenter: center,
+                                            polylinePoints: routePolylinePts,
+                                            markers: routeStopMarkers,
+                                            fitPoints: [
+                                              ...routePolylinePts,
+                                              ...routeStopPoints
+                                            ],
+                                          );
+                                        },
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                            minWidth: 32, minHeight: 32),
+                                      ),
+                                    ],
                                   ],
                                 ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          SizedBox(
+                            height: mapPreviewHeight,
+                            child: _isLoadingStops
+                                ? const Center(
+                                    child: CircularProgressIndicator())
+                                : _selectedRouteStops.isEmpty
+                                    ? const Center(
+                                        child: Text(
+                                            'No stop coordinates available for this route.'))
+                                    : Stack(
+                                        children: [
+                                          FlutterMap(
+                                            mapController: _mapController,
+                                            options: MapOptions(
+                                              initialCenter: LatLng(
+                                                double.tryParse(
+                                                        _selectedRouteStops[0]
+                                                                ['latitude']
+                                                            .toString()) ??
+                                                    28.62,
+                                                double.tryParse(
+                                                        _selectedRouteStops[0]
+                                                                ['longitude']
+                                                            .toString()) ??
+                                                    77.36,
+                                              ),
+                                              initialZoom: 13.5,
+                                              interactionOptions:
+                                                  const InteractionOptions(
+                                                      flags:
+                                                          InteractiveFlag.all),
+                                            ),
+                                            children: [
+                                              TileLayer(
+                                                urlTemplate:
+                                                    kOsmTileUrlTemplate,
+                                                userAgentPackageName:
+                                                    'com.edushamiit.admin',
+                                                maxZoom: 19,
+                                                tileProvider:
+                                                    CancellableNetworkTileProvider(),
+                                              ),
+                                              PolylineLayer(
+                                                polylines: [
+                                                  Polyline(
+                                                    points: routePolylinePts,
+                                                    color: _accent,
+                                                    strokeWidth: 4.0,
+                                                  ),
+                                                ],
+                                              ),
+                                              MarkerLayer(
+                                                  markers: routeStopMarkers),
+                                            ],
+                                          ),
+                                          Positioned(
+                                            right: 10,
+                                            bottom: 10,
+                                            child: Material(
+                                              color: _cardBg.withValues(
+                                                  alpha: 0.94),
+                                              shape: const CircleBorder(),
+                                              elevation: 3,
+                                              child: IconButton(
+                                                tooltip: 'Fullscreen Map',
+                                                icon: const Icon(
+                                                    Icons.fullscreen_rounded,
+                                                    color: _accent,
+                                                    size: 20),
+                                                onPressed: () {
+                                                  final center = routeStopPoints
+                                                          .isNotEmpty
+                                                      ? routeStopPoints.first
+                                                      : const LatLng(
+                                                          28.62, 77.36);
+                                                  _openFullscreenOsmMap(
+                                                    title: _selectedRoute[
+                                                            'route_name'] ??
+                                                        'Route Map',
+                                                    subtitle:
+                                                        '${_selectedRouteStops.length} Stops • ${_selectedRoute['distance_km'] ?? 0} km',
+                                                    initialCenter: center,
+                                                    polylinePoints:
+                                                        routePolylinePts,
+                                                    markers: routeStopMarkers,
+                                                    fitPoints: [
+                                                      ...routePolylinePts,
+                                                      ...routeStopPoints
+                                                    ],
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                          ),
+                          const Divider(height: 1),
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Row(
-                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.chevron_left, size: 18),
-                                      onPressed: _currentPage > 1 ? () => setState(() => _currentPage--) : null,
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
+                                    Expanded(
+                                        child: Text(
+                                            _selectedRoute['route_name'] ?? '',
+                                            style: GoogleFonts.inter(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15),
+                                            overflow: TextOverflow.ellipsis)),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                          color: _green.withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
+                                      child: Text(
+                                          _selectedRoute['status'] ?? 'Active',
+                                          style: const TextStyle(
+                                              color: _green,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold)),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Text('$_currentPage / ${totalPages == 0 ? 1 : totalPages}', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      icon: const Icon(Icons.chevron_right, size: 18),
-                                      onPressed: _currentPage < totalPages ? () => setState(() => _currentPage++) : null,
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 16,
+                                  runSpacing: 8,
+                                  children: [
+                                    _buildRouteInfoItem('Total Distance',
+                                        '${_selectedRoute['distance_km'] ?? 0.0} km'),
+                                    _buildRouteInfoItem('Total Stops',
+                                        '${_selectedRoute['stops_count'] ?? _selectedRouteStops.length}'),
+                                    _buildRouteInfoItem('Estimated Time',
+                                        _computeRouteDuration(_selectedRoute)),
+                                    _buildRouteInfoItem(
+                                        'Start Time',
+                                        _formatTime(
+                                            _selectedRoute['start_time'])),
+                                    _buildRouteInfoItem(
+                                        'End Time',
+                                        _formatTime(
+                                            _selectedRoute['end_time'])),
+                                  ],
+                                ),
+                                const Divider(height: 18),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                              Icons
+                                                  .directions_bus_filled_outlined,
+                                              size: 16,
+                                              color: _textSecondary),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text('Assigned Bus',
+                                                    style: GoogleFonts.inter(
+                                                        fontSize: 10,
+                                                        color: _textSecondary)),
+                                                Text(
+                                                  resolveBusName(
+                                                      _selectedRoute),
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.person_pin_circle_outlined,
+                                              size: 16, color: _textSecondary),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text('Driver',
+                                                    style: GoogleFonts.inter(
+                                                        fontSize: 10,
+                                                        color: _textSecondary)),
+                                                Text(
+                                                  resolveDriverName(
+                                                      _selectedRoute),
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.bold),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -3638,304 +5510,162 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  
-                  const SizedBox(width: 24),
+              );
 
-                  // Middle Column: Map Preview & Route Info
-                  Expanded(
-                    flex: 4,
-                    child: Container(
-                      decoration: BoxDecoration(color: _cardBg, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
-                      child: _selectedRoute == null
-                          ? const Center(child: Text('Select a route to view map preview'))
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Map Header
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                  child: Wrap(
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      Text('Route Map Preview', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text('Show Stop Numbers', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                                          const SizedBox(width: 8),
-                                          Switch(
-                                            value: _showStopNumbers,
-                                            onChanged: (val) => setState(() => _showStopNumbers = val),
-                                            activeThumbColor: _accent,
-                                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Divider(height: 1),
-                                
-                                // OSM Map (Fixed Height)
-                                SizedBox(
-                                  height: 240,
-                                  child: _isLoadingStops
-                                      ? const Center(child: CircularProgressIndicator())
-                                      : _selectedRouteStops.isEmpty
-                                          ? const Center(child: Text('No stop coordinates available for this route.'))
-                                          : ClipRRect(
-                                              child: FlutterMap(
-                                                mapController: _mapController,
-                                                options: MapOptions(
-                                                  initialCenter: LatLng(
-                                                    double.tryParse(_selectedRouteStops[0]['latitude'].toString()) ?? 28.62,
-                                                    double.tryParse(_selectedRouteStops[0]['longitude'].toString()) ?? 77.36,
-                                                  ),
-                                                  initialZoom: 13.5,
-                                                  interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
-                                                ),
-                                                children: [
-                                                  TileLayer(
-                                                    urlTemplate: _isDark
-                                                        ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-                                                        : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                                                    userAgentPackageName: 'com.edushamiit.admin',
-                                                    maxZoom: 19,
-                                                    tileProvider: CancellableNetworkTileProvider(),
-                                                  ),
-                                                  PolylineLayer(
-                                         polylines: [
-                                           Polyline(
-                                             points: _routeMapPolylinePoints.isNotEmpty
-                                                 ? _routeMapPolylinePoints
-                                                 : _selectedRouteStops.map((s) => LatLng(
-                                                     double.tryParse(s['latitude'].toString()) ?? 28.62,
-                                                     double.tryParse(s['longitude'].toString()) ?? 77.36
-                                                   )).toList(),
-                                             color: _accent,
-                                             strokeWidth: 4.0,
-                                           ),
-                                         ],
-                                       ),
-                                                  MarkerLayer(
-                                                    markers: _selectedRouteStops.asMap().entries.map((entry) {
-                                                      final idx = entry.key;
-                                                      final stop = entry.value;
-                                                      return Marker(
-                                                        point: LatLng(
-                                                          double.tryParse(stop['latitude'].toString()) ?? 28.62,
-                                                          double.tryParse(stop['longitude'].toString()) ?? 77.36
-                                                        ),
-                                                        width: _showStopNumbers ? 28 : 16,
-                                                        height: _showStopNumbers ? 28 : 16,
-                                                        child: Container(
-                                                          decoration: BoxDecoration(
-                                                            color: _accent,
-                                                            shape: BoxShape.circle,
-                                                            border: Border.all(color: Colors.white, width: 2),
-                                                          ),
-                                                          child: _showStopNumbers
-                                                              ? Center(
-                                                                  child: Text('${idx + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-                                                                )
-                                                              : null,
-                                                        ),
-                                                      );
-                                                    }).toList(),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                ),
-                                const Divider(height: 1),
+              final stopsTimelineCard = Container(
+                decoration: BoxDecoration(
+                    color: _cardBg,
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Stops (${_selectedRouteStops.length})',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, fontSize: 14)),
+                    const SizedBox(height: 12),
+                    if (_isLoadingStops)
+                      const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Center(child: CircularProgressIndicator()))
+                    else if (_selectedRouteStops.isEmpty)
+                      const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Center(child: Text('No stops defined.')))
+                    else
+                      ListView.builder(
+                        shrinkWrap: true,
+                        physics: isDesktopSplit
+                            ? null
+                            : const NeverScrollableScrollPhysics(),
+                        itemCount: _selectedRouteStops.length,
+                        itemBuilder: (context, idx) {
+                          final stop = _selectedRouteStops[idx];
+                          return _buildStopTimelineItem(
+                            idx + 1,
+                            stop['stop_name'] ?? '',
+                            _formatTime(stop['estimated_arrival']),
+                            _selectedRoute?['area_zone'] ?? '',
+                            isLast: idx == _selectedRouteStops.length - 1,
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              );
 
-                                // Route Info Card footer (Scrollable)
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Expanded(child: Text(_selectedRoute['route_name'] ?? '', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15), overflow: TextOverflow.ellipsis)),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                                decoration: BoxDecoration(color: _green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                                                child: Text(_selectedRoute['status'] ?? 'Active', style: const TextStyle(color: _green, fontSize: 10, fontWeight: FontWeight.bold)),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 12),
-                                          Wrap(
-                                            spacing: 16,
-                                            runSpacing: 10,
-                                            children: [
-                                              _buildRouteInfoItem('Total Distance', '${_selectedRoute['distance_km'] ?? 0.0} km'),
-                                              _buildRouteInfoItem('Total Stops', '${_selectedRoute['stops_count'] ?? _selectedRouteStops.length}'),
-                                              _buildRouteInfoItem('Estimated Time', _computeRouteDuration(_selectedRoute)),
-                                              _buildRouteInfoItem('Start Time', _formatTime(_selectedRoute['start_time'])),
-                                              _buildRouteInfoItem('End Time', _formatTime(_selectedRoute['end_time'])),
-                                            ],
-                                          ),
-                                          const Divider(height: 20),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Row(
-                                                  children: [
-                                                    Icon(Icons.directions_bus_filled_outlined, size: 16, color: _textSecondary),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(
-                                                      child: Column(
-                                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                                        children: [
-                                                          Text('Assigned Bus', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                                                          Text(
-                                                            (_selectedRoute['vehicles'] ?? _selectedRoute['bus_routes'] ?? {})['vehicle_no'] ??
-                                                            (_selectedRoute['vehicles'] ?? _selectedRoute['bus_routes'] ?? {})['registration_no'] ??
-                                                            (_selectedRoute['vehicles'] ?? _selectedRoute['bus_routes'] ?? {})['bus_number'] ??
-                                                            'Unassigned',
-                                                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
-                                                            overflow: TextOverflow.ellipsis,
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Expanded(
-                                                child: Row(
-                                                  children: [
-                                                    Icon(Icons.person_pin_circle_outlined, size: 16, color: _textSecondary),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(
-                                                      child: Column(
-                                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                                        children: [
-                                                          Text('Driver', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                                                          Text(
-                                                            (_selectedRoute['drivers'] ?? {})['name'] ?? 'Unassigned',
-                                                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
-                                                            overflow: TextOverflow.ellipsis,
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
-
-                  const SizedBox(width: 24),
-
-                  // Right Column: Timeline & Quick Actions
-                  Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+              final quickActionsCard = Container(
+                decoration: BoxDecoration(
+                    color: _cardBg,
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Quick Actions',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, fontSize: 14)),
+                    const SizedBox(height: 10),
+                    GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: isCompactList ? 3.2 : 3.8,
                       children: [
-                        // Stops Timeline List (Scrollable Box filling remaining height)
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(color: _cardBg, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Stops (${_selectedRouteStops.length})', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
-                                const SizedBox(height: 16),
-                                Expanded(
-                                  child: _isLoadingStops
-                                      ? const Center(child: CircularProgressIndicator())
-                                      : _selectedRouteStops.isEmpty
-                                          ? const Center(child: Text('No stops defined.'))
-                                          : ListView.builder(
-                                              shrinkWrap: true,
-                                              itemCount: _selectedRouteStops.length,
-                                              itemBuilder: (context, idx) {
-                                                final stop = _selectedRouteStops[idx];
-                                                return _buildStopTimelineItem(
-                                                  idx + 1,
-                                                  stop['stop_name'] ?? '',
-                                                  _formatTime(stop['estimated_arrival']),
-                                                  _selectedRoute['area_zone'] ?? '',
-                                                  isLast: idx == _selectedRouteStops.length - 1,
-                                                );
-                                              },
-                                            ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        
-                        const SizedBox(height: 16),
-
-                        // Quick Actions Panel
-                        Container(
-                          decoration: BoxDecoration(color: _cardBg, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Quick Actions', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
-                              const SizedBox(height: 12),
-                              GridView.count(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 10,
-                                crossAxisSpacing: 10,
-                                childAspectRatio: 3.8,
-                                children: [
-                                  _buildQuickActionButton(Icons.auto_fix_high_outlined, 'Optimize Route', () {
-                                    if (_selectedRoute != null) _optimizeSelectedRoute(_selectedRoute);
-                                  }),
-                                  _buildQuickActionButton(Icons.swap_horiz_rounded, 'Clone Reverse', () {
-                                    if (_selectedRoute != null) _cloneReverseSelectedRoute(_selectedRoute);
-                                  }),
-                                  _buildQuickActionButton(Icons.edit_road_outlined, 'Edit Route', () {
-                                    if (_selectedRoute != null) _showRouteFormDialog(_selectedRoute);
-                                  }),
-                                  _buildQuickActionButton(Icons.copy_all_outlined, 'Duplicate Route', () {
-                                    if (_selectedRoute != null) _duplicateRoute(_selectedRoute);
-                                  }),
-                                  _buildQuickActionButton(Icons.directions_bus_filled_outlined, 'Assign Bus / Driver', () {
-                                    if (_selectedRoute != null) _showRouteFormDialog(_selectedRoute);
-                                  }),
-                                  _buildQuickActionButton(Icons.delete_outline_rounded, 'Delete Route', () {
-                                    if (_selectedRoute != null) _deleteRoute(_selectedRoute);
-                                  }, color: _red),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+                        _buildQuickActionButton(
+                            Icons.auto_fix_high_outlined, 'Optimize Route', () {
+                          if (_selectedRoute != null)
+                            _optimizeSelectedRoute(_selectedRoute);
+                        }),
+                        _buildQuickActionButton(
+                            Icons.swap_horiz_rounded, 'Clone Reverse', () {
+                          if (_selectedRoute != null)
+                            _cloneReverseSelectedRoute(_selectedRoute);
+                        }),
+                        _buildQuickActionButton(
+                            Icons.edit_road_outlined, 'Edit Route', () {
+                          if (_selectedRoute != null)
+                            _showRouteFormDialog(_selectedRoute);
+                        }),
+                        _buildQuickActionButton(
+                            Icons.copy_all_outlined, 'Duplicate Route', () {
+                          if (_selectedRoute != null)
+                            _duplicateRoute(_selectedRoute);
+                        }),
+                        _buildQuickActionButton(
+                            Icons.directions_bus_filled_outlined,
+                            'Assign Bus / Driver', () {
+                          if (_selectedRoute != null)
+                            _showRouteFormDialog(_selectedRoute);
+                        }),
+                        _buildQuickActionButton(
+                            Icons.delete_outline_rounded, 'Delete Route', () {
+                          if (_selectedRoute != null)
+                            _deleteRoute(_selectedRoute);
+                        }, color: _red),
                       ],
                     ),
+                  ],
+                ),
+              );
+
+              if (!isDesktopSplit) {
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      routePreviewCard,
+                      const SizedBox(height: 14),
+                      isCompactList
+                          ? routesListCard
+                          : SizedBox(height: 460, child: routesListCard),
+                      const SizedBox(height: 14),
+                      stopsTimelineCard,
+                      const SizedBox(height: 14),
+                      quickActionsCard,
+                    ],
                   ),
-                ],
-              ),
-            ),
+                );
+              }
+
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                child: SizedBox(
+                  height: 650,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 5, child: routesListCard),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 4,
+                        child: SingleChildScrollView(child: routePreviewCard),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                  child: stopsTimelineCard),
+                            ),
+                            const SizedBox(height: 16),
+                            quickActionsCard,
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -3968,13 +5698,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       if (_selectedRoute != null) _loadStopsForRoute(_selectedRoute['id']);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Route stops re-ordered by nearest sequence.'), backgroundColor: _green),
+          const SnackBar(
+              content: Text('Route stops re-ordered by nearest sequence.'),
+              backgroundColor: _green),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Optimization failed: $e'), backgroundColor: _red),
+          SnackBar(
+              content: Text('Optimization failed: $e'), backgroundColor: _red),
         );
       }
     }
@@ -3982,24 +5715,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Future<void> _cloneReverseSelectedRoute(dynamic route) async {
     try {
-      await ApiService().post('/transport/routes/${route['id']}/clone-reverse', {});
+      await ApiService()
+          .post('/transport/routes/${route['id']}/clone-reverse', {});
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Reversed return route created successfully.'), backgroundColor: _green),
+          const SnackBar(
+              content: Text('Reversed return route created successfully.'),
+              backgroundColor: _green),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Clone reverse failed: $e'), backgroundColor: _red),
+          SnackBar(
+              content: Text('Clone reverse failed: $e'), backgroundColor: _red),
         );
       }
     }
   }
 
   // Helper widgets for Route Management
-  Widget _buildKPICard(String title, String value, String sub, IconData icon, Color color) {
+  Widget _buildKPICard(
+      String title, String value, String sub, IconData icon, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -4032,7 +5770,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               ),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
@@ -4061,6 +5800,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               height: 1.1,
               letterSpacing: -0.5,
             ),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
           ),
           const SizedBox(height: 2),
           Text(
@@ -4082,16 +5823,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+        Text(label,
+            style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
         const SizedBox(height: 2),
-        Text(val, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Text(val,
+            style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
       ],
     );
   }
 
-  Widget _buildStopTimelineItem(int order, String name, String time, String area, {bool isLast = false}) {
+  Widget _buildStopTimelineItem(
+      int order, String name, String time, String area,
+      {bool isLast = false}) {
     return InkWell(
-      onTap: () => _showStopDetailsDialog({'stop_name': name, 'estimated_arrival': time, 'area': area, 'order': order}),
+      onTap: () => _showStopDetailsDialog({
+        'stop_name': name,
+        'estimated_arrival': time,
+        'area': area,
+        'order': order
+      }),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4101,9 +5854,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               Container(
                 width: 22,
                 height: 22,
-                decoration: BoxDecoration(color: _accent.withValues(alpha: 0.1), shape: BoxShape.circle, border: Border.all(color: _accent, width: 1.5)),
+                decoration: BoxDecoration(
+                    color: _accent.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: _accent, width: 1.5)),
                 child: Center(
-                  child: Text('$order', style: GoogleFonts.inter(color: _accent, fontWeight: FontWeight.bold, fontSize: 10)),
+                  child: Text('$order',
+                      style: GoogleFonts.inter(
+                          color: _accent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 10)),
                 ),
               ),
               if (!isLast)
@@ -4123,12 +5883,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(child: Text(name, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis)),
-                    Text(time, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                    Expanded(
+                        child: Text(name,
+                            style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary),
+                            overflow: TextOverflow.ellipsis)),
+                    Text(time,
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: _textSecondary)),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(area, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                Text(area,
+                    style:
+                        GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
                 const SizedBox(height: 12),
               ],
             ),
@@ -4138,7 +5908,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     );
   }
 
-  Widget _buildQuickActionButton(IconData icon, String label, VoidCallback onPressed, {Color color = _accent}) {
+  Widget _buildQuickActionButton(
+      IconData icon, String label, VoidCallback onPressed,
+      {Color color = _accent}) {
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
@@ -4155,7 +5927,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600),
+              style:
+                  GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
             ),
@@ -4170,30 +5943,47 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final bool isEdit = existing != null;
     final formKey = GlobalKey<FormState>();
 
-    final codeController = TextEditingController(text: existing?['route_code'] ?? '');
-    final nameController = TextEditingController(text: existing?['route_name'] ?? '');
-    final areaController = TextEditingController(text: existing?['area_zone'] ?? '');
-    final distanceController = TextEditingController(text: (existing?['distance_km'] ?? 0.0).toString());
-    final avgSpeedController = TextEditingController(text: (existing?['avg_speed_kmh'] ?? 30.0).toString());
-    
-    final startTimeController = TextEditingController(text: existing?['start_time'] ?? '06:30:00');
-    final endTimeController = TextEditingController(text: existing?['end_time'] ?? '07:22:00');
+    final codeController =
+        TextEditingController(text: existing?['route_code'] ?? '');
+    final nameController =
+        TextEditingController(text: existing?['route_name'] ?? '');
+    final areaController =
+        TextEditingController(text: existing?['area_zone'] ?? '');
+    final distanceController = TextEditingController(
+        text: (existing?['distance_km'] ?? 0.0).toString());
+    final avgSpeedController = TextEditingController(
+        text: (existing?['avg_speed_kmh'] ?? 30.0).toString());
 
-    String? selectedVehicleId = existing?['vehicle_id']?.toString() ?? existing?['bus_routes']?['id']?.toString() ?? existing?['vehicles']?['id']?.toString();
-    String? selectedDriverId = existing?['driver_id']?.toString() ?? existing?['drivers']?['id']?.toString();
+    final startTimeController =
+        TextEditingController(text: existing?['start_time'] ?? '06:30:00');
+    final endTimeController =
+        TextEditingController(text: existing?['end_time'] ?? '07:22:00');
+
+    String? selectedVehicleId = existing?['vehicle_id']?.toString() ??
+        existing?['bus_routes']?['id']?.toString() ??
+        existing?['vehicles']?['id']?.toString();
+    String? selectedDriverId = existing?['driver_id']?.toString() ??
+        existing?['drivers']?['id']?.toString();
     String status = existing?['status'] ?? 'Active';
 
     // List of stops in form state (pre-populate safely if available)
     List<Map<String, dynamic>> formStops = [];
     if (isEdit && existing != null) {
-      final initialStops = (existing['bus_stops'] ?? existing['stops']) as List? ?? [];
+      final initialStops =
+          (existing['bus_stops'] ?? existing['stops']) as List? ?? [];
       formStops = initialStops.map<Map<String, dynamic>>((s) {
         return {
           "id": s["id"]?.toString(),
           "stop_name": s["stop_name"]?.toString() ?? 'Stop',
-          "latitude": s["latitude"] != null ? (double.tryParse(s["latitude"].toString()) ?? 28.62) : 28.62,
-          "longitude": s["longitude"] != null ? (double.tryParse(s["longitude"].toString()) ?? 77.36) : 77.36,
-          "stop_order": s["stop_order"] != null ? (int.tryParse(s["stop_order"].toString()) ?? 1) : 1,
+          "latitude": s["latitude"] != null
+              ? (double.tryParse(s["latitude"].toString()) ?? 28.62)
+              : 28.62,
+          "longitude": s["longitude"] != null
+              ? (double.tryParse(s["longitude"].toString()) ?? 77.36)
+              : 77.36,
+          "stop_order": s["stop_order"] != null
+              ? (int.tryParse(s["stop_order"].toString()) ?? 1)
+              : 1,
           "estimated_arrival": s["estimated_arrival"]?.toString() ?? '06:30:00',
         };
       }).toList();
@@ -4206,11 +5996,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         return StatefulBuilder(
           builder: (context, setDialogState) {
             // Load stops once asynchronously if edit and formStops is empty
-            if (isEdit && formStops.isEmpty && existing?['id'] != null && !hasAttemptedFetch) {
+            if (isEdit &&
+                formStops.isEmpty &&
+                existing?['id'] != null &&
+                !hasAttemptedFetch) {
               hasAttemptedFetch = true;
-              ApiService().get('/transport/routes/${existing['id']}', useCache: false).then((res) {
+              ApiService()
+                  .get('/transport/routes/${existing['id']}', useCache: false)
+                  .then((res) {
                 final fetchedRoute = res['data']?['route'] ?? res['data'] ?? {};
-                final stops = (res['data']?['stops'] ?? res['data']?['bus_stops']) as List? ?? [];
+                final stops = (res['data']?['stops'] ??
+                        res['data']?['bus_stops']) as List? ??
+                    [];
                 if (mounted) {
                   setDialogState(() {
                     if (fetchedRoute['vehicle_id'] != null) {
@@ -4224,10 +6021,19 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         return {
                           "id": s["id"]?.toString(),
                           "stop_name": s["stop_name"]?.toString() ?? 'Stop',
-                          "latitude": s["latitude"] != null ? (double.tryParse(s["latitude"].toString()) ?? 28.62) : 28.62,
-                          "longitude": s["longitude"] != null ? (double.tryParse(s["longitude"].toString()) ?? 77.36) : 77.36,
-                          "stop_order": s["stop_order"] != null ? (int.tryParse(s["stop_order"].toString()) ?? 1) : 1,
-                          "estimated_arrival": s["estimated_arrival"]?.toString() ?? '06:30:00',
+                          "latitude": s["latitude"] != null
+                              ? (double.tryParse(s["latitude"].toString()) ??
+                                  28.62)
+                              : 28.62,
+                          "longitude": s["longitude"] != null
+                              ? (double.tryParse(s["longitude"].toString()) ??
+                                  77.36)
+                              : 77.36,
+                          "stop_order": s["stop_order"] != null
+                              ? (int.tryParse(s["stop_order"].toString()) ?? 1)
+                              : 1,
+                          "estimated_arrival":
+                              s["estimated_arrival"]?.toString() ?? '06:30:00',
                         };
                       }).toList();
                     }
@@ -4239,7 +6045,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             }
 
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
                   Container(
@@ -4248,12 +6055,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       color: _accent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(isEdit ? Icons.edit_road_rounded : Icons.add_road_rounded, color: _accent, size: 20),
+                    child: Icon(
+                        isEdit
+                            ? Icons.edit_road_rounded
+                            : Icons.add_road_rounded,
+                        color: _accent,
+                        size: 20),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     isEdit ? 'Edit Route Details' : 'Create New Route',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18),
+                    style: GoogleFonts.inter(
+                        fontWeight: FontWeight.bold, fontSize: 18),
                   ),
                 ],
               ),
@@ -4284,9 +6097,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                     selectedVehicleId: selectedVehicleId,
                                     selectedDriverId: selectedDriverId,
                                     status: status,
-                                    onVehicleChanged: (val) => setDialogState(() => selectedVehicleId = val),
-                                    onDriverChanged: (val) => setDialogState(() => selectedDriverId = val),
-                                    onStatusChanged: (val) => setDialogState(() => status = val),
+                                    onVehicleChanged: (val) => setDialogState(
+                                        () => selectedVehicleId = val),
+                                    onDriverChanged: (val) => setDialogState(
+                                        () => selectedDriverId = val),
+                                    onStatusChanged: (val) =>
+                                        setDialogState(() => status = val),
                                     onCalculateImpact: () {
                                       _recalculateLocalTelemetry(
                                         formStops,
@@ -4335,9 +6151,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                       selectedVehicleId: selectedVehicleId,
                                       selectedDriverId: selectedDriverId,
                                       status: status,
-                                      onVehicleChanged: (val) => setDialogState(() => selectedVehicleId = val),
-                                      onDriverChanged: (val) => setDialogState(() => selectedDriverId = val),
-                                      onStatusChanged: (val) => setDialogState(() => status = val),
+                                      onVehicleChanged: (val) => setDialogState(
+                                          () => selectedVehicleId = val),
+                                      onDriverChanged: (val) => setDialogState(
+                                          () => selectedDriverId = val),
+                                      onStatusChanged: (val) =>
+                                          setDialogState(() => status = val),
                                       onCalculateImpact: () {
                                         _recalculateLocalTelemetry(
                                           formStops,
@@ -4380,19 +6199,25 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text('Cancel', style: GoogleFonts.inter(color: Colors.grey[700])),
+                  child: Text('Cancel',
+                      style: GoogleFonts.inter(color: Colors.grey[700])),
                 ),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
-                      final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
+                      final schoolId = ref
+                          .read(authProvider)
+                          .userData?['school_id']
+                          ?.toString();
                       final payload = {
                         "school_id": schoolId,
                         "route_code": codeController.text,
                         "route_name": nameController.text,
                         "area_zone": areaController.text,
-                        "distance_km": double.tryParse(distanceController.text) ?? 0.0,
-                        "avg_speed_kmh": double.tryParse(avgSpeedController.text) ?? 30.0,
+                        "distance_km":
+                            double.tryParse(distanceController.text) ?? 0.0,
+                        "avg_speed_kmh":
+                            double.tryParse(avgSpeedController.text) ?? 30.0,
                         "start_time": startTimeController.text,
                         "end_time": endTimeController.text,
                         "vehicle_id": selectedVehicleId,
@@ -4403,7 +6228,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
                       try {
                         if (isEdit) {
-                          await ApiService().put('/transport/routes/${existing['id']}', payload);
+                          await ApiService().put(
+                              '/transport/routes/${existing['id']}', payload);
                         } else {
                           await ApiService().post('/transport/routes', payload);
                         }
@@ -4413,7 +6239,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         setState(() {});
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(isEdit ? 'Route updated successfully' : 'Route created successfully'),
+                            content: Text(isEdit
+                                ? 'Route updated successfully'
+                                : 'Route created successfully'),
                             backgroundColor: _green,
                           ),
                         );
@@ -4431,10 +6259,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _accent,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text(isEdit ? 'Save Changes' : 'Create Route', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                  child: Text(isEdit ? 'Save Changes' : 'Create Route',
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
                 ),
               ],
             );
@@ -4467,19 +6298,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       children: [
         TextFormField(
           controller: codeController,
-          decoration: const InputDecoration(labelText: 'Route Code *', border: OutlineInputBorder(), isDense: true),
+          decoration: const InputDecoration(
+              labelText: 'Route Code *',
+              border: OutlineInputBorder(),
+              isDense: true),
           validator: (val) => val == null || val.isEmpty ? 'Required' : null,
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: nameController,
-          decoration: const InputDecoration(labelText: 'Route Name *', border: OutlineInputBorder(), isDense: true),
+          decoration: const InputDecoration(
+              labelText: 'Route Name *',
+              border: OutlineInputBorder(),
+              isDense: true),
           validator: (val) => val == null || val.isEmpty ? 'Required' : null,
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: areaController,
-          decoration: const InputDecoration(labelText: 'Area / Zone *', border: OutlineInputBorder(), isDense: true),
+          decoration: const InputDecoration(
+              labelText: 'Area / Zone *',
+              border: OutlineInputBorder(),
+              isDense: true),
           validator: (val) => val == null || val.isEmpty ? 'Required' : null,
         ),
         const SizedBox(height: 12),
@@ -4489,14 +6329,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: TextFormField(
                 controller: avgSpeedController,
                 decoration: const InputDecoration(
-                  labelText: 'Avg Speed (km/h) *', 
-                  hintText: '30', 
-                  border: OutlineInputBorder(), 
+                  labelText: 'Avg Speed (km/h) *',
+                  hintText: '30',
+                  border: OutlineInputBorder(),
                   isDense: true,
                   suffixText: 'km/h',
                 ),
                 keyboardType: TextInputType.number,
-                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                validator: (val) =>
+                    val == null || val.isEmpty ? 'Required' : null,
               ),
             ),
             const SizedBox(width: 10),
@@ -4505,15 +6346,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 controller: distanceController,
                 readOnly: true,
                 decoration: const InputDecoration(
-                  labelText: 'Distance (km) *', 
+                  labelText: 'Distance (km) *',
                   hintText: 'Auto-calculated',
                   helperText: 'Auto via OSM Routing',
-                  border: OutlineInputBorder(), 
+                  border: OutlineInputBorder(),
                   isDense: true,
-                  suffixIcon: Icon(Icons.lock_clock_outlined, size: 16, color: _gray),
+                  suffixIcon:
+                      Icon(Icons.lock_clock_outlined, size: 16, color: _gray),
                 ),
                 keyboardType: TextInputType.number,
-                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                validator: (val) =>
+                    val == null || val.isEmpty ? 'Required' : null,
               ),
             ),
           ],
@@ -4525,18 +6368,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: TextFormField(
                 controller: startTimeController,
                 readOnly: true,
-                onTap: () => _selectStartTime(context, startTimeController, onCalculateImpact),
+                onTap: () => _selectStartTime(
+                    context, startTimeController, onCalculateImpact),
                 decoration: InputDecoration(
-                  labelText: 'Start Time *', 
-                  hintText: 'HH:MM:SS', 
-                  border: const OutlineInputBorder(), 
+                  labelText: 'Start Time *',
+                  hintText: 'HH:MM:SS',
+                  border: const OutlineInputBorder(),
                   isDense: true,
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.access_time_rounded, size: 18, color: _accent),
-                    onPressed: () => _selectStartTime(context, startTimeController, onCalculateImpact),
+                    icon: const Icon(Icons.access_time_rounded,
+                        size: 18, color: _accent),
+                    onPressed: () => _selectStartTime(
+                        context, startTimeController, onCalculateImpact),
                   ),
                 ),
-                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                validator: (val) =>
+                    val == null || val.isEmpty ? 'Required' : null,
               ),
             ),
             const SizedBox(width: 10),
@@ -4545,14 +6392,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 controller: endTimeController,
                 readOnly: true,
                 decoration: const InputDecoration(
-                  labelText: 'End Time *', 
-                  hintText: 'Auto-calculated', 
+                  labelText: 'End Time *',
+                  hintText: 'Auto-calculated',
                   helperText: 'Auto via ETAs',
-                  border: OutlineInputBorder(), 
+                  border: OutlineInputBorder(),
                   isDense: true,
-                  suffixIcon: Icon(Icons.lock_clock_outlined, size: 16, color: _gray),
+                  suffixIcon:
+                      Icon(Icons.lock_clock_outlined, size: 16, color: _gray),
                 ),
-                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                validator: (val) =>
+                    val == null || val.isEmpty ? 'Required' : null,
               ),
             ),
           ],
@@ -4562,15 +6411,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           width: double.infinity,
           child: OutlinedButton.icon(
             onPressed: onCalculateImpact,
-            icon: const Icon(Icons.calculate_outlined, size: 18, color: _accent),
+            icon:
+                const Icon(Icons.calculate_outlined, size: 18, color: _accent),
             label: Text(
               'Recalculate ETAs & End Time',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _accent),
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold, fontSize: 12, color: _accent),
             ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 10),
               side: const BorderSide(color: _accent),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
           ),
         ),
@@ -4581,22 +6433,32 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             for (var v in _vehicles) {
               if (v['id'] != null) {
                 final idStr = v['id'].toString();
-                final numStr = v['registration_no']?.toString() ?? v['bus_number']?.toString() ?? 'Bus';
+                final numStr = v['registration_no']?.toString() ??
+                    v['bus_number']?.toString() ??
+                    'Bus';
                 final typeStr = v['vehicle_type']?.toString() ?? 'Vehicle';
                 vehicleOptions[idStr] = '$numStr ($typeStr)';
               }
             }
-            final String? validVehicleId = (selectedVehicleId != null && vehicleOptions.containsKey(selectedVehicleId))
+            final String? validVehicleId = (selectedVehicleId != null &&
+                    vehicleOptions.containsKey(selectedVehicleId))
                 ? selectedVehicleId
                 : null;
 
             return AppSearchableDropdownFormField<String?>.fromMenuItems(
               isExpanded: true,
               initialValue: validVehicleId,
-              decoration: const InputDecoration(labelText: 'Assign Bus / Vehicle', border: OutlineInputBorder(), isDense: true),
+              decoration: const InputDecoration(
+                  labelText: 'Assign Bus / Vehicle',
+                  border: OutlineInputBorder(),
+                  isDense: true),
               items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('Unassigned', overflow: TextOverflow.ellipsis)),
-                ...vehicleOptions.entries.map((e) => DropdownMenuItem<String?>(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))),
+                const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Unassigned', overflow: TextOverflow.ellipsis)),
+                ...vehicleOptions.entries.map((e) => DropdownMenuItem<String?>(
+                    value: e.key,
+                    child: Text(e.value, overflow: TextOverflow.ellipsis))),
               ],
               onChanged: (val) => onVehicleChanged(val),
             );
@@ -4629,17 +6491,25 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 }
               }
             }
-            final String? validDriverId = (selectedDriverId != null && driverOptions.containsKey(selectedDriverId))
+            final String? validDriverId = (selectedDriverId != null &&
+                    driverOptions.containsKey(selectedDriverId))
                 ? selectedDriverId
                 : null;
 
             return AppSearchableDropdownFormField<String?>.fromMenuItems(
               isExpanded: true,
               initialValue: validDriverId,
-              decoration: const InputDecoration(labelText: 'Assign Driver', border: OutlineInputBorder(), isDense: true),
+              decoration: const InputDecoration(
+                  labelText: 'Assign Driver',
+                  border: OutlineInputBorder(),
+                  isDense: true),
               items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('Unassigned', overflow: TextOverflow.ellipsis)),
-                ...driverOptions.entries.map((e) => DropdownMenuItem<String?>(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))),
+                const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Unassigned', overflow: TextOverflow.ellipsis)),
+                ...driverOptions.entries.map((e) => DropdownMenuItem<String?>(
+                    value: e.key,
+                    child: Text(e.value, overflow: TextOverflow.ellipsis))),
               ],
               onChanged: (val) => onDriverChanged(val),
             );
@@ -4648,9 +6518,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         const SizedBox(height: 12),
         AppSearchableDropdownFormField<String>.fromMenuItems(
           isExpanded: true,
-          initialValue: ['Active', 'Inactive', 'Draft'].contains(status) ? status : 'Active',
-          decoration: const InputDecoration(labelText: 'Status *', border: OutlineInputBorder(), isDense: true),
-          items: ['Active', 'Inactive', 'Draft'].map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))).toList(),
+          initialValue: ['Active', 'Inactive', 'Draft'].contains(status)
+              ? status
+              : 'Active',
+          decoration: const InputDecoration(
+              labelText: 'Status *',
+              border: OutlineInputBorder(),
+              isDense: true),
+          items: ['Active', 'Inactive', 'Draft']
+              .map((s) => DropdownMenuItem(
+                  value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
+              .toList(),
           onChanged: (val) => onStatusChanged(val!),
         ),
       ],
@@ -4671,7 +6549,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           children: [
             Text(
               'Stops Sequence (${formStops.length})',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: const Color(0xFF1E293B)),
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: const Color(0xFF1E293B)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -4683,11 +6564,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.drag_indicator_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.drag_indicator_rounded,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 4),
                   Text(
                     'Drag handles to set order',
-                    style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -4705,17 +6590,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             ),
             child: Column(
               children: [
-                const Icon(Icons.pin_drop_outlined, size: 36, color: Color(0xFF94A3B8)),
+                const Icon(Icons.pin_drop_outlined,
+                    size: 36, color: Color(0xFF94A3B8)),
                 const SizedBox(height: 8),
                 Text(
                   'No stops assigned to this route yet.',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF475569)),
+                  style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: const Color(0xFF475569)),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Use the separate "Add / Edit Stop Location" section on the map to add stops to this route.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF94A3B8)),
+                  style: GoogleFonts.inter(
+                      fontSize: 11, color: const Color(0xFF94A3B8)),
                 ),
               ],
             ),
@@ -4743,7 +6633,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               },
               itemBuilder: (context, sIdx) {
                 final stop = formStops[sIdx];
-                final String stopKey = stop['id'] != null ? stop['id'].toString() : 'stop_${sIdx}_${stop['stop_name']}';
+                final String stopKey = stop['id'] != null
+                    ? stop['id'].toString()
+                    : 'stop_${sIdx}_${stop['stop_name']}';
 
                 return Container(
                   key: ValueKey(stopKey),
@@ -4753,11 +6645,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _border),
                     boxShadow: const [
-                      BoxShadow(color: Color(0x0A0F172A), blurRadius: 6, offset: Offset(0, 2)),
+                      BoxShadow(
+                          color: Color(0x0A0F172A),
+                          blurRadius: 6,
+                          offset: Offset(0, 2)),
                     ],
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     child: Row(
                       children: [
                         // Sequence Badge
@@ -4775,7 +6671,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           child: Center(
                             child: Text(
                               '${sIdx + 1}',
-                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
@@ -4787,14 +6686,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             children: [
                               Text(
                                 stop['stop_name'] ?? 'Unnamed Stop',
-                                style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF1E293B)),
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: const Color(0xFF1E293B)),
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 3),
                               Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFF1F5F9),
                                       borderRadius: BorderRadius.circular(4),
@@ -4802,21 +6705,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(Icons.access_time_rounded, size: 10, color: Color(0xFF64748B)),
+                                        const Icon(Icons.access_time_rounded,
+                                            size: 10, color: Color(0xFF64748B)),
                                         const SizedBox(width: 3),
                                         Text(
                                           'Arrival: ${stop['estimated_arrival'] ?? 'N/A'}',
-                                          style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF475569), fontWeight: FontWeight.w500),
+                                          style: GoogleFonts.inter(
+                                              fontSize: 10,
+                                              color: const Color(0xFF475569),
+                                              fontWeight: FontWeight.w500),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  if (stop['latitude'] != null && stop['longitude'] != null) ...[
+                                  if (stop['latitude'] != null &&
+                                      stop['longitude'] != null) ...[
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
                                         'Lat: ${stop['latitude']}, Lng: ${stop['longitude']}',
-                                        style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF94A3B8)),
+                                        style: GoogleFonts.inter(
+                                            fontSize: 10,
+                                            color: const Color(0xFF94A3B8)),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
@@ -4844,7 +6754,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                               color: const Color(0xFFFEF2F2),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 16),
+                            child: const Icon(Icons.delete_outline_rounded,
+                                color: Color(0xFFEF4444), size: 16),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -4858,7 +6769,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: _border),
                             ),
-                            child: const Icon(Icons.drag_indicator_rounded, color: Color(0xFF64748B), size: 16),
+                            child: const Icon(Icons.drag_indicator_rounded,
+                                color: Color(0xFF64748B), size: 16),
                           ),
                         ),
                       ],
@@ -4914,8 +6826,6 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     );
   }
 
-
-
   // --- LIVE TRACKING VIEW IMPLEMENTATION ---
   Future<void> _loadLiveTrackingData({bool isSilent = false}) async {
     if (_isLoadingLiveTracking) return;
@@ -4923,10 +6833,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       setState(() => _isLoadingLiveTracking = true);
     }
     try {
-      final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
-      final summaryPath = schoolId != null ? '/transport/dashboard/summary?school_id=$schoolId' : '/transport/dashboard/summary';
-      final alertsPath = schoolId != null ? '/transport/alerts?page_size=10&school_id=$schoolId' : '/transport/alerts?page_size=10';
-      final vehiclesPath = schoolId != null ? '/transport/vehicles?page_size=100&school_id=$schoolId' : '/transport/vehicles?page_size=100';
+      final schoolId =
+          ref.read(authProvider).userData?['school_id']?.toString();
+      final summaryPath = schoolId != null
+          ? '/transport/dashboard/summary?school_id=$schoolId'
+          : '/transport/dashboard/summary';
+      final alertsPath = schoolId != null
+          ? '/transport/alerts?page_size=10&school_id=$schoolId'
+          : '/transport/alerts?page_size=10';
+      final vehiclesPath = schoolId != null
+          ? '/transport/vehicles?page_size=100&school_id=$schoolId'
+          : '/transport/vehicles?page_size=100';
 
       final results = await Future.wait([
         ApiService().get(summaryPath, useCache: false),
@@ -4936,9 +6853,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
       if (mounted) {
         setState(() {
-          _trackingSummary = results[0]['data'] != null ? Map<String, dynamic>.from(results[0]['data']) : {};
+          _trackingSummary = results[0]['data'] != null
+              ? Map<String, dynamic>.from(results[0]['data'])
+              : {};
           _trackingAlerts = results[1]['data']?['alerts'] ?? [];
-          
+
           final vehData = results[2]['data'];
           if (vehData is Map && vehData['vehicles'] is List) {
             _trackingVehicles = vehData['vehicles'];
@@ -4949,7 +6868,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           }
 
           // Pre-select first tracked vehicle if none is selected
-          if (_selectedTrackingVehicle == null && _trackingVehicles.isNotEmpty) {
+          if (_selectedTrackingVehicle == null &&
+              _trackingVehicles.isNotEmpty) {
             _selectedTrackingVehicle = _trackingVehicles.firstWhere(
               (v) => (v['latest_location'] ?? v['current_location']) != null,
               orElse: () => _trackingVehicles[0],
@@ -4978,38 +6898,36 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Future<List<LatLng>> _fetchOSMRoutePoints(List<LatLng> stopCoords) async {
     if (stopCoords.length < 2) return stopCoords;
-    final coordsString = stopCoords.map((c) => '${c.longitude},${c.latitude}').join(';');
-    try {
-      final url = 'https://router.project-osrm.org/route/v1/driving/$coordsString?overview=full&geometries=geojson';
-      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 4));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final coordinates = data['routes'][0]['geometry']['coordinates'] as List;
-        return coordinates.map<LatLng>((c) => LatLng(c[1], c[0])).toList();
-      }
-    } catch (e) {
-      debugPrint('OSRM routing failed: $e');
-    }
-    return stopCoords;
+    final osmPts = await OsmRoutingHelper.fetchRoadPolyline(
+      stopCoords.map((c) => OsmCoord(c.latitude, c.longitude)).toList(),
+      userAgent: 'EduSHAMIIT-Admin/1.0 (com.edushamiit.admin)',
+    );
+    return osmPts.map((c) => LatLng(c.lat, c.lng)).toList();
   }
 
   Future<void> _updateTrackingMapForVehicle(dynamic vehicle) async {
     if (vehicle == null) return;
-    
+
     final route = _routes.firstWhere(
       (r) => r['vehicle_id']?.toString() == vehicle['id']?.toString(),
       orElse: () => null,
     );
-    
+
     if (route != null) {
       try {
-        final res = await ApiService().get('/transport/routes/${route['id']}', useCache: false);
+        final res = await ApiService()
+            .get('/transport/routes/${route['id']}', useCache: false);
         final stops = res['data']?['stops'] ?? [];
-        final stopCoords = stops.map<LatLng>((s) {
-          final lat = double.tryParse(s['latitude']?.toString() ?? '0') ?? 0.0;
-          final lng = double.tryParse(s['longitude']?.toString() ?? '0') ?? 0.0;
-          return LatLng(lat, lng);
-        }).where((c) => c.latitude != 0.0 && c.longitude != 0.0).toList();
+        final stopCoords = stops
+            .map<LatLng>((s) {
+              final lat =
+                  double.tryParse(s['latitude']?.toString() ?? '0') ?? 0.0;
+              final lng =
+                  double.tryParse(s['longitude']?.toString() ?? '0') ?? 0.0;
+              return LatLng(lat, lng);
+            })
+            .where((c) => c.latitude != 0.0 && c.longitude != 0.0)
+            .toList();
 
         final osmPoints = await _fetchOSMRoutePoints(stopCoords);
 
@@ -5017,11 +6935,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           setState(() {
             _trackingSelectedRouteStops = stops;
             _trackingRoutePoints = osmPoints;
-            
-            final vehLoc = vehicle['latest_location'] ?? vehicle['current_location'];
+
+            final vehLoc =
+                vehicle['latest_location'] ?? vehicle['current_location'];
             if (vehLoc != null) {
-              final lat = double.tryParse(vehLoc['latitude']?.toString() ?? '0') ?? 0.0;
-              final lng = double.tryParse(vehLoc['longitude']?.toString() ?? '0') ?? 0.0;
+              final lat =
+                  double.tryParse(vehLoc['latitude']?.toString() ?? '0') ?? 0.0;
+              final lng =
+                  double.tryParse(vehLoc['longitude']?.toString() ?? '0') ??
+                      0.0;
               if (lat != 0.0 && lng != 0.0) {
                 try {
                   _trackingMapController.move(LatLng(lat, lng), 13.0);
@@ -5047,9 +6969,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     }
   }
 
-  Widget _buildTrackingSummaryCard(String title, String value, String subtitle, IconData icon, Color color) {
+  Widget _buildTrackingSummaryCard(
+      String title, String value, String subtitle, IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border.all(color: _border),
@@ -5058,21 +6981,41 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.08), shape: BoxShape.circle),
-            child: Icon(icon, color: color, size: 20),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.08), shape: BoxShape.circle),
+            child: Icon(icon, color: color, size: 18),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary, fontWeight: FontWeight.w600)),
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 10,
+                        color: _textSecondary,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text(value, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: _textPrimary)),
+                Text(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary, fontWeight: FontWeight.w500)),
+                Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 9,
+                        color: _textSecondary,
+                        fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -5085,7 +7028,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final s = (status ?? '').toLowerCase();
     if (s.contains('on_route') || s.contains('active')) return _green;
     if (s.contains('delayed')) return _red;
-    if (s.contains('at_school') || s.contains('at_stop') || s.contains('stop')) return _orange;
+    if (s.contains('at_school') || s.contains('at_stop') || s.contains('stop'))
+      return _orange;
     return _gray;
   }
 
@@ -5093,7 +7037,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final s = (status ?? '').toLowerCase();
     if (s.contains('on_route') || s.contains('active')) return 'On Route';
     if (s.contains('delayed')) return 'Delayed';
-    if (s.contains('at_school') || s.contains('at_stop') || s.contains('stop')) return 'At Stop';
+    if (s.contains('at_school') || s.contains('at_stop') || s.contains('stop'))
+      return 'At Stop';
     if (s.contains('completed')) return 'Completed';
     return 'Offline';
   }
@@ -5105,7 +7050,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         final busNum = (v['bus_number'] ?? '').toString().toLowerCase();
         final regNum = (v['registration_no'] ?? '').toString().toLowerCase();
         final type = (v['vehicle_type'] ?? '').toString().toLowerCase();
-        if (!busNum.contains(q) && !regNum.contains(q) && !type.contains(q)) return false;
+        if (!busNum.contains(q) && !regNum.contains(q) && !type.contains(q))
+          return false;
       }
       if (_trackingStatusFilter != 'All') {
         final status = _getVehicleStatusText(v['live_status']);
@@ -5116,7 +7062,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       }
       if (_trackingRouteFilter != 'All') {
         // Find if vehicle is assigned to the selected route
-        final hasRoute = _routes.any((r) => r['id']?.toString() == _trackingRouteFilter && r['vehicle_id']?.toString() == v['id']?.toString());
+        final hasRoute = _routes.any((r) =>
+            r['id']?.toString() == _trackingRouteFilter &&
+            r['vehicle_id']?.toString() == v['id']?.toString());
         if (!hasRoute) return false;
       }
       return true;
@@ -5129,9 +7077,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final atStopCount = _trackingSummary['at_school'] ?? 0;
     final delayedCount = _trackingSummary['delayed'] ?? 0;
     final completedTrips = _trackingSummary['completed_trips_today'] ?? 0;
-    final onTimePerfVal = totalCount > 0 ? ((totalCount - delayedCount) / totalCount * 100) : 100.0;
+    final onTimePerfVal = totalCount > 0
+        ? ((totalCount - delayedCount) / totalCount * 100)
+        : 100.0;
     final onTimePerf = '${onTimePerfVal.toStringAsFixed(1)}%';
-
 
     // Bottom Table Pagination
     final total = filteredVehicles.length;
@@ -5141,22 +7090,30 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     } else if (_trackingCurrentPage < 1) {
       _trackingCurrentPage = 1;
     }
-    final startIdx = total == 0 ? 0 : (_trackingCurrentPage - 1) * _trackingPageSize;
-    final endIdx = startIdx + _trackingPageSize > total ? total : startIdx + _trackingPageSize;
-    final paginatedVehicles = filteredVehicles.isEmpty ? <dynamic>[] : filteredVehicles.sublist(startIdx, endIdx);
+    final startIdx =
+        total == 0 ? 0 : (_trackingCurrentPage - 1) * _trackingPageSize;
+    final endIdx = startIdx + _trackingPageSize > total
+        ? total
+        : startIdx + _trackingPageSize;
+    final paginatedVehicles = filteredVehicles.isEmpty
+        ? <dynamic>[]
+        : filteredVehicles.sublist(startIdx, endIdx);
 
     // LatLng for Selected vehicle marker & route stops
     LatLng? busLatLng;
-    final selLoc = _selectedTrackingVehicle?['latest_location'] ?? _selectedTrackingVehicle?['current_location'];
+    final selLoc = _selectedTrackingVehicle?['latest_location'] ??
+        _selectedTrackingVehicle?['current_location'];
     if (selLoc != null) {
       final lat = double.tryParse(selLoc['latitude']?.toString() ?? '0') ?? 0.0;
-      final lng = double.tryParse(selLoc['longitude']?.toString() ?? '0') ?? 0.0;
+      final lng =
+          double.tryParse(selLoc['longitude']?.toString() ?? '0') ?? 0.0;
       if (lat != 0.0 && lng != 0.0) {
         busLatLng = LatLng(lat, lng);
       }
     }
 
-    final stopMarkers = _trackingSelectedRouteStops.asMap().entries.map<Marker>((entry) {
+    final stopMarkers =
+        _trackingSelectedRouteStops.asMap().entries.map<Marker>((entry) {
       final idx = entry.key + 1;
       final s = entry.value;
       final lat = double.tryParse(s['latitude']?.toString() ?? '0') ?? 0.0;
@@ -5166,720 +7123,1639 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         width: 24,
         height: 24,
         child: Container(
-          decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
+          decoration:
+              const BoxDecoration(color: _accent, shape: BoxShape.circle),
           alignment: Alignment.center,
-          child: Text('$idx', style: GoogleFonts.inter(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+          child: Text('$idx',
+              style: GoogleFonts.inter(
+                  fontSize: 10,
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold)),
         ),
       );
     }).toList();
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // KPI metrics
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-            child: Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                SizedBox(width: 175, child: _buildTrackingSummaryCard('Active Buses', '$activeCount', '$activeCount of $totalCount active', Icons.directions_bus, _accent)),
-                SizedBox(width: 175, child: _buildTrackingSummaryCard('On Route', '$onRouteCount', '${((onRouteCount/totalCount)*100).toStringAsFixed(1)}% of total', Icons.circle_notifications_outlined, _green)),
-                SizedBox(width: 175, child: _buildTrackingSummaryCard('At Stop', '$atStopCount', '${((atStopCount/totalCount)*100).toStringAsFixed(1)}% of total', Icons.pause_circle_filled_outlined, _orange)),
-                SizedBox(width: 175, child: _buildTrackingSummaryCard('Delayed', '$delayedCount', '${((delayedCount/totalCount)*100).toStringAsFixed(1)}% of total', Icons.error_outline_rounded, _red)),
-                SizedBox(width: 175, child: _buildTrackingSummaryCard('Completed Trips', '$completedTrips', 'Trips completed today', Icons.check_circle_outline, Colors.blue)),
-                SizedBox(width: 175, child: _buildTrackingSummaryCard('On-Time Perf.', onTimePerf, 'Average this month', Icons.trending_up, Colors.pink)),
-              ],
-            ),
-          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool isMobile = constraints.maxWidth < 900;
+        final bool isPhone = constraints.maxWidth < 680;
+        final double hPad = isPhone ? 12.0 : 24.0;
+        final double mapHeight = isMobile
+            ? (MediaQuery.sizeOf(context).height * 0.50).clamp(380.0, 500.0)
+            : (_isMapMaximized ? 720.0 : 500.0);
 
-          // Filters row
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _buildTripsFilterDropdown(
-                      value: _trackingRouteFilter,
-                      width: 155,
-                      items: [
-                        const DropdownMenuItem(value: 'All', child: Text('All Routes')),
-                        ..._routes.map((r) => DropdownMenuItem(value: r['id']?.toString(), child: Text(r['route_name'] ?? 'Route'))),
-                      ],
-                      onChanged: (val) => setState(() { _trackingRouteFilter = val!; _trackingCurrentPage = 1; }),
-                    ),
-                    _buildTripsFilterDropdown(
-                      value: _trackingBusFilter,
-                      width: 155,
-                      items: [
-                        const DropdownMenuItem(value: 'All', child: Text('All Buses')),
-                        ..._vehicles.map((v) => DropdownMenuItem(value: v['id']?.toString(), child: Text(v['bus_number'] ?? 'Bus'))),
-                      ],
-                      onChanged: (val) => setState(() { _trackingBusFilter = val!; _trackingCurrentPage = 1; }),
-                    ),
-                    _buildTripsFilterDropdown(
-                      value: _trackingStatusFilter,
-                      width: 130,
-                      items: const [
-                        DropdownMenuItem(value: 'All', child: Text('All Status')),
-                        DropdownMenuItem(value: 'On Route', child: Text('On Route')),
-                        DropdownMenuItem(value: 'At Stop', child: Text('At Stop')),
-                        DropdownMenuItem(value: 'Delayed', child: Text('Delayed')),
-                        DropdownMenuItem(value: 'Offline', child: Text('Offline')),
-                      ],
-                      onChanged: (val) => setState(() { _trackingStatusFilter = val!; _trackingCurrentPage = 1; }),
-                    ),
-                    SizedBox(
-                      width: 200,
-                      height: 40,
-                      child: TextField(
-                        controller: _trackingSearchController,
-                        decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF64748B)),
-                          hintText: 'Search bus or route...',
-                          hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
-                          fillColor: _inputBg,
-                          filled: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                        ),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => setState(() {
-                        _trackingSearchController.clear();
-                        _trackingSearchQuery = '';
-                        _trackingRouteFilter = 'All';
-                        _trackingBusFilter = 'All';
-                        _trackingStatusFilter = 'All';
-                        _trackingCurrentPage = 1;
-                      }),
-                      icon: const Icon(Icons.filter_list, size: 14),
-                      label: const Text('Reset'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF64748B),
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      ),
-                    ),
+        final kpiCards = [
+          _buildTrackingSummaryCard(
+              'Active Buses',
+              '$activeCount',
+              '$activeCount of $totalCount active',
+              Icons.directions_bus,
+              _accent),
+          _buildTrackingSummaryCard(
+              'On Route',
+              '$onRouteCount',
+              '${totalCount > 0 ? ((onRouteCount / totalCount) * 100).toStringAsFixed(1) : '0.0'}% of total',
+              Icons.circle_notifications_outlined,
+              _green),
+          _buildTrackingSummaryCard(
+              'At Stop',
+              '$atStopCount',
+              '${totalCount > 0 ? ((atStopCount / totalCount) * 100).toStringAsFixed(1) : '0.0'}% of total',
+              Icons.pause_circle_filled_outlined,
+              _orange),
+          _buildTrackingSummaryCard(
+              'Delayed',
+              '$delayedCount',
+              '${totalCount > 0 ? ((delayedCount / totalCount) * 100).toStringAsFixed(1) : '0.0'}% of total',
+              Icons.error_outline_rounded,
+              _red),
+          _buildTrackingSummaryCard('Completed Trips', '$completedTrips',
+              'Trips completed today', Icons.check_circle_outline, Colors.blue),
+          _buildTrackingSummaryCard('On-Time Perf.', onTimePerf,
+              'Average this month', Icons.trending_up, Colors.pink),
+        ];
+
+        final allMapPoints = <LatLng>[
+          ..._trackingRoutePoints,
+          ...stopMarkers.map((m) => m.point),
+          if (busLatLng != null) busLatLng,
+        ];
+
+        final allTrackingMarkers = <Marker>[
+          ...stopMarkers,
+          if (busLatLng != null)
+            Marker(
+              point: busLatLng,
+              width: 44,
+              height: 44,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _getVehicleStatusColor(
+                      _selectedTrackingVehicle?['live_status']),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2.5),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        blurRadius: 8)
                   ],
                 ),
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('Auto refresh in ${_autoRefreshSeconds}s', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(value: _autoRefreshSeconds / 15, strokeWidth: 2, color: _accent, backgroundColor: _border),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        setState(() => _autoRefreshSeconds = 15);
-                        _loadLiveTrackingData();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _accent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      icon: _isLoadingLiveTracking
-                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.refresh, size: 16),
-                      label: Text(_isLoadingLiveTracking ? 'Refreshing...' : 'Live Refresh'),
-                    ),
-                    IconButton(
-                      onPressed: () => setState(() => _isMapMaximized = !_isMapMaximized),
-                      icon: Icon(_isMapMaximized ? Icons.fullscreen_exit : Icons.fullscreen, size: 20, color: _textSecondary),
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Color(0xFFE2E8F0))),
-                        padding: const EdgeInsets.all(10),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                child: const Icon(Icons.directions_bus,
+                    color: Colors.white, size: 22),
+              ),
             ),
-          ),
+        ];
 
-          // Map & details section
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: SizedBox(
-              height: _isMapMaximized ? 750 : 500,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Map container
-                  Expanded(
-                    flex: 7,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: _cardBg,
-                        border: Border.all(color: _border),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Stack(
-                        children: [
-                          GestureDetector(
-                            onVerticalDragStart: (_) {},
-                            onHorizontalDragStart: (_) {},
-                            child: Listener(
-                              onPointerSignal: (pointerSignal) {
-                                if (pointerSignal is PointerScrollEvent) {
-                                  final double zoomDelta = pointerSignal.scrollDelta.dy < 0 ? 0.2 : -0.2;
-                                  final double newZoom = (_trackingMapController.camera.zoom + zoomDelta).clamp(1.0, 19.0);
-                                  _trackingMapController.move(_trackingMapController.camera.center, newZoom);
-                                }
-                              },
-                              child: FlutterMap(
-                                mapController: _trackingMapController,
-                                options: MapOptions(
-                                  initialCenter: busLatLng ?? const LatLng(28.62, 77.36),
-                                  initialZoom: 13.0,
-                                  interactionOptions: const InteractionOptions(
-                                    flags: InteractiveFlag.all,
-                                  ),
-                                ),
-                                children: [
-                                  TileLayer(
-                                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                    userAgentPackageName: 'com.edushamiit.admin',
-                                    maxZoom: 19,
-                                    tileProvider: CancellableNetworkTileProvider(),
-                                  ),
-                                  if (_trackingRoutePoints.isNotEmpty)
-                                    PolylineLayer(
-                                      polylines: [
-                                        Polyline(
-                                          points: _trackingRoutePoints,
-                                          strokeWidth: 4.0,
-                                          color: _accent,
-                                        ),
-                                      ],
-                                    ),
-                                  MarkerLayer(markers: stopMarkers),
-                                  if (busLatLng != null)
-                                    MarkerLayer(
-                                      markers: [
-                                        Marker(
-                                          point: busLatLng,
-                                          width: 40,
-                                          height: 40,
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: _getVehicleStatusColor(_selectedTrackingVehicle['live_status']),
-                                              shape: BoxShape.circle,
-                                              border: Border.all(color: Colors.white, width: 2),
-                                              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6)],
-                                            ),
-                                            child: const Icon(Icons.directions_bus, color: Colors.white, size: 20),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                ],
-                              ),
-                            ),
+        void openTrackingFullscreen() {
+          final busTitle = _selectedTrackingVehicle?['vehicle_no'] ??
+              _selectedTrackingVehicle?['registration_no'] ??
+              _selectedTrackingVehicle?['bus_number'] ??
+              'Live Fleet Map';
+          final loc = _selectedTrackingVehicle?['latest_location'] ??
+              _selectedTrackingVehicle?['current_location'];
+          final speedText = '${loc?['speed'] ?? 0} km/h';
+          _openFullscreenOsmMap(
+            title: '$busTitle • Live Tracking',
+            subtitle:
+                '${_selectedTrackingVehicle?['driver_name'] ?? 'Unassigned'} • ${_getVehicleStatusText(_selectedTrackingVehicle?['live_status'])} • $speedText',
+            initialCenter: busLatLng ?? const LatLng(28.62, 77.36),
+            polylinePoints: _trackingRoutePoints,
+            markers: allTrackingMarkers,
+            fitPoints: allMapPoints,
+            bottomCard: _selectedTrackingVehicle == null
+                ? null
+                : Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _cardBg.withValues(alpha: 0.96),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _border),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3)),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: _getVehicleStatusColor(
+                                    _selectedTrackingVehicle['live_status'])
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
                           ),
+                          child: Icon(Icons.directions_bus_rounded,
+                              color: _getVehicleStatusColor(
+                                  _selectedTrackingVehicle['live_status']),
+                              size: 20),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$busTitle (${_getVehicleStatusText(_selectedTrackingVehicle['live_status'])})',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: _textPrimary),
+                              ),
+                              Text(
+                                'Speed: $speedText • Students: ${_selectedTrackingVehicle['students_on_board'] ?? 0}/${_selectedTrackingVehicle['total_capacity'] ?? _selectedTrackingVehicle['seating_capacity'] ?? 40}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                    fontSize: 11, color: _textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          );
+        }
 
-                          // Locate & zoom controls (Micro Stack)
-                          Positioned(
-                            top: 12,
-                            left: 12,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 24,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.95),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                                    boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 3, offset: Offset(0, 1))],
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      InkWell(
-                                        onTap: () => _trackingMapController.move(_trackingMapController.camera.center, _trackingMapController.camera.zoom + 1),
-                                        borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
-                                        child: const SizedBox(
-                                          width: 24,
-                                          height: 20,
-                                          child: Icon(Icons.add, size: 11, color: Color(0xFF1E293B)),
-                                        ),
-                                      ),
-                                      Container(height: 1, color: const Color(0xFFE2E8F0), width: 14),
-                                      InkWell(
-                                        onTap: () => _trackingMapController.move(_trackingMapController.camera.center, _trackingMapController.camera.zoom - 1),
-                                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(5)),
-                                        child: const SizedBox(
-                                          width: 24,
-                                          height: 20,
-                                          child: Icon(Icons.remove, size: 11, color: Color(0xFF1E293B)),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+        final mapContainer = Container(
+          height: mapHeight,
+          decoration: BoxDecoration(
+            color: _cardBg,
+            border: Border.all(color: _border),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              GestureDetector(
+                onVerticalDragStart: (_) {},
+                onHorizontalDragStart: (_) {},
+                child: Listener(
+                  onPointerSignal: (pointerSignal) {
+                    if (pointerSignal is PointerScrollEvent) {
+                      final double zoomDelta =
+                          pointerSignal.scrollDelta.dy < 0 ? 0.2 : -0.2;
+                      final double newZoom =
+                          (_trackingMapController.camera.zoom + zoomDelta)
+                              .clamp(1.0, 19.0);
+                      _trackingMapController.move(
+                          _trackingMapController.camera.center, newZoom);
+                    }
+                  },
+                  child: FlutterMap(
+                    mapController: _trackingMapController,
+                    options: MapOptions(
+                      initialCenter: busLatLng ?? const LatLng(28.62, 77.36),
+                      initialZoom: 13.0,
+                      interactionOptions: const InteractionOptions(
+                        flags: InteractiveFlag.all,
+                      ),
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate: kOsmTileUrlTemplate,
+                        userAgentPackageName: 'com.edushamiit.admin',
+                        maxZoom: 19,
+                        tileProvider: CancellableNetworkTileProvider(),
+                      ),
+                      if (_trackingRoutePoints.isNotEmpty)
+                        PolylineLayer(
+                          polylines: [
+                            Polyline(
+                              points: _trackingRoutePoints,
+                              strokeWidth: 4.5,
+                              color: _accent,
+                            ),
+                          ],
+                        ),
+                      MarkerLayer(markers: allTrackingMarkers),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Top-Left Zoom & Locate Controls
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 28,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Colors.black12,
+                              blurRadius: 4,
+                              offset: Offset(0, 1))
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          InkWell(
+                            onTap: () => _trackingMapController.move(
+                                _trackingMapController.camera.center,
+                                (_trackingMapController.camera.zoom + 1)
+                                    .clamp(3.0, 18.5)),
+                            borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(7)),
+                            child: const SizedBox(
+                                width: 28,
+                                height: 24,
+                                child: Icon(Icons.add,
+                                    size: 14, color: Color(0xFF1E293B))),
+                          ),
+                          Container(
+                              height: 1,
+                              color: const Color(0xFFE2E8F0),
+                              width: 16),
+                          InkWell(
+                            onTap: () => _trackingMapController.move(
+                                _trackingMapController.camera.center,
+                                (_trackingMapController.camera.zoom - 1)
+                                    .clamp(3.0, 18.5)),
+                            borderRadius: const BorderRadius.vertical(
+                                bottom: Radius.circular(7)),
+                            child: const SizedBox(
+                                width: 28,
+                                height: 24,
+                                child: Icon(Icons.remove,
+                                    size: 14, color: Color(0xFF1E293B))),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () {
+                        if (busLatLng != null) {
+                          _trackingMapController.move(busLatLng, 14.5);
+                        } else if (allMapPoints.length >= 2) {
+                          _trackingMapController.fitCamera(
+                            CameraFit.bounds(
+                                bounds: LatLngBounds.fromPoints(allMapPoints),
+                                padding: const EdgeInsets.all(36)),
+                          );
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: _cardBg.withValues(alpha: 0.95),
+                          shape: BoxShape.circle,
+                          boxShadow: const [
+                            BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 5,
+                                offset: Offset(0, 2))
+                          ],
+                        ),
+                        child: const Icon(Icons.my_location_rounded,
+                            size: 16, color: _accent),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Top-Right Fullscreen Map Button
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Material(
+                  color: _cardBg.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(10),
+                  elevation: 3,
+                  child: InkWell(
+                    onTap: openTrackingFullscreen,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.fullscreen_rounded,
+                              size: 18, color: _accent),
+                          const SizedBox(width: 4),
+                          Text('Fullscreen',
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textPrimary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Bottom Legend Pill (Wrap so it never overflows on mobile)
+              Positioned(
+                bottom: 12,
+                left: 12,
+                right: 12,
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _cardBg.withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: _border),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 6)
+                      ],
+                    ),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      children: [
+                        _buildLegendDot(_green, 'On Route'),
+                        _buildLegendDot(_orange, 'At Stop'),
+                        _buildLegendDot(_red, 'Delayed'),
+                        _buildLegendDot(_gray, 'Completed'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        final detailsPanel = Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            border: Border.all(color: _border),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: _selectedTrackingVehicle == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text('Select a bus to view telemetry details',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textSecondary)),
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _selectedTrackingVehicle['vehicle_no'] ??
+                                    _selectedTrackingVehicle[
+                                        'registration_no'] ??
+                                    _selectedTrackingVehicle['bus_number'] ??
+                                    'Bus',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: _textPrimary),
+                              ),
+                              Text(
+                                  _selectedTrackingVehicle['vehicle_type'] ??
+                                      'School Bus',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textSecondary)),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: _getVehicleStatusColor(
+                                    _selectedTrackingVehicle['live_status'])
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _getVehicleStatusText(
+                                _selectedTrackingVehicle['live_status']),
+                            style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: _getVehicleStatusColor(
+                                    _selectedTrackingVehicle['live_status'])),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 20),
+
+                    // Driver Info
+                    Row(
+                      children: [
+                        CircleAvatar(
+                            radius: 16,
+                            backgroundColor: _border,
+                            child: const Icon(Icons.person,
+                                size: 18, color: _gray)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  _selectedTrackingVehicle['driver_name'] ??
+                                      'Unassigned',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: _textPrimary)),
+                              Text('Assigned Driver',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 10, color: _textSecondary)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.phone_outlined,
+                              size: 18, color: _accent),
+                          onPressed: () async {
+                            final phone =
+                                _selectedTrackingVehicle['driver_phone'] ??
+                                    _selectedTrackingVehicle['phone'] ??
+                                    '';
+                            final cleaned = phone
+                                .toString()
+                                .replaceAll(RegExp(r'[^0-9+]'), '');
+                            if (cleaned.isNotEmpty) {
+                              final uri = Uri(scheme: 'tel', path: cleaned);
+                              if (await canLaunchUrl(uri)) {
+                                await launchUrl(uri);
+                                return;
+                              }
+                            }
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(cleaned.isEmpty
+                                      ? 'Driver phone number not available'
+                                      : 'Driver Phone: $phone'),
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.primary,
+                                  duration: const Duration(seconds: 3),
                                 ),
-                                const SizedBox(height: 4),
-                                InkWell(
-                                  onTap: () {
-                                    if (busLatLng != null) {
-                                      _trackingMapController.move(busLatLng, 14.0);
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(15),
-                                  child: Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: BoxDecoration(
-                                      color: _cardBg,
-                                      shape: BoxShape.circle,
-                                      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
-                                    ),
-                                    child: Icon(Icons.my_location, size: 14, color: _textPrimary),
-                                  ),
+                              );
+                            }
+                          },
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Telemetry fields
+                    Builder(builder: (_) {
+                      final loc = _selectedTrackingVehicle['latest_location'] ??
+                          _selectedTrackingVehicle['current_location'];
+                      final locText = (loc != null &&
+                              loc['latitude'] != null &&
+                              loc['longitude'] != null)
+                          ? '${double.tryParse('${loc['latitude']}')?.toStringAsFixed(4) ?? loc['latitude']}, ${double.tryParse('${loc['longitude']}')?.toStringAsFixed(4) ?? loc['longitude']}'
+                          : 'Depot (No GPS)';
+                      final speedText = '${loc?['speed'] ?? 0} km/h';
+                      final recRaw = loc?['recorded_at']?.toString();
+                      String updText = '—';
+                      if (recRaw != null && recRaw.isNotEmpty) {
+                        final tPart = recRaw.contains('T')
+                            ? recRaw.split('T')[1]
+                            : recRaw;
+                        updText =
+                            tPart.length >= 8 ? tPart.substring(0, 8) : tPart;
+                      }
+                      return Column(
+                        children: [
+                          _buildDetailRow('Current Location', locText),
+                          _buildDetailRow('Speed', speedText),
+                          _buildDetailRow('Last Updated', updText),
+                        ],
+                      );
+                    }),
+                    _buildDetailRow('Students on Board',
+                        '${_selectedTrackingVehicle['students_on_board'] ?? 0} / ${_selectedTrackingVehicle['total_capacity'] ?? _selectedTrackingVehicle['seating_capacity'] ?? 40}'),
+                    const SizedBox(height: 12),
+
+                    // Next stops vertical list
+                    Text('Next Stops',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            color: _textPrimary)),
+                    const SizedBox(height: 6),
+                    if (_trackingSelectedRouteStops.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text('No stops for this route',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                      )
+                    else
+                      ..._trackingSelectedRouteStops.take(3).map((s) {
+                        final arrRaw = s['estimated_arrival']?.toString() ?? '';
+                        final arrStr = arrRaw.length >= 5
+                            ? arrRaw.substring(0, 5)
+                            : (arrRaw.isNotEmpty ? arrRaw : '—');
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.location_on,
+                                  size: 14, color: _accent),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  child: Text(s['stop_name'] ?? 'Stop',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 11, color: _textPrimary))),
+                              Text(arrStr,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 10, color: _textSecondary)),
+                            ],
+                          ),
+                        );
+                      }),
+
+                    const Divider(height: 20),
+
+                    // Recent Alerts list
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Recent Alerts',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: _textPrimary)),
+                        InkWell(
+                          onTap: () =>
+                              context.go('/admin/alerts-notifications'),
+                          child: Text('View All',
+                              style: GoogleFonts.inter(
+                                  fontSize: 10.5,
+                                  color: _accent,
+                                  fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    if (_trackingAlerts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text('No active alerts.',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                      )
+                    else
+                      ..._trackingAlerts.take(2).map((a) => Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                                color: _inputBg,
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Row(
+                              children: [
+                                Icon(Icons.warning,
+                                    size: 14,
+                                    color: a['severity'] == 'critical'
+                                        ? _red
+                                        : _orange),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                    child: Text(a['title'] ?? 'Alert',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: _textPrimary))),
+                              ],
+                            ),
+                          )),
+                  ],
+                ),
+        );
+
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // KPI metrics (horizontal compact strip on mobile, wrap on desktop)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, isMobile ? 8 : 16, hPad, 0),
+                child: isMobile
+                    ? SizedBox(
+                        height: 102,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: kpiCards.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 10),
+                          itemBuilder: (_, idx) =>
+                              SizedBox(width: 168, child: kpiCards[idx]),
+                        ),
+                      )
+                    : Wrap(
+                        spacing: 16,
+                        runSpacing: 16,
+                        children: kpiCards
+                            .map((c) => SizedBox(width: 175, child: c))
+                            .toList(),
+                      ),
+              ),
+
+              // Filters row
+              Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal: hPad, vertical: isMobile ? 10 : 14),
+                child: isMobile
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildTripsFilterDropdown(
+                                  value: _trackingRouteFilter,
+                                  width: 140,
+                                  items: [
+                                    const DropdownMenuItem(
+                                        value: 'All',
+                                        child: Text('All Routes')),
+                                    ..._routes.map((r) => DropdownMenuItem(
+                                        value: r['id']?.toString(),
+                                        child:
+                                            Text(r['route_name'] ?? 'Route'))),
+                                  ],
+                                  onChanged: (val) => setState(() {
+                                    _trackingRouteFilter = val!;
+                                    _trackingCurrentPage = 1;
+                                  }),
+                                ),
+                                const SizedBox(width: 8),
+                                _buildTripsFilterDropdown(
+                                  value: _trackingBusFilter,
+                                  width: 130,
+                                  items: [
+                                    const DropdownMenuItem(
+                                        value: 'All', child: Text('All Buses')),
+                                    ..._vehicles.map((v) => DropdownMenuItem(
+                                        value: v['id']?.toString(),
+                                        child: Text(v['bus_number'] ?? 'Bus'))),
+                                  ],
+                                  onChanged: (val) => setState(() {
+                                    _trackingBusFilter = val!;
+                                    _trackingCurrentPage = 1;
+                                  }),
+                                ),
+                                const SizedBox(width: 8),
+                                _buildTripsFilterDropdown(
+                                  value: _trackingStatusFilter,
+                                  width: 120,
+                                  items: const [
+                                    DropdownMenuItem(
+                                        value: 'All',
+                                        child: Text('All Status')),
+                                    DropdownMenuItem(
+                                        value: 'On Route',
+                                        child: Text('On Route')),
+                                    DropdownMenuItem(
+                                        value: 'At Stop',
+                                        child: Text('At Stop')),
+                                    DropdownMenuItem(
+                                        value: 'Delayed',
+                                        child: Text('Delayed')),
+                                    DropdownMenuItem(
+                                        value: 'Offline',
+                                        child: Text('Offline')),
+                                  ],
+                                  onChanged: (val) => setState(() {
+                                    _trackingStatusFilter = val!;
+                                    _trackingCurrentPage = 1;
+                                  }),
                                 ),
                               ],
                             ),
                           ),
-
-                          // Legend overlay
-                          Positioned(
-                            bottom: 16,
-                            left: 16,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: _cardBg,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: _border),
-                                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4)],
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 38,
+                                  child: TextField(
+                                    controller: _trackingSearchController,
+                                    decoration: InputDecoration(
+                                      prefixIcon: const Icon(Icons.search,
+                                          size: 17, color: Color(0xFF64748B)),
+                                      hintText: 'Search bus or route...',
+                                      hintStyle: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          color: const Color(0xFF94A3B8)),
+                                      fillColor: _inputBg,
+                                      filled: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              vertical: 0, horizontal: 10),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: _border)),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: _border)),
+                                    ),
+                                  ),
+                                ),
                               ),
-                              child: Row(
-                                children: [
-                                  _buildLegendDot(_green, 'On Route'),
-                                  const SizedBox(width: 12),
-                                  _buildLegendDot(_orange, 'At Stop'),
-                                  const SizedBox(width: 12),
-                                  _buildLegendDot(_red, 'Delayed'),
-                                  const SizedBox(width: 12),
-                                  _buildLegendDot(_gray, 'Completed'),
-                                ],
+                              const SizedBox(width: 8),
+                              SizedBox(
+                                height: 38,
+                                child: ElevatedButton.icon(
+                                  onPressed: () {
+                                    setState(() => _autoRefreshSeconds = 15);
+                                    _loadLiveTrackingData();
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: _accent,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                  icon: _isLoadingLiveTracking
+                                      ? const SizedBox(
+                                          width: 13,
+                                          height: 13,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white))
+                                      : const Icon(Icons.refresh, size: 16),
+                                  label: Text('Refresh',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600)),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-
-                  // Right side: Bus details panel
-                  Expanded(
-                    flex: 3,
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _cardBg,
-                        border: Border.all(color: _border),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: _selectedTrackingVehicle == null
-                          ? Center(
-                              child: Text('Select a bus to view details', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
-                            )
-                          : SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(_selectedTrackingVehicle['bus_number'] ?? 'UP16 ET 1234', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
-                                            Text(_selectedTrackingVehicle['vehicle_type'] ?? 'AC Bus', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                                          ],
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: _getVehicleStatusColor(_selectedTrackingVehicle['live_status']).withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          _getVehicleStatusText(_selectedTrackingVehicle['live_status']),
-                                          style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: _getVehicleStatusColor(_selectedTrackingVehicle['live_status'])),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const Divider(height: 24),
-
-                                  // Driver Info
-                                  Row(
-                                    children: [
-                                      CircleAvatar(radius: 16, backgroundColor: _border, child: const Icon(Icons.person, size: 18, color: _gray)),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(_selectedTrackingVehicle['driver_name'] ?? 'Unassigned', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
-                                            Text('Driver', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.phone_outlined, size: 16, color: _accent),
-                                        onPressed: () async {
-                                          final phone = _selectedTrackingVehicle['driver_phone'] ?? _selectedTrackingVehicle['phone'] ?? '';
-                                          final cleaned = phone.toString().replaceAll(RegExp(r'[^0-9+]'), '');
-                                          if (cleaned.isNotEmpty) {
-                                            final uri = Uri(scheme: 'tel', path: cleaned);
-                                            if (await canLaunchUrl(uri)) {
-                                              await launchUrl(uri);
-                                              return;
-                                            }
-                                          }
-                                          if (mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text(cleaned.isEmpty ? 'Driver phone number not available' : 'Driver Phone: $phone'),
-                                                backgroundColor: Theme.of(context).colorScheme.primary,
-                                                duration: const Duration(seconds: 3),
-                                              ),
-                                            );
-                                          }
-                                        },
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 16),
-
-                                  // Detail fields
-                                  Builder(builder: (_) {
-                                    final loc = _selectedTrackingVehicle['latest_location'] ?? _selectedTrackingVehicle['current_location'];
-                                    final locText = (loc != null && loc['latitude'] != null && loc['longitude'] != null)
-                                        ? '${double.tryParse('${loc['latitude']}')?.toStringAsFixed(4) ?? loc['latitude']}, ${double.tryParse('${loc['longitude']}')?.toStringAsFixed(4) ?? loc['longitude']}'
-                                        : 'Depot (No GPS)';
-                                    final speedText = '${loc?['speed'] ?? 0} km/h';
-                                    final recRaw = loc?['recorded_at']?.toString();
-                                    String updText = '—';
-                                    if (recRaw != null && recRaw.isNotEmpty) {
-                                      final tPart = recRaw.contains('T') ? recRaw.split('T')[1] : recRaw;
-                                      updText = tPart.length >= 8 ? tPart.substring(0, 8) : tPart;
-                                    }
-                                    return Column(
-                                      children: [
-                                        _buildDetailRow('Current Location', locText),
-                                        _buildDetailRow('Speed', speedText),
-                                        _buildDetailRow('Last Updated', updText),
-                                      ],
-                                    );
-                                  }),
-                                  _buildDetailRow('Students on Board', '${_selectedTrackingVehicle['students_on_board'] ?? 0} / ${_selectedTrackingVehicle['total_capacity'] ?? _selectedTrackingVehicle['seating_capacity'] ?? 40}'),
-                                  const SizedBox(height: 16),
-
-                                  // Next stops vertical list
-                                  Text('Next Stops', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary)),
-                                  const SizedBox(height: 8),
-                                  if (_trackingSelectedRouteStops.isEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8),
-                                      child: Text('No stops for this route', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                                    )
-                                  else
-                                    ..._trackingSelectedRouteStops.take(3).map((s) {
-                                      final arrRaw = s['estimated_arrival']?.toString() ?? '';
-                                      final arrStr = arrRaw.length >= 5 ? arrRaw.substring(0, 5) : (arrRaw.isNotEmpty ? arrRaw : '—');
-                                      return Container(
-                                        margin: const EdgeInsets.only(bottom: 8),
-                                        child: Row(
-                                          children: [
-                                            const Icon(Icons.location_on, size: 14, color: _accent),
-                                            const SizedBox(width: 8),
-                                            Expanded(child: Text(s['stop_name'] ?? 'Stop', style: GoogleFonts.inter(fontSize: 10, color: _textPrimary))),
-                                            Text(arrStr, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
-                                          ],
-                                        ),
-                                      );
-                                    }),
-
-                                  const Divider(height: 24),
-
-                                  // Recent Alerts list
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text('Recent Alerts', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary)),
-                                      InkWell(
-                                        onTap: () => context.go('/admin/alerts-notifications'),
-                                        child: Text('View All', style: GoogleFonts.inter(fontSize: 9, color: _accent, fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  if (_trackingAlerts.isEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8),
-                                      child: Text('No active alerts.', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                                    )
-                                  else
-                                    ..._trackingAlerts.take(2).map((a) => Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(color: _inputBg, borderRadius: BorderRadius.circular(6)),
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.warning, size: 14, color: a['severity'] == 'critical' ? _red : _orange),
-                                          const SizedBox(width: 8),
-                                          Expanded(child: Text(a['title'] ?? 'Alert', style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: _textPrimary))),
-                                        ],
-                                      ),
-                                    )),
-                                ],
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Bottom table grid (Hidden if map is maximized)
-          if (!_isMapMaximized)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: _cardBg,
-                  border: Border.all(color: _border),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Live Buses ($total)', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    (_isLoadingLiveTracking && _trackingVehicles.isEmpty)
-                        ? const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-                        : filteredVehicles.isEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.all(32),
-                                child: Center(child: Text('No buses found matching filters.', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary))),
-                              )
-                            : LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final double tableWidth = constraints.maxWidth > 1050 ? constraints.maxWidth : 1050;
-                                  return Scrollbar(
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: SizedBox(
-                                        width: tableWidth,
-                                        child: DataTable(
-                                          showCheckboxColumn: false,
-                                          headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
-                                          dataRowMinHeight: 56,
-                                          dataRowMaxHeight: 64,
-                                          columns: [
-                                            DataColumn(label: Text('Bus', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                            DataColumn(label: Text('Route', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                            DataColumn(label: Text('Driver', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                            DataColumn(label: Text('Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                            DataColumn(label: Text('Current Location', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                            DataColumn(label: Text('Speed', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                            DataColumn(label: Text('Last Updated', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                            DataColumn(label: Text('Action', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                          ],
-                                          rows: paginatedVehicles.map((v) {
-                                            final isSelected = _selectedTrackingVehicle?['id'] == v['id'];
-                                            final status = _getVehicleStatusText(v['live_status']);
-                                            final statusCol = _getVehicleStatusColor(v['live_status']);
-                                            
-                                            // Find route name
-                                            final r = _routes.firstWhere(
-                                              (route) => route['vehicle_id']?.toString() == v['id']?.toString(),
-                                              orElse: () => null,
-                                            );
-                                            final routeName = r != null ? r['route_name'] ?? 'Route' : '—';
-                                            
-                                            return DataRow(
-                                              selected: isSelected,
-                                              onSelectChanged: (val) {
-                                                if (val == true) {
-                                                  setState(() {
-                                                    _selectedTrackingVehicle = v;
-                                                  });
-                                                  _updateTrackingMapForVehicle(v);
-                                                }
-                                              },
-                                              cells: [
-                                                DataCell(Text(v['vehicle_no'] ?? v['registration_no'] ?? v['bus_number'] ?? '—', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold))),
-                                                DataCell(Text(routeName, style: GoogleFonts.inter(fontSize: 11))),
-                                                DataCell(Text(v['driver_name'] ?? 'Unassigned', style: GoogleFonts.inter(fontSize: 11))),
-                                                DataCell(Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                  decoration: BoxDecoration(color: statusCol.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                                                  child: Text(status, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: statusCol)),
-                                                )),
-                                                DataCell(Builder(builder: (_) {
-                                                  final loc = v['latest_location'] ?? v['current_location'];
-                                                  final txt = (loc != null && loc['latitude'] != null && loc['longitude'] != null)
-                                                      ? '${double.tryParse('${loc['latitude']}')?.toStringAsFixed(3) ?? loc['latitude']}, ${double.tryParse('${loc['longitude']}')?.toStringAsFixed(3) ?? loc['longitude']}'
-                                                      : 'Depot';
-                                                  return Text(txt, style: GoogleFonts.inter(fontSize: 11));
-                                                })),
-                                                DataCell(Builder(builder: (_) {
-                                                  final loc = v['latest_location'] ?? v['current_location'];
-                                                  return Text(loc != null ? '${loc['speed'] ?? 0} km/h' : '0 km/h', style: GoogleFonts.inter(fontSize: 11));
-                                                })),
-                                                DataCell(Builder(
-                                                  builder: (context) {
-                                                    final loc = v['latest_location'] ?? v['current_location'];
-                                                    if (loc == null || loc['recorded_at'] == null) return const Text('—', style: TextStyle(fontSize: 11));
-                                                    final timeStr = loc['recorded_at'].toString();
-                                                    if (timeStr.contains('T')) {
-                                                      final timePart = timeStr.split('T')[1];
-                                                      return Text(timePart.length >= 8 ? timePart.substring(0, 8) : timePart, style: GoogleFonts.inter(fontSize: 11));
-                                                    }
-                                                    return Text(timeStr.length >= 8 ? timeStr.substring(0, 8) : timeStr, style: GoogleFonts.inter(fontSize: 11));
-                                                  }
-                                                )),
-                                                DataCell(
-                                                  Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      IconButton(
-                                                        icon: const Icon(Icons.my_location, size: 16, color: _accent),
-                                                        onPressed: () {
-                                                          setState(() {
-                                                            _selectedTrackingVehicle = v;
-                                                          });
-                                                          _updateTrackingMapForVehicle(v);
-                                                        },
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            );
-                                          }).toList(),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                    const Divider(height: 1),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(color: _inputBg),
-                      child: Wrap(
+                      )
+                    : Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
                         alignment: WrapAlignment.spaceBetween,
                         crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
                         children: [
-                          Text('Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total buses', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text('Show', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                              const SizedBox(width: 6),
-                              Container(
-                                height: 28,
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                decoration: BoxDecoration(
-                                  color: _cardBg,
-                                  border: Border.all(color: _border),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: AppSearchableDropdown<int>.fromMenuItems(
-                                    value: _trackingPageSize,
-                                    dropdownColor: _cardBg,
-                                    style: GoogleFonts.inter(fontSize: 11, color: _textPrimary, fontWeight: FontWeight.bold),
-                                    items: [4, 8, 10, 15, 20].map((int val) {
-                                      return DropdownMenuItem<int>(
-                                        value: val,
-                                        child: Text('$val'),
-                                      );
-                                    }).toList(),
-                                    onChanged: (val) {
-                                      setState(() {
-                                        _trackingPageSize = val!;
-                                        _trackingCurrentPage = 1;
-                                      });
-                                    },
+                              _buildTripsFilterDropdown(
+                                value: _trackingRouteFilter,
+                                width: 155,
+                                items: [
+                                  const DropdownMenuItem(
+                                      value: 'All', child: Text('All Routes')),
+                                  ..._routes.map((r) => DropdownMenuItem(
+                                      value: r['id']?.toString(),
+                                      child: Text(r['route_name'] ?? 'Route'))),
+                                ],
+                                onChanged: (val) => setState(() {
+                                  _trackingRouteFilter = val!;
+                                  _trackingCurrentPage = 1;
+                                }),
+                              ),
+                              _buildTripsFilterDropdown(
+                                value: _trackingBusFilter,
+                                width: 155,
+                                items: [
+                                  const DropdownMenuItem(
+                                      value: 'All', child: Text('All Buses')),
+                                  ..._vehicles.map((v) => DropdownMenuItem(
+                                      value: v['id']?.toString(),
+                                      child: Text(v['bus_number'] ?? 'Bus'))),
+                                ],
+                                onChanged: (val) => setState(() {
+                                  _trackingBusFilter = val!;
+                                  _trackingCurrentPage = 1;
+                                }),
+                              ),
+                              _buildTripsFilterDropdown(
+                                value: _trackingStatusFilter,
+                                width: 130,
+                                items: const [
+                                  DropdownMenuItem(
+                                      value: 'All', child: Text('All Status')),
+                                  DropdownMenuItem(
+                                      value: 'On Route',
+                                      child: Text('On Route')),
+                                  DropdownMenuItem(
+                                      value: 'At Stop', child: Text('At Stop')),
+                                  DropdownMenuItem(
+                                      value: 'Delayed', child: Text('Delayed')),
+                                  DropdownMenuItem(
+                                      value: 'Offline', child: Text('Offline')),
+                                ],
+                                onChanged: (val) => setState(() {
+                                  _trackingStatusFilter = val!;
+                                  _trackingCurrentPage = 1;
+                                }),
+                              ),
+                              SizedBox(
+                                width: 200,
+                                height: 40,
+                                child: TextField(
+                                  controller: _trackingSearchController,
+                                  decoration: InputDecoration(
+                                    prefixIcon: const Icon(Icons.search,
+                                        size: 18, color: Color(0xFF64748B)),
+                                    hintText: 'Search bus or route...',
+                                    hintStyle: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: const Color(0xFF94A3B8)),
+                                    fillColor: _inputBg,
+                                    filled: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        vertical: 0, horizontal: 12),
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: const BorderSide(
+                                            color: Color(0xFFE2E8F0))),
+                                    enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: const BorderSide(
+                                            color: Color(0xFFE2E8F0))),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Text('entries', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                              OutlinedButton.icon(
+                                onPressed: () => setState(() {
+                                  _trackingSearchController.clear();
+                                  _trackingSearchQuery = '';
+                                  _trackingRouteFilter = 'All';
+                                  _trackingBusFilter = 'All';
+                                  _trackingStatusFilter = 'All';
+                                  _trackingCurrentPage = 1;
+                                }),
+                                icon: const Icon(Icons.filter_list, size: 14),
+                                label: const Text('Reset'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF64748B),
+                                  side: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 12),
+                                ),
+                              ),
                             ],
                           ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          Wrap(
+                            spacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              IconButton(
-                                icon: const Icon(Icons.chevron_left, size: 18),
-                                onPressed: _trackingCurrentPage > 1 ? () => setState(() => _trackingCurrentPage--) : null,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
+                              Text('Auto refresh in ${_autoRefreshSeconds}s',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textSecondary)),
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                    value: _autoRefreshSeconds / 15,
+                                    strokeWidth: 2,
+                                    color: _accent,
+                                    backgroundColor: _border),
                               ),
                               const SizedBox(width: 8),
-                              Text('$_trackingCurrentPage / ${totalPages == 0 ? 1 : totalPages}', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
-                              const SizedBox(width: 8),
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  setState(() => _autoRefreshSeconds = 15);
+                                  _loadLiveTrackingData();
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _accent,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 16),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                ),
+                                icon: _isLoadingLiveTracking
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white))
+                                    : const Icon(Icons.refresh, size: 16),
+                                label: Text(_isLoadingLiveTracking
+                                    ? 'Refreshing...'
+                                    : 'Live Refresh'),
+                              ),
                               IconButton(
-                                icon: const Icon(Icons.chevron_right, size: 18),
-                                onPressed: _trackingCurrentPage < totalPages ? () => setState(() => _trackingCurrentPage++) : null,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
+                                onPressed: openTrackingFullscreen,
+                                tooltip: 'Fullscreen Map',
+                                icon: const Icon(Icons.fullscreen_rounded,
+                                    size: 20, color: _accent),
+                                style: IconButton.styleFrom(
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      side: const BorderSide(
+                                          color: Color(0xFFE2E8F0))),
+                                  padding: const EdgeInsets.all(10),
+                                ),
                               ),
                             ],
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
               ),
-            ),
-        ],
-      ),
+
+              // Map & telemetry details (stacked on mobile, split Row on desktop)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 16),
+                child: isMobile
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          mapContainer,
+                          const SizedBox(height: 14),
+                          detailsPanel,
+                        ],
+                      )
+                    : SizedBox(
+                        height: mapHeight,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(flex: 7, child: mapContainer),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              flex: 3,
+                              child: SingleChildScrollView(child: detailsPanel),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+
+              // Live Buses list (card list on mobile, DataTable on tablet/desktop)
+              if (!_isMapMaximized)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: _cardBg,
+                      border: Border.all(color: _border),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text('Live Buses ($total)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13.5,
+                                        color: _textPrimary)),
+                              ),
+                              if (isPhone) ...[
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text('Tap a bus to track',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                          fontSize: 11, color: _textSecondary)),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        (_isLoadingLiveTracking && _trackingVehicles.isEmpty)
+                            ? const Padding(
+                                padding: EdgeInsets.all(32),
+                                child:
+                                    Center(child: CircularProgressIndicator()))
+                            : filteredVehicles.isEmpty
+                                ? Padding(
+                                    padding: const EdgeInsets.all(32),
+                                    child: Center(
+                                        child: Text(
+                                            'No buses found matching filters.',
+                                            style: GoogleFonts.inter(
+                                                fontSize: 12,
+                                                color: _textSecondary))),
+                                  )
+                                : (isPhone
+                                    ? ListView.separated(
+                                        shrinkWrap: true,
+                                        physics:
+                                            const NeverScrollableScrollPhysics(),
+                                        itemCount: paginatedVehicles.length,
+                                        separatorBuilder: (_, __) =>
+                                            Divider(height: 1, color: _border),
+                                        itemBuilder: (_, idx) {
+                                          final v = paginatedVehicles[idx];
+                                          final isSelected =
+                                              _selectedTrackingVehicle?['id'] ==
+                                                  v['id'];
+                                          final status = _getVehicleStatusText(
+                                              v['live_status']);
+                                          final statusCol =
+                                              _getVehicleStatusColor(
+                                                  v['live_status']);
+                                          final r = _routes.firstWhere(
+                                            (route) =>
+                                                route['vehicle_id']
+                                                    ?.toString() ==
+                                                v['id']?.toString(),
+                                            orElse: () => null,
+                                          );
+                                          final routeName = r != null
+                                              ? (r['route_name'] ?? 'Route')
+                                              : 'Unassigned Route';
+                                          final loc = v['latest_location'] ??
+                                              v['current_location'];
+                                          final speed = loc != null
+                                              ? '${loc['speed'] ?? 0} km/h'
+                                              : '0 km/h';
+
+                                          return InkWell(
+                                            onTap: () {
+                                              setState(() =>
+                                                  _selectedTrackingVehicle = v);
+                                              _updateTrackingMapForVehicle(v);
+                                            },
+                                            child: Container(
+                                              color: isSelected
+                                                  ? _accent.withValues(
+                                                      alpha: 0.06)
+                                                  : Colors.transparent,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 14,
+                                                      vertical: 12),
+                                              child: Row(
+                                                children: [
+                                                  Container(
+                                                    width: 38,
+                                                    height: 38,
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          statusCol.withValues(
+                                                              alpha: 0.12),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              10),
+                                                    ),
+                                                    child: Icon(
+                                                        Icons
+                                                            .directions_bus_rounded,
+                                                        color: statusCol,
+                                                        size: 20),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Expanded(
+                                                              child: Text(
+                                                                v['vehicle_no'] ??
+                                                                    v['registration_no'] ??
+                                                                    v['bus_number'] ??
+                                                                    '—',
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style: GoogleFonts.inter(
+                                                                    fontSize:
+                                                                        13,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    color:
+                                                                        _textPrimary),
+                                                              ),
+                                                            ),
+                                                            Container(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .symmetric(
+                                                                      horizontal:
+                                                                          8,
+                                                                      vertical:
+                                                                          2),
+                                                              decoration: BoxDecoration(
+                                                                  color: statusCol
+                                                                      .withValues(
+                                                                          alpha:
+                                                                              0.12),
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              12)),
+                                                              child: Text(
+                                                                  status,
+                                                                  style: TextStyle(
+                                                                      fontSize:
+                                                                          10,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                      color:
+                                                                          statusCol)),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 3),
+                                                        Text(
+                                                          '$routeName • ${v['driver_name'] ?? 'Unassigned'} • $speed',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: GoogleFonts.inter(
+                                                              fontSize: 11.5,
+                                                              color:
+                                                                  _textSecondary),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  IconButton(
+                                                    tooltip:
+                                                        'Track on Fullscreen Map',
+                                                    icon: const Icon(
+                                                        Icons
+                                                            .my_location_rounded,
+                                                        size: 18,
+                                                        color: _accent),
+                                                    onPressed: () {
+                                                      setState(() =>
+                                                          _selectedTrackingVehicle =
+                                                              v);
+                                                      _updateTrackingMapForVehicle(
+                                                          v);
+                                                    },
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      )
+                                    : LayoutBuilder(
+                                        builder: (context, tableConstraints) {
+                                          final double tableWidth =
+                                              tableConstraints.maxWidth > 1050
+                                                  ? tableConstraints.maxWidth
+                                                  : 1050;
+                                          return Scrollbar(
+                                            child: SingleChildScrollView(
+                                              scrollDirection: Axis.horizontal,
+                                              child: ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                    minWidth: tableWidth),
+                                                child: DataTable(
+                                                  showCheckboxColumn: false,
+                                                  headingRowColor:
+                                                      WidgetStateProperty.all(
+                                                          _isDark
+                                                              ? const Color(
+                                                                  0xFF0F172A)
+                                                              : const Color(
+                                                                  0xFFF8FAFC)),
+                                                  dataRowMinHeight: 56,
+                                                  dataRowMaxHeight: 64,
+                                                  columns: [
+                                                    DataColumn(
+                                                        label: Text('Bus',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                    DataColumn(
+                                                        label: Text('Route',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                    DataColumn(
+                                                        label: Text('Driver',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                    DataColumn(
+                                                        label: Text('Status',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                    DataColumn(
+                                                        label: Text(
+                                                            'Current Location',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                    DataColumn(
+                                                        label: Text('Speed',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                    DataColumn(
+                                                        label: Text(
+                                                            'Last Updated',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                    DataColumn(
+                                                        label: Text('Action',
+                                                            style: GoogleFonts.inter(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 11,
+                                                                color:
+                                                                    _textPrimary))),
+                                                  ],
+                                                  rows: paginatedVehicles
+                                                      .map((v) {
+                                                    final isSelected =
+                                                        _selectedTrackingVehicle?[
+                                                                'id'] ==
+                                                            v['id'];
+                                                    final status =
+                                                        _getVehicleStatusText(
+                                                            v['live_status']);
+                                                    final statusCol =
+                                                        _getVehicleStatusColor(
+                                                            v['live_status']);
+                                                    final r =
+                                                        _routes.firstWhere(
+                                                      (route) =>
+                                                          route['vehicle_id']
+                                                              ?.toString() ==
+                                                          v['id']?.toString(),
+                                                      orElse: () => null,
+                                                    );
+                                                    final routeName = r != null
+                                                        ? r['route_name'] ??
+                                                            'Route'
+                                                        : '—';
+
+                                                    return DataRow(
+                                                      selected: isSelected,
+                                                      onSelectChanged: (val) {
+                                                        if (val == true) {
+                                                          setState(() =>
+                                                              _selectedTrackingVehicle =
+                                                                  v);
+                                                          _updateTrackingMapForVehicle(
+                                                              v);
+                                                        }
+                                                      },
+                                                      cells: [
+                                                        DataCell(Text(
+                                                            v['vehicle_no'] ??
+                                                                v[
+                                                                    'registration_no'] ??
+                                                                v[
+                                                                    'bus_number'] ??
+                                                                '—',
+                                                            style: GoogleFonts.inter(
+                                                                fontSize: 11,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold))),
+                                                        DataCell(Text(routeName,
+                                                            style: GoogleFonts
+                                                                .inter(
+                                                                    fontSize:
+                                                                        11))),
+                                                        DataCell(Text(
+                                                            v['driver_name'] ??
+                                                                'Unassigned',
+                                                            style: GoogleFonts
+                                                                .inter(
+                                                                    fontSize:
+                                                                        11))),
+                                                        DataCell(Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 6,
+                                                                  vertical: 2),
+                                                          decoration: BoxDecoration(
+                                                              color: statusCol
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.1),
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          4)),
+                                                          child: Text(status,
+                                                              style: TextStyle(
+                                                                  fontSize: 9,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color:
+                                                                      statusCol)),
+                                                        )),
+                                                        DataCell(Builder(
+                                                            builder: (_) {
+                                                          final loc = v[
+                                                                  'latest_location'] ??
+                                                              v['current_location'];
+                                                          final txt = (loc !=
+                                                                      null &&
+                                                                  loc['latitude'] !=
+                                                                      null &&
+                                                                  loc['longitude'] !=
+                                                                      null)
+                                                              ? '${double.tryParse('${loc['latitude']}')?.toStringAsFixed(3) ?? loc['latitude']}, ${double.tryParse('${loc['longitude']}')?.toStringAsFixed(3) ?? loc['longitude']}'
+                                                              : 'Depot';
+                                                          return Text(txt,
+                                                              style: GoogleFonts
+                                                                  .inter(
+                                                                      fontSize:
+                                                                          11));
+                                                        })),
+                                                        DataCell(Builder(
+                                                            builder: (_) {
+                                                          final loc = v[
+                                                                  'latest_location'] ??
+                                                              v['current_location'];
+                                                          return Text(
+                                                              loc != null
+                                                                  ? '${loc['speed'] ?? 0} km/h'
+                                                                  : '0 km/h',
+                                                              style: GoogleFonts
+                                                                  .inter(
+                                                                      fontSize:
+                                                                          11));
+                                                        })),
+                                                        DataCell(Builder(
+                                                          builder: (context) {
+                                                            final loc = v[
+                                                                    'latest_location'] ??
+                                                                v['current_location'];
+                                                            if (loc == null ||
+                                                                loc['recorded_at'] ==
+                                                                    null)
+                                                              return const Text(
+                                                                  '—',
+                                                                  style: TextStyle(
+                                                                      fontSize:
+                                                                          11));
+                                                            final timeStr =
+                                                                loc['recorded_at']
+                                                                    .toString();
+                                                            if (timeStr
+                                                                .contains(
+                                                                    'T')) {
+                                                              final timePart =
+                                                                  timeStr.split(
+                                                                      'T')[1];
+                                                              return Text(
+                                                                  timePart.length >=
+                                                                          8
+                                                                      ? timePart
+                                                                          .substring(
+                                                                              0,
+                                                                              8)
+                                                                      : timePart,
+                                                                  style: GoogleFonts
+                                                                      .inter(
+                                                                          fontSize:
+                                                                              11));
+                                                            }
+                                                            return Text(
+                                                                timeStr.length >=
+                                                                        8
+                                                                    ? timeStr
+                                                                        .substring(
+                                                                            0,
+                                                                            8)
+                                                                    : timeStr,
+                                                                style: GoogleFonts
+                                                                    .inter(
+                                                                        fontSize:
+                                                                            11));
+                                                          },
+                                                        )),
+                                                        DataCell(
+                                                          Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              IconButton(
+                                                                icon: const Icon(
+                                                                    Icons
+                                                                        .my_location,
+                                                                    size: 16,
+                                                                    color:
+                                                                        _accent),
+                                                                onPressed: () {
+                                                                  setState(() =>
+                                                                      _selectedTrackingVehicle =
+                                                                          v);
+                                                                  _updateTrackingMapForVehicle(
+                                                                      v);
+                                                                },
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      )),
+                        const Divider(height: 1),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(color: _inputBg),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              Text(
+                                  'Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total buses',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textSecondary)),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Show',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 11, color: _textSecondary)),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    height: 28,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6),
+                                    decoration: BoxDecoration(
+                                      color: _cardBg,
+                                      border: Border.all(color: _border),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: AppSearchableDropdown<
+                                          int>.fromMenuItems(
+                                        value: _trackingPageSize,
+                                        dropdownColor: _cardBg,
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: _textPrimary,
+                                            fontWeight: FontWeight.bold),
+                                        items:
+                                            [4, 8, 10, 15, 20].map((int val) {
+                                          return DropdownMenuItem<int>(
+                                              value: val, child: Text('$val'));
+                                        }).toList(),
+                                        onChanged: (val) {
+                                          setState(() {
+                                            _trackingPageSize = val!;
+                                            _trackingCurrentPage = 1;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text('entries',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 11, color: _textSecondary)),
+                                ],
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.chevron_left,
+                                        size: 18),
+                                    onPressed: _trackingCurrentPage > 1
+                                        ? () => setState(
+                                            () => _trackingCurrentPage--)
+                                        : null,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                      '$_trackingCurrentPage / ${totalPages == 0 ? 1 : totalPages}',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: 8),
+                                  IconButton(
+                                    icon: const Icon(Icons.chevron_right,
+                                        size: 18),
+                                    onPressed: _trackingCurrentPage < totalPages
+                                        ? () => setState(
+                                            () => _trackingCurrentPage++)
+                                        : null,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -5887,9 +8763,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: _textPrimary, fontWeight: FontWeight.w600)),
+        Text(label,
+            style: GoogleFonts.inter(
+                fontSize: 10,
+                color: _textPrimary,
+                fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -5900,8 +8783,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-          Text(value, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text(label,
+              style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+          Text(value,
+              style: GoogleFonts.inter(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
         ],
       ),
     );
@@ -5912,11 +8800,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     if (_isLoadingReports) return;
     setState(() => _isLoadingReports = true);
     try {
-      final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
-      final startStr = "${_reportsDateRange.start.year}-${_reportsDateRange.start.month.toString().padLeft(2, '0')}-${_reportsDateRange.start.day.toString().padLeft(2, '0')}";
-      final endStr = "${_reportsDateRange.end.year}-${_reportsDateRange.end.month.toString().padLeft(2, '0')}-${_reportsDateRange.end.day.toString().padLeft(2, '0')}";
-      
-      String reportsPath = '/transport/reports?start_date=$startStr&end_date=$endStr';
+      final schoolId =
+          ref.read(authProvider).userData?['school_id']?.toString();
+      final startStr =
+          "${_reportsDateRange.start.year}-${_reportsDateRange.start.month.toString().padLeft(2, '0')}-${_reportsDateRange.start.day.toString().padLeft(2, '0')}";
+      final endStr =
+          "${_reportsDateRange.end.year}-${_reportsDateRange.end.month.toString().padLeft(2, '0')}-${_reportsDateRange.end.day.toString().padLeft(2, '0')}";
+
+      String reportsPath =
+          '/transport/reports?start_date=$startStr&end_date=$endStr';
       if (schoolId != null) {
         reportsPath += '&school_id=$schoolId';
       }
@@ -5929,16 +8821,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       if (_reportsStatusFilter != 'All') {
         reportsPath += '&status=$_reportsStatusFilter';
       }
-      
+
       final res = await ApiService().get(reportsPath, useCache: false);
       if (mounted) {
         setState(() {
           final data = res['data'] ?? {};
-          _reportsSummary = data['summary'] != null ? Map<String, dynamic>.from(data['summary']) : {};
-          _reportsStatusDonut = data['status_donut'] != null ? Map<String, dynamic>.from(data['status_donut']) : {};
+          _reportsSummary = data['summary'] != null
+              ? Map<String, dynamic>.from(data['summary'])
+              : {};
+          _reportsStatusDonut = data['status_donut'] != null
+              ? Map<String, dynamic>.from(data['status_donut'])
+              : {};
           _reportsTrends = data['trends'] ?? [];
           _reportsRoutesPerformance = data['routes_performance'] ?? [];
-          _reportsPerformanceSummary = data['performance_summary'] != null ? Map<String, dynamic>.from(data['performance_summary']) : {};
+          _reportsPerformanceSummary = data['performance_summary'] != null
+              ? Map<String, dynamic>.from(data['performance_summary'])
+              : {};
           _isLoadingReports = false;
         });
       }
@@ -5946,7 +8844,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       if (mounted) {
         setState(() => _isLoadingReports = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load reports: $e'), backgroundColor: _red),
+          SnackBar(
+              content: Text('Failed to load reports: $e'),
+              backgroundColor: _red),
         );
       }
     }
@@ -5954,61 +8854,89 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Widget _buildRouteReportsTab() {
     return _isLoadingReports
-        ? const Center(child: Padding(padding: EdgeInsets.all(64), child: CircularProgressIndicator()))
-        : SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Main Content Block (Left / 75%)
-                Expanded(
-                  flex: 3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Filters Row
-                      _buildReportsFiltersRow(),
-                      const SizedBox(height: 12),
-                      
-                      // KPI Metrics Grid
-                      _buildReportsKpiGrid(),
-                      const SizedBox(height: 12),
-                      
-                      // Analytics Charts Row
-                      _buildReportsChartsRow(),
-                      const SizedBox(height: 12),
-                      
-                      // Detailed Route Table
-                      _buildReportsDetailsTable(),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                // Sidebar Content Block (Right / 25%)
-                Expanded(
-                  flex: 1,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Route Performance Summary card
-                      _buildReportsPerformanceSummaryCard(),
-                      const SizedBox(height: 12),
-                      // Report Quick Access list
-                      _buildReportsQuickAccessCard(),
-                      const SizedBox(height: 12),
-                      // Scheduled Reports list
-                      _buildReportsScheduledCard(),
-                    ],
-                  ),
-                ),
+        ? const Center(
+            child: Padding(
+                padding: EdgeInsets.all(64),
+                child: CircularProgressIndicator()))
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 950;
+              final mainBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildReportsFiltersRow(),
+                  const SizedBox(height: 12),
+                  _buildReportsKpiGrid(),
+                  const SizedBox(height: 12),
+                  _buildReportsChartsRow(),
+                  const SizedBox(height: 12),
+                  _buildReportsDetailsTable(),
                 ],
-            ),
+              );
+              final sideBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildReportsPerformanceSummaryCard(),
+                  const SizedBox(height: 12),
+                  _buildReportsQuickAccessCard(),
+                  const SizedBox(height: 12),
+                  _buildReportsScheduledCard(),
+                ],
+              );
+
+              return SingleChildScrollView(
+                padding: EdgeInsets.all(constraints.maxWidth < 680 ? 12 : 16),
+                child: isNarrow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          mainBlock,
+                          const SizedBox(height: 16),
+                          sideBlock,
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: mainBlock),
+                          const SizedBox(width: 16),
+                          Expanded(flex: 1, child: sideBlock),
+                        ],
+                      ),
+              );
+            },
           );
   }
 
   Widget _buildReportsFiltersRow() {
-    final startStr = "${_reportsDateRange.start.day} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][_reportsDateRange.start.month-1]} ${_reportsDateRange.start.year}";
-    final endStr = "${_reportsDateRange.end.day} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][_reportsDateRange.end.month-1]} ${_reportsDateRange.end.year}";
+    final startStr = "${_reportsDateRange.start.day} ${[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ][_reportsDateRange.start.month - 1]} ${_reportsDateRange.start.year}";
+    final endStr = "${_reportsDateRange.end.day} ${[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ][_reportsDateRange.end.month - 1]} ${_reportsDateRange.end.year}";
 
     return Container(
       width: double.infinity,
@@ -6027,8 +8955,6 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 850;
-
           final datePickerWidget = InkWell(
             onTap: () async {
               final picked = await showDateRangePicker(
@@ -6055,9 +8981,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF64748B)),
+                  const Icon(Icons.calendar_today_rounded,
+                      size: 14, color: Color(0xFF64748B)),
                   const SizedBox(width: 8),
-                  Text('$startStr - $endStr', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: _textPrimary)),
+                  Flexible(
+                    child: Text(
+                      '$startStr - $endStr',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: _textPrimary),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -6076,8 +9013,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 value: _reportsRouteFilter,
                 style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
                 items: [
-                  const DropdownMenuItem(value: 'All', child: Text('All Routes')),
-                  ..._routes.map((r) => DropdownMenuItem(value: r['id'].toString(), child: Text(r['route_name'] ?? 'Route'))),
+                  const DropdownMenuItem(
+                      value: 'All', child: Text('All Routes')),
+                  ..._routes.map((r) => DropdownMenuItem(
+                      value: r['id'].toString(),
+                      child: Text(r['route_name'] ?? 'Route'))),
                 ],
                 onChanged: (val) {
                   if (val != null) {
@@ -6103,8 +9043,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 value: _reportsBusFilter,
                 style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
                 items: [
-                  const DropdownMenuItem(value: 'All', child: Text('All Buses')),
-                  ..._vehicles.map((v) => DropdownMenuItem(value: v['id'].toString(), child: Text(v['bus_number'] ?? 'Bus'))),
+                  const DropdownMenuItem(
+                      value: 'All', child: Text('All Buses')),
+                  ..._vehicles.map((v) => DropdownMenuItem(
+                      value: v['id'].toString(),
+                      child: Text(v['bus_number'] ?? 'Bus'))),
                 ],
                 onChanged: (val) {
                   if (val != null) {
@@ -6131,10 +9074,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
                 items: const [
                   DropdownMenuItem(value: 'All', child: Text('All Status')),
-                  DropdownMenuItem(value: 'Completed', child: Text('Completed')),
+                  DropdownMenuItem(
+                      value: 'Completed', child: Text('Completed')),
                   DropdownMenuItem(value: 'On Time', child: Text('On Time')),
                   DropdownMenuItem(value: 'Delayed', child: Text('Delayed')),
-                  DropdownMenuItem(value: 'Cancelled', child: Text('Cancelled')),
+                  DropdownMenuItem(
+                      value: 'Cancelled', child: Text('Cancelled')),
                 ],
                 onChanged: (val) {
                   if (val != null) {
@@ -6153,55 +9098,38 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
               icon: const Icon(Icons.analytics_rounded, size: 16),
-              label: Text('Generate Report', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+              label: Text('Generate Report',
+                  style: GoogleFonts.inter(
+                      fontSize: 12, fontWeight: FontWeight.bold)),
               onPressed: _loadRouteReports,
             ),
           );
 
-          if (isWide) {
-            return Row(
-              children: [
-                datePickerWidget,
-                const SizedBox(width: 10),
-                routeDropdown,
-                const SizedBox(width: 10),
-                busDropdown,
-                const SizedBox(width: 10),
-                statusDropdown,
-                const SizedBox(width: 10),
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF64748B)),
-                  onPressed: _loadRouteReports,
-                  tooltip: 'Refresh Report Data',
-                ),
-                const Spacer(),
-                generateButton,
-              ],
-            );
-          } else {
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                datePickerWidget,
-                routeDropdown,
-                busDropdown,
-                statusDropdown,
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF64748B)),
-                  onPressed: _loadRouteReports,
-                  tooltip: 'Refresh Report Data',
-                ),
-                generateButton,
-              ],
-            );
-          }
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              datePickerWidget,
+              routeDropdown,
+              busDropdown,
+              statusDropdown,
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded,
+                    size: 18, color: Color(0xFF64748B)),
+                onPressed: _loadRouteReports,
+                tooltip: 'Refresh Report Data',
+              ),
+              generateButton,
+            ],
+          );
         },
       ),
     );
@@ -6270,18 +9198,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         }
 
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((width - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((width - totalSpacing) / cols).floorToDouble();
 
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+          children:
+              cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
         );
       },
     );
   }
 
-  Widget _buildReportsKpiCard(String title, String value, String subtitle, IconData icon, Color color) {
+  Widget _buildReportsKpiCard(
+      String title, String value, String subtitle, IconData icon, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -6314,7 +9245,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               ),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
@@ -6343,6 +9275,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               height: 1.1,
               letterSpacing: -0.5,
             ),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
           ),
           const SizedBox(height: 2),
           Text(
@@ -6368,22 +9302,33 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         if (width < 950) {
           return Column(
             children: [
-              _buildChartBox('Trips by Status', _reportsBuildDonutChartWidget()),
+              _buildChartBox(
+                  'Trips by Status', _reportsBuildDonutChartWidget()),
               const SizedBox(height: 24),
               _buildChartBox('Distance Covered', _reportsBuildBarChartWidget()),
               const SizedBox(height: 24),
-              _buildChartBox('On-Time Performance Trend', _reportsBuildLineChartWidget()),
+              _buildChartBox(
+                  'On-Time Performance Trend', _reportsBuildLineChartWidget()),
             ],
           );
         }
-        
+
         return Row(
           children: [
-            Expanded(flex: 1, child: _buildChartBox('Trips by Status', _reportsBuildDonutChartWidget())),
+            Expanded(
+                flex: 1,
+                child: _buildChartBox(
+                    'Trips by Status', _reportsBuildDonutChartWidget())),
             const SizedBox(width: 24),
-            Expanded(flex: 1, child: _buildChartBox('Distance Covered', _reportsBuildBarChartWidget())),
+            Expanded(
+                flex: 1,
+                child: _buildChartBox(
+                    'Distance Covered', _reportsBuildBarChartWidget())),
             const SizedBox(width: 24),
-            Expanded(flex: 1, child: _buildChartBox('On-Time Performance Trend', _reportsBuildLineChartWidget())),
+            Expanded(
+                flex: 1,
+                child: _buildChartBox('On-Time Performance Trend',
+                    _reportsBuildLineChartWidget())),
           ],
         );
       },
@@ -6392,8 +9337,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   Widget _buildChartBox(String title, Widget chartWidget) {
     return Container(
-      height: 320,
-      padding: const EdgeInsets.all(20),
+      constraints: const BoxConstraints(minHeight: 280),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border.all(color: _border),
@@ -6401,88 +9346,151 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
-          const SizedBox(height: 16),
-          Expanded(child: chartWidget),
+          Text(title,
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: _textPrimary)),
+          const SizedBox(height: 14),
+          chartWidget,
         ],
       ),
     );
   }
 
   Widget _reportsBuildDonutChartWidget() {
-    final completed = double.tryParse(_reportsStatusDonut['completed']?.toString() ?? '0') ?? 0.0;
-    final onTime = double.tryParse(_reportsStatusDonut['on_time']?.toString() ?? '0') ?? 0.0;
-    final delayed = double.tryParse(_reportsStatusDonut['delayed']?.toString() ?? '0') ?? 0.0;
-    final cancelled = double.tryParse(_reportsStatusDonut['cancelled']?.toString() ?? '0') ?? 0.0;
-    
-    final total = completed + cancelled; // status_donut complete represents total
+    final completed =
+        double.tryParse(_reportsStatusDonut['completed']?.toString() ?? '0') ??
+            0.0;
+    final onTime =
+        double.tryParse(_reportsStatusDonut['on_time']?.toString() ?? '0') ??
+            0.0;
+    final delayed =
+        double.tryParse(_reportsStatusDonut['delayed']?.toString() ?? '0') ??
+            0.0;
+    final cancelled =
+        double.tryParse(_reportsStatusDonut['cancelled']?.toString() ?? '0') ??
+            0.0;
+
+    final total =
+        completed + cancelled; // status_donut complete represents total
     final totalInt = total.toInt();
 
-    return Row(
-      children: [
-        // Donut Chart Graphic
-        SizedBox(
-          width: 110,
-          height: 110,
-          child: CustomPaint(
-            painter: CustomDonutPainter(
-              completed: completed,
-              onTime: onTime,
-              delayed: delayed,
-              cancelled: cancelled,
-              total: total,
-            ),
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(totalInt > 0 ? '$totalInt' : '0', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16, color: _textPrimary)),
-                  Text('Total Trips', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary)),
-                ],
-              ),
-            ),
-          ),
+    final donutGraphic = SizedBox(
+      width: 110,
+      height: 110,
+      child: CustomPaint(
+        painter: CustomDonutPainter(
+          completed: completed,
+          onTime: onTime,
+          delayed: delayed,
+          cancelled: cancelled,
+          total: total,
         ),
-        const SizedBox(width: 16),
-        // Legend details
-        Expanded(
+        child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildLegendRow('Completed', completed, total, _green),
-              const SizedBox(height: 8),
-              _buildLegendRow('On Time', onTime, completed, _blue),
-              const SizedBox(height: 8),
-              _buildLegendRow('Delayed', delayed, completed, _orange),
-              const SizedBox(height: 8),
-              _buildLegendRow('Cancelled', cancelled, total, _red),
+              Text(totalInt > 0 ? '$totalInt' : '0',
+                  style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: _textPrimary)),
+              Text('Total Trips',
+                  style: GoogleFonts.inter(fontSize: 8, color: _textSecondary)),
             ],
           ),
         ),
+      ),
+    );
+
+    final legendColumn = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildLegendRow('Completed', completed, total, _green),
+        const SizedBox(height: 8),
+        _buildLegendRow('On Time', onTime, completed, _blue),
+        const SizedBox(height: 8),
+        _buildLegendRow('Delayed', delayed, completed, _orange),
+        const SizedBox(height: 8),
+        _buildLegendRow('Cancelled', cancelled, total, _red),
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 300) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(child: donutGraphic),
+              const SizedBox(height: 14),
+              legendColumn,
+            ],
+          );
+        }
+        return SizedBox(
+          height: 210,
+          child: Row(
+            children: [
+              donutGraphic,
+              const SizedBox(width: 16),
+              Expanded(child: legendColumn),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildLegendRow(String title, double value, double baseVal, Color color) {
-    final pct = baseVal > 0 ? (value / baseVal * 100).toStringAsFixed(1) : '0.0';
+  Widget _buildLegendRow(
+      String title, double value, double baseVal, Color color) {
+    final pct =
+        baseVal > 0 ? (value / baseVal * 100).toStringAsFixed(1) : '0.0';
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(title, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w500, color: _textSecondary)),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                color: _textSecondary),
+          ),
         ),
-        Text('${value.toInt()} ($pct%)', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary)),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            '${value.toInt()} ($pct%)',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+                fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary),
+          ),
+        ),
       ],
     );
   }
 
   Widget _reportsBuildBarChartWidget() {
     if (_reportsTrends.isEmpty) {
-      return Center(
-        child: Text('No distance trend data recorded yet.', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+      return SizedBox(
+        height: 210,
+        child: Center(
+          child: Text('No distance trend data recorded yet.',
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+        ),
       );
     }
     final List<Map<String, dynamic>> barData = [];
@@ -6494,26 +9502,36 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       final sub = _reportsTrends.sublist(startIdx, endIdx);
       double dist = 0.0;
       for (var day in sub) {
-        dist += double.tryParse(day['total_distance']?.toString() ?? '0') ?? 0.0;
+        dist +=
+            double.tryParse(day['total_distance']?.toString() ?? '0') ?? 0.0;
       }
       final firstDate = sub.first['date']?.toString() ?? 'W${i + 1}';
-      final label = firstDate.length >= 10 ? firstDate.substring(5, 10) : firstDate;
+      final label =
+          firstDate.length >= 10 ? firstDate.substring(5, 10) : firstDate;
       barData.add({"label": label, "value": dist});
     }
 
-    return CustomPaint(
-      painter: CustomBarPainter(
-        data: barData,
-        barColor: _blue,
+    return SizedBox(
+      height: 210,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: CustomBarPainter(
+          data: barData,
+          barColor: _blue,
+        ),
+        child: Container(),
       ),
-      child: Container(),
     );
   }
 
   Widget _reportsBuildLineChartWidget() {
     if (_reportsTrends.isEmpty) {
-      return Center(
-        child: Text('No on-time performance trend data yet.', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+      return SizedBox(
+        height: 210,
+        child: Center(
+          child: Text('No on-time performance trend data yet.',
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+        ),
       );
     }
     final List<Map<String, dynamic>> lineData = [];
@@ -6526,22 +9544,30 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       double onTimeSum = 0.0;
       double completedSum = 0.0;
       for (var day in sub) {
-        onTimeSum += double.tryParse(day['on_time_trips']?.toString() ?? '0') ?? 0.0;
-        completedSum += double.tryParse(day['total_trips']?.toString() ?? '0') ?? 0.0;
+        onTimeSum +=
+            double.tryParse(day['on_time_trips']?.toString() ?? '0') ?? 0.0;
+        completedSum +=
+            double.tryParse(day['total_trips']?.toString() ?? '0') ?? 0.0;
       }
-      final double pct = completedSum > 0 ? (onTimeSum / completedSum * 100) : 0.0;
+      final double pct =
+          completedSum > 0 ? (onTimeSum / completedSum * 100) : 0.0;
       final firstDate = sub.first['date']?.toString() ?? 'W${i + 1}';
-      final label = firstDate.length >= 10 ? firstDate.substring(5, 10) : firstDate;
+      final label =
+          firstDate.length >= 10 ? firstDate.substring(5, 10) : firstDate;
       lineData.add({"label": label, "value": pct});
     }
 
-    return CustomPaint(
-      painter: CustomLinePainter(
-        data: lineData,
-        lineColor: _accent,
-        isDark: _isDark,
+    return SizedBox(
+      height: 210,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: CustomLinePainter(
+          data: lineData,
+          lineColor: _accent,
+          isDark: _isDark,
+        ),
+        child: Container(),
       ),
-      child: Container(),
     );
   }
 
@@ -6556,14 +9582,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final students = r['students_transported'] ?? 0;
 
     final avgDelay = r['avg_delay'] ?? 0.0;
-    final csvContent = 'Route Code,Route Name,Total Trips,Completed Trips,Cancelled Trips,On-Time %,Avg Delay (min),Total Distance (km),Students Transported\n'
+    final csvContent =
+        'Route Code,Route Name,Total Trips,Completed Trips,Cancelled Trips,On-Time %,Avg Delay (min),Total Distance (km),Students Transported\n'
         '$code,$name,$trips,$completed,$cancelled,$onTimePct%,$avgDelay,$distance,$students';
-        
+
     downloadFile(csvContent, '${code}_performance_report.csv');
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('CSV Report for $code generated and downloaded successfully!'),
+        content:
+            Text('CSV Report for $code generated and downloaded successfully!'),
         backgroundColor: _green,
       ),
     );
@@ -6580,22 +9608,30 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final students = r['students_transported'] ?? 0;
 
     // Filter stops for this route
-    final routeStops = _stops.where((s) => s['route_id']?.toString() == r['route_id']?.toString()).toList();
-    routeStops.sort((a, b) => (a['stop_order'] ?? 0).compareTo(b['stop_order'] ?? 0));
+    final routeStops = _stops
+        .where((s) => s['route_id']?.toString() == r['route_id']?.toString())
+        .toList();
+    routeStops
+        .sort((a, b) => (a['stop_order'] ?? 0).compareTo(b['stop_order'] ?? 0));
 
     // Find driver and vehicle details from main route list
     final mainRoute = _routes.firstWhere(
       (route) => route['id']?.toString() == r['route_id']?.toString(),
       orElse: () => null,
     );
-    final driverName = mainRoute != null && mainRoute['drivers'] != null ? mainRoute['drivers']['name'] ?? 'Ramesh Kumar' : 'Ramesh Kumar';
-    final busNumber = mainRoute != null && mainRoute['bus_routes'] != null ? mainRoute['bus_routes']['bus_number'] ?? 'UP16 ET 1234' : 'UP16 ET 1234';
+    final driverName = mainRoute != null && mainRoute['drivers'] != null
+        ? mainRoute['drivers']['name'] ?? 'Ramesh Kumar'
+        : 'Ramesh Kumar';
+    final busNumber = mainRoute != null && mainRoute['bus_routes'] != null
+        ? mainRoute['bus_routes']['bus_number'] ?? 'UP16 ET 1234'
+        : 'UP16 ET 1234';
 
     showDialog(
       context: context,
       builder: (context) {
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           backgroundColor: _cardBg,
           child: Container(
             width: 700,
@@ -6611,12 +9647,23 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: _accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                          child: Text(code, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _accent)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                              color: _accent.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(4)),
+                          child: Text(code,
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  color: _accent)),
                         ),
                         const SizedBox(width: 12),
-                        Text('$name Analytics', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary)),
+                        Text('$name Analytics',
+                            style: GoogleFonts.inter(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
                       ],
                     ),
                     IconButton(
@@ -6628,7 +9675,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 const SizedBox(height: 20),
                 const Divider(height: 1),
                 const SizedBox(height: 20),
-                
+
                 // Content layout
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -6639,25 +9686,41 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Route Performance Metrics', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                          Text('Route Performance Metrics',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary)),
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Expanded(child: _buildDialogMetricBox('Total Trips', '$trips', _accent)),
+                              Expanded(
+                                  child: _buildDialogMetricBox(
+                                      'Total Trips', '$trips', _accent)),
                               const SizedBox(width: 12),
-                              Expanded(child: _buildDialogMetricBox('On-Time Rate', '$onTimePct%', _green)),
+                              Expanded(
+                                  child: _buildDialogMetricBox(
+                                      'On-Time Rate', '$onTimePct%', _green)),
                             ],
                           ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Expanded(child: _buildDialogMetricBox('Completed', '$completed', _blue)),
+                              Expanded(
+                                  child: _buildDialogMetricBox(
+                                      'Completed', '$completed', _blue)),
                               const SizedBox(width: 12),
-                              Expanded(child: _buildDialogMetricBox('Cancelled', '$cancelled', _red)),
+                              Expanded(
+                                  child: _buildDialogMetricBox(
+                                      'Cancelled', '$cancelled', _red)),
                             ],
                           ),
                           const SizedBox(height: 16),
-                          Text('Assignments', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                          Text('Assignments',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary)),
                           const SizedBox(height: 12),
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -6668,13 +9731,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             ),
                             child: Column(
                               children: [
-                                _buildDialogAssignmentRow('Assigned Driver', driverName, Icons.person),
+                                _buildDialogAssignmentRow('Assigned Driver',
+                                    driverName, Icons.person),
                                 const Divider(height: 16),
-                                _buildDialogAssignmentRow('Assigned Bus', busNumber, Icons.directions_bus),
+                                _buildDialogAssignmentRow('Assigned Bus',
+                                    busNumber, Icons.directions_bus),
                                 const Divider(height: 16),
-                                _buildDialogAssignmentRow('Total Distance', '$distance km', Icons.map),
+                                _buildDialogAssignmentRow('Total Distance',
+                                    '$distance km', Icons.map),
                                 const Divider(height: 16),
-                                _buildDialogAssignmentRow('Passengers', '$students students', Icons.people),
+                                _buildDialogAssignmentRow('Passengers',
+                                    '$students students', Icons.people),
                               ],
                             ),
                           ),
@@ -6688,38 +9755,61 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Stops Sequence (${routeStops.length})', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                          Text('Stops Sequence (${routeStops.length})',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary)),
                           const SizedBox(height: 12),
                           routeStops.isEmpty
                               ? Center(
                                   child: Padding(
                                     padding: const EdgeInsets.all(32),
-                                    child: Text('No stops registered for this route.', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                                    child: Text(
+                                        'No stops registered for this route.',
+                                        style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: _textSecondary)),
                                   ),
                                 )
                               : Container(
-                                  constraints: const BoxConstraints(maxHeight: 280),
+                                  constraints:
+                                      const BoxConstraints(maxHeight: 280),
                                   child: ListView.builder(
                                     shrinkWrap: true,
                                     itemCount: routeStops.length,
                                     itemBuilder: (context, index) {
                                       final stop = routeStops[index];
-                                      final stopName = stop['stop_name'] ?? 'Stop';
-                                      final arrRaw = stop['estimated_arrival']?.toString() ?? '';
-                                      final arrival = arrRaw.length >= 5 ? arrRaw.substring(0, 5) : (arrRaw.isNotEmpty ? arrRaw : '—');
-                                      final isLast = index == routeStops.length - 1;
-                                      
+                                      final stopName =
+                                          stop['stop_name'] ?? 'Stop';
+                                      final arrRaw = stop['estimated_arrival']
+                                              ?.toString() ??
+                                          '';
+                                      final arrival = arrRaw.length >= 5
+                                          ? arrRaw.substring(0, 5)
+                                          : (arrRaw.isNotEmpty ? arrRaw : '—');
+                                      final isLast =
+                                          index == routeStops.length - 1;
+
                                       return Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Column(
                                             children: [
                                               Container(
                                                 width: 16,
                                                 height: 16,
-                                                decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
+                                                decoration: const BoxDecoration(
+                                                    color: _accent,
+                                                    shape: BoxShape.circle),
                                                 child: Center(
-                                                  child: Text('${index + 1}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white)),
+                                                  child: Text('${index + 1}',
+                                                      style: const TextStyle(
+                                                          fontSize: 9,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: Colors.white)),
                                                 ),
                                               ),
                                               if (!isLast)
@@ -6733,10 +9823,19 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
-                                                Text(stopName, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
-                                                Text('Est: $arrival', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                                                Text(stopName,
+                                                    style: GoogleFonts.inter(
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: _textPrimary)),
+                                                Text('Est: $arrival',
+                                                    style: GoogleFonts.inter(
+                                                        fontSize: 9,
+                                                        color: _textSecondary)),
                                                 const SizedBox(height: 8),
                                               ],
                                             ),
@@ -6769,9 +9868,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary, fontWeight: FontWeight.w500)),
+          Text(title,
+              style: GoogleFonts.inter(
+                  fontSize: 9,
+                  color: _textSecondary,
+                  fontWeight: FontWeight.w500)),
           const SizedBox(height: 4),
-          Text(val, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: col)),
+          Text(val,
+              style: GoogleFonts.inter(
+                  fontSize: 14, fontWeight: FontWeight.bold, color: col)),
         ],
       ),
     );
@@ -6782,22 +9887,31 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       children: [
         Icon(icon, size: 14, color: _textSecondary),
         const SizedBox(width: 8),
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+        Text(label,
+            style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
         const Spacer(),
-        Text(value, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Text(value,
+            style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
       ],
     );
   }
 
   Widget _buildReportsDetailsTable() {
     final total = _reportsRoutesPerformance.length;
-    final totalPages = (total == 0) ? 1 : (total / _reportsTablePageSize).ceil();
+    final totalPages =
+        (total == 0) ? 1 : (total / _reportsTablePageSize).ceil();
     final actualPage = _reportsTableCurrentPage.clamp(1, totalPages);
-    final startIndex = (total == 0) ? 0 : (actualPage - 1) * _reportsTablePageSize;
-    final endIndex = (startIndex + _reportsTablePageSize) > total ? total : (startIndex + _reportsTablePageSize);
-    
-    final paginated = (total == 0 || startIndex >= total) 
-        ? <Map<String, dynamic>>[] 
+    final startIndex =
+        (total == 0) ? 0 : (actualPage - 1) * _reportsTablePageSize;
+    final endIndex = (startIndex + _reportsTablePageSize) > total
+        ? total
+        : (startIndex + _reportsTablePageSize);
+
+    final paginated = (total == 0 || startIndex >= total)
+        ? <Map<String, dynamic>>[]
         : _reportsRoutesPerformance.sublist(startIndex, endIndex);
 
     return Container(
@@ -6811,36 +9925,93 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('Route Performance Details', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
+            child: Text('Route Performance Details',
+                style: GoogleFonts.inter(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: _textPrimary)),
           ),
           const Divider(height: 1),
-          
+
           LayoutBuilder(
             builder: (context, constraints) {
-              final double tableWidth = constraints.maxWidth > 1250 ? constraints.maxWidth : 1250;
+              final double tableWidth =
+                  constraints.maxWidth > 1250 ? constraints.maxWidth : 1250;
               return Scrollbar(
                 controller: _reportsTableScrollController,
                 child: SingleChildScrollView(
                   controller: _reportsTableScrollController,
                   scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: tableWidth,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: tableWidth),
                     child: DataTable(
                       columnSpacing: 18,
-                      headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                      headingRowColor: WidgetStateProperty.all(_isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC)),
                       dataRowMinHeight: 52,
                       dataRowMaxHeight: 58,
                       columns: [
-                        DataColumn(label: Text('Route Code', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Route Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Total Trips', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Completed Trips', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Cancelled Trips', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('On-Time %', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Avg Delay', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Total Distance', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Students Transported', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                        DataColumn(label: Text('Actions', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Route Code',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Route Name',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Total Trips',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Completed Trips',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Cancelled Trips',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('On-Time %',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Avg Delay',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Total Distance',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Students Transported',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
+                        DataColumn(
+                            label: Text('Actions',
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    color: _textPrimary))),
                       ],
                       rows: paginated.map((r) {
                         final code = r['route_code'] ?? 'RT-000';
@@ -6852,43 +10023,66 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         final avgDelay = r['avg_delay'] ?? 0.0;
                         final distance = r['total_distance'] ?? 0.0;
                         final students = r['students_transported'] ?? 0;
-                        
+
                         // Pick color based on code digits
                         Color codeCol = _accent;
                         if (code.endsWith('2')) codeCol = _blue;
                         if (code.endsWith('3')) codeCol = _green;
                         if (code.endsWith('4')) codeCol = _orange;
                         if (code.endsWith('5')) codeCol = _red;
-                        
+
                         return DataRow(
                           cells: [
                             DataCell(Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(color: codeCol.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                              child: Text(code, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: codeCol)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                  color: codeCol.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(4)),
+                              child: Text(code,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: codeCol)),
                             )),
-                            DataCell(Text(name, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500))),
-                            DataCell(Text('$trips', style: GoogleFonts.inter(fontSize: 11))),
-                            DataCell(Text('$completed', style: GoogleFonts.inter(fontSize: 11))),
-                            DataCell(Text('$cancelled', style: GoogleFonts.inter(fontSize: 11))),
-                            DataCell(Text('$onTimePct%', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: onTimePct >= 90 ? _green : _red))),
-                            DataCell(Text('$avgDelay min', style: GoogleFonts.inter(fontSize: 11))),
-                            DataCell(Text('$distance km', style: GoogleFonts.inter(fontSize: 11))),
-                            DataCell(Text('$students', style: GoogleFonts.inter(fontSize: 11))),
+                            DataCell(Text(name,
+                                style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500))),
+                            DataCell(Text('$trips',
+                                style: GoogleFonts.inter(fontSize: 11))),
+                            DataCell(Text('$completed',
+                                style: GoogleFonts.inter(fontSize: 11))),
+                            DataCell(Text('$cancelled',
+                                style: GoogleFonts.inter(fontSize: 11))),
+                            DataCell(Text('$onTimePct%',
+                                style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: onTimePct >= 90 ? _green : _red))),
+                            DataCell(Text('$avgDelay min',
+                                style: GoogleFonts.inter(fontSize: 11))),
+                            DataCell(Text('$distance km',
+                                style: GoogleFonts.inter(fontSize: 11))),
+                            DataCell(Text('$students',
+                                style: GoogleFonts.inter(fontSize: 11))),
                             DataCell(Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
-                                  icon: Icon(Icons.remove_red_eye_outlined, size: 14, color: _textSecondary),
-                                  onPressed: () => _showRouteDetailsReportDialog(r),
+                                  icon: Icon(Icons.remove_red_eye_outlined,
+                                      size: 14, color: _textSecondary),
+                                  onPressed: () =>
+                                      _showRouteDetailsReportDialog(r),
                                 ),
                                 const SizedBox(width: 8),
                                 IconButton(
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
-                                  icon: Icon(Icons.download_rounded, size: 14, color: _textSecondary),
+                                  icon: Icon(Icons.download_rounded,
+                                      size: 14, color: _textSecondary),
                                   onPressed: () => _downloadRouteReportCSV(r),
                                 ),
                               ],
@@ -6902,18 +10096,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               );
             },
           ),
-          
+
           const Divider(height: 1),
           // Pagination Row
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             color: _inputBg,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Text('Showing ${total == 0 ? 0 : startIndex + 1} to $endIndex of $total routes', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Text(
+                    'Showing ${total == 0 ? 0 : startIndex + 1} to $endIndex of $total routes',
+                    style:
+                        GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -6927,11 +10129,14 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           value: _reportsTablePageSize,
                           dropdownColor: _cardBg,
                           isDense: true,
-                          icon: Icon(Icons.arrow_drop_down, size: 16, color: _textSecondary),
+                          icon: Icon(Icons.arrow_drop_down,
+                              size: 16, color: _textSecondary),
                           items: [5, 8, 10, 20, 50].map((size) {
                             return DropdownMenuItem<int>(
                               value: size,
-                              child: Text('$size / page', style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+                              child: Text('$size / page',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textPrimary)),
                             );
                           }).toList(),
                           onChanged: (val) {
@@ -6945,23 +10150,40 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         ),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left, size: 16),
-                      onPressed: _reportsTableCurrentPage > 1
-                          ? () => setState(() => _reportsTableCurrentPage--)
-                          : null,
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(color: _accent, borderRadius: BorderRadius.circular(4)),
-                      child: Text('$_reportsTableCurrentPage', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right, size: 16),
-                      onPressed: _reportsTableCurrentPage < totalPages
-                          ? () => setState(() => _reportsTableCurrentPage++)
-                          : null,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left, size: 16),
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 30, minHeight: 30),
+                          onPressed: _reportsTableCurrentPage > 1
+                              ? () => setState(() => _reportsTableCurrentPage--)
+                              : null,
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                              color: _accent,
+                              borderRadius: BorderRadius.circular(4)),
+                          child: Text('$_reportsTableCurrentPage',
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white)),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right, size: 16),
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 30, minHeight: 30),
+                          onPressed: _reportsTableCurrentPage < totalPages
+                              ? () => setState(() => _reportsTableCurrentPage++)
+                              : null,
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -6974,12 +10196,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   Widget _buildReportsPerformanceSummaryCard() {
-    final best = _reportsPerformanceSummary['best_performing_route'] ?? {"name": "—", "value": "0.0%"};
-    final worst = _reportsPerformanceSummary['worst_performing_route'] ?? {"name": "—", "value": "0.0%"};
-    final most = _reportsPerformanceSummary['most_trips_route'] ?? {"name": "—", "value": "0"};
-    final least = _reportsPerformanceSummary['least_trips_route'] ?? {"name": "—", "value": "0"};
-    final longest = _reportsPerformanceSummary['longest_route'] ?? {"name": "—", "value": "0 km"};
-    final shortest = _reportsPerformanceSummary['shortest_route'] ?? {"name": "—", "value": "0 km"};
+    final best = _reportsPerformanceSummary['best_performing_route'] ??
+        {"name": "—", "value": "0.0%"};
+    final worst = _reportsPerformanceSummary['worst_performing_route'] ??
+        {"name": "—", "value": "0.0%"};
+    final most = _reportsPerformanceSummary['most_trips_route'] ??
+        {"name": "—", "value": "0"};
+    final least = _reportsPerformanceSummary['least_trips_route'] ??
+        {"name": "—", "value": "0"};
+    final longest = _reportsPerformanceSummary['longest_route'] ??
+        {"name": "—", "value": "0 km"};
+    final shortest = _reportsPerformanceSummary['shortest_route'] ??
+        {"name": "—", "value": "0 km"};
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -6998,25 +10226,36 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Route Performance Summary', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Route Performance Summary',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 10),
-          _buildSummaryItem('Best Performing Route', best['name'].toString(), best['value'].toString(), _green),
+          _buildSummaryItem('Best Performing Route', best['name'].toString(),
+              best['value'].toString(), _green),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryItem('Lowest Performing Route', worst['name'].toString(), worst['value'].toString(), _red),
+          _buildSummaryItem('Lowest Performing Route', worst['name'].toString(),
+              worst['value'].toString(), _red),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryItem('Most Trips', most['name'].toString(), most['value'].toString(), _accent),
+          _buildSummaryItem('Most Trips', most['name'].toString(),
+              most['value'].toString(), _accent),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryItem('Least Trips', least['name'].toString(), least['value'].toString(), _orange),
+          _buildSummaryItem('Least Trips', least['name'].toString(),
+              least['value'].toString(), _orange),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryItem('Longest Route', longest['name'].toString(), longest['value'].toString(), _blue),
+          _buildSummaryItem('Longest Route', longest['name'].toString(),
+              longest['value'].toString(), _blue),
           const Divider(height: 12, color: Color(0xFFF1F5F9)),
-          _buildSummaryItem('Shortest Route', shortest['name'].toString(), shortest['value'].toString(), _gray),
+          _buildSummaryItem('Shortest Route', shortest['name'].toString(),
+              shortest['value'].toString(), _gray),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryItem(String label, String subLabel, String val, Color tagCol) {
+  Widget _buildSummaryItem(
+      String label, String subLabel, String val, Color tagCol) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -7024,13 +10263,24 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary, fontWeight: FontWeight.w500)),
+              Text(label,
+                  style: GoogleFonts.inter(
+                      fontSize: 10,
+                      color: _textSecondary,
+                      fontWeight: FontWeight.w500)),
               const SizedBox(height: 1),
-              Text(subLabel, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis),
+              Text(subLabel,
+                  style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary),
+                  overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
-        Text(val, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: tagCol)),
+        Text(val,
+            style: GoogleFonts.inter(
+                fontSize: 11, fontWeight: FontWeight.bold, color: tagCol)),
       ],
     );
   }
@@ -7062,7 +10312,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Report Quick Access', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Report Quick Access',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 10),
           ...reportsList.map((rep) {
             return InkWell(
@@ -7073,12 +10327,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                   children: [
                     Container(
                       padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(color: _accent.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.insert_drive_file_outlined, size: 13, color: _accent),
+                      decoration: BoxDecoration(
+                          color: _accent.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(6)),
+                      child: const Icon(Icons.insert_drive_file_outlined,
+                          size: 13, color: _accent),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(rep, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: _textPrimary))),
-                    const Icon(Icons.arrow_forward_ios, size: 10, color: Color(0xFF94A3B8)),
+                    Expanded(
+                        child: Text(rep,
+                            style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: _textPrimary))),
+                    const Icon(Icons.arrow_forward_ios,
+                        size: 10, color: Color(0xFF94A3B8)),
                   ],
                 ),
               ),
@@ -7092,8 +10355,14 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   Widget _buildReportsScheduledCard() {
     final list = [
       {"title": "Daily Routes Report", "desc": "Every day at 08:00 AM"},
-      {"title": "Weekly Performance Report", "desc": "Every Monday at 09:00 AM"},
-      {"title": "Monthly Summary Report", "desc": "1st day of every month at 10:00 AM"},
+      {
+        "title": "Weekly Performance Report",
+        "desc": "Every Monday at 09:00 AM"
+      },
+      {
+        "title": "Monthly Summary Report",
+        "desc": "1st day of every month at 10:00 AM"
+      },
     ];
 
     return Container(
@@ -7109,8 +10378,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Scheduled Reports', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
-              Text('View All', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _accent)),
+              Expanded(
+                child: Text(
+                  'Scheduled Reports',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      color: _textPrimary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'View All',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: _accent),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -7119,21 +10409,35 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               padding: const EdgeInsets.only(bottom: 12),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline, size: 14, color: _green),
+                  const Icon(Icons.check_circle_outline,
+                      size: 14, color: _green),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(item['title']!, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
-                        Text(item['desc']!, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                        Text(item['title']!,
+                            style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
+                        Text(item['desc']!,
+                            style: GoogleFonts.inter(
+                                fontSize: 9, color: _textSecondary)),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: _green.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                    child: Text('Active', style: GoogleFonts.inter(fontSize: 8, fontWeight: FontWeight.bold, color: _green)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: _green.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(4)),
+                    child: Text('Active',
+                        style: GoogleFonts.inter(
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                            color: _green)),
                   ),
                 ],
               ),
@@ -7158,8 +10462,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         final q = _stopsSearchQuery.toLowerCase();
         final code = (s['stop_code'] ?? '').toString().toLowerCase();
         final name = (s['stop_name'] ?? '').toString().toLowerCase();
-        final route = ((s['transport_routes'] ?? {})['route_name'] ?? '').toString().toLowerCase();
-        if (!code.contains(q) && !name.contains(q) && !route.contains(q)) return false;
+        final route = ((s['transport_routes'] ?? {})['route_name'] ?? '')
+            .toString()
+            .toLowerCase();
+        if (!code.contains(q) && !name.contains(q) && !route.contains(q))
+          return false;
       }
       if (_stopsTypeFilter != 'All') {
         if (s['stop_type'] != _stopsTypeFilter) return false;
@@ -7175,7 +10482,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final safePage = _stopsCurrentPage.clamp(1, totalPages);
     final startIdx = (safePage - 1) * _stopsPageSize;
     final endIdx = math.min(startIdx + _stopsPageSize, total);
-    final paginatedStops = startIdx < total ? filtered.sublist(startIdx, endIdx) : <dynamic>[];
+    final paginatedStops =
+        startIdx < total ? filtered.sublist(startIdx, endIdx) : <dynamic>[];
 
     // Stops stats computation (computed across all fetched stops)
     final activeStops = _stops.where((s) => s['status'] == 'Active').length;
@@ -7204,11 +10512,36 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               builder: (context, constraints) {
                 final double width = constraints.maxWidth;
                 final cards = [
-                  _buildKPICard('Total Stops', '$totalStops', 'All Routes', Icons.location_on_rounded, Theme.of(context).colorScheme.primary),
-                  _buildKPICard('Active Stops', '$activeStops', '${totalStops > 0 ? (activeStops / totalStops * 100).toStringAsFixed(1) : 0}%', Icons.check_circle_rounded, const Color(0xFF10B981)),
-                  _buildKPICard('Inactive Stops', '$inactiveStops', '${totalStops > 0 ? (inactiveStops / totalStops * 100).toStringAsFixed(1) : 0}%', Icons.pause_circle_rounded, const Color(0xFFF59E0B)),
-                  _buildKPICard('Deleted Stops', '$deletedStops', '${totalStops > 0 ? (deletedStops / totalStops * 100).toStringAsFixed(1) : 0}%', Icons.delete_rounded, const Color(0xFF3B82F6)),
-                  _buildKPICard('Stops This Month', '$thisMonthStops', 'Newly Added', Icons.calendar_today_rounded, const Color(0xFF8B5CF6)),
+                  _buildKPICard(
+                      'Total Stops',
+                      '$totalStops',
+                      'All Routes',
+                      Icons.location_on_rounded,
+                      Theme.of(context).colorScheme.primary),
+                  _buildKPICard(
+                      'Active Stops',
+                      '$activeStops',
+                      '${totalStops > 0 ? (activeStops / totalStops * 100).toStringAsFixed(1) : 0}%',
+                      Icons.check_circle_rounded,
+                      const Color(0xFF10B981)),
+                  _buildKPICard(
+                      'Inactive Stops',
+                      '$inactiveStops',
+                      '${totalStops > 0 ? (inactiveStops / totalStops * 100).toStringAsFixed(1) : 0}%',
+                      Icons.pause_circle_rounded,
+                      const Color(0xFFF59E0B)),
+                  _buildKPICard(
+                      'Deleted Stops',
+                      '$deletedStops',
+                      '${totalStops > 0 ? (deletedStops / totalStops * 100).toStringAsFixed(1) : 0}%',
+                      Icons.delete_rounded,
+                      const Color(0xFF3B82F6)),
+                  _buildKPICard(
+                      'Stops This Month',
+                      '$thisMonthStops',
+                      'Newly Added',
+                      Icons.calendar_today_rounded,
+                      const Color(0xFF8B5CF6)),
                 ];
                 if (width >= 950) {
                   return Row(
@@ -7224,13 +10557,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       Expanded(child: cards[4]),
                     ],
                   );
+                } else if (width < 680) {
+                  return SizedBox(
+                    height: 108,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: cards.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) =>
+                          SizedBox(width: 158, child: cards[idx]),
+                    ),
+                  );
                 } else {
                   final double cardW = (width - 24) / 3;
                   final double finalW = cardW > 160 ? cardW : 160;
                   return Wrap(
                     spacing: 12,
                     runSpacing: 12,
-                    children: cards.map((c) => SizedBox(width: finalW, child: c)).toList(),
+                    children: cards
+                        .map((c) => SizedBox(width: finalW, child: c))
+                        .toList(),
                   );
                 }
               },
@@ -7257,30 +10603,36 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= 850;
                   final searchWidget = SizedBox(
                     height: 38,
                     child: TextField(
                       controller: _stopsSearchController,
                       decoration: InputDecoration(
                         hintText: 'Search stops by name or code...',
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
+                        hintStyle: GoogleFonts.inter(
+                            fontSize: 12, color: const Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            size: 18, color: Color(0xFF94A3B8)),
                         filled: true,
                         fillColor: _inputBg,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide:
+                              const BorderSide(color: Color(0xFFE2E8F0)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide:
+                              const BorderSide(color: Color(0xFFE2E8F0)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                       ),
                     ),
                   );
@@ -7295,13 +10647,25 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: (_stopsRouteFilter == 'All' || _routes.any((r) => r['id'].toString() == _stopsRouteFilter)) ? _stopsRouteFilter : 'All',
-                        style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
+                        value: (_stopsRouteFilter == 'All' ||
+                                _routes.any((r) =>
+                                    r['id'].toString() == _stopsRouteFilter))
+                            ? _stopsRouteFilter
+                            : 'All',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary),
                         items: [
-                          const DropdownMenuItem(value: 'All', child: Text('All Routes')),
-                          ..._routes.map((r) => DropdownMenuItem(value: r['id'].toString(), child: Text(r['route_name']))),
+                          const DropdownMenuItem(
+                              value: 'All', child: Text('All Routes')),
+                          ..._routes.map((r) => DropdownMenuItem(
+                              value: r['id'].toString(),
+                              child: Text(r['route_name']))),
                         ],
-                        onChanged: (val) => setState(() { _stopsRouteFilter = val!; _stopsCurrentPage = 1; _loadStops(); }),
+                        onChanged: (val) => setState(() {
+                          _stopsRouteFilter = val!;
+                          _stopsCurrentPage = 1;
+                          _loadStops();
+                        }),
                       ),
                     ),
                   );
@@ -7317,9 +10681,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _stopsStatusFilter,
-                        style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Active', 'Inactive', 'Deleted'].map((s) => DropdownMenuItem(value: s, child: Text('$s Status'))).toList(),
-                        onChanged: (val) => setState(() { _stopsStatusFilter = val!; _stopsCurrentPage = 1; _loadStops(); }),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary),
+                        items: ['All', 'Active', 'Inactive', 'Deleted']
+                            .map((s) => DropdownMenuItem(
+                                value: s, child: Text('$s Status')))
+                            .toList(),
+                        onChanged: (val) => setState(() {
+                          _stopsStatusFilter = val!;
+                          _stopsCurrentPage = 1;
+                          _loadStops();
+                        }),
                       ),
                     ),
                   );
@@ -7335,9 +10707,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _stopsTypeFilter,
-                        style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Pickup', 'Drop', 'Pickup & Drop'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Stop Types' : s))).toList(),
-                        onChanged: (val) => setState(() { _stopsTypeFilter = val!; _stopsCurrentPage = 1; _loadStops(); }),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary),
+                        items: ['All', 'Pickup', 'Drop', 'Pickup & Drop']
+                            .map((s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(s == 'All' ? 'All Stop Types' : s)))
+                            .toList(),
+                        onChanged: (val) => setState(() {
+                          _stopsTypeFilter = val!;
+                          _stopsCurrentPage = 1;
+                          _loadStops();
+                        }),
                       ),
                     ),
                   );
@@ -7356,20 +10737,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       icon: const Icon(Icons.filter_list_rounded, size: 15),
                       label: const Text('Reset'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                        foregroundColor: _isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
+                        backgroundColor: _isDark
+                            ? const Color(0xFF312E81)
+                            : const Color(0xFFEEF2FF),
+                        foregroundColor: _isDark
+                            ? const Color(0xFF818CF8)
+                            : Theme.of(context).colorScheme.primary,
                         elevation: 0,
                         shadowColor: Colors.transparent,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        textStyle: GoogleFonts.inter(
+                            fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   );
 
                   final refreshButton = IconButton(
                     onPressed: _loadStops,
-                    icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.refresh_rounded,
+                        size: 18, color: Color(0xFF64748B)),
                     tooltip: 'Refresh Stops Data',
                   );
 
@@ -7380,485 +10769,1039 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         elevation: 0,
                       ),
                       icon: const Icon(Icons.add_rounded, size: 16),
-                      label: Text('Add New Stop', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                      label: Text('Add New Stop',
+                          style: GoogleFonts.inter(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   );
 
-                  if (isWide) {
-                    return Row(
-                      children: [
-                        Expanded(child: searchWidget),
-                        const SizedBox(width: 10),
-                        routeDropdown,
-                        const SizedBox(width: 10),
-                        statusDropdown,
-                        const SizedBox(width: 10),
-                        typeDropdown,
-                        const SizedBox(width: 10),
-                        resetButton,
-                        const SizedBox(width: 8),
-                        refreshButton,
-                        const SizedBox(width: 12),
-                        addStopButton,
-                      ],
-                    );
-                  } else {
-                    return Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        searchWidget,
-                        routeDropdown,
-                        statusDropdown,
-                        typeDropdown,
-                        resetButton,
-                        refreshButton,
-                        addStopButton,
-                      ],
-                    );
-                  }
+                  final bool fillSearch = constraints.maxWidth < 520;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      fillSearch
+                          ? SizedBox(
+                              width: constraints.maxWidth, child: searchWidget)
+                          : ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                  minWidth: 220, maxWidth: 320),
+                              child: searchWidget,
+                            ),
+                      routeDropdown,
+                      statusDropdown,
+                      typeDropdown,
+                      resetButton,
+                      refreshButton,
+                      addStopButton,
+                    ],
+                  );
                 },
               ),
             ),
           ),
 
           // 3. Responsive Split View Content
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 1150;
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isMobile = constraints.maxWidth < 768;
+              final isNarrow = constraints.maxWidth < 1150;
 
-                final tableWidget = Container(
-                  decoration: BoxDecoration(color: _cardBg, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _isLoadingStopsTab
-                            ? const Center(child: CircularProgressIndicator())
-                            : Scrollbar(
-                                controller: _stopsTableScrollController,
-                                thumbVisibility: true,
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  controller: _stopsTableScrollController,
-                                  child: SingleChildScrollView(
-                                    child: SizedBox(
-                                      width: 980,
-                                      child: DataTable(
-                                        showCheckboxColumn: false,
-                                        columnSpacing: 14,
-                                        horizontalMargin: 12,
-                                        columns: [
-                                          DataColumn(label: Text('Stop Code', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                          DataColumn(label: Text('Stop Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                          DataColumn(label: Text('Route Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                          DataColumn(label: Text('Sequence', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                          DataColumn(label: Text('Stop Type', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                          DataColumn(label: Text('Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                          DataColumn(label: Text('Actions', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary))),
-                                        ],
-                                        rows: paginatedStops.map((s) {
-                                          final isSelected = _selectedStop?['id'] == s['id'];
-                                          final statusColor = s['status'] == 'Active'
-                                              ? _green
-                                              : (s['status'] == 'Inactive' ? _orange : _red);
+              final stopsPaginationFooter = Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Text(
+                        'Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total stops',
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: _textSecondary)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Show',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                        const SizedBox(width: 6),
+                        Container(
+                          height: 28,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: _cardBg,
+                            border: Border.all(color: _border),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: AppSearchableDropdown<int>.fromMenuItems(
+                              value: _stopsPageSize,
+                              dropdownColor: _cardBg,
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: _textPrimary,
+                                  fontWeight: FontWeight.bold),
+                              items: [5, 10, 15, 20, 50].map((int val) {
+                                return DropdownMenuItem<int>(
+                                  value: val,
+                                  child: Text('$val'),
+                                );
+                              }).toList(),
+                              onChanged: (val) {
+                                setState(() {
+                                  _stopsPageSize = val!;
+                                  _stopsCurrentPage = 1;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text('entries',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left, size: 18),
+                          onPressed: _stopsCurrentPage > 1
+                              ? () => setState(() => _stopsCurrentPage--)
+                              : null,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                            '$_stopsCurrentPage / ${totalPages == 0 ? 1 : totalPages}',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right, size: 18),
+                          onPressed: _stopsCurrentPage < totalPages
+                              ? () => setState(() => _stopsCurrentPage++)
+                              : null,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
 
-                                          final rawCode = (s['stop_code'] ?? '').toString().trim();
-                                          final displayStopCode = (rawCode.isNotEmpty && rawCode != 'null')
-                                              ? rawCode
-                                              : 'ST-${(s['stop_order'] ?? (startIdx + paginatedStops.indexOf(s) + 1)).toString().padLeft(3, '0')}';
+              final mobileStopsList = Container(
+                decoration: BoxDecoration(
+                    color: _cardBg,
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Stops ($total)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: _textPrimary),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Tap to preview',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                  fontSize: 11, color: _textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    if (_isLoadingStopsTab)
+                      const Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Center(child: CircularProgressIndicator()))
+                    else if (paginatedStops.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                            child: Text('No stops match your filters.',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary))),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: paginatedStops.length,
+                        separatorBuilder: (_, __) =>
+                            Divider(height: 1, color: _border),
+                        itemBuilder: (ctx, i) {
+                          final s = paginatedStops[i];
+                          final isSelected = _selectedStop?['id'] == s['id'];
+                          final statusColor = s['status'] == 'Active'
+                              ? _green
+                              : (s['status'] == 'Inactive' ? _orange : _red);
+                          final rawCode =
+                              (s['stop_code'] ?? '').toString().trim();
+                          final displayStopCode = (rawCode.isNotEmpty &&
+                                  rawCode != 'null')
+                              ? rawCode
+                              : 'ST-${(s['stop_order'] ?? (startIdx + i + 1)).toString().padLeft(3, '0')}';
+                          final rName =
+                              (s['transport_routes'] ?? {})['route_name'] ??
+                                  '—';
 
-                                          return DataRow(
-                                            selected: isSelected,
-                                            onSelectChanged: (_) {
-                                              setState(() {
-                                                _selectedStop = s;
-                                              });
-                                            },
-                                            cells: [
-                                              DataCell(Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                decoration: BoxDecoration(color: _accent.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-                                                child: Text(displayStopCode, style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: _accent, fontSize: 11)),
-                                              )),
-                                              DataCell(Text(s['stop_name'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12))),
-                                              DataCell(Text((s['transport_routes'] ?? {})['route_name'] ?? '—', style: GoogleFonts.inter(fontSize: 12))),
-                                              DataCell(Text('${s['stop_order'] ?? 1}', style: GoogleFonts.inter(fontSize: 12))),
-                                              DataCell(Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(color: _blue.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-                                                child: Text(s['stop_type'] ?? 'Pickup', style: GoogleFonts.inter(fontSize: 11, color: _blue, fontWeight: FontWeight.bold)),
-                                              )),
-                                              DataCell(Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                                                child: Text(s['status'] ?? 'Active', style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
-                                              )),
-                                              DataCell(Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  IconButton(icon: const Icon(Icons.edit, size: 16), onPressed: () => _showStopFormDialog(s)),
-                                                  IconButton(icon: const Icon(Icons.delete, size: 16, color: _red), onPressed: () => _deleteStop(s)),
-                                                ],
-                                              )),
-                                            ],
-                                          );
-                                        }).toList(),
+                          return InkWell(
+                            onTap: () => setState(() => _selectedStop = s),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 11),
+                              color: isSelected
+                                  ? _accent.withValues(alpha: 0.08)
+                                  : Colors.transparent,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? _accent
+                                          : _accent.withValues(alpha: 0.1),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        '${s['stop_order'] ?? (startIdx + i + 1)}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : _accent,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                      ),
-                      // Pagination
-                      const Divider(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            Text('Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total stops', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('Show', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                                const SizedBox(width: 6),
-                                Container(
-                                  height: 28,
-                                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                                  decoration: BoxDecoration(
-                                    color: _cardBg,
-                                    border: Border.all(color: _border),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: AppSearchableDropdown<int>.fromMenuItems(
-                                      value: _stopsPageSize,
-                                      dropdownColor: _cardBg,
-                                      style: GoogleFonts.inter(fontSize: 11, color: _textPrimary, fontWeight: FontWeight.bold),
-                                      items: [5, 10, 15, 20, 50].map((int val) {
-                                        return DropdownMenuItem<int>(
-                                          value: val,
-                                          child: Text('$val'),
-                                        );
-                                      }).toList(),
-                                      onChanged: (val) {
-                                        setState(() {
-                                          _stopsPageSize = val!;
-                                          _stopsCurrentPage = 1;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text('entries', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                              ],
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.chevron_left, size: 18),
-                                  onPressed: _stopsCurrentPage > 1 ? () => setState(() => _stopsCurrentPage--) : null,
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                ),
-                                const SizedBox(width: 8),
-                                Text('$_stopsCurrentPage / ${totalPages == 0 ? 1 : totalPages}', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
-                                const SizedBox(width: 8),
-                                IconButton(
-                                  icon: const Icon(Icons.chevron_right, size: 18),
-                                  onPressed: _stopsCurrentPage < totalPages ? () => setState(() => _stopsCurrentPage++) : null,
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-
-                final selectedRawCode = (_selectedStop != null ? (_selectedStop['stop_code'] ?? '') : '').toString().trim();
-                final selectedStopCode = (selectedRawCode.isNotEmpty && selectedRawCode != 'null')
-                    ? selectedRawCode
-                    : (_selectedStop != null ? 'ST-${(_selectedStop['stop_order'] ?? 1).toString().padLeft(3, '0')}' : 'ST-000');
-
-                final previewWidget = Container(
-                  decoration: BoxDecoration(color: _cardBg, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Map Header
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            Text('Route & Stop Preview', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: 140,
-                                  child: DropdownButtonHideUnderline(
-                                    child: AppSearchableDropdown<String>.fromMenuItems(
-                                      value: (_selectedPreviewRoute != null && _routes.any((r) => r['id'].toString() == _selectedPreviewRoute!['id'].toString())) ? _selectedPreviewRoute!['id'].toString() : null,
-                                      isExpanded: true,
-                                      style: GoogleFonts.inter(fontSize: 11, color: _textPrimary),
-                                      items: _routes.map((r) => DropdownMenuItem<String>(
-                                        value: r['id'].toString(),
-                                        child: Text(r['route_name'], overflow: TextOverflow.ellipsis),
-                                      )).toList(),
-                                      onChanged: (val) {
-                                        final route = _routes.firstWhere((r) => r['id'].toString() == val);
-                                        setState(() {
-                                          _selectedPreviewRoute = route;
-                                        });
-                                        _loadStopsPreviewRoute(val!);
-                                      },
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                OutlinedButton(
-                                  onPressed: () {
-                                    if (_selectedPreviewRoute != null) {
-                                      setState(() {
-                                        _selectedRoute = _selectedPreviewRoute;
-                                        _tabController.animateTo(1);
-                                      });
-                                      _loadStopsForRoute(_selectedPreviewRoute['id']);
-                                    }
-                                  },
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: Text('View Route', style: GoogleFonts.inter(fontSize: 10)),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1),
-
-                      // OSM Map (Fixed Height)
-                      SizedBox(
-                        height: 240,
-                        child: _stopsPreviewRouteStops.isEmpty
-                            ? const Center(child: Text('Select a route to display stops on the map.'))
-                            : ClipRRect(
-                                child: FlutterMap(
-                                  mapController: _stopsMapController,
-                                  options: MapOptions(
-                                    initialCenter: LatLng(
-                                      double.tryParse(_stopsPreviewRouteStops[0]['latitude'].toString()) ?? 28.62,
-                                      double.tryParse(_stopsPreviewRouteStops[0]['longitude'].toString()) ?? 77.36,
-                                    ),
-                                    initialZoom: 13.5,
-                                    interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
-                                  ),
-                                  children: [
-                                    TileLayer(
-                                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                      userAgentPackageName: 'com.edushamiit.admin',
-                                      maxZoom: 19,
-                                      tileProvider: CancellableNetworkTileProvider(),
-                                    ),
-                                    PolylineLayer(
-                                      polylines: [
-                                        Polyline(
-                                          points: _stopsTabPolylinePoints.isNotEmpty
-                                              ? _stopsTabPolylinePoints
-                                              : _stopsPreviewRouteStops.map((s) => LatLng(
-                                                  double.tryParse(s['latitude'].toString()) ?? 28.62,
-                                                  double.tryParse(s['longitude'].toString()) ?? 77.36
-                                                )).toList(),
-                                          color: _accent,
-                                          strokeWidth: 4.0,
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                  color: _accent.withValues(
+                                                      alpha: 0.1),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4)),
+                                              child: Text(displayStopCode,
+                                                  style: GoogleFonts.inter(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: _accent,
+                                                      fontSize: 10)),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                s['stop_name'] ?? '—',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 13,
+                                                    color: _textPrimary),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '$rName • ${s['stop_type'] ?? 'Pickup'}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              color: _textSecondary),
                                         ),
                                       ],
                                     ),
-                                    MarkerLayer(
-                                      markers: _stopsPreviewRouteStops.asMap().entries.map((entry) {
-                                        final idx = entry.key;
-                                        final stop = entry.value;
-                                        return Marker(
-                                          point: LatLng(
-                                            double.tryParse(stop['latitude'].toString()) ?? 28.62,
-                                            double.tryParse(stop['longitude'].toString()) ?? 77.36
-                                          ),
-                                          width: 28,
-                                          height: 28,
-                                          child: Container(
-                                            decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
-                                            child: Center(
-                                              child: Text('${idx + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                      ),
-                      const Divider(height: 1),
-
-                      // Stop Details footer (Scrollable)
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: _selectedStop == null
-                                ? const Center(child: Text('Select a stop from the list to view details.'))
-                                : Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                                      decoration: BoxDecoration(color: _accent.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-                                                      child: Text(selectedStopCode, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _accent, fontSize: 12)),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(child: Text(_selectedStop['stop_name'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15), overflow: TextOverflow.ellipsis)),
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  'Route: ${(_selectedStop['transport_routes'] ?? {})['route_name'] ?? 'Unassigned'}',
-                                                  style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: (_selectedStop['status'] == 'Active' ? _green : _orange).withValues(alpha: 0.12),
-                                              borderRadius: BorderRadius.circular(6),
-                                            ),
-                                            child: Text(_selectedStop['status'] ?? 'Active', style: TextStyle(color: _selectedStop['status'] == 'Active' ? _green : _orange, fontSize: 11, fontWeight: FontWeight.bold)),
-                                          ),
-                                        ],
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                            color: statusColor.withValues(
+                                                alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(6)),
+                                        child: Text(s['status'] ?? 'Active',
+                                            style: TextStyle(
+                                                color: statusColor,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold)),
                                       ),
-                                      const SizedBox(height: 16),
-                                      Wrap(
-                                        spacing: 16,
-                                        runSpacing: 12,
-                                        children: [
-                                          SizedBox(width: 140, child: _buildStopInfoDetailItem('Stop Type', _selectedStop['stop_type'] ?? 'Pickup')),
-                                          SizedBox(width: 140, child: _buildStopInfoDetailItem('Area / Zone', (_selectedStop['transport_routes'] ?? {})['area_zone'] ?? 'Noida')),
-                                          SizedBox(width: 140, child: _buildStopInfoDetailItem('Landmark', _selectedStop['landmark'] ?? 'Near Location')),
-                                          SizedBox(width: 140, child: _buildStopInfoDetailItem('Sequence', '${_selectedStop['stop_order'] ?? 1}')),
-                                          SizedBox(width: 140, child: _buildStopInfoDetailItem('Geofence Radius', '${_selectedStop['radius_meters'] ?? 200} meters')),
-                                          SizedBox(width: 140, child: _buildStopInfoDetailItem('Assigned Bus', _selectedStop['assigned_bus'] ?? (_selectedStop['transport_routes'] ?? {})['assigned_bus'] ?? 'Unassigned')),
-                                          SizedBox(width: 140, child: _buildStopInfoDetailItem('Added On', _formatDateCreated(_selectedStop['created_at']))),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
+                                      const SizedBox(height: 2),
                                       Row(
+                                        mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Expanded(
-                                            child: OutlinedButton(
-                                              onPressed: () => _showStopFormDialog(_selectedStop),
-                                              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
-                                              child: const Text('Edit Stop'),
-                                            ),
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 16),
+                                            onPressed: () =>
+                                                _showStopFormDialog(s),
+                                            padding: const EdgeInsets.all(4),
+                                            constraints: const BoxConstraints(),
                                           ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: OutlinedButton(
-                                              onPressed: () async {
-                                                try {
-                                                  final newStatus = _selectedStop['status'] == 'Active' ? 'Inactive' : 'Active';
-                                                  await ApiService().put('/transport/stops/${_selectedStop['id']}', {
-                                                    "status": newStatus
-                                                  });
-                                                  _loadData();
-                                                  _loadStops();
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    SnackBar(content: Text('Stop status updated to $newStatus'), backgroundColor: _green),
-                                                  );
-                                                } catch (e) {
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    SnackBar(content: Text('Failed to update stop status: $e'), backgroundColor: _red),
-                                                  );
-                                                }
-                                              },
-                                              style: OutlinedButton.styleFrom(
-                                                foregroundColor: _selectedStop['status'] == 'Active' ? _red : _green,
-                                                side: BorderSide(color: _selectedStop['status'] == 'Active' ? _red : _green),
-                                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                              ),
-                                              child: Text(_selectedStop['status'] == 'Active' ? 'Deactivate Stop' : 'Activate Stop'),
-                                            ),
+                                          IconButton(
+                                            icon: const Icon(
+                                                Icons.delete_outline,
+                                                size: 16,
+                                                color: _red),
+                                            onPressed: () => _deleteStop(s),
+                                            padding: const EdgeInsets.all(4),
+                                            constraints: const BoxConstraints(),
                                           ),
                                         ],
                                       ),
                                     ],
                                   ),
-                          ),
-                        ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ],
+                    const Divider(height: 1),
+                    stopsPaginationFooter,
+                  ],
+                ),
+              );
+
+              final tableWidget = Container(
+                decoration: BoxDecoration(
+                    color: _cardBg,
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _isLoadingStopsTab
+                          ? const Center(child: CircularProgressIndicator())
+                          : Scrollbar(
+                              controller: _stopsTableScrollController,
+                              thumbVisibility: true,
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                controller: _stopsTableScrollController,
+                                child: SingleChildScrollView(
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(minWidth: 980),
+                                    child: DataTable(
+                                      showCheckboxColumn: false,
+                                      columnSpacing: 14,
+                                      horizontalMargin: 12,
+                                      columns: [
+                                        DataColumn(
+                                            label: Text('Stop Code',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                    color: _textPrimary))),
+                                        DataColumn(
+                                            label: Text('Stop Name',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                    color: _textPrimary))),
+                                        DataColumn(
+                                            label: Text('Route Name',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                    color: _textPrimary))),
+                                        DataColumn(
+                                            label: Text('Sequence',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                    color: _textPrimary))),
+                                        DataColumn(
+                                            label: Text('Stop Type',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                    color: _textPrimary))),
+                                        DataColumn(
+                                            label: Text('Status',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                    color: _textPrimary))),
+                                        DataColumn(
+                                            label: Text('Actions',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 11,
+                                                    color: _textPrimary))),
+                                      ],
+                                      rows: paginatedStops.map((s) {
+                                        final isSelected =
+                                            _selectedStop?['id'] == s['id'];
+                                        final statusColor =
+                                            s['status'] == 'Active'
+                                                ? _green
+                                                : (s['status'] == 'Inactive'
+                                                    ? _orange
+                                                    : _red);
+
+                                        final rawCode = (s['stop_code'] ?? '')
+                                            .toString()
+                                            .trim();
+                                        final displayStopCode = (rawCode
+                                                    .isNotEmpty &&
+                                                rawCode != 'null')
+                                            ? rawCode
+                                            : 'ST-${(s['stop_order'] ?? (startIdx + paginatedStops.indexOf(s) + 1)).toString().padLeft(3, '0')}';
+
+                                        return DataRow(
+                                          selected: isSelected,
+                                          onSelectChanged: (_) {
+                                            setState(() {
+                                              _selectedStop = s;
+                                            });
+                                          },
+                                          cells: [
+                                            DataCell(Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4),
+                                              decoration: BoxDecoration(
+                                                  color: _accent.withValues(
+                                                      alpha: 0.08),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6)),
+                                              child: Text(displayStopCode,
+                                                  style: GoogleFonts.inter(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: _accent,
+                                                      fontSize: 11)),
+                                            )),
+                                            DataCell(Text(s['stop_name'] ?? '—',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 12))),
+                                            DataCell(Text(
+                                                (s['transport_routes'] ??
+                                                        {})['route_name'] ??
+                                                    '—',
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 12))),
+                                            DataCell(Text(
+                                                '${s['stop_order'] ?? 1}',
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 12))),
+                                            DataCell(Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                              decoration: BoxDecoration(
+                                                  color: _blue.withValues(
+                                                      alpha: 0.08),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6)),
+                                              child: Text(
+                                                  s['stop_type'] ?? 'Pickup',
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 11,
+                                                      color: _blue,
+                                                      fontWeight:
+                                                          FontWeight.bold)),
+                                            )),
+                                            DataCell(Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4),
+                                              decoration: BoxDecoration(
+                                                  color: statusColor.withValues(
+                                                      alpha: 0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8)),
+                                              child: Text(
+                                                  s['status'] ?? 'Active',
+                                                  style: TextStyle(
+                                                      color: statusColor,
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.bold)),
+                                            )),
+                                            DataCell(Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                IconButton(
+                                                    icon: const Icon(Icons.edit,
+                                                        size: 16),
+                                                    onPressed: () =>
+                                                        _showStopFormDialog(s)),
+                                                IconButton(
+                                                    icon: const Icon(
+                                                        Icons.delete,
+                                                        size: 16,
+                                                        color: _red),
+                                                    onPressed: () =>
+                                                        _deleteStop(s)),
+                                              ],
+                                            )),
+                                          ],
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                    const Divider(height: 1),
+                    stopsPaginationFooter,
+                  ],
+                ),
+              );
+
+              final selectedRawCode = (_selectedStop != null
+                      ? (_selectedStop['stop_code'] ?? '')
+                      : '')
+                  .toString()
+                  .trim();
+              final selectedStopCode = (selectedRawCode.isNotEmpty &&
+                      selectedRawCode != 'null')
+                  ? selectedRawCode
+                  : (_selectedStop != null
+                      ? 'ST-${(_selectedStop['stop_order'] ?? 1).toString().padLeft(3, '0')}'
+                      : 'ST-000');
+
+              final List<LatLng> stopsPreviewPolyline = _stopsTabPolylinePoints
+                      .isNotEmpty
+                  ? _stopsTabPolylinePoints
+                  : _stopsPreviewRouteStops
+                      .map((s) => LatLng(
+                            double.tryParse(s['latitude'].toString()) ?? 28.62,
+                            double.tryParse(s['longitude'].toString()) ?? 77.36,
+                          ))
+                      .toList();
+
+              final List<Marker> stopsPreviewMarkers =
+                  _stopsPreviewRouteStops.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final stop = entry.value;
+                return Marker(
+                  point: LatLng(
+                    double.tryParse(stop['latitude'].toString()) ?? 28.62,
+                    double.tryParse(stop['longitude'].toString()) ?? 77.36,
+                  ),
+                  width: 28,
+                  height: 28,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color:
+                          _selectedStop?['id'] == stop['id'] ? _green : _accent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: Center(
+                      child: Text('${idx + 1}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11)),
+                    ),
                   ),
                 );
+              }).toList();
 
-                if (isNarrow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(height: 520, child: tableWidget),
-                      const SizedBox(height: 24),
-                      SizedBox(height: 650, child: previewWidget),
-                    ],
-                  );
-                }
+              final previewDetailsSection = Padding(
+                padding: const EdgeInsets.all(14),
+                child: _selectedStop == null
+                    ? const Center(
+                        child: Text(
+                            'Select a stop from the list to view details.'))
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                              color: _accent.withValues(
+                                                  alpha: 0.08),
+                                              borderRadius:
+                                                  BorderRadius.circular(6)),
+                                          child: Text(selectedStopCode,
+                                              style: GoogleFonts.inter(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: _accent,
+                                                  fontSize: 12)),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                            child: Text(
+                                                _selectedStop['stop_name'] ??
+                                                    '—',
+                                                style: GoogleFonts.inter(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 15),
+                                                overflow:
+                                                    TextOverflow.ellipsis)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Route: ${(_selectedStop['transport_routes'] ?? {})['route_name'] ?? 'Unassigned'}',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 12, color: _textSecondary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: (_selectedStop['status'] == 'Active'
+                                          ? _green
+                                          : _orange)
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(_selectedStop['status'] ?? 'Active',
+                                    style: TextStyle(
+                                        color:
+                                            _selectedStop['status'] == 'Active'
+                                                ? _green
+                                                : _orange,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 10,
+                            children: [
+                              SizedBox(
+                                  width: 135,
+                                  child: _buildStopInfoDetailItem('Stop Type',
+                                      _selectedStop['stop_type'] ?? 'Pickup')),
+                              SizedBox(
+                                  width: 135,
+                                  child: _buildStopInfoDetailItem(
+                                      'Area / Zone',
+                                      (_selectedStop['transport_routes'] ??
+                                              {})['area_zone'] ??
+                                          'Noida')),
+                              SizedBox(
+                                  width: 135,
+                                  child: _buildStopInfoDetailItem(
+                                      'Landmark',
+                                      _selectedStop['landmark'] ??
+                                          'Near Location')),
+                              SizedBox(
+                                  width: 135,
+                                  child: _buildStopInfoDetailItem('Sequence',
+                                      '${_selectedStop['stop_order'] ?? 1}')),
+                              SizedBox(
+                                  width: 135,
+                                  child: _buildStopInfoDetailItem(
+                                      'Geofence Radius',
+                                      '${_selectedStop['radius_meters'] ?? 200} meters')),
+                              SizedBox(
+                                  width: 135,
+                                  child: _buildStopInfoDetailItem(
+                                      'Assigned Bus',
+                                      _selectedStop['assigned_bus'] ??
+                                          (_selectedStop['transport_routes'] ??
+                                              {})['assigned_bus'] ??
+                                          'Unassigned')),
+                              SizedBox(
+                                  width: 135,
+                                  child: _buildStopInfoDetailItem(
+                                      'Added On',
+                                      _formatDateCreated(
+                                          _selectedStop['created_at']))),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () =>
+                                      _showStopFormDialog(_selectedStop),
+                                  style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12)),
+                                  child: const Text('Edit Stop'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () async {
+                                    try {
+                                      final newStatus =
+                                          _selectedStop['status'] == 'Active'
+                                              ? 'Inactive'
+                                              : 'Active';
+                                      await ApiService().put(
+                                          '/transport/stops/${_selectedStop['id']}',
+                                          {"status": newStatus});
+                                      _loadData();
+                                      _loadStops();
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                'Stop status updated to $newStatus'),
+                                            backgroundColor: _green),
+                                      );
+                                    } catch (e) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                            content: Text(
+                                                'Failed to update stop status: $e'),
+                                            backgroundColor: _red),
+                                      );
+                                    }
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor:
+                                        _selectedStop['status'] == 'Active'
+                                            ? _red
+                                            : _green,
+                                    side: BorderSide(
+                                        color:
+                                            _selectedStop['status'] == 'Active'
+                                                ? _red
+                                                : _green),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                  ),
+                                  child: Text(
+                                      _selectedStop['status'] == 'Active'
+                                          ? 'Deactivate Stop'
+                                          : 'Activate Stop'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+              );
 
-                return SizedBox(
-                  height: 650,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 6, child: tableWidget),
-                      const SizedBox(width: 24),
-                      Expanded(flex: 5, child: previewWidget),
-                    ],
-                  ),
-                );
-              },
-            ),
+              final previewWidget = Container(
+                decoration: BoxDecoration(
+                    color: _cardBg,
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: isMobile ? MainAxisSize.min : MainAxisSize.max,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Text('Route & Stop Preview',
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: _textPrimary)),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 135,
+                                child: DropdownButtonHideUnderline(
+                                  child: AppSearchableDropdown<
+                                      String>.fromMenuItems(
+                                    value: (_selectedPreviewRoute != null &&
+                                            _routes.any((r) =>
+                                                r['id'].toString() ==
+                                                _selectedPreviewRoute!['id']
+                                                    .toString()))
+                                        ? _selectedPreviewRoute!['id']
+                                            .toString()
+                                        : null,
+                                    isExpanded: true,
+                                    style: GoogleFonts.inter(
+                                        fontSize: 11, color: _textPrimary),
+                                    items: _routes
+                                        .map((r) => DropdownMenuItem<String>(
+                                              value: r['id'].toString(),
+                                              child: Text(r['route_name'],
+                                                  overflow:
+                                                      TextOverflow.ellipsis),
+                                            ))
+                                        .toList(),
+                                    onChanged: (val) {
+                                      final route = _routes.firstWhere(
+                                          (r) => r['id'].toString() == val);
+                                      setState(() {
+                                        _selectedPreviewRoute = route;
+                                      });
+                                      _loadStopsPreviewRoute(val!);
+                                    },
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton(
+                                onPressed: () {
+                                  if (_selectedPreviewRoute != null) {
+                                    setState(() {
+                                      _selectedRoute = _selectedPreviewRoute;
+                                      _tabController.animateTo(1);
+                                    });
+                                    _loadStopsForRoute(
+                                        _selectedPreviewRoute['id']);
+                                  }
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text('View Route',
+                                    style: GoogleFonts.inter(fontSize: 10)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    SizedBox(
+                      height: isMobile ? 300 : 250,
+                      child: _stopsPreviewRouteStops.isEmpty
+                          ? const Center(
+                              child: Text(
+                                  'Select a route to display stops on the map.'))
+                          : Stack(
+                              children: [
+                                FlutterMap(
+                                  mapController: _stopsMapController,
+                                  options: MapOptions(
+                                    initialCenter: LatLng(
+                                      double.tryParse(_stopsPreviewRouteStops[0]
+                                                  ['latitude']
+                                              .toString()) ??
+                                          28.62,
+                                      double.tryParse(_stopsPreviewRouteStops[0]
+                                                  ['longitude']
+                                              .toString()) ??
+                                          77.36,
+                                    ),
+                                    initialZoom: 13.5,
+                                    interactionOptions:
+                                        const InteractionOptions(
+                                            flags: InteractiveFlag.all),
+                                  ),
+                                  children: [
+                                    TileLayer(
+                                      urlTemplate: kOsmTileUrlTemplate,
+                                      userAgentPackageName:
+                                          'com.edushamiit.admin',
+                                      maxZoom: 19,
+                                      tileProvider:
+                                          CancellableNetworkTileProvider(),
+                                    ),
+                                    PolylineLayer(
+                                      polylines: [
+                                        Polyline(
+                                          points: stopsPreviewPolyline,
+                                          color: _accent,
+                                          strokeWidth: 4.0,
+                                        ),
+                                      ],
+                                    ),
+                                    MarkerLayer(markers: stopsPreviewMarkers),
+                                  ],
+                                ),
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () {
+                                        final initLat = double.tryParse(
+                                                _stopsPreviewRouteStops[0]
+                                                        ['latitude']
+                                                    .toString()) ??
+                                            28.62;
+                                        final initLng = double.tryParse(
+                                                _stopsPreviewRouteStops[0]
+                                                        ['longitude']
+                                                    .toString()) ??
+                                            77.36;
+                                        _openFullscreenOsmMap(
+                                          title: _selectedPreviewRoute?[
+                                                      'route_name']
+                                                  ?.toString() ??
+                                              'Route Stops Map',
+                                          subtitle:
+                                              '${_stopsPreviewRouteStops.length} stops on route',
+                                          initialCenter:
+                                              LatLng(initLat, initLng),
+                                          polylinePoints: stopsPreviewPolyline,
+                                          markers: stopsPreviewMarkers,
+                                          fitPoints: stopsPreviewPolyline,
+                                        );
+                                      },
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              _cardBg.withValues(alpha: 0.94),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(color: _border),
+                                          boxShadow: [
+                                            BoxShadow(
+                                                color: Colors.black
+                                                    .withValues(alpha: 0.14),
+                                                blurRadius: 8)
+                                          ],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.fullscreen_rounded,
+                                                size: 16, color: _accent),
+                                            const SizedBox(width: 4),
+                                            Text('Fullscreen',
+                                                style: GoogleFonts.inter(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: _textPrimary)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                    const Divider(height: 1),
+                    if (isMobile)
+                      previewDetailsSection
+                    else
+                      Expanded(
+                          child: SingleChildScrollView(
+                              child: previewDetailsSection)),
+                  ],
+                ),
+              );
+
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                    isMobile ? 12 : 24, 0, isMobile ? 12 : 24, 24),
+                child: isMobile
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          previewWidget,
+                          const SizedBox(height: 14),
+                          mobileStopsList,
+                        ],
+                      )
+                    : isNarrow
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(height: 520, child: tableWidget),
+                              const SizedBox(height: 24),
+                              SizedBox(height: 650, child: previewWidget),
+                            ],
+                          )
+                        : SizedBox(
+                            height: 650,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(flex: 6, child: tableWidget),
+                                const SizedBox(width: 24),
+                                Expanded(flex: 5, child: previewWidget),
+                              ],
+                            ),
+                          ),
+              );
+            },
           ),
         ],
       ),
@@ -7870,9 +11813,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+        Text(label,
+            style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
         const SizedBox(height: 2),
-        Text(val, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis),
+        Text(val,
+            style: GoogleFonts.inter(
+                fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary),
+            overflow: TextOverflow.ellipsis),
       ],
     );
   }
@@ -7898,7 +11845,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     if (dateStr == null || dateStr.toString().isEmpty) return '—';
     try {
       final dt = DateTime.parse(dateStr.toString()).toLocal();
-      final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      final months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
+      ];
       final day = dt.day.toString().padLeft(2, '0');
       final month = months[dt.month - 1];
       final year = dt.year;
@@ -7918,8 +11878,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       return const Center(child: CircularProgressIndicator(color: _accent));
     }
 
+    final isMobile = MediaQuery.sizeOf(context).width < 680;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isMobile ? 12 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -7974,8 +11935,6 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     );
   }
 
-
-
   Widget _buildSaLeftColumn() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -7987,9 +11946,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Route & Stops', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Route & Stops',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
-
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
@@ -8001,18 +11963,23 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: AppSearchableDropdown<String>.fromMenuItems(
                 isExpanded: true,
                 value: _saSelectedRoute?['id']?.toString(),
-                hint: Text('Select Route', style: GoogleFonts.inter(fontSize: 13)),
+                hint: Text('Select Route',
+                    style: GoogleFonts.inter(fontSize: 13)),
                 items: _routes.map((r) {
                   final rId = r['id'].toString();
                   final rName = r['route_name'] ?? 'Route';
                   return DropdownMenuItem<String>(
                     value: rId,
-                    child: Text(rName, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
+                    child: Text(rName,
+                        style: GoogleFonts.inter(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
                   );
                 }).toList(),
                 onChanged: (val) {
                   if (val != null) {
-                    final match = _routes.firstWhere((r) => r['id'].toString() == val, orElse: () => _routes[0]);
+                    final match = _routes.firstWhere(
+                        (r) => r['id'].toString() == val,
+                        orElse: () => _routes[0]);
                     setState(() {
                       _saSelectedRoute = match;
                       _saSelectedStop = null;
@@ -8024,12 +11991,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             ),
           ),
           const SizedBox(height: 16),
-
           if (_saStops.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
               child: Center(
-                child: Text('No stops found for this route', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                child: Text('No stops found for this route',
+                    style:
+                        GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
               ),
             )
           else
@@ -8040,7 +12008,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               separatorBuilder: (context, index) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final stop = _saStops[index];
-                final isSelected = _saSelectedStop?['id']?.toString() == stop['id']?.toString();
+                final isSelected = _saSelectedStop?['id']?.toString() ==
+                    stop['id']?.toString();
                 final stopId = stop['id']?.toString() ?? '';
                 final assignedCount = _saStopStudentCounts[stopId] ?? 0;
                 final isStart = index == 0;
@@ -8058,10 +12027,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isSelected ? (_isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25) : Color(0xFFEEF2FF)) : (_isDark ? Color(0xFF0F172A) : Color(0xFFF8FAFC)),
+                      color: isSelected
+                          ? (_isDark
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.25)
+                              : const Color(0xFFEEF2FF))
+                          : (_isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC)),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFE2E8F0),
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : const Color(0xFFE2E8F0),
                         width: isSelected ? 1.5 : 1.0,
                       ),
                     ),
@@ -8071,7 +12051,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           width: 28,
                           height: 28,
                           decoration: BoxDecoration(
-                            color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFE2E8F0),
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : const Color(0xFFE2E8F0),
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -8094,23 +12076,38 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                 stop['stop_name'] ?? 'Stop',
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                  color: isSelected ? Theme.of(context).colorScheme.primary : _textPrimary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w600,
+                                  color: isSelected
+                                      ? Theme.of(context).colorScheme.primary
+                                      : _textPrimary,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               if (isStart)
-                                Text('Start Point', style: GoogleFonts.inter(fontSize: 10, color: _green, fontWeight: FontWeight.bold))
+                                Text('Start Point',
+                                    style: GoogleFonts.inter(
+                                        fontSize: 10,
+                                        color: _green,
+                                        fontWeight: FontWeight.bold))
                               else if (isEnd)
-                                Text('Drop Point', style: GoogleFonts.inter(fontSize: 10, color: _orange, fontWeight: FontWeight.bold)),
+                                Text('Drop Point',
+                                    style: GoogleFonts.inter(
+                                        fontSize: 10,
+                                        color: _orange,
+                                        fontWeight: FontWeight.bold)),
                             ],
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: isSelected ? Colors.white : const Color(0xFFE2E8F0),
+                            color: isSelected
+                                ? Colors.white
+                                : const Color(0xFFE2E8F0),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -8118,7 +12115,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: isSelected ? Theme.of(context).colorScheme.primary : _textSecondary,
+                              color: isSelected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : _textSecondary,
                             ),
                           ),
                         ),
@@ -8141,33 +12140,48 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final eta = stop?['estimated_arrival'] ?? '07:00 AM';
 
     final lat = double.tryParse(stop?['latitude']?.toString() ?? '') ?? 28.6139;
-    final lon = double.tryParse(stop?['longitude']?.toString() ?? '') ?? 77.3139;
+    final lon =
+        double.tryParse(stop?['longitude']?.toString() ?? '') ?? 77.3139;
     final stopPos = LatLng(lat, lon);
 
     final filteredPassengers = _saAllStudents.where((st) {
       if (_saRoleFilter != 'All') {
-        final stRole = (st['role'] ?? st['user_role'] ?? '').toString().trim().toLowerCase();
+        final stRole = (st['role'] ?? st['user_role'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
         final fRole = _saRoleFilter.trim().toLowerCase();
-        if (stRole != fRole && !stRole.contains(fRole) && !fRole.contains(stRole)) {
+        if (stRole != fRole &&
+            !stRole.contains(fRole) &&
+            !fRole.contains(stRole)) {
           return false;
         }
       }
       if (_saClassFilter != 'All') {
-        final stClass = (st['class_name'] ?? st['class'] ?? st['grade'] ?? '').toString().trim().toLowerCase();
+        final stClass = (st['class_name'] ?? st['class'] ?? st['grade'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
         final fClass = _saClassFilter.trim().toLowerCase();
-        if (stClass != fClass && !stClass.contains(fClass) && !fClass.contains(stClass)) {
+        if (stClass != fClass &&
+            !stClass.contains(fClass) &&
+            !fClass.contains(stClass)) {
           return false;
         }
       }
       if (_saSectionFilter != 'All') {
-        final stSection = (st['section'] ?? st['sec'] ?? '').toString().trim().toLowerCase();
+        final stSection =
+            (st['section'] ?? st['sec'] ?? '').toString().trim().toLowerCase();
         final fSection = _saSectionFilter.trim().toLowerCase();
         if (stSection != fSection && !stSection.contains(fSection)) {
           return false;
         }
       }
       if (_saStatusFilter != 'All') {
-        final stStatus = (st['status'] ?? st['user_status'] ?? '').toString().trim().toLowerCase();
+        final stStatus = (st['status'] ?? st['user_status'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
         final fStatus = _saStatusFilter.trim().toLowerCase();
         if (stStatus != fStatus) {
           return false;
@@ -8175,13 +12189,23 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       }
       if (_saSearchQuery.isNotEmpty) {
         final q = _saSearchQuery.trim().toLowerCase();
-        final name = (st['full_name'] ?? st['name'] ?? '').toString().toLowerCase();
-        final role = (st['role'] ?? st['user_role'] ?? '').toString().toLowerCase();
-        final roll = (st['roll_number'] ?? st['roll_no'] ?? '').toString().toLowerCase();
-        final cls = (st['class_name'] ?? st['class'] ?? st['grade'] ?? '').toString().toLowerCase();
+        final name =
+            (st['full_name'] ?? st['name'] ?? '').toString().toLowerCase();
+        final role =
+            (st['role'] ?? st['user_role'] ?? '').toString().toLowerCase();
+        final roll =
+            (st['roll_number'] ?? st['roll_no'] ?? '').toString().toLowerCase();
+        final cls = (st['class_name'] ?? st['class'] ?? st['grade'] ?? '')
+            .toString()
+            .toLowerCase();
         final sec = (st['section'] ?? '').toString().toLowerCase();
         final phone = (st['phone'] ?? '').toString().toLowerCase();
-        if (!name.contains(q) && !role.contains(q) && !roll.contains(q) && !cls.contains(q) && !sec.contains(q) && !phone.contains(q)) {
+        if (!name.contains(q) &&
+            !role.contains(q) &&
+            !roll.contains(q) &&
+            !cls.contains(q) &&
+            !sec.contains(q) &&
+            !phone.contains(q)) {
           return false;
         }
       }
@@ -8194,16 +12218,58 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       _saCurrentPage = totalPages;
     }
     final startIdx = (_saCurrentPage - 1) * _saPageSize;
-    final endIdx = (startIdx + _saPageSize > totalPassengers) ? totalPassengers : startIdx + _saPageSize;
-    final paginatedPassengers = (totalPassengers > 0 && startIdx < totalPassengers)
-        ? filteredPassengers.sublist(startIdx, endIdx)
-        : [];
+    final endIdx = (startIdx + _saPageSize > totalPassengers)
+        ? totalPassengers
+        : startIdx + _saPageSize;
+    final paginatedPassengers =
+        (totalPassengers > 0 && startIdx < totalPassengers)
+            ? filteredPassengers.sublist(startIdx, endIdx)
+            : [];
+
+    final isSaMobile = MediaQuery.sizeOf(context).width < 680;
+    final List<LatLng> saPolyPoints = _saRoutePolylinePoints.length >= 2
+        ? _saRoutePolylinePoints
+        : _saStops
+            .map((s) {
+              final sLat = double.tryParse(s['latitude']?.toString() ?? '');
+              final sLon = double.tryParse(s['longitude']?.toString() ?? '');
+              if (sLat == null || sLon == null) return null;
+              return LatLng(sLat, sLon);
+            })
+            .whereType<LatLng>()
+            .toList();
+    final List<Marker> saMarkers = [
+      ..._saStops.map((s) {
+        final sLat = double.tryParse(s['latitude']?.toString() ?? '');
+        final sLon = double.tryParse(s['longitude']?.toString() ?? '');
+        if (sLat == null || sLon == null) return null;
+        return Marker(
+          point: LatLng(sLat, sLon),
+          width: 14,
+          height: 14,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: _accent, width: 2.5),
+            ),
+          ),
+        );
+      }).whereType<Marker>(),
+      Marker(
+        point: stopPos,
+        width: 44,
+        height: 44,
+        child: Icon(Icons.location_on,
+            size: 40, color: Theme.of(context).colorScheme.primary),
+      ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(isSaMobile ? 12 : 16),
           decoration: BoxDecoration(
             color: _cardBg,
             borderRadius: BorderRadius.circular(12),
@@ -8212,43 +12278,82 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text('Selected Stop', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
-                      const SizedBox(width: 8),
+                      Text('Selected Stop',
+                          style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: _textPrimary)),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
+                          color: _isDark
+                              ? const Color(0xFF312E81)
+                              : const Color(0xFFEEF2FF),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Text(stopCode, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                        child: Text(stopCode,
+                            style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary)),
                       ),
-                      const SizedBox(width: 8),
-                      Text(stopName, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: _textPrimary)),
+                      ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxWidth: isSaMobile ? 220 : 280),
+                        child: Text(
+                          stopName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: _textPrimary),
+                        ),
+                      ),
                     ],
                   ),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
+                          color: _inputBg,
                           borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: _border),
                         ),
-                        child: Text('Pickup Only', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: _textSecondary)),
+                        child: Text('Pickup Only',
+                            style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: _textSecondary)),
                       ),
-                      const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        onPressed: () => _showStopDetailsDialog(_saSelectedStop),
+                        onPressed: () =>
+                            _showStopDetailsDialog(_saSelectedStop),
                         icon: const Icon(Icons.info_outline_rounded, size: 14),
-                        label: Text('Stop Details', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600)),
+                        label: Text('Stop Details',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, fontWeight: FontWeight.w600)),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          side: BorderSide(color: _border),
                         ),
                       ),
                     ],
@@ -8256,41 +12361,96 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 ],
               ),
               const SizedBox(height: 4),
-              Text('$routeName • Pickup Only • ETA: $eta', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+              Text('$routeName • Pickup Only • ETA: $eta',
+                  style:
+                      GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
               const SizedBox(height: 12),
-
               Container(
-                height: 180,
+                height: isSaMobile ? 260 : 210,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _border),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: FlutterMap(
-                    mapController: _saMapController,
-                    options: MapOptions(
-                      initialCenter: stopPos,
-                      initialZoom: 14.5,
-                      onMapReady: () {
-                        _focusSaMapOnStop(_saSelectedStop);
-                      },
-                    ),
+                  child: Stack(
                     children: [
-                      TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        tileProvider: CancellableNetworkTileProvider(),
-                        userAgentPackageName: 'com.edushamiit.admin',
-                      ),
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: stopPos,
-                            width: 44,
-                            height: 44,
-                            child: Icon(Icons.location_on, size: 40, color: Theme.of(context).colorScheme.primary),
+                      FlutterMap(
+                        mapController: _saMapController,
+                        options: MapOptions(
+                          initialCenter: stopPos,
+                          initialZoom: 14.5,
+                          onMapReady: () {
+                            _focusSaMapOnStop(_saSelectedStop);
+                          },
+                        ),
+                        children: [
+                          TileLayer(
+                            urlTemplate: kOsmTileUrlTemplate,
+                            tileProvider: CancellableNetworkTileProvider(),
+                            userAgentPackageName: 'com.edushamiit.admin',
+                            maxZoom: 19,
                           ),
+                          if (saPolyPoints.length >= 2)
+                            PolylineLayer(
+                              polylines: [
+                                Polyline(
+                                  points: saPolyPoints,
+                                  color: _accent,
+                                  strokeWidth: 4.0,
+                                ),
+                              ],
+                            ),
+                          MarkerLayer(markers: saMarkers),
                         ],
+                      ),
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => _openFullscreenOsmMap(
+                              title: '$stopName • $routeName',
+                              subtitle: 'ETA: $eta',
+                              initialCenter: stopPos,
+                              polylinePoints: saPolyPoints,
+                              markers: saMarkers,
+                              fitPoints: saPolyPoints.length >= 2
+                                  ? saPolyPoints
+                                  : [stopPos],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: _cardBg.withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _border),
+                                boxShadow: [
+                                  BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.14),
+                                      blurRadius: 8)
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.fullscreen_rounded,
+                                      size: 16, color: _accent),
+                                  const SizedBox(width: 4),
+                                  Text('Fullscreen',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: _textPrimary)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -8300,7 +12460,6 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           ),
         ),
         const SizedBox(height: 16),
-
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -8311,9 +12470,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Assign Passengers', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Assign Passengers',
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
               const SizedBox(height: 12),
-
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
@@ -8332,95 +12494,173 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         });
                       },
                       decoration: InputDecoration(
-                        hintText: 'Search passengers by name, email, role, class...',
-                        hintStyle: GoogleFonts.inter(fontSize: 11, color: _textSecondary),
-                        prefixIcon: Icon(Icons.search_rounded, size: 16, color: _textSecondary),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
+                        hintText:
+                            'Search passengers by name, email, role, class...',
+                        hintStyle: GoogleFonts.inter(
+                            fontSize: 11, color: _textSecondary),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            size: 16, color: _textSecondary),
+                        contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0, horizontal: 10),
                         filled: true,
                         fillColor: _inputBg,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _border)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _border)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: _border)),
+                        enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: _border)),
                       ),
                     ),
                   ),
-                  _buildSaFilterDropdown('Role', _saRoleFilter, _saAvailableRoles, (val) {
-                    if (val != null) setState(() { _saRoleFilter = val; _saCurrentPage = 1; });
+                  _buildSaFilterDropdown(
+                      'Role', _saRoleFilter, _saAvailableRoles, (val) {
+                    if (val != null)
+                      setState(() {
+                        _saRoleFilter = val;
+                        _saCurrentPage = 1;
+                      });
                   }),
-                  _buildSaFilterDropdown('Class', _saClassFilter, _saAvailableClasses, (val) {
-                    if (val != null) setState(() { _saClassFilter = val; _saCurrentPage = 1; });
+                  _buildSaFilterDropdown(
+                      'Class', _saClassFilter, _saAvailableClasses, (val) {
+                    if (val != null)
+                      setState(() {
+                        _saClassFilter = val;
+                        _saCurrentPage = 1;
+                      });
                   }),
-                  _buildSaFilterDropdown('Section', _saSectionFilter, _saAvailableSections, (val) {
-                    if (val != null) setState(() { _saSectionFilter = val; _saCurrentPage = 1; });
+                  _buildSaFilterDropdown(
+                      'Section', _saSectionFilter, _saAvailableSections, (val) {
+                    if (val != null)
+                      setState(() {
+                        _saSectionFilter = val;
+                        _saCurrentPage = 1;
+                      });
                   }),
-                  _buildSaFilterDropdown('Status', _saStatusFilter, _saAvailableStatuses, (val) {
-                    if (val != null) setState(() { _saStatusFilter = val; _saCurrentPage = 1; });
+                  _buildSaFilterDropdown(
+                      'Status', _saStatusFilter, _saAvailableStatuses, (val) {
+                    if (val != null)
+                      setState(() {
+                        _saStatusFilter = val;
+                        _saCurrentPage = 1;
+                      });
                   }),
                 ],
               ),
               const SizedBox(height: 16),
-
               if (filteredPassengers.isEmpty)
                 Container(
                   height: 200,
                   alignment: Alignment.center,
-                  child: Text('No matching passengers found', style: GoogleFonts.inter(fontSize: 13, color: _textSecondary)),
+                  child: Text('No matching passengers found',
+                      style: GoogleFonts.inter(
+                          fontSize: 13, color: _textSecondary)),
                 )
               else ...[
                 Scrollbar(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: 920,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 920),
                       child: DataTable(
                         showCheckboxColumn: false,
                         columnSpacing: 16,
-                        headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                        headingRowColor: WidgetStateProperty.all(_isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC)),
                         dataRowMinHeight: 48,
                         dataRowMaxHeight: 56,
                         columns: [
                           DataColumn(
                             label: Checkbox(
-                              value: paginatedPassengers.isNotEmpty && paginatedPassengers.every((s) => _saSelectedStudentIds.contains(s['id'].toString())),
+                              value: paginatedPassengers.isNotEmpty &&
+                                  paginatedPassengers.every((s) =>
+                                      _saSelectedStudentIds
+                                          .contains(s['id'].toString())),
                               onChanged: (val) {
                                 setState(() {
                                   if (val == true) {
-                                    _saSelectedStudentIds.addAll(paginatedPassengers.map((s) => s['id'].toString()));
+                                    _saSelectedStudentIds.addAll(
+                                        paginatedPassengers
+                                            .map((s) => s['id'].toString()));
                                   } else {
                                     for (var s in paginatedPassengers) {
-                                      _saSelectedStudentIds.remove(s['id'].toString());
+                                      _saSelectedStudentIds
+                                          .remove(s['id'].toString());
                                     }
                                   }
                                 });
                               },
                             ),
                           ),
-                          DataColumn(label: Text('Passenger Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11))),
-                          DataColumn(label: Text('Email', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11))),
-                          DataColumn(label: Text('Role', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11))),
-                          DataColumn(label: Text('Class / Section', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11))),
-                          DataColumn(label: Text('Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11))),
-                          DataColumn(label: Text('Contact', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11))),
+                          DataColumn(
+                              label: Text('Passenger Name',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11))),
+                          DataColumn(
+                              label: Text('Email',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11))),
+                          DataColumn(
+                              label: Text('Role',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11))),
+                          DataColumn(
+                              label: Text('Class / Section',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11))),
+                          DataColumn(
+                              label: Text('Status',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11))),
+                          DataColumn(
+                              label: Text('Contact',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11))),
                         ],
                         rows: paginatedPassengers.map((st) {
                           final sId = st['id'].toString();
                           final isChecked = _saSelectedStudentIds.contains(sId);
                           final name = st['full_name'] ?? st['name'] ?? 'User';
-                          final rawEmail = st['email'] ?? st['email_id'] ?? st['user_email'];
-                          final email = (rawEmail != null && rawEmail.toString().trim().isNotEmpty && rawEmail.toString() != '—')
+                          final rawEmail =
+                              st['email'] ?? st['email_id'] ?? st['user_email'];
+                          final email = (rawEmail != null &&
+                                  rawEmail.toString().trim().isNotEmpty &&
+                                  rawEmail.toString() != '—')
                               ? rawEmail.toString()
                               : '${name.toString().trim().toLowerCase().replaceAll(' ', '.')}@shamiit.edu.in';
                           final role = st['role'] ?? 'Student';
-                          final cls = st['class_name'] != null ? '${st['class_name']} - ${st['section']}' : 'Staff / General';
+                          final cls = st['class_name'] != null
+                              ? '${st['class_name']} - ${st['section']}'
+                              : 'Staff / General';
                           final status = st['status'] ?? 'Active';
                           final phone = st['phone'] ?? '—';
 
                           Color roleColor = const Color(0xFF4F46E5);
-                          if (role.toLowerCase().contains('teacher')) roleColor = const Color(0xFF10B981);
-                          if (role.toLowerCase().contains('parent')) roleColor = const Color(0xFFF59E0B);
-                          if (role.toLowerCase().contains('staff') || role.toLowerCase().contains('admin')) roleColor = const Color(0xFF8B5CF6);
+                          if (role.toLowerCase().contains('teacher'))
+                            roleColor = const Color(0xFF10B981);
+                          if (role.toLowerCase().contains('parent'))
+                            roleColor = const Color(0xFFF59E0B);
+                          if (role.toLowerCase().contains('staff') ||
+                              role.toLowerCase().contains('admin'))
+                            roleColor = const Color(0xFF8B5CF6);
 
-                          final rawAvatar = (st['avatar_url'] ?? st['avatar'] ?? st['photo_url'] ?? st['profile_photo'])?.toString().trim();
-                          final hasAvatar = rawAvatar != null && rawAvatar.isNotEmpty && rawAvatar != 'null' && rawAvatar != '—';
+                          final rawAvatar = (st['avatar_url'] ??
+                                  st['avatar'] ??
+                                  st['photo_url'] ??
+                                  st['profile_photo'])
+                              ?.toString()
+                              .trim();
+                          final hasAvatar = rawAvatar != null &&
+                              rawAvatar.isNotEmpty &&
+                              rawAvatar != 'null' &&
+                              rawAvatar != '—';
 
                           return DataRow(
                             selected: isChecked,
@@ -8452,39 +12692,72 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                 children: [
                                   CircleAvatar(
                                     radius: 14,
-                                    backgroundImage: hasAvatar ? NetworkImage(rawAvatar) : null,
-                                    backgroundColor: roleColor.withValues(alpha: 0.1),
+                                    backgroundImage: hasAvatar
+                                        ? NetworkImage(rawAvatar)
+                                        : null,
+                                    backgroundColor:
+                                        roleColor.withValues(alpha: 0.1),
                                     child: !hasAvatar
-                                        ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: roleColor))
+                                        ? Text(
+                                            name.isNotEmpty
+                                                ? name[0].toUpperCase()
+                                                : 'U',
+                                            style: GoogleFonts.inter(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: roleColor))
                                         : null,
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(name, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
+                                  Text(name,
+                                      style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600)),
                                 ],
                               )),
-                              DataCell(Text(email, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary))),
+                              DataCell(Text(email,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textSecondary))),
                               DataCell(Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: roleColor.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: Text(role, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: roleColor)),
+                                child: Text(role,
+                                    style: GoogleFonts.inter(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: roleColor)),
                               )),
-                              DataCell(Text(cls, style: GoogleFonts.inter(fontSize: 11))),
+                              DataCell(Text(cls,
+                                  style: GoogleFonts.inter(fontSize: 11))),
                               DataCell(Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: status.toLowerCase() == 'active' ? _green.withValues(alpha: 0.1) : _red.withValues(alpha: 0.1),
+                                  color: status.toLowerCase() == 'active'
+                                      ? _green.withValues(alpha: 0.1)
+                                      : _red.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: Text(status, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: status.toLowerCase() == 'active' ? _green : _red)),
+                                child: Text(status,
+                                    style: GoogleFonts.inter(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: status.toLowerCase() == 'active'
+                                            ? _green
+                                            : _red)),
                               )),
                               DataCell(Row(
                                 children: [
-                                  Icon(Icons.phone_outlined, size: 12, color: _textSecondary),
+                                  Icon(Icons.phone_outlined,
+                                      size: 12, color: _textSecondary),
                                   const SizedBox(width: 4),
-                                  Text(phone, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                                  Text(phone,
+                                      style: GoogleFonts.inter(
+                                          fontSize: 11, color: _textSecondary)),
                                 ],
                               )),
                             ],
@@ -8496,17 +12769,23 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 ),
                 const SizedBox(height: 12),
                 // Pagination Bar
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     Text(
                       'Showing ${totalPassengers > 0 ? startIdx + 1 : 0} to $endIdx of $totalPassengers passengers',
-                      style: GoogleFonts.inter(fontSize: 11, color: _textSecondary),
+                      style: GoogleFonts.inter(
+                          fontSize: 11, color: _textSecondary),
                     ),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Rows per page:', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                        Text('Rows per page:',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
                         const SizedBox(width: 6),
                         Container(
                           height: 28,
@@ -8520,7 +12799,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             child: AppSearchableDropdown<int>.fromMenuItems(
                               value: _saPageSize,
                               dropdownColor: _cardBg,
-                              style: GoogleFonts.inter(fontSize: 11, color: _textPrimary, fontWeight: FontWeight.w600),
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: _textPrimary,
+                                  fontWeight: FontWeight.w600),
                               items: [5, 10, 20, 50].map((size) {
                                 return DropdownMenuItem<int>(
                                   value: size,
@@ -8540,21 +12822,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         ),
                         const SizedBox(width: 12),
                         IconButton(
-                          icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                          icon:
+                              const Icon(Icons.chevron_left_rounded, size: 18),
                           onPressed: _saCurrentPage > 1
                               ? () => setState(() => _saCurrentPage--)
                               : null,
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                          constraints:
+                              const BoxConstraints(minWidth: 28, minHeight: 28),
                         ),
-                        Text('Page $_saCurrentPage of $totalPages', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+                        Text('Page $_saCurrentPage of $totalPages',
+                            style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
                         IconButton(
-                          icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                          icon:
+                              const Icon(Icons.chevron_right_rounded, size: 18),
                           onPressed: _saCurrentPage < totalPages
                               ? () => setState(() => _saCurrentPage++)
                               : null,
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                          constraints:
+                              const BoxConstraints(minWidth: 28, minHeight: 28),
                         ),
                       ],
                     ),
@@ -8562,43 +12852,72 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 ),
               ],
               const SizedBox(height: 16),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       Text(
                         '${_saSelectedStudentIds.length} Passengers Selected',
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary),
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary),
                       ),
-                      if (_saSelectedStudentIds.isNotEmpty) ...[
-                        const SizedBox(width: 12),
+                      if (_saSelectedStudentIds.isNotEmpty)
                         TextButton(
-                          onPressed: () => setState(() => _saSelectedStudentIds.clear()),
-                          child: Text('Clear Selection', style: GoogleFonts.inter(fontSize: 11, color: _red, fontWeight: FontWeight.w600)),
+                          onPressed: () =>
+                              setState(() => _saSelectedStudentIds.clear()),
+                          child: Text('Clear Selection',
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: _red,
+                                  fontWeight: FontWeight.w600)),
                         ),
-                      ],
-                      if (filteredPassengers.length > _saSelectedStudentIds.length) ...[
-                        const SizedBox(width: 8),
+                      if (filteredPassengers.length >
+                          _saSelectedStudentIds.length)
                         TextButton(
                           onPressed: () => setState(() {
-                            _saSelectedStudentIds.addAll(filteredPassengers.map((s) => s['id'].toString()));
+                            _saSelectedStudentIds.addAll(filteredPassengers
+                                .map((s) => s['id'].toString()));
                           }),
-                          child: Text('Select All (${filteredPassengers.length})', style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                          child: Text(
+                              'Select All (${filteredPassengers.length})',
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w600)),
                         ),
-                      ],
                     ],
                   ),
                   ElevatedButton.icon(
-                    onPressed: _saSelectedStudentIds.isEmpty || _saIsSaving ? null : _assignSelectedStudentsToStop,
-                    icon: _saIsSaving ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.check_rounded, size: 16),
-                    label: Text('Assign ${_saSelectedStudentIds.length} Passengers', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                    onPressed: _saSelectedStudentIds.isEmpty || _saIsSaving
+                        ? null
+                        : _assignSelectedStudentsToStop,
+                    icon: _saIsSaving
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.check_rounded, size: 16),
+                    label: Text(
+                        'Assign ${_saSelectedStudentIds.length} Passengers',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],
@@ -8617,16 +12936,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final stopType = _saSelectedStop?['stop_type'] ?? 'Pickup Only';
     final stopId = _saSelectedStop?['id']?.toString() ?? '';
 
-    final totalCount = _saStopStudentCounts[stopId] ?? _saAssignedStudents.length;
+    final totalCount =
+        _saStopStudentCounts[stopId] ?? _saAssignedStudents.length;
 
     // Remaining capacity calculation: vehicle capacity minus total assigned passengers across all stops of the route
     dynamic assignedVehicle;
     if (_saSelectedRoute != null) {
-      final vId = _saSelectedRoute!['vehicle_id']?.toString() ?? _saSelectedRoute!['vehicle']?['id']?.toString();
+      final vId = _saSelectedRoute!['vehicle_id']?.toString() ??
+          _saSelectedRoute!['vehicle']?['id']?.toString();
       if (vId != null && vId.isNotEmpty) {
         assignedVehicle = _vehicles.firstWhere(
           (v) => v['id']?.toString() == vId,
-          orElse: () => _saSelectedRoute!['vehicle'] is Map ? _saSelectedRoute!['vehicle'] : null,
+          orElse: () => _saSelectedRoute!['vehicle'] is Map
+              ? _saSelectedRoute!['vehicle']
+              : null,
         );
       } else if (_saSelectedRoute!['vehicle'] is Map) {
         assignedVehicle = _saSelectedRoute!['vehicle'];
@@ -8636,21 +12959,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     int? vehicleCapacity;
     if (assignedVehicle != null) {
       final capRaw = assignedVehicle['total_capacity'] ??
-                     assignedVehicle['seating_capacity'] ??
-                     assignedVehicle['capacity'] ??
-                     assignedVehicle['seat_capacity'] ??
-                     assignedVehicle['vehicle_capacity'] ??
-                     _saSelectedRoute?['total_capacity'] ??
-                     _saSelectedRoute?['capacity'] ??
-                     _saSelectedRoute?['vehicle_capacity'];
+          assignedVehicle['seating_capacity'] ??
+          assignedVehicle['capacity'] ??
+          assignedVehicle['seat_capacity'] ??
+          assignedVehicle['vehicle_capacity'] ??
+          _saSelectedRoute?['total_capacity'] ??
+          _saSelectedRoute?['capacity'] ??
+          _saSelectedRoute?['vehicle_capacity'];
       if (capRaw != null) {
         vehicleCapacity = int.tryParse(capRaw.toString());
       }
       if (vehicleCapacity == null || vehicleCapacity <= 0) {
-        final cat = (assignedVehicle['vehicle_type'] ?? assignedVehicle['category'] ?? assignedVehicle['type'] ?? 'Bus').toString().toLowerCase();
+        final cat = (assignedVehicle['vehicle_type'] ??
+                assignedVehicle['category'] ??
+                assignedVehicle['type'] ??
+                'Bus')
+            .toString()
+            .toLowerCase();
         if (cat.contains('bus')) {
           vehicleCapacity = 52;
-        } else if (cat.contains('van') || cat.contains('traveler') || cat.contains('mini')) {
+        } else if (cat.contains('van') ||
+            cat.contains('traveler') ||
+            cat.contains('mini')) {
           vehicleCapacity = 24;
         } else if (cat.contains('car') || cat.contains('suv')) {
           vehicleCapacity = 7;
@@ -8659,7 +12989,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         }
       }
     } else if (_saSelectedRoute != null) {
-      final routeCapRaw = _saSelectedRoute!['total_capacity'] ?? _saSelectedRoute!['capacity'] ?? _saSelectedRoute!['vehicle_capacity'] ?? _saSelectedRoute!['max_capacity'];
+      final routeCapRaw = _saSelectedRoute!['total_capacity'] ??
+          _saSelectedRoute!['capacity'] ??
+          _saSelectedRoute!['vehicle_capacity'] ??
+          _saSelectedRoute!['max_capacity'];
       if (routeCapRaw != null) {
         vehicleCapacity = int.tryParse(routeCapRaw.toString());
       }
@@ -8684,7 +13017,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     } else {
       final cap = vehicleCapacity ?? 40;
       final remaining = cap - totalAssignedToRoute;
-      remainingCapacityStr = '$remaining seats ($totalAssignedToRoute / $cap assigned)';
+      remainingCapacityStr =
+          '$remaining seats ($totalAssignedToRoute / $cap assigned)';
     }
 
     return Column(
@@ -8700,24 +13034,32 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Assignment Summary', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Assignment Summary',
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
               const SizedBox(height: 12),
               _buildSaSummaryRow(Icons.alt_route_rounded, 'Route', routeName),
               const SizedBox(height: 8),
-              _buildSaSummaryRow(Icons.place_rounded, 'Stop', stopCode != '—' ? '$stopName ($stopCode)' : stopName),
+              _buildSaSummaryRow(Icons.place_rounded, 'Stop',
+                  stopCode != '—' ? '$stopName ($stopCode)' : stopName),
               const SizedBox(height: 8),
-              _buildSaSummaryRow(Icons.directions_bus_rounded, 'Stop Type', stopType),
+              _buildSaSummaryRow(
+                  Icons.directions_bus_rounded, 'Stop Type', stopType),
               const SizedBox(height: 8),
-              _buildSaSummaryRow(Icons.people_alt_rounded, 'Total Passengers at Stop', '$totalCount'),
+              _buildSaSummaryRow(Icons.people_alt_rounded,
+                  'Total Passengers at Stop', '$totalCount'),
               const SizedBox(height: 8),
-              _buildSaSummaryRow(Icons.check_circle_rounded, 'Currently Assigned', '${_saAssignedStudents.length}'),
+              _buildSaSummaryRow(Icons.check_circle_rounded,
+                  'Currently Assigned', '${_saAssignedStudents.length}'),
               const SizedBox(height: 8),
-              _buildSaSummaryRow(Icons.event_seat_rounded, 'Remaining Capacity', remainingCapacityStr),
+              _buildSaSummaryRow(Icons.event_seat_rounded, 'Remaining Capacity',
+                  remainingCapacityStr),
             ],
           ),
         ),
         const SizedBox(height: 16),
-
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -8731,26 +13073,48 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Assigned Passengers (${_saAssignedStudents.length})', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
-                  if (_saAssignedStudents.isNotEmpty)
+                  Expanded(
+                    child: Text(
+                      'Assigned Passengers (${_saAssignedStudents.length})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary),
+                    ),
+                  ),
+                  if (_saAssignedStudents.isNotEmpty) ...[
+                    const SizedBox(width: 8),
                     InkWell(
                       onTap: () {
-                        final ids = _saAssignedStudents.map((s) => s['id'].toString()).toList();
+                        final ids = _saAssignedStudents
+                            .map((s) => s['id'].toString())
+                            .toList();
                         _unassignStudentsFromStop(ids);
                       },
-                      child: Text('Remove All', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _red)),
+                      child: Text('Remove All',
+                          style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: _red)),
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
-
               if (_saIsLoadingStudents)
-                const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(strokeWidth: 2)))
+                const Center(
+                    child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: CircularProgressIndicator(strokeWidth: 2)))
               else if (_saAssignedStudents.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   child: Center(
-                    child: Text('No passengers assigned to this stop yet', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                    child: Text('No passengers assigned to this stop yet',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textSecondary)),
                   ),
                 )
               else
@@ -8758,20 +13122,35 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: _saAssignedStudents.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 8),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final st = _saAssignedStudents[index];
                     final name = st['full_name'] ?? st['name'] ?? 'User';
-                    final rawEmail = st['email'] ?? st['email_id'] ?? st['user_email'];
-                    final email = (rawEmail != null && rawEmail.toString().trim().isNotEmpty && rawEmail.toString() != '—')
+                    final rawEmail =
+                        st['email'] ?? st['email_id'] ?? st['user_email'];
+                    final email = (rawEmail != null &&
+                            rawEmail.toString().trim().isNotEmpty &&
+                            rawEmail.toString() != '—')
                         ? rawEmail.toString()
                         : '${name.toString().trim().toLowerCase().replaceAll(' ', '.')}@shamiit.edu.in';
                     final role = st['role'] ?? 'Student';
-                    final clsStr = (st['class_name'] != null && st['class_name'].toString() != 'null') ? st['class_name'].toString() : 'Staff';
+                    final clsStr = (st['class_name'] != null &&
+                            st['class_name'].toString() != 'null')
+                        ? st['class_name'].toString()
+                        : 'Staff';
                     final subtitle = '$email • $clsStr';
 
-                    final rawAvatar = (st['avatar_url'] ?? st['avatar'] ?? st['photo_url'] ?? st['profile_photo'])?.toString().trim();
-                    final hasAvatar = rawAvatar != null && rawAvatar.isNotEmpty && rawAvatar != 'null' && rawAvatar != '—';
+                    final rawAvatar = (st['avatar_url'] ??
+                            st['avatar'] ??
+                            st['photo_url'] ??
+                            st['profile_photo'])
+                        ?.toString()
+                        .trim();
+                    final hasAvatar = rawAvatar != null &&
+                        rawAvatar.isNotEmpty &&
+                        rawAvatar != 'null' &&
+                        rawAvatar != '—';
 
                     return Container(
                       padding: const EdgeInsets.all(10),
@@ -8784,10 +13163,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         children: [
                           CircleAvatar(
                             radius: 14,
-                            backgroundImage: hasAvatar ? NetworkImage(rawAvatar) : null,
+                            backgroundImage:
+                                hasAvatar ? NetworkImage(rawAvatar) : null,
                             backgroundColor: const Color(0xFFEEF2FF),
                             child: !hasAvatar
-                                ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))
+                                ? Text(
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : 'U',
+                                    style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary))
                                 : null,
                           ),
                           const SizedBox(width: 10),
@@ -8797,27 +13186,45 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                               children: [
                                 Row(
                                   children: [
-                                    Expanded(child: Text(name, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis)),
+                                    Expanded(
+                                        child: Text(name,
+                                            style: GoogleFonts.inter(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: _textPrimary),
+                                            overflow: TextOverflow.ellipsis)),
                                     const SizedBox(width: 6),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 1),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFEEF2FF),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: Text(role, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                                      child: Text(role,
+                                          style: GoogleFonts.inter(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary)),
                                     ),
                                   ],
                                 ),
-                                Text(subtitle, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary), overflow: TextOverflow.ellipsis),
+                                Text(subtitle,
+                                    style: GoogleFonts.inter(
+                                        fontSize: 10, color: _textSecondary),
+                                    overflow: TextOverflow.ellipsis),
                               ],
                             ),
                           ),
                           IconButton(
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
-                            icon: Icon(Icons.close_rounded, size: 16, color: _textSecondary),
-                            onPressed: () => _unassignStudentsFromStop([st['id'].toString()]),
+                            icon: Icon(Icons.close_rounded,
+                                size: 16, color: _textSecondary),
+                            onPressed: () => _unassignStudentsFromStop(
+                                [st['id'].toString()]),
                           ),
                         ],
                       ),
@@ -8828,7 +13235,6 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           ),
         ),
         const SizedBox(height: 16),
-
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -8842,8 +13248,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Recent Assignments', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
-                  Text('View All', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                  Expanded(
+                    child: Text(
+                      'Recent Assignments',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'View All',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -8858,19 +13285,29 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           color: Color(0xFFEEF2FF),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.assignment_ind_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+                        child: Icon(Icons.assignment_ind_outlined,
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(log['stop_name'] as String, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
-                            Text('${log['count']} Passengers Assigned', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                            Text(log['stop_name'] as String,
+                                style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary)),
+                            Text('${log['count']} Passengers Assigned',
+                                style: GoogleFonts.inter(
+                                    fontSize: 10, color: _textSecondary)),
                           ],
                         ),
                       ),
-                      Text(log['time'] as String, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                      Text(log['time'] as String,
+                          style: GoogleFonts.inter(
+                              fontSize: 10, color: _textSecondary)),
                     ],
                   ),
                 );
@@ -8887,16 +13324,38 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       children: [
         Icon(icon, size: 14, color: _textSecondary),
         const SizedBox(width: 8),
-        Text('$label:', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-        const SizedBox(width: 6),
         Expanded(
-          child: Text(value, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary), textAlign: TextAlign.right),
+          flex: 5,
+          child: Text(
+            '$label:',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 11, color: _textSecondary),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          flex: 4,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary),
+              textAlign: TextAlign.right,
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildSaFilterDropdown(String label, String value, List<String> options, ValueChanged<String?> onChanged) {
+  Widget _buildSaFilterDropdown(String label, String value,
+      List<String> options, ValueChanged<String?> onChanged) {
     final validVal = options.contains(value) ? value : 'All';
     return Container(
       height: 38,
@@ -8922,14 +13381,19 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     );
   }
 
-  double _calculateOsmRouteDistance(double lat1, double lon1, double lat2, double lon2) {
+  double _calculateOsmRouteDistance(
+      double lat1, double lon1, double lat2, double lon2) {
     if (lat1 == 0.0 || lon1 == 0.0 || lat2 == 0.0 || lon2 == 0.0) return 0.0;
-    if ((lat1 - lat2).abs() < 0.00001 && (lon1 - lon2).abs() < 0.00001) return 0.0;
+    if ((lat1 - lat2).abs() < 0.00001 && (lon1 - lon2).abs() < 0.00001)
+      return 0.0;
 
     const p = 0.017453292519943295; // Math.PI / 180
-    final a = 0.5 - math.cos((lat2 - lat1) * p) / 2 +
-        math.cos(lat1 * p) * math.cos(lat2 * p) *
-        (1 - math.cos((lon2 - lon1) * p)) / 2;
+    final a = 0.5 -
+        math.cos((lat2 - lat1) * p) / 2 +
+        math.cos(lat1 * p) *
+            math.cos(lat2 * p) *
+            (1 - math.cos((lon2 - lon1) * p)) /
+            2;
     final straightKm = 12742 * math.asin(math.sqrt(a)); // 2 * R; R = 6371 km
     // Apply OSM road routing winding factor (~1.30x) for actual road route distance
     final roadKm = straightKm * 1.30;
@@ -8937,11 +13401,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   String _calculateDepartureTime(dynamic arrivalRaw, dynamic departureRaw) {
-    if (departureRaw != null && departureRaw.toString().trim().isNotEmpty && departureRaw.toString().trim() != '—') {
+    if (departureRaw != null &&
+        departureRaw.toString().trim().isNotEmpty &&
+        departureRaw.toString().trim() != '—') {
       return _formatTime(departureRaw);
     }
 
-    if (arrivalRaw == null || arrivalRaw.toString().trim().isEmpty || arrivalRaw.toString().trim() == '—') {
+    if (arrivalRaw == null ||
+        arrivalRaw.toString().trim().isEmpty ||
+        arrivalRaw.toString().trim() == '—') {
       return '—';
     }
 
@@ -8968,7 +13436,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       final arrivalDt = DateTime(now.year, now.month, now.day, hour, minute);
       final departureDt = arrivalDt.add(const Duration(minutes: 5));
 
-      final depHour12 = departureDt.hour == 0 ? 12 : (departureDt.hour > 12 ? departureDt.hour - 12 : departureDt.hour);
+      final depHour12 = departureDt.hour == 0
+          ? 12
+          : (departureDt.hour > 12 ? departureDt.hour - 12 : departureDt.hour);
       final period = departureDt.hour >= 12 ? 'PM' : 'AM';
       final depMinStr = departureDt.minute.toString().padLeft(2, '0');
       final depHourStr = depHour12.toString().padLeft(2, '0');
@@ -8985,23 +13455,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final stopCode = stop['stop_code'] ?? 'ST-001';
     final sequence = stop['stop_sequence']?.toString() ?? '1';
     final arrivalTime = _formatTime(stop['estimated_arrival']);
-    final departureTime = _calculateDepartureTime(stop['estimated_arrival'], stop['estimated_departure']);
-    
+    final departureTime = _calculateDepartureTime(
+        stop['estimated_arrival'], stop['estimated_departure']);
+
     final lat = double.tryParse(stop['latitude']?.toString() ?? '') ?? 0.0;
     final lon = double.tryParse(stop['longitude']?.toString() ?? '') ?? 0.0;
     final count = _saStopStudentCounts[stop['id']?.toString()] ?? 0;
 
     double distKm = 0.0;
     if (stop['distance_from_previous'] != null) {
-      distKm = double.tryParse(stop['distance_from_previous'].toString()) ?? 0.0;
+      distKm =
+          double.tryParse(stop['distance_from_previous'].toString()) ?? 0.0;
     }
 
     if (distKm == 0.0 && _saStops.isNotEmpty) {
-      final idx = _saStops.indexWhere((s) => s['id']?.toString() == stop['id']?.toString());
+      final idx = _saStops
+          .indexWhere((s) => s['id']?.toString() == stop['id']?.toString());
       if (idx > 0) {
         final prevStop = _saStops[idx - 1];
-        final prevLat = double.tryParse(prevStop['latitude']?.toString() ?? '') ?? 0.0;
-        final prevLon = double.tryParse(prevStop['longitude']?.toString() ?? '') ?? 0.0;
+        final prevLat =
+            double.tryParse(prevStop['latitude']?.toString() ?? '') ?? 0.0;
+        final prevLon =
+            double.tryParse(prevStop['longitude']?.toString() ?? '') ?? 0.0;
         if (prevLat != 0.0 && prevLon != 0.0 && lat != 0.0 && lon != 0.0) {
           distKm = _calculateOsmRouteDistance(prevLat, prevLon, lat, lon);
         }
@@ -9021,15 +13496,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 color: const Color(0xFFEEF2FF),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.place_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+              child: Icon(Icons.place_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(stopName, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
-                  Text('Stop Code: $stopCode • Sequence #$sequence', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                  Text(stopName,
+                      style: GoogleFonts.inter(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text('Stop Code: $stopCode • Sequence #$sequence',
+                      style: GoogleFonts.inter(
+                          fontSize: 11, color: _textSecondary)),
                 ],
               ),
             ),
@@ -9043,15 +13523,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               _buildStopInfoDetailRow('Estimated Arrival', arrivalTime),
               _buildStopInfoDetailRow('Estimated Departure', departureTime),
               _buildStopInfoDetailRow('Distance from Prev Stop', distanceStr),
-              _buildStopInfoDetailRow('Assigned Passengers', '$count passengers'),
-              _buildStopInfoDetailRow('GPS Coordinates', lat != 0.0 ? '$lat, $lon' : '—'),
+              _buildStopInfoDetailRow(
+                  'Assigned Passengers', '$count passengers'),
+              _buildStopInfoDetailRow(
+                  'GPS Coordinates', lat != 0.0 ? '$lat, $lon' : '—'),
             ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Close', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+            child: Text('Close',
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -9064,8 +13547,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
-          Text(value, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text(label,
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+          Text(value,
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
         ],
       ),
     );
@@ -9090,7 +13578,7 @@ class PieChartPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
     final rect = Rect.fromCircle(center: center, radius: radius);
-    
+
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 14
@@ -9127,7 +13615,6 @@ class PieChartPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
 
-
 class CustomDonutPainter extends CustomPainter {
   final double completed;
   final double onTime;
@@ -9160,7 +13647,7 @@ class CustomDonutPainter extends CustomPainter {
     final double onTimePct = onTime / total;
     final double delayedPct = delayed / total;
     final double cancelledPct = cancelled / total;
-    
+
     final double otherCompleted = math.max(0.0, completed - onTime - delayed);
     final double otherCompletedPct = otherCompleted / total;
 
@@ -9198,12 +13685,14 @@ class CustomBarPainter extends CustomPainter {
   final Color barColor;
   final bool isDark;
 
-  CustomBarPainter({required this.data, required this.barColor, this.isDark = false});
+  CustomBarPainter(
+      {required this.data, required this.barColor, this.isDark = false});
 
   @override
   void paint(Canvas canvas, Size size) {
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     if (data.isEmpty) return;
 
     final paint = Paint()..color = barColor;
@@ -9228,7 +13717,7 @@ class CustomBarPainter extends CustomPainter {
     for (int i = 0; i <= 4; i++) {
       final double y = graphHeight - (i * (graphHeight / 4)) + 5;
       final int gridVal = (maxVal * i / 4).toInt();
-      
+
       canvas.drawLine(Offset(40, y), Offset(size.width, y), gridPaint);
 
       String gridText = '$gridVal';
@@ -9237,7 +13726,10 @@ class CustomBarPainter extends CustomPainter {
       }
       textPainter.text = TextSpan(
         text: gridText,
-        style: GoogleFonts.inter(fontSize: 8, color: const Color(0xFF94A3B8), fontWeight: FontWeight.bold),
+        style: GoogleFonts.inter(
+            fontSize: 8,
+            color: const Color(0xFF94A3B8),
+            fontWeight: FontWeight.bold),
       );
       textPainter.layout();
       textPainter.paint(canvas, Offset(5, y - textPainter.height / 2));
@@ -9247,7 +13739,8 @@ class CustomBarPainter extends CustomPainter {
     final double barWidth = math.max(12.0, barSpacing * 0.4);
 
     for (int i = 0; i < data.length; i++) {
-      final double val = double.tryParse(data[i]['value']?.toString() ?? '0') ?? 0.0;
+      final double val =
+          double.tryParse(data[i]['value']?.toString() ?? '0') ?? 0.0;
       final double barHeight = (val / maxVal) * (graphHeight - 10);
       final double x = 40 + (i * barSpacing) + (barSpacing - barWidth) / 2;
       final double y = graphHeight + 5 - barHeight;
@@ -9261,17 +13754,22 @@ class CustomBarPainter extends CustomPainter {
       final labelVal = val.toInt();
       textPainter.text = TextSpan(
         text: '$labelVal',
-        style: GoogleFonts.inter(fontSize: 8, fontWeight: FontWeight.bold, color: textPrimary),
+        style: GoogleFonts.inter(
+            fontSize: 8, fontWeight: FontWeight.bold, color: textPrimary),
       );
       textPainter.layout();
-      textPainter.paint(canvas, Offset(x + (barWidth - textPainter.width) / 2, y - textPainter.height - 4));
+      textPainter.paint(
+          canvas,
+          Offset(x + (barWidth - textPainter.width) / 2,
+              y - textPainter.height - 4));
 
       textPainter.text = TextSpan(
         text: data[i]['label'] ?? '',
         style: GoogleFonts.inter(fontSize: 8, color: textSecondary),
       );
       textPainter.layout();
-      textPainter.paint(canvas, Offset(x + (barWidth - textPainter.width) / 2, graphHeight + 12));
+      textPainter.paint(canvas,
+          Offset(x + (barWidth - textPainter.width) / 2, graphHeight + 12));
     }
   }
 
@@ -9284,12 +13782,14 @@ class CustomLinePainter extends CustomPainter {
   final Color lineColor;
   final bool isDark;
 
-  CustomLinePainter({required this.data, required this.lineColor, this.isDark = false});
+  CustomLinePainter(
+      {required this.data, required this.lineColor, this.isDark = false});
 
   @override
   void paint(Canvas canvas, Size size) {
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     if (data.isEmpty) return;
 
     final gridPaint = Paint()
@@ -9319,12 +13819,15 @@ class CustomLinePainter extends CustomPainter {
     for (int i = 0; i <= 4; i++) {
       final double y = graphHeight - (i * (graphHeight / 4)) + 5;
       final int gridVal = i * 25;
-      
+
       canvas.drawLine(Offset(45, y), Offset(size.width, y), gridPaint);
 
       textPainter.text = TextSpan(
         text: '$gridVal%',
-        style: GoogleFonts.inter(fontSize: 8, color: const Color(0xFF94A3B8), fontWeight: FontWeight.bold),
+        style: GoogleFonts.inter(
+            fontSize: 8,
+            color: const Color(0xFF94A3B8),
+            fontWeight: FontWeight.bold),
       );
       textPainter.layout();
       textPainter.paint(canvas, Offset(5, y - textPainter.height / 2));
@@ -9334,8 +13837,10 @@ class CustomLinePainter extends CustomPainter {
     final double stepX = data.length > 1 ? graphWidth / (data.length - 1) : 0.0;
 
     for (int i = 0; i < data.length; i++) {
-      final double val = double.tryParse(data[i]['value']?.toString() ?? '0') ?? 0.0;
-      final double x = data.length == 1 ? 45 + (graphWidth / 2) : 45 + (i * stepX);
+      final double val =
+          double.tryParse(data[i]['value']?.toString() ?? '0') ?? 0.0;
+      final double x =
+          data.length == 1 ? 45 + (graphWidth / 2) : 45 + (i * stepX);
       final double y = graphHeight + 5 - ((val / 100) * (graphHeight - 10));
       points.add(Offset(x, y));
     }
@@ -9347,7 +13852,8 @@ class CustomLinePainter extends CustomPainter {
     canvas.drawPath(path, linePaint);
 
     for (int i = 0; i < points.length; i++) {
-      final double val = double.tryParse(data[i]['value']?.toString() ?? '0') ?? 0.0;
+      final double val =
+          double.tryParse(data[i]['value']?.toString() ?? '0') ?? 0.0;
       final offset = points[i];
 
       canvas.drawCircle(offset, 5, pointPaint);
@@ -9355,17 +13861,22 @@ class CustomLinePainter extends CustomPainter {
 
       textPainter.text = TextSpan(
         text: '${val.toStringAsFixed(1)}%',
-        style: GoogleFonts.inter(fontSize: 8, fontWeight: FontWeight.bold, color: textPrimary),
+        style: GoogleFonts.inter(
+            fontSize: 8, fontWeight: FontWeight.bold, color: textPrimary),
       );
       textPainter.layout();
-      textPainter.paint(canvas, Offset(offset.dx - textPainter.width / 2, offset.dy - textPainter.height - 6));
+      textPainter.paint(
+          canvas,
+          Offset(offset.dx - textPainter.width / 2,
+              offset.dy - textPainter.height - 6));
 
       textPainter.text = TextSpan(
         text: data[i]['label'] ?? '',
         style: GoogleFonts.inter(fontSize: 8, color: textSecondary),
       );
       textPainter.layout();
-      textPainter.paint(canvas, Offset(offset.dx - textPainter.width / 2, graphHeight + 12));
+      textPainter.paint(
+          canvas, Offset(offset.dx - textPainter.width / 2, graphHeight + 12));
     }
   }
 
@@ -9432,4 +13943,3 @@ class CustomRouteDonutPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
-

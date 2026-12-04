@@ -17,7 +17,6 @@ class AdminBottomNav extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return Container(
-      height: 56,
       decoration: BoxDecoration(
         color: theme.cardColor,
         border: Border(
@@ -37,21 +36,33 @@ class AdminBottomNav extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildNavItem(context, Icons.space_dashboard_rounded, 'Dashboard', '/admin/dashboard'),
-            _buildNavItem(context, Icons.school_outlined, 'Schools', '/admin/schools'),
-            _buildNavItem(context, Icons.people_outline_rounded, 'Users', '/admin/users'),
-            _buildNavItem(context, Icons.directions_bus_rounded, 'Fleet', '/admin/vehicle-dashboard'),
-            _buildActionItem(
-              context,
-              Icons.grid_view_rounded,
-              'All Modules',
-              onMenuPressed ?? () {},
-              isDark: isDark,
-            ),
-          ],
+        child: SizedBox(
+          height: 58,
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildNavItem(context, Icons.space_dashboard_rounded, 'Dashboard', '/admin/dashboard'),
+              ),
+              Expanded(
+                child: _buildNavItem(context, Icons.school_outlined, 'Schools', '/admin/schools'),
+              ),
+              Expanded(
+                child: _buildNavItem(context, Icons.people_outline_rounded, 'Users', '/admin/users'),
+              ),
+              Expanded(
+                child: _buildNavItem(context, Icons.directions_bus_rounded, 'Fleet', '/admin/vehicle-dashboard'),
+              ),
+              Expanded(
+                child: _buildActionItem(
+                  context,
+                  Icons.grid_view_rounded,
+                  'All Modules',
+                  onMenuPressed ?? () {},
+                  isDark: isDark,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -72,10 +83,11 @@ class AdminBottomNav extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            width: 46,
+            width: 44,
             height: 26,
             decoration: BoxDecoration(
               color: isActive
@@ -92,19 +104,22 @@ class AdminBottomNav extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isActive
-                    ? (isDark ? Colors.white : const Color(0xFF4F46E5))
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                fontSize: 9,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                fontFamily: 'Outfit',
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: isActive
+                      ? (isDark ? Colors.white : const Color(0xFF4F46E5))
+                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  fontSize: 10,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                  fontFamily: 'Outfit',
+                ),
+                maxLines: 1,
               ),
-              maxLines: 1,
             ),
           ),
         ],
@@ -124,9 +139,10 @@ class AdminBottomNav extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 46,
+            width: 44,
             height: 26,
             decoration: BoxDecoration(
               color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
@@ -139,17 +155,20 @@ class AdminBottomNav extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Color(0xFF6366F1),
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Outfit',
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFF6366F1),
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit',
+                ),
+                maxLines: 1,
               ),
-              maxLines: 1,
             ),
           ),
         ],

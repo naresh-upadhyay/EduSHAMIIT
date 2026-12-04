@@ -219,7 +219,10 @@ class _AutoRecordingRulesDialogState
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
+                        colors: [
+                          Theme.of(context).colorScheme.primary,
+                          const Color(0xFF7C3AED)
+                        ],
                       ),
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -245,11 +248,15 @@ class _AutoRecordingRulesDialogState
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 2.5),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
                                     .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                    color: Theme.of(context).colorScheme.primary
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
                                         .withValues(alpha: 0.4)),
                               ),
                               child: const Text('SHAMIIT Rules Engine',

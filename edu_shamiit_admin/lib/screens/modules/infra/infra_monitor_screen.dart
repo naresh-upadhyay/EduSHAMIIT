@@ -8,7 +8,8 @@ class AdminInfraMonitorScreen extends StatefulWidget {
   const AdminInfraMonitorScreen({super.key});
 
   @override
-  State<AdminInfraMonitorScreen> createState() => _AdminInfraMonitorScreenState();
+  State<AdminInfraMonitorScreen> createState() =>
+      _AdminInfraMonitorScreenState();
 }
 
 class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
@@ -23,15 +24,16 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
   List<dynamic> _institutions = [];
   List<dynamic> _chartData = [];
   List<dynamic> _services = [];
-  
+
   // Filtering & Search
   String _searchQuery = "";
   String _selectedStatus = "All Status";
   String _selectedRegion = "All Regions";
   String _selectedEnv = "All Environments";
-  
+
   Timer? _refreshTimer;
-  final TransformationController _mapTransformationController = TransformationController();
+  final TransformationController _mapTransformationController =
+      TransformationController();
 
   // Inspected Server & Diagnostics State
   Map<String, dynamic>? _selectedServer;
@@ -43,7 +45,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
   final ScrollController _terminalScrollController = ScrollController();
   final Map<String, bool> _restartingContainers = {};
   String _activeInspectorTab = "Metrics";
-  final TextEditingController _terminalInputController = TextEditingController();
+  final TextEditingController _terminalInputController =
+      TextEditingController();
 
   @override
   void initState() {
@@ -80,7 +83,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       }
     }
     try {
-      final res = await ApiService().get('/admin/schools/infra/stats', useCache: false);
+      final res =
+          await ApiService().get('/admin/schools/infra/stats', useCache: false);
       if (res['success'] == true) {
         final data = res['data'] ?? {};
         setState(() {
@@ -102,13 +106,19 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
             if (matched != null) {
               _selectedServer = matched;
               // Push to history
-              _selectedServerCpuHistory.add((matched['cpu_usage'] ?? 0.0).toDouble());
-              _selectedServerRamHistory.add((matched['memory_usage'] ?? 0.0).toDouble());
-              _selectedServerNetHistory.add((matched['network_in_out'] ?? 0.0).toDouble());
-              
-              if (_selectedServerCpuHistory.length > 10) _selectedServerCpuHistory.removeAt(0);
-              if (_selectedServerRamHistory.length > 10) _selectedServerRamHistory.removeAt(0);
-              if (_selectedServerNetHistory.length > 10) _selectedServerNetHistory.removeAt(0);
+              _selectedServerCpuHistory
+                  .add((matched['cpu_usage'] ?? 0.0).toDouble());
+              _selectedServerRamHistory
+                  .add((matched['memory_usage'] ?? 0.0).toDouble());
+              _selectedServerNetHistory
+                  .add((matched['network_in_out'] ?? 0.0).toDouble());
+
+              if (_selectedServerCpuHistory.length > 10)
+                _selectedServerCpuHistory.removeAt(0);
+              if (_selectedServerRamHistory.length > 10)
+                _selectedServerRamHistory.removeAt(0);
+              if (_selectedServerNetHistory.length > 10)
+                _selectedServerNetHistory.removeAt(0);
             }
           }
         });
@@ -136,17 +146,20 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       _selectedServerCpuHistory.clear();
       _selectedServerRamHistory.clear();
       _selectedServerNetHistory.clear();
-      
+
       // Populate with seed history
       double currentCpu = (server['cpu_usage'] ?? 40.0).toDouble();
       double currentRam = (server['memory_usage'] ?? 50.0).toDouble();
       double currentNet = (server['network_in_out'] ?? 30.0).toDouble();
-      
+
       for (int i = 9; i >= 0; i--) {
         // Add random slight variations back in time
-        _selectedServerCpuHistory.add((currentCpu - (5 - i) * 1.5).clamp(1.0, 99.0));
-        _selectedServerRamHistory.add((currentRam - (5 - i) * 0.5).clamp(1.0, 99.0));
-        _selectedServerNetHistory.add((currentNet - (5 - i) * 2.0).clamp(1.0, 99.0));
+        _selectedServerCpuHistory
+            .add((currentCpu - (5 - i) * 1.5).clamp(1.0, 99.0));
+        _selectedServerRamHistory
+            .add((currentRam - (5 - i) * 0.5).clamp(1.0, 99.0));
+        _selectedServerNetHistory
+            .add((currentNet - (5 - i) * 2.0).clamp(1.0, 99.0));
       }
 
       _terminalOutput = [
@@ -164,11 +177,11 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
   }
 
   final Map<String, Color> _schoolColors = {
-    'Shami Innovation Academy': const Color(0xFF10B981), 
-    'EduSHAMIIT International School': const Color(0xFFF59E0B), 
-    'KING INSTITUE': const Color(0xFF3B82F6), 
-    'YACU': const Color(0xFFEF4444), 
-    'KING JI TEST': const Color(0xFF8B5CF6), 
+    'Shami Innovation Academy': const Color(0xFF10B981),
+    'EduSHAMIIT International School': const Color(0xFFF59E0B),
+    'KING INSTITUE': const Color(0xFF3B82F6),
+    'YACU': const Color(0xFFEF4444),
+    'KING JI TEST': const Color(0xFF8B5CF6),
   };
 
   @override
@@ -204,24 +217,35 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
         actions: isMobile
             ? null
             : [
-                _buildDropdownFilter(_selectedEnv, ["All Environments", "Production", "Staging", "Development"], (val) {
+                _buildDropdownFilter(_selectedEnv, [
+                  "All Environments",
+                  "Production",
+                  "Staging",
+                  "Development"
+                ], (val) {
                   if (val != null) setState(() => _selectedEnv = val);
                 }, theme, isDark),
                 const SizedBox(width: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: isDark ? Colors.white10 : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.calendar_today_outlined, size: 14, color: isDark ? Colors.white70 : Colors.black54),
+                      Icon(Icons.calendar_today_outlined,
+                          size: 14,
+                          color: isDark ? Colors.white70 : Colors.black54),
                       const SizedBox(width: 8),
                       Text(
                         "${DateFormat('MMM dd').format(DateTime.now().subtract(const Duration(days: 7)))} - ${DateFormat('MMM dd, yyyy').format(DateTime.now())}",
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -232,12 +256,15 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                         width: 24,
                         height: 24,
                         child: Padding(
-                          padding: EdgeInsets.all(4.0),
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                          padding: const EdgeInsets.all(4.0),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       )
                     : IconButton(
-                        icon: Icon(Icons.refresh_rounded, color: isDark ? Colors.white : Colors.black87),
+                        icon: Icon(Icons.refresh_rounded,
+                            color: isDark ? Colors.white : Colors.black87),
                         onPressed: _fetchStats,
                         tooltip: "Refresh Diagnostics",
                       ),
@@ -245,47 +272,67 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               ],
       ),
       body: Scrollbar(
-              controller: _scrollController,
-              thumbVisibility: true,
-              trackVisibility: true,
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                child: _isLoading
-                    ? SizedBox(
-                        height: 400,
-                        child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
-                      )
-                    : Column(
+        controller: _scrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20),
+          child: _isLoading
+              ? SizedBox(
+                  height: 400,
+                  child: Center(
+                      child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.primary)),
+                )
+              : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (isMobile) ...[
                       Row(
                         children: [
                           Expanded(
-                            child: _buildDropdownFilter(_selectedEnv, ["All Environments", "Production", "Staging", "Development"], (val) {
-                              if (val != null) setState(() => _selectedEnv = val);
+                            child: _buildDropdownFilter(_selectedEnv, [
+                              "All Environments",
+                              "Production",
+                              "Staging",
+                              "Development"
+                            ], (val) {
+                              if (val != null)
+                                setState(() => _selectedEnv = val);
                             }, theme, isDark),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 8),
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.white10 : const Color(0xFFF8FAFC),
+                                color: isDark
+                                    ? Colors.white10
+                                    : const Color(0xFFF8FAFC),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                    color: isDark
+                                        ? Colors.white10
+                                        : const Color(0xFFE2E8F0)),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.calendar_today_outlined, size: 12, color: isDark ? Colors.white70 : Colors.black54),
+                                  Icon(Icons.calendar_today_outlined,
+                                      size: 12,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.black54),
                                   const SizedBox(width: 4),
                                   Flexible(
                                     child: Text(
                                       "${DateFormat('MMM dd').format(DateTime.now().subtract(const Duration(days: 7)))} - ${DateFormat('MMM dd').format(DateTime.now())}",
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -299,12 +346,19 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                                   width: 24,
                                   height: 24,
                                   child: Padding(
-                                    padding: EdgeInsets.all(4.0),
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                                    padding: const EdgeInsets.all(4.0),
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
                                   ),
                                 )
                               : IconButton(
-                                  icon: Icon(Icons.refresh_rounded, color: isDark ? Colors.white : Colors.black87),
+                                  icon: Icon(Icons.refresh_rounded,
+                                      color: isDark
+                                          ? Colors.white
+                                          : Colors.black87),
                                   onPressed: _fetchStats,
                                 ),
                         ],
@@ -393,19 +447,23 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                     _buildTopologyCard(isDark, theme),
                   ],
                 ),
-              ),
-            ),
+        ),
+      ),
     );
   }
 
   // Helper Filters
-  Widget _buildDropdownFilter(String value, List<String> items, void Function(String?) onChanged, ThemeData theme, bool isDark) {
+  Widget _buildDropdownFilter(String value, List<String> items,
+      void Function(String?) onChanged, ThemeData theme, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF8FAFC),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.03)
+            : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
@@ -416,7 +474,9 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
             fontWeight: FontWeight.bold,
             color: isDark ? Colors.white : const Color(0xFF0F172A),
           ),
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+          items: items
+              .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+              .toList(),
           onChanged: onChanged,
         ),
       ),
@@ -439,7 +499,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
           cols = 1;
         }
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((width - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((width - totalSpacing) / cols).floorToDouble();
 
         final cards = [
           _buildKpiCard(
@@ -501,19 +562,22 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+          children:
+              cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
         );
       },
     );
   }
 
-  Widget _buildKpiCard(String label, String value, String sub, IconData icon, Color color, bool isDark, ThemeData theme) {
+  Widget _buildKpiCard(String label, String value, String sub, IconData icon,
+      Color color, bool isDark, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -524,8 +588,11 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
             children: [
               Expanded(
                 child: Text(
-                  label, 
-                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 10, fontWeight: FontWeight.bold),
+                  label,
+                  style: const TextStyle(
+                      color: Color(0xFF64748B),
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -533,26 +600,32 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               const SizedBox(width: 4),
               Container(
                 padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.1),
+                    shape: BoxShape.circle),
                 child: Icon(icon, color: color, size: 14),
               ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            value, 
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+            value,
+            style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Outfit'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 4),
           Text(
-            sub, 
+            sub,
             style: TextStyle(
-              color: sub.contains('↑') || sub.contains('Healthy') ? const Color(0xFF10B981) : const Color(0xFFEF4444), 
-              fontSize: 9, 
-              fontWeight: FontWeight.bold
-            ),
+                color: sub.contains('↑') || sub.contains('Healthy')
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFEF4444),
+                fontSize: 9,
+                fontWeight: FontWeight.bold),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -569,189 +642,195 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Builder(
-            builder: (context) {
-              final width = MediaQuery.of(context).size.width;
-              final isMobileCard = width < 600;
-              return isMobileCard
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("System Health Overview", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                        const SizedBox(height: 2),
-                        Text(
-                          "Interactive Map: Zoom, drag and click nodes to inspect details.",
-                          style: TextStyle(color: isDark ? Colors.white60 : Colors.black54, fontSize: 10),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            if (_selectedServer != null)
-                              TextButton.icon(
-                                icon: const Icon(Icons.close_rounded, size: 14, color: Color(0xFFEF4444)),
-                                label: const Text(
-                                  "Clear",
-                                  style: TextStyle(color: Color(0xFFEF4444), fontSize: 11, fontWeight: FontWeight.bold),
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _selectedServer = null;
-                                  });
-                                },
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  minimumSize: Size.zero,
-                                ),
-                              ),
-                            const SizedBox(width: 8),
-                            _buildDropdownFilter(_selectedRegion, ["All Regions", "Mumbai", "Frankfurt", "Oregon", "São Paulo"], (val) {
-                              if (val != null) setState(() => _selectedRegion = val);
-                            }, theme, isDark),
-                          ],
-                        ),
-                      ],
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text("System Health Overview", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                              const SizedBox(height: 2),
-                              Text(
-                                "Interactive Map: Zoom, drag and click nodes to inspect details.",
-                                style: TextStyle(color: isDark ? Colors.white60 : Colors.black54, fontSize: 10),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 2,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            if (_selectedServer != null)
-                              TextButton.icon(
-                                icon: const Icon(Icons.close_rounded, size: 14, color: Color(0xFFEF4444)),
-                                label: const Text(
-                                  "Clear Selection",
-                                  style: TextStyle(color: Color(0xFFEF4444), fontSize: 11, fontWeight: FontWeight.bold),
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    _selectedServer = null;
-                                  });
-                                },
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  minimumSize: Size.zero,
-                                ),
-                              ),
-                            const SizedBox(width: 8),
-                            _buildDropdownFilter(_selectedRegion, ["All Regions", "Mumbai", "Frankfurt", "Oregon", "São Paulo"], (val) {
-                              if (val != null) setState(() => _selectedRegion = val);
-                            }, theme, isDark),
-                          ],
-                        ),
-                      ],
-                    );
-            }
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                final width = MediaQuery.of(context).size.width;
-                final isMobileCard = width < 600;
-                if (isMobileCard) {
-                  return Column(
+          Builder(builder: (context) {
+            final width = MediaQuery.of(context).size.width;
+            final isMobileCard = width < 600;
+            return isMobileCard
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Text("System Health Overview",
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Outfit')),
+                      const SizedBox(height: 2),
+                      Text(
+                        "Interactive Map: Zoom, drag and click nodes to inspect details.",
+                        style: TextStyle(
+                            color: isDark ? Colors.white60 : Colors.black54,
+                            fontSize: 10),
+                      ),
+                      const SizedBox(height: 10),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Expanded(child: _buildMapLegendItem("Healthy", "${_healthSummary['healthy'] ?? 0}", const Color(0xFF10B981))),
+                          if (_selectedServer != null)
+                            TextButton.icon(
+                              icon: const Icon(Icons.close_rounded,
+                                  size: 14, color: Color(0xFFEF4444)),
+                              label: const Text(
+                                "Clear",
+                                style: TextStyle(
+                                    color: Color(0xFFEF4444),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _selectedServer = null;
+                                });
+                              },
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                minimumSize: Size.zero,
+                              ),
+                            ),
                           const SizedBox(width: 8),
-                          Expanded(child: _buildMapLegendItem("Warning", "${_healthSummary['warning'] ?? 0}", const Color(0xFFF59E0B))),
-                          const SizedBox(width: 8),
-                          Expanded(child: _buildMapLegendItem("Critical", "${_healthSummary['critical'] ?? 0}", const Color(0xFFEF4444))),
+                          _buildDropdownFilter(_selectedRegion, [
+                            "All Regions",
+                            "Mumbai",
+                            "Frankfurt",
+                            "Oregon",
+                            "São Paulo"
+                          ], (val) {
+                            if (val != null)
+                              setState(() => _selectedRegion = val);
+                          }, theme, isDark),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: GoogleMapsStyleInfraMap(
-                              servers: _servers.where((s) {
-                                final r = s['region']?.toString() ?? '';
-                                if (_selectedRegion != "All Regions" && _selectedRegion != r) {
-                                  return false;
-                                }
-                                return true;
-                              }).toList(),
-                              selectedServer: _selectedServer,
-                              isDark: isDark,
-                              transformationController: _mapTransformationController,
-                              onServerSelected: (s) {
-                                _selectServer(s);
-                              },
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text("System Health Overview",
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    fontFamily: 'Outfit')),
+                            const SizedBox(height: 2),
+                            Text(
+                              "Interactive Map: Zoom, drag and click nodes to inspect details.",
+                              style: TextStyle(
+                                  color:
+                                      isDark ? Colors.white60 : Colors.black54,
+                                  fontSize: 10),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 2,
                             ),
-                          ),
+                          ],
                         ),
+                      ),
+                      Row(
+                        children: [
+                          if (_selectedServer != null)
+                            TextButton.icon(
+                              icon: const Icon(Icons.close_rounded,
+                                  size: 14, color: Color(0xFFEF4444)),
+                              label: const Text(
+                                "Clear Selection",
+                                style: TextStyle(
+                                    color: Color(0xFFEF4444),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _selectedServer = null;
+                                });
+                              },
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                minimumSize: Size.zero,
+                              ),
+                            ),
+                          const SizedBox(width: 8),
+                          _buildDropdownFilter(_selectedRegion, [
+                            "All Regions",
+                            "Mumbai",
+                            "Frankfurt",
+                            "Oregon",
+                            "São Paulo"
+                          ], (val) {
+                            if (val != null)
+                              setState(() => _selectedRegion = val);
+                          }, theme, isDark),
+                        ],
                       ),
                     ],
                   );
-                }
-
-                return Row(
+          }),
+          const SizedBox(height: 16),
+          Expanded(
+            child: Builder(builder: (context) {
+              final width = MediaQuery.of(context).size.width;
+              final isMobileCard = width < 600;
+              if (isMobileCard) {
+                return Column(
                   children: [
-                    SizedBox(
-                      width: 140,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildMapLegendItem("Healthy", "${_healthSummary['healthy'] ?? 0}", const Color(0xFF10B981)),
-                          const SizedBox(height: 12),
-                          _buildMapLegendItem("Warning", "${_healthSummary['warning'] ?? 0}", const Color(0xFFF59E0B)),
-                          const SizedBox(height: 12),
-                          _buildMapLegendItem("Critical", "${_healthSummary['critical'] ?? 0}", const Color(0xFFEF4444)),
-                        ],
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Expanded(
+                            child: _buildMapLegendItem(
+                                "Healthy",
+                                "${_healthSummary['healthy'] ?? 0}",
+                                const Color(0xFF10B981))),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: _buildMapLegendItem(
+                                "Warning",
+                                "${_healthSummary['warning'] ?? 0}",
+                                const Color(0xFFF59E0B))),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: _buildMapLegendItem(
+                                "Critical",
+                                "${_healthSummary['critical'] ?? 0}",
+                                const Color(0xFFEF4444))),
+                      ],
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(height: 12),
                     Expanded(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
+                          border: Border.all(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFF1F5F9)),
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: GoogleMapsStyleInfraMap(
                             servers: _servers.where((s) {
                               final r = s['region']?.toString() ?? '';
-                              if (_selectedRegion != "All Regions" && _selectedRegion != r) {
+                              if (_selectedRegion != "All Regions" &&
+                                  _selectedRegion != r) {
                                 return false;
                               }
                               return true;
                             }).toList(),
                             selectedServer: _selectedServer,
                             isDark: isDark,
-                            transformationController: _mapTransformationController,
+                            transformationController:
+                                _mapTransformationController,
                             onServerSelected: (s) {
                               _selectServer(s);
                             },
@@ -762,7 +841,70 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                   ],
                 );
               }
-            ),
+
+              return Row(
+                children: [
+                  SizedBox(
+                    width: 140,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildMapLegendItem(
+                            "Healthy",
+                            "${_healthSummary['healthy'] ?? 0}",
+                            const Color(0xFF10B981)),
+                        const SizedBox(height: 12),
+                        _buildMapLegendItem(
+                            "Warning",
+                            "${_healthSummary['warning'] ?? 0}",
+                            const Color(0xFFF59E0B)),
+                        const SizedBox(height: 12),
+                        _buildMapLegendItem(
+                            "Critical",
+                            "${_healthSummary['critical'] ?? 0}",
+                            const Color(0xFFEF4444)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: isDark
+                                ? Colors.white10
+                                : const Color(0xFFF1F5F9)),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: GoogleMapsStyleInfraMap(
+                          servers: _servers.where((s) {
+                            final r = s['region']?.toString() ?? '';
+                            if (_selectedRegion != "All Regions" &&
+                                _selectedRegion != r) {
+                              return false;
+                            }
+                            return true;
+                          }).toList(),
+                          selectedServer: _selectedServer,
+                          isDark: isDark,
+                          transformationController:
+                              _mapTransformationController,
+                          onServerSelected: (s) {
+                            _selectServer(s);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
           ),
         ],
       ),
@@ -778,9 +920,11 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         const Spacer(),
-        Text(count, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+        Text(count,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
       ],
     );
   }
@@ -789,11 +933,12 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
     if (cmd.trim().isEmpty) return;
     final cleanCmd = cmd.trim();
     final lowerCmd = cleanCmd.toLowerCase();
-    
+
     setState(() {
-      _terminalOutput.add("root@${_selectedServer?['name'] ?? 'system'}:~# $cleanCmd");
+      _terminalOutput
+          .add("root@${_selectedServer?['name'] ?? 'system'}:~# $cleanCmd");
     });
-    
+
     _terminalInputController.clear();
     _scrollTerminalToBottom();
 
@@ -803,7 +948,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       });
       return;
     }
-    
+
     if (lowerCmd == 'help') {
       setState(() {
         _terminalOutput.addAll([
@@ -868,7 +1013,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -877,7 +1023,10 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0))),
+              border: Border(
+                  bottom: BorderSide(
+                      color:
+                          isDark ? Colors.white10 : const Color(0xFFE2E8F0))),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -891,13 +1040,17 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                           Container(
                             width: 8,
                             height: 8,
-                            decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                            decoration: BoxDecoration(
+                                color: statusColor, shape: BoxShape.circle),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               server['name'] ?? 'Node Inspector',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, fontFamily: 'Outfit'),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  fontFamily: 'Outfit'),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -906,7 +1059,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                       const SizedBox(height: 2),
                       Text(
                         "${server['ip_address'] ?? '0.0.0.0'} • ${server['region'] ?? 'Unknown Region'}",
-                        style: const TextStyle(color: Colors.grey, fontSize: 10),
+                        style:
+                            const TextStyle(color: Colors.grey, fontSize: 10),
                       ),
                     ],
                   ),
@@ -924,11 +1078,13 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               ],
             ),
           ),
-          
+
           // Tab bar
           Container(
             height: 36,
-            color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.02)
+                : const Color(0xFFF8FAFC),
             child: Row(
               children: ["Metrics", "Services", "Console"].map((tab) {
                 final isSelected = _activeInspectorTab == tab;
@@ -944,7 +1100,9 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : Colors.transparent,
                             width: 2,
                           ),
                         ),
@@ -953,8 +1111,11 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                         tab,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white60 : Colors.black54),
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : (isDark ? Colors.white60 : Colors.black54),
                         ),
                       ),
                     ),
@@ -963,7 +1124,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               }).toList(),
             ),
           ),
-          
+
           // Tab Content
           Expanded(
             child: Padding(
@@ -996,15 +1157,19 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildInspectorMetricPill("CPU", "${server['cpu_usage']}%", const Color(0xFFEF4444)),
-            _buildInspectorMetricPill("RAM", "${server['memory_usage']}%", const Color(0xFF3B82F6)),
-            _buildInspectorMetricPill("Network", "${server['network_in_out']} MB/s", const Color(0xFF10B981)),
+            _buildInspectorMetricPill(
+                "CPU", "${server['cpu_usage']}%", const Color(0xFFEF4444)),
+            _buildInspectorMetricPill(
+                "RAM", "${server['memory_usage']}%", const Color(0xFF3B82F6)),
+            _buildInspectorMetricPill("Network",
+                "${server['network_in_out']} MB/s", const Color(0xFF10B981)),
           ],
         ),
         const SizedBox(height: 12),
         const Text(
           "Performance History (Real-Time)",
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
+          style: TextStyle(
+              fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey),
         ),
         const SizedBox(height: 8),
         Expanded(
@@ -1019,8 +1184,10 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               maxY: 100,
               lineBarsData: [
                 LineChartBarData(
-                  spots: List.generate(_selectedServerCpuHistory.length, (index) {
-                    return FlSpot(index.toDouble(), _selectedServerCpuHistory[index]);
+                  spots:
+                      List.generate(_selectedServerCpuHistory.length, (index) {
+                    return FlSpot(
+                        index.toDouble(), _selectedServerCpuHistory[index]);
                   }),
                   isCurved: true,
                   color: const Color(0xFFEF4444),
@@ -1033,8 +1200,10 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                   ),
                 ),
                 LineChartBarData(
-                  spots: List.generate(_selectedServerRamHistory.length, (index) {
-                    return FlSpot(index.toDouble(), _selectedServerRamHistory[index]);
+                  spots:
+                      List.generate(_selectedServerRamHistory.length, (index) {
+                    return FlSpot(
+                        index.toDouble(), _selectedServerRamHistory[index]);
                   }),
                   isCurved: true,
                   color: const Color(0xFF3B82F6),
@@ -1065,26 +1234,35 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.bold)),
+          Text(title,
+              style: TextStyle(
+                  color: color, fontSize: 8, fontWeight: FontWeight.bold)),
           const SizedBox(height: 2),
-          Text(val, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+          Text(val,
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
         ],
       ),
     );
   }
 
-  Future<void> _controlService(String serverName, String serviceName, String action) async {
+  Future<void> _controlService(
+      String serverName, String serviceName, String action) async {
     final key = "${serverName}_$serviceName";
-    
+
     // Map service name to real clean Docker container name on the host system
     String cmdName = "";
     if (serviceName.contains("Nginx")) {
       cmdName = "edushamiit-nginx";
-    } else if (serviceName.contains("Node")) cmdName = "edushamiit-api";
-    else if (serviceName.contains("Postgres")) cmdName = "supabase-db";
-    else if (serviceName.contains("Redis")) cmdName = "edushamiit-redis";
-    else cmdName = serviceName.toLowerCase().replaceAll(' ', '_');
-    
+    } else if (serviceName.contains("Node"))
+      cmdName = "edushamiit-api";
+    else if (serviceName.contains("Postgres"))
+      cmdName = "supabase-db";
+    else if (serviceName.contains("Redis"))
+      cmdName = "edushamiit-redis";
+    else
+      cmdName = serviceName.toLowerCase().replaceAll(' ', '_');
+
     // Simulate terminal command log for realism
     if (action == 'restart') {
       _executeTerminalCommand("docker restart $cmdName");
@@ -1101,7 +1279,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
     });
 
     try {
-      final res = await ApiService().post('/admin/schools/infra/services/control', {
+      final res =
+          await ApiService().post('/admin/schools/infra/services/control', {
         'server_name': serverName,
         'service_name': serviceName,
         'action': action,
@@ -1112,7 +1291,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to control service: ${res['message']}')),
+            SnackBar(
+                content: Text('Failed to control service: ${res['message']}')),
           );
         }
       }
@@ -1137,7 +1317,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
 
   Widget _buildInspectorServicesTab(bool isDark, ThemeData theme) {
     final serverName = _selectedServer?['name'] ?? '';
-    List<dynamic> serverServices = _services.where((s) => s['host_server'] == serverName).toList();
+    List<dynamic> serverServices =
+        _services.where((s) => s['host_server'] == serverName).toList();
     if (serverServices.isEmpty) {
       serverServices = [
         {'name': 'Web Server (Nginx)', 'status': 'running', 'port': 80},
@@ -1149,7 +1330,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
 
     return ListView.separated(
       itemCount: serverServices.length,
-      separatorBuilder: (context, index) => const Divider(height: 12, thickness: 0.5),
+      separatorBuilder: (context, index) =>
+          const Divider(height: 12, thickness: 0.5),
       itemBuilder: (context, index) {
         final s = serverServices[index];
         final name = s['name'] ?? '';
@@ -1159,7 +1341,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
         final isRestarting = _restartingContainers[key] ?? false;
 
         Color indicatorColor = const Color(0xFF10B981);
-        if (status == 'warning' || status == 'restarting') indicatorColor = const Color(0xFFF59E0B);
+        if (status == 'warning' || status == 'restarting')
+          indicatorColor = const Color(0xFFF59E0B);
         if (status == 'stopped') indicatorColor = const Color(0xFFEF4444);
 
         final isStopped = status == 'stopped';
@@ -1174,21 +1357,28 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                     SizedBox(
                       width: 12,
                       height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.primary),
                     )
                   else
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: BoxDecoration(color: indicatorColor, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                          color: indicatorColor, shape: BoxShape.circle),
                     ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        Text("Port: $port • Protocol: TCP", style: const TextStyle(color: Colors.grey, fontSize: 9)),
+                        Text(name,
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold)),
+                        Text("Port: $port • Protocol: TCP",
+                            style: const TextStyle(
+                                color: Colors.grey, fontSize: 9)),
                       ],
                     ),
                   ),
@@ -1198,11 +1388,15 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
             Row(
               children: [
                 Text(
-                  (isRestarting || status == 'restarting') ? "RESTARTING" : status.toUpperCase(),
+                  (isRestarting || status == 'restarting')
+                      ? "RESTARTING"
+                      : status.toUpperCase(),
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
-                    color: (isRestarting || status == 'restarting') ? Theme.of(context).colorScheme.primary : indicatorColor,
+                    color: (isRestarting || status == 'restarting')
+                        ? Theme.of(context).colorScheme.primary
+                        : indicatorColor,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1210,21 +1404,27 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                   icon: const Icon(Icons.more_vert, size: 16),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  onSelected: (action) => _controlService(serverName, name, action),
+                  onSelected: (action) =>
+                      _controlService(serverName, name, action),
                   itemBuilder: (context) => [
                     const PopupMenuItem(
                       value: 'restart',
-                      child: Text('Restart Container', style: TextStyle(fontSize: 11)),
+                      child: Text('Restart Container',
+                          style: TextStyle(fontSize: 11)),
                     ),
                     if (isStopped)
                       const PopupMenuItem(
                         value: 'start',
-                        child: Text('Start Service', style: TextStyle(fontSize: 11, color: Color(0xFF10B981))),
+                        child: Text('Start Service',
+                            style: TextStyle(
+                                fontSize: 11, color: Color(0xFF10B981))),
                       )
                     else
                       const PopupMenuItem(
                         value: 'stop',
-                        child: Text('Stop Service', style: TextStyle(fontSize: 11, color: Color(0xFFEF4444))),
+                        child: Text('Stop Service',
+                            style: TextStyle(
+                                fontSize: 11, color: Color(0xFFEF4444))),
                       ),
                   ],
                 ),
@@ -1310,50 +1510,67 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Resource Utilization (Average)", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+          const Text("Resource Utilization (Average)",
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit')),
           const SizedBox(height: 24),
-          Builder(
-            builder: (context) {
-              final cpuVal = (_gauges['cpu'] ?? 42.0).toDouble();
-              final memVal = (_gauges['memory'] ?? 61.0).toDouble();
-              final diskVal = (_gauges['disk'] ?? 54.0).toDouble();
-              final netVal = (_gauges['network'] ?? 35.0).toDouble();
+          Builder(builder: (context) {
+            final cpuVal = (_gauges['cpu'] ?? 42.0).toDouble();
+            final memVal = (_gauges['memory'] ?? 61.0).toDouble();
+            final diskVal = (_gauges['disk'] ?? 54.0).toDouble();
+            final netVal = (_gauges['network'] ?? 35.0).toDouble();
 
-              String getStatus(double val) => val >= 85.0 ? "Critical" : (val >= 70.0 ? "Warning" : "Normal");
-              Color getColor(double val) => val >= 85.0 ? const Color(0xFFEF4444) : (val >= 70.0 ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
+            String getStatus(double val) =>
+                val >= 85.0 ? "Critical" : (val >= 70.0 ? "Warning" : "Normal");
+            Color getColor(double val) => val >= 85.0
+                ? const Color(0xFFEF4444)
+                : (val >= 70.0
+                    ? const Color(0xFFF59E0B)
+                    : const Color(0xFF10B981));
 
-              return Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      Expanded(child: _buildUtilGauge("CPU Usage", cpuVal, getStatus(cpuVal), getColor(cpuVal), isDark)),
-                      Expanded(child: _buildUtilGauge("Memory Usage", memVal, getStatus(memVal), getColor(memVal), isDark)),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      Expanded(child: _buildUtilGauge("Disk Usage", diskVal, getStatus(diskVal), getColor(diskVal), isDark)),
-                      Expanded(child: _buildUtilGauge("Network I/O", netVal, getStatus(netVal), getColor(netVal), isDark)),
-                    ],
-                  ),
-                ],
-              );
-            }
-          ),
+            return Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    Expanded(
+                        child: _buildUtilGauge("CPU Usage", cpuVal,
+                            getStatus(cpuVal), getColor(cpuVal), isDark)),
+                    Expanded(
+                        child: _buildUtilGauge("Memory Usage", memVal,
+                            getStatus(memVal), getColor(memVal), isDark)),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    Expanded(
+                        child: _buildUtilGauge("Disk Usage", diskVal,
+                            getStatus(diskVal), getColor(diskVal), isDark)),
+                    Expanded(
+                        child: _buildUtilGauge("Network I/O", netVal,
+                            getStatus(netVal), getColor(netVal), isDark)),
+                  ],
+                ),
+              ],
+            );
+          }),
         ],
       ),
     );
   }
 
-  Widget _buildUtilGauge(String label, double value, String status, Color color, bool isDark) {
+  Widget _buildUtilGauge(
+      String label, double value, String status, Color color, bool isDark) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1366,8 +1583,13 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               child: CircularProgressIndicator(
                 value: value / 100.0,
                 strokeWidth: 6,
-                backgroundColor: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-                color: value > 80 ? const Color(0xFFEF4444) : (value > 60 ? const Color(0xFFF59E0B) : const Color(0xFF10B981)),
+                backgroundColor:
+                    isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                color: value > 80
+                    ? const Color(0xFFEF4444)
+                    : (value > 60
+                        ? const Color(0xFFF59E0B)
+                        : const Color(0xFF10B981)),
               ),
             ),
             Column(
@@ -1375,12 +1597,19 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               children: [
                 Text(
                   "${value.toStringAsFixed(0)}%",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontFamily: 'Outfit'),
                 ),
                 Text(
                   value > 80 ? "Critical" : (value > 60 ? "Warning" : "Normal"),
                   style: TextStyle(
-                    color: value > 80 ? const Color(0xFFEF4444) : (value > 60 ? const Color(0xFFF59E0B) : const Color(0xFF10B981)),
+                    color: value > 80
+                        ? const Color(0xFFEF4444)
+                        : (value > 60
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF10B981)),
                     fontSize: 8,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1407,7 +1636,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       final status = inst['status'].toString().toLowerCase();
       final q = _searchQuery.toLowerCase();
       final matchesQuery = name.contains(q);
-      final matchesStatus = _selectedStatus == "All Status" || status == _selectedStatus.toLowerCase();
+      final matchesStatus = _selectedStatus == "All Status" ||
+          status == _selectedStatus.toLowerCase();
       return matchesQuery && matchesStatus;
     }).toList();
 
@@ -1416,176 +1646,306 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Builder(
-            builder: (context) {
-              final width = MediaQuery.of(context).size.width;
-              final isMobileCard = width < 600;
-              return isMobileCard
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("Institutions Overview", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            Container(
-                              width: double.infinity,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: isDark ? Colors.white10 : const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                              ),
-                              child: TextField(
-                                onChanged: (val) => setState(() => _searchQuery = val),
-                                decoration: const InputDecoration(
-                                  hintText: "Search institution...",
-                                  hintStyle: TextStyle(fontSize: 11, color: Colors.grey),
-                                  prefixIcon: Icon(Icons.search_rounded, size: 16, color: Colors.grey),
-                                  border: InputBorder.none,
-                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                ),
-                                style: const TextStyle(fontSize: 12),
-                              ),
+          Builder(builder: (context) {
+            final width = MediaQuery.of(context).size.width;
+            final isMobileCard = width < 600;
+            return isMobileCard
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text("Institutions Overview",
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Outfit')),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                  color: isDark
+                                      ? Colors.white10
+                                      : const Color(0xFFE2E8F0)),
                             ),
-                            _buildDropdownFilter(_selectedStatus, ["All Status", "Healthy", "Warning", "Critical"], (val) {
-                              if (val != null) setState(() => _selectedStatus = val);
-                            }, theme, isDark),
-                          ],
-                        ),
-                      ],
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Institutions Overview", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                        Row(
-                          children: [
-                            Container(
-                              width: 200,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: isDark ? Colors.white10 : const Color(0xFFF8FAFC),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                            child: TextField(
+                              onChanged: (val) =>
+                                  setState(() => _searchQuery = val),
+                              decoration: const InputDecoration(
+                                hintText: "Search institution...",
+                                hintStyle:
+                                    TextStyle(fontSize: 11, color: Colors.grey),
+                                prefixIcon: Icon(Icons.search_rounded,
+                                    size: 16, color: Colors.grey),
+                                border: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 10),
                               ),
-                              child: TextField(
-                                onChanged: (val) => setState(() => _searchQuery = val),
-                                decoration: const InputDecoration(
-                                  hintText: "Search institution...",
-                                  hintStyle: TextStyle(fontSize: 11, color: Colors.grey),
-                                  prefixIcon: Icon(Icons.search_rounded, size: 16, color: Colors.grey),
-                                  border: InputBorder.none,
-                                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                ),
-                                style: const TextStyle(fontSize: 12),
-                              ),
+                              style: const TextStyle(fontSize: 12),
                             ),
-                            const SizedBox(width: 12),
-                            _buildDropdownFilter(_selectedStatus, ["All Status", "Healthy", "Warning", "Critical"], (val) {
-                              if (val != null) setState(() => _selectedStatus = val);
-                            }, theme, isDark),
-                          ],
-                        ),
-                      ],
-                    );
-            }
-          ),
+                          ),
+                          _buildDropdownFilter(_selectedStatus, [
+                            "All Status",
+                            "Healthy",
+                            "Warning",
+                            "Critical"
+                          ], (val) {
+                            if (val != null)
+                              setState(() => _selectedStatus = val);
+                          }, theme, isDark),
+                        ],
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("Institutions Overview",
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Outfit')),
+                      Row(
+                        children: [
+                          Container(
+                            width: 200,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                  color: isDark
+                                      ? Colors.white10
+                                      : const Color(0xFFE2E8F0)),
+                            ),
+                            child: TextField(
+                              onChanged: (val) =>
+                                  setState(() => _searchQuery = val),
+                              decoration: const InputDecoration(
+                                hintText: "Search institution...",
+                                hintStyle:
+                                    TextStyle(fontSize: 11, color: Colors.grey),
+                                prefixIcon: Icon(Icons.search_rounded,
+                                    size: 16, color: Colors.grey),
+                                border: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 10),
+                              ),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _buildDropdownFilter(_selectedStatus, [
+                            "All Status",
+                            "Healthy",
+                            "Warning",
+                            "Critical"
+                          ], (val) {
+                            if (val != null)
+                              setState(() => _selectedStatus = val);
+                          }, theme, isDark),
+                        ],
+                      ),
+                    ],
+                  );
+          }),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
-              final tableWidth = constraints.maxWidth < 800 ? 800.0 : constraints.maxWidth;
+              final tableWidth =
+                  constraints.maxWidth < 800 ? 800.0 : constraints.maxWidth;
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
                   width: tableWidth,
                   child: Table(
-                columnWidths: const {
-                  0: FlexColumnWidth(2.5),
-                  1: FlexColumnWidth(1.2),
-                  2: FlexColumnWidth(1.2),
-                  3: FlexColumnWidth(1.4),
-                  4: FlexColumnWidth(1.4),
-                  5: FlexColumnWidth(1.8),
-                  6: FlexColumnWidth(1.0),
-                },
-                children: [
-                  TableRow(
-                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9)))),
-                    children: const [
-                      Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text("Institution", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                      Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text("Status", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                      Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text("Uptime", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                      Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text("Resp. Time", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                      Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text("Requests (24h)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                      Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text("Storage", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                      Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text("Alerts", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
+                    columnWidths: const {
+                      0: FlexColumnWidth(2.5),
+                      1: FlexColumnWidth(1.2),
+                      2: FlexColumnWidth(1.2),
+                      3: FlexColumnWidth(1.4),
+                      4: FlexColumnWidth(1.4),
+                      5: FlexColumnWidth(1.8),
+                      6: FlexColumnWidth(1.0),
+                    },
+                    children: [
+                      TableRow(
+                        decoration: BoxDecoration(
+                            border: Border(
+                                bottom: BorderSide(
+                                    color: isDark
+                                        ? Colors.white10
+                                        : const Color(0xFFF1F5F9)))),
+                        children: const [
+                          Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Text("Institution",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B)))),
+                          Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Text("Status",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B)))),
+                          Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Text("Uptime",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B)))),
+                          Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Text("Resp. Time",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B)))),
+                          Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Text("Requests (24h)",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B)))),
+                          Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Text("Storage",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B)))),
+                          Padding(
+                              padding: EdgeInsets.symmetric(vertical: 10),
+                              child: Text("Alerts",
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B)))),
+                        ],
+                      ),
+                      ...filtered.map<TableRow>((inst) {
+                        Color statusColor = const Color(0xFF10B981);
+                        if (inst['status'] == 'Warning')
+                          statusColor = const Color(0xFFF59E0B);
+                        if (inst['status'] == 'Critical')
+                          statusColor = const Color(0xFFEF4444);
+
+                        return TableRow(
+                          decoration: BoxDecoration(
+                              border: Border(
+                                  bottom: BorderSide(
+                                      color: isDark
+                                          ? Colors.white10
+                                          : const Color(0xFFF1F5F9)))),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.business_outlined,
+                                      size: 14, color: Colors.grey),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      inst['name'],
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                children: [
+                                  Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                          color: statusColor,
+                                          shape: BoxShape.circle)),
+                                  const SizedBox(width: 6),
+                                  Text(inst['status'],
+                                      style: TextStyle(
+                                          color: statusColor,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 11)),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(inst['uptime'],
+                                    style: const TextStyle(fontSize: 12))),
+                            Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(inst['response_time'],
+                                    style: const TextStyle(fontSize: 12))),
+                            Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(inst['requests'],
+                                    style: const TextStyle(fontSize: 12))),
+                            Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                child: Text(inst['storage'],
+                                    style: const TextStyle(fontSize: 12))),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.warning_amber_rounded,
+                                      color: inst['alerts'] > 0
+                                          ? const Color(0xFFEF4444)
+                                          : Colors.grey,
+                                      size: 14),
+                                  const SizedBox(width: 4),
+                                  Text("${inst['alerts']}",
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: inst['alerts'] > 0
+                                              ? const Color(0xFFEF4444)
+                                              : Colors.grey)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
                     ],
                   ),
-                  ...filtered.map<TableRow>((inst) {
-                    Color statusColor = const Color(0xFF10B981);
-                    if (inst['status'] == 'Warning') statusColor = const Color(0xFFF59E0B);
-                    if (inst['status'] == 'Critical') statusColor = const Color(0xFFEF4444);
-
-                    return TableRow(
-                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9)))),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.business_outlined, size: 14, color: Colors.grey),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  inst['name'],
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            children: [
-                              Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
-                              const SizedBox(width: 6),
-                              Text(inst['status'], style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11)),
-                            ],
-                          ),
-                        ),
-                        Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(inst['uptime'], style: const TextStyle(fontSize: 12))),
-                        Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(inst['response_time'], style: const TextStyle(fontSize: 12))),
-                        Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(inst['requests'], style: const TextStyle(fontSize: 12))),
-                        Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(inst['storage'], style: const TextStyle(fontSize: 12))),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            children: [
-                              Icon(Icons.warning_amber_rounded, color: inst['alerts'] > 0 ? const Color(0xFFEF4444) : Colors.grey, size: 14),
-                              const SizedBox(width: 4),
-                              Text("${inst['alerts']}", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: inst['alerts'] > 0 ? const Color(0xFFEF4444) : Colors.grey)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  }),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -1595,9 +1955,10 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
   Widget _buildResponseTimeChartCard(bool isDark, ThemeData theme) {
     List<LineChartBarData> bars = [];
     final schools = _schoolColors.keys.toList();
-    
+
     for (var sName in schools) {
-      Color color = _schoolColors[sName] ?? Theme.of(context).colorScheme.primary;
+      Color color =
+          _schoolColors[sName] ?? Theme.of(context).colorScheme.primary;
       List<FlSpot> spots = [];
       for (int i = 0; i < _chartData.length; i++) {
         var entry = _chartData[i];
@@ -1622,62 +1983,83 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Builder(
-            builder: (context) {
-              final width = MediaQuery.of(context).size.width;
-              final isMobileCard = width < 600;
-              return isMobileCard
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("Response Time (Avg.)", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                        const SizedBox(height: 8),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: _schoolColors.keys.map((school) {
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 12),
-                                child: Row(
-                                  children: [
-                                    Container(width: 8, height: 8, decoration: BoxDecoration(color: _schoolColors[school], shape: BoxShape.circle)),
-                                    const SizedBox(width: 4),
-                                    Text(school.split(' ').first, style: const TextStyle(fontSize: 9, color: Colors.grey)),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Response Time (Avg.)", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                        Row(
+          Builder(builder: (context) {
+            final width = MediaQuery.of(context).size.width;
+            final isMobileCard = width < 600;
+            return isMobileCard
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text("Response Time (Avg.)",
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Outfit')),
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
                           children: _schoolColors.keys.map((school) {
                             return Padding(
-                              padding: const EdgeInsets.only(left: 12),
+                              padding: const EdgeInsets.only(right: 12),
                               child: Row(
                                 children: [
-                                  Container(width: 8, height: 8, decoration: BoxDecoration(color: _schoolColors[school], shape: BoxShape.circle)),
+                                  Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                          color: _schoolColors[school],
+                                          shape: BoxShape.circle)),
                                   const SizedBox(width: 4),
-                                  Text(school.split(' ').first, style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                                  Text(school.split(' ').first,
+                                      style: const TextStyle(
+                                          fontSize: 9, color: Colors.grey)),
                                 ],
                               ),
                             );
                           }).toList(),
                         ),
-                      ],
-                    );
-            }
-          ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("Response Time (Avg.)",
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Outfit')),
+                      Row(
+                        children: _schoolColors.keys.map((school) {
+                          return Padding(
+                            padding: const EdgeInsets.only(left: 12),
+                            child: Row(
+                              children: [
+                                Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                        color: _schoolColors[school],
+                                        shape: BoxShape.circle)),
+                                const SizedBox(width: 4),
+                                Text(school.split(' ').first,
+                                    style: const TextStyle(
+                                        fontSize: 9, color: Colors.grey)),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  );
+          }),
           const SizedBox(height: 24),
           Expanded(
             child: LineChart(
@@ -1685,13 +2067,18 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                 gridData: const FlGridData(show: false),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 36,
-                      getTitlesWidget: (value, meta) => Text("${value.toInt()}ms", style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                      getTitlesWidget: (value, meta) => Text(
+                          "${value.toInt()}ms",
+                          style:
+                              const TextStyle(fontSize: 9, color: Colors.grey)),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -1702,7 +2089,9 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                         if (idx >= 0 && idx < _chartData.length) {
                           return Padding(
                             padding: const EdgeInsets.only(top: 8.0),
-                            child: Text(_chartData[idx]['label'] ?? '', style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                            child: Text(_chartData[idx]['label'] ?? '',
+                                style: const TextStyle(
+                                    fontSize: 9, color: Colors.grey)),
                           );
                         }
                         return const SizedBox.shrink();
@@ -1726,7 +2115,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1736,57 +2126,89 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
             children: [
               Row(
                 children: [
-                  const Text("Active Alerts", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+                  const Text("Active Alerts",
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Outfit')),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(10)),
-                    child: Text("${_alerts.length}", style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444),
+                        borderRadius: BorderRadius.circular(10)),
+                    child: Text("${_alerts.length}",
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
-              Text("View All", style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11, fontWeight: FontWeight.bold)),
+              Text("View All",
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 16),
           if (_alerts.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: Text("No active incidents found.", style: TextStyle(color: Colors.grey, fontSize: 12))),
+              child: Center(
+                  child: Text("No active incidents found.",
+                      style: TextStyle(color: Colors.grey, fontSize: 12))),
             )
           else
             ..._alerts.map((a) {
-              Color severityColor = a['severity'] == 'critical' ? const Color(0xFFEF4444) : const Color(0xFFF59E0B);
+              Color severityColor = a['severity'] == 'critical'
+                  ? const Color(0xFFEF4444)
+                  : const Color(0xFFF59E0B);
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.02)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
+                  border: Border.all(
+                      color: isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: severityColor.withValues(alpha: 0.1), shape: BoxShape.circle),
-                      child: Icon(Icons.warning_amber_rounded, color: severityColor, size: 16),
+                      decoration: BoxDecoration(
+                          color: severityColor.withValues(alpha: 0.1),
+                          shape: BoxShape.circle),
+                      child: Icon(Icons.warning_amber_rounded,
+                          color: severityColor, size: 16),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(a['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          Text(a['title'],
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 12)),
                           const SizedBox(height: 4),
-                          Text("Institute: ${a['institute']}", style: const TextStyle(color: Colors.grey, fontSize: 10)),
+                          Text("Institute: ${a['institute']}",
+                              style: const TextStyle(
+                                  color: Colors.grey, fontSize: 10)),
                         ],
                       ),
                     ),
                     Text(
                       "Active",
-                      style: TextStyle(color: severityColor, fontSize: 9, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                          color: severityColor,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -1804,15 +2226,22 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("System Status", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+          const Text("System Status",
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit')),
           const SizedBox(height: 16),
           ..._services.map((srv) {
-            Color statusColor = srv['status'] == 'operational' ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+            Color statusColor = srv['status'] == 'operational'
+                ? const Color(0xFF10B981)
+                : const Color(0xFFEF4444);
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
@@ -1820,18 +2249,31 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.network_ping, size: 14, color: isDark ? Colors.white54 : Colors.grey),
+                      Icon(Icons.network_ping,
+                          size: 14,
+                          color: isDark ? Colors.white54 : Colors.grey),
                       const SizedBox(width: 10),
-                      Text(srv['name'], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(srv['name'],
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ),
                   Row(
                     children: [
-                      Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+                      Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                              color: statusColor, shape: BoxShape.circle)),
                       const SizedBox(width: 6),
                       Text(
-                        srv['status'] == 'operational' ? "Operational" : "Incident",
-                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
+                        srv['status'] == 'operational'
+                            ? "Operational"
+                            : "Incident",
+                        style: TextStyle(
+                            color: statusColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11),
                       ),
                     ],
                   ),
@@ -1849,12 +2291,18 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
     final steps = [
       _buildTopologyStep("Users", "Web / Mobile", Icons.person_outline, isDark),
       _buildTopologyStep("Cloudflare", "CDN & WAF", Icons.cloud_queue, isDark),
-      _buildTopologyStep("Load Balancer", "HAProxy Nodes", Icons.dns_outlined, isDark),
-      _buildTopologyStep("API Gateway", "Kong Gateway", Icons.settings_input_component, isDark),
-      _buildTopologyStep("Microservices", "12 Core Services", Icons.widgets_outlined, isDark),
-      _buildTopologyStep("Databases", "Postgres Cluster", Icons.storage, isDark),
-      _buildTopologyStep("Storage", "AWS S3 / minio", Icons.cloud_done_outlined, isDark),
-      _buildTopologyStep("Backup", "Daily snapshot", Icons.backup_outlined, isDark),
+      _buildTopologyStep(
+          "Load Balancer", "HAProxy Nodes", Icons.dns_outlined, isDark),
+      _buildTopologyStep("API Gateway", "Kong Gateway",
+          Icons.settings_input_component, isDark),
+      _buildTopologyStep(
+          "Microservices", "12 Core Services", Icons.widgets_outlined, isDark),
+      _buildTopologyStep(
+          "Databases", "Postgres Cluster", Icons.storage, isDark),
+      _buildTopologyStep(
+          "Storage", "AWS S3 / minio", Icons.cloud_done_outlined, isDark),
+      _buildTopologyStep(
+          "Backup", "Daily snapshot", Icons.backup_outlined, isDark),
     ];
 
     return Container(
@@ -1862,7 +2310,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1870,12 +2319,24 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Infrastructure Topology", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+              const Text("Infrastructure Topology",
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Outfit')),
               Row(
                 children: [
-                  Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle)),
+                  Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                          color: Color(0xFF10B981), shape: BoxShape.circle)),
                   const SizedBox(width: 6),
-                  const Text("All Systems Operational", style: TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.bold)),
+                  const Text("All Systems Operational",
+                      style: TextStyle(
+                          color: Color(0xFF10B981),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold)),
                 ],
               ),
             ],
@@ -1888,7 +2349,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                 if (index.isOdd) {
                   return const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.grey),
+                    child: Icon(Icons.arrow_forward_rounded,
+                        size: 14, color: Colors.grey),
                   );
                 }
                 return steps[index ~/ 2];
@@ -1900,28 +2362,41 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
     );
   }
 
-  Widget _buildTopologyStep(String label, String detail, IconData icon, bool isDark) {
+  Widget _buildTopologyStep(
+      String label, String detail, IconData icon, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.02)
+            : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 18),
+            decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.1),
+                shape: BoxShape.circle),
+            child: Icon(icon,
+                color: Theme.of(context).colorScheme.primary, size: 18),
           ),
           const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              Text(label,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 2),
-              Text(detail, style: const TextStyle(color: Colors.grey, fontSize: 9)),
+              Text(detail,
+                  style: const TextStyle(color: Colors.grey, fontSize: 9)),
             ],
           ),
         ],
@@ -1938,7 +2413,9 @@ class GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.02)
+      ..color = isDark
+          ? Colors.white.withValues(alpha: 0.04)
+          : Colors.black.withValues(alpha: 0.02)
       ..strokeWidth = 1.0;
 
     double gridSpace = 20.0;
@@ -1971,7 +2448,8 @@ class GoogleMapsStyleInfraMap extends StatefulWidget {
   });
 
   @override
-  State<GoogleMapsStyleInfraMap> createState() => _GoogleMapsStyleInfraMapState();
+  State<GoogleMapsStyleInfraMap> createState() =>
+      _GoogleMapsStyleInfraMapState();
 }
 
 class _GoogleMapsStyleInfraMapState extends State<GoogleMapsStyleInfraMap> {
@@ -1983,11 +2461,16 @@ class _GoogleMapsStyleInfraMapState extends State<GoogleMapsStyleInfraMap> {
   // Equirectangular pin positions on the real world map image
   Offset _pinFor(String region) {
     switch (region) {
-      case "Oregon":     return const Offset(150, 115);
-      case "Frankfurt":  return const Offset(470,  95);
-      case "Mumbai":     return const Offset(632, 175);
-      case "São Paulo":  return const Offset(320, 270);
-      default:           return const Offset(450, 200);
+      case "Oregon":
+        return const Offset(150, 115);
+      case "Frankfurt":
+        return const Offset(470, 95);
+      case "Mumbai":
+        return const Offset(632, 175);
+      case "São Paulo":
+        return const Offset(320, 270);
+      default:
+        return const Offset(450, 200);
     }
   }
 
@@ -2010,7 +2493,8 @@ class _GoogleMapsStyleInfraMapState extends State<GoogleMapsStyleInfraMap> {
         onDoubleTap: _handleDoubleTap,
         child: InteractiveViewer(
           transformationController: widget.transformationController,
-          constrained: false,           // ← child can exceed viewport; enables real panning
+          constrained:
+              false, // ← child can exceed viewport; enables real panning
           boundaryMargin: EdgeInsets.zero,
           minScale: 0.6,
           maxScale: 5.0,
@@ -2075,18 +2559,21 @@ class _GoogleMapsStyleInfraMapState extends State<GoogleMapsStyleInfraMap> {
                   final pin = _pinFor(region);
 
                   Color color = const Color(0xFF10B981);
-                  if (s['status'] == 'warning')  color = const Color(0xFFF59E0B);
-                  if (s['status'] == 'critical') color = const Color(0xFFEF4444);
+                  if (s['status'] == 'warning') color = const Color(0xFFF59E0B);
+                  if (s['status'] == 'critical')
+                    color = const Color(0xFFEF4444);
 
-                  final isSelected = widget.selectedServer?['name'] == s['name'];
+                  final isSelected =
+                      widget.selectedServer?['name'] == s['name'];
                   final cpu = s['cpu_usage']?.toString() ?? '–';
                   final ram = s['memory_usage']?.toString() ?? '–';
 
                   return Positioned(
                     left: pin.dx - 44,
-                    top:  pin.dy - 44,
+                    top: pin.dy - 44,
                     child: GestureDetector(
-                      onTap: () => widget.onServerSelected(Map<String, dynamic>.from(s)),
+                      onTap: () =>
+                          widget.onServerSelected(Map<String, dynamic>.from(s)),
                       child: SizedBox(
                         width: 88,
                         height: 105,
@@ -2098,14 +2585,16 @@ class _GoogleMapsStyleInfraMapState extends State<GoogleMapsStyleInfraMap> {
                               top: 20,
                               left: 20,
                               child: TweenAnimationBuilder<double>(
-                                tween: Tween(begin: 8.0, end: isSelected ? 28.0 : 20.0),
+                                tween: Tween(
+                                    begin: 8.0, end: isSelected ? 28.0 : 20.0),
                                 duration: const Duration(milliseconds: 900),
                                 curve: Curves.easeInOut,
                                 builder: (_, val, __) => Container(
                                   width: val,
                                   height: val,
                                   decoration: BoxDecoration(
-                                    color: color.withValues(alpha: isSelected ? 0.3 : 0.18),
+                                    color: color.withValues(
+                                        alpha: isSelected ? 0.3 : 0.18),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -2167,7 +2656,8 @@ class _GoogleMapsStyleInfraMapState extends State<GoogleMapsStyleInfraMap> {
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.15),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.15),
                                       blurRadius: 4,
                                       offset: const Offset(0, 2),
                                     ),
@@ -2242,9 +2732,9 @@ class NetworkConnectionsPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     const Map<String, Offset> coords = {
-      "Oregon":    Offset(150, 115),
-      "Frankfurt": Offset(470,  95),
-      "Mumbai":    Offset(632, 175),
+      "Oregon": Offset(150, 115),
+      "Frankfurt": Offset(470, 95),
+      "Mumbai": Offset(632, 175),
       "São Paulo": Offset(320, 270),
     };
 
@@ -2256,12 +2746,13 @@ class NetworkConnectionsPainter extends CustomPainter {
 
         final path = Path();
         path.moveTo(start.dx, start.dy);
-        
+
         final controlPoint = Offset(
           (start.dx + end.dx) / 2,
           (start.dy + end.dy) / 2 - 30,
         );
-        path.quadraticBezierTo(controlPoint.dx, controlPoint.dy, end.dx, end.dy);
+        path.quadraticBezierTo(
+            controlPoint.dx, controlPoint.dy, end.dx, end.dy);
 
         bool isPathSelected = false;
         if (selectedServer != null) {
@@ -2297,15 +2788,11 @@ class ContinentsPainter extends CustomPainter {
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, h),
       Paint()
-        ..color = isDark
-            ? const Color(0xFF0D1B2A)
-            : const Color(0xFFCFE2F3),
+        ..color = isDark ? const Color(0xFF0D1B2A) : const Color(0xFFCFE2F3),
     );
 
     final landFill = Paint()
-      ..color = isDark
-          ? const Color(0xFF1A2E1A)
-          : const Color(0xFFA8C5A0)
+      ..color = isDark ? const Color(0xFF1A2E1A) : const Color(0xFFA8C5A0)
       ..style = PaintingStyle.fill;
 
     final landBorder = Paint()

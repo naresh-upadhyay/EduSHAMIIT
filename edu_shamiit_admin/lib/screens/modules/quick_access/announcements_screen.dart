@@ -36,7 +36,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   final _leftScrollController = ScrollController();
   final _rightScrollController = ScrollController();
   final _formControllers = _AdminFormControllers();
-  
+
   bool _isLoading = true;
   bool _isActionLoading = false;
   List<dynamic> _announcements = [];
@@ -86,7 +86,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
   Future<void> _fetchRecentAnnouncements() async {
     try {
-      final res = await ApiService().get('/admin/announcements?page=1&page_size=4', useCache: false);
+      final res = await ApiService()
+          .get('/admin/announcements?page=1&page_size=4', useCache: false);
       if (res['success'] == true) {
         setState(() {
           _recentAnnouncements = res['data']['announcements'] ?? [];
@@ -113,7 +114,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
   Future<void> _fetchStats() async {
     try {
-      final res = await ApiService().get('/admin/announcements/stats', useCache: false);
+      final res =
+          await ApiService().get('/admin/announcements/stats', useCache: false);
       if (res['success'] == true) {
         setState(() {
           _stats = Map<String, dynamic>.from(res['data'] ?? _stats);
@@ -142,7 +144,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       final res = await ApiService().get('/admin/schools/roles?status=Active');
       if (res['success'] == true && res['data'] != null) {
         final rolesList = List<Map<String, dynamic>>.from(res['data'])
-            .where((r) => (r['status'] ?? 'Active').toString().toLowerCase() == 'active')
+            .where((r) =>
+                (r['status'] ?? 'Active').toString().toLowerCase() == 'active')
             .toList();
         setState(() {
           _roles = rolesList;
@@ -158,7 +161,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       _isLoading = true;
     });
 
-    String queryPath = '/admin/announcements?page=$_currentPage&page_size=$_pageSize&sort_by=$_sortBy&sort_order=${_sortAsc ? 'asc' : 'desc'}';
+    String queryPath =
+        '/admin/announcements?page=$_currentPage&page_size=$_pageSize&sort_by=$_sortBy&sort_order=${_sortAsc ? 'asc' : 'desc'}';
     if (_searchQuery.trim().isNotEmpty) {
       queryPath += '&search=${Uri.encodeComponent(_searchQuery.trim())}';
     }
@@ -214,15 +218,21 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     _formControllers.clear();
     _formControllers.title.text = announcement['title'] ?? "";
     _formControllers.description.text = announcement['description'] ?? "";
-    
-    DateTime? scheduled = announcement['scheduled_at'] != null ? DateTime.parse(announcement['scheduled_at']) : null;
-    DateTime? expires = announcement['expires_at'] != null ? DateTime.parse(announcement['expires_at']) : null;
-    
+
+    DateTime? scheduled = announcement['scheduled_at'] != null
+        ? DateTime.parse(announcement['scheduled_at'])
+        : null;
+    DateTime? expires = announcement['expires_at'] != null
+        ? DateTime.parse(announcement['expires_at'])
+        : null;
+
     if (scheduled != null) {
-      _formControllers.scheduledAt.text = DateFormat('yyyy-MM-dd HH:mm').format(scheduled);
+      _formControllers.scheduledAt.text =
+          DateFormat('yyyy-MM-dd HH:mm').format(scheduled);
     }
     if (expires != null) {
-      _formControllers.expiresAt.text = DateFormat('yyyy-MM-dd HH:mm').format(expires);
+      _formControllers.expiresAt.text =
+          DateFormat('yyyy-MM-dd HH:mm').format(expires);
     }
 
     setState(() {
@@ -253,7 +263,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     }
     if (_formAudiences.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("At least one audience role must be selected")),
+        const SnackBar(
+            content: Text("At least one audience role must be selected")),
       );
       return;
     }
@@ -264,7 +275,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
     final payload = {
       "title": _formControllers.title.text.trim(),
-      "description": _formControllers.description.text.trim().isEmpty ? null : _formControllers.description.text.trim(),
+      "description": _formControllers.description.text.trim().isEmpty
+          ? null
+          : _formControllers.description.text.trim(),
       "audience": _formAudiences,
       "school_id": _formSchoolId,
       "priority": _formPriority,
@@ -280,7 +293,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         res = await ApiService().post('/admin/announcements', payload);
       } else {
         // Update
-        res = await ApiService().put('/admin/announcements/${_editingAnnouncement!['id']}', payload);
+        res = await ApiService().put(
+            '/admin/announcements/${_editingAnnouncement!['id']}', payload);
       }
 
       if (res['success'] == true) {
@@ -291,9 +305,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(_editingAnnouncement == null 
-                ? "Announcement created successfully!" 
-                : "Announcement updated successfully!"),
+              content: Text(_editingAnnouncement == null
+                  ? "Announcement created successfully!"
+                  : "Announcement updated successfully!"),
               backgroundColor: const Color(0xFF10B981),
             ),
           );
@@ -302,7 +316,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Failed to save announcement: $e"), backgroundColor: Colors.redAccent),
+          SnackBar(
+              content: Text("Failed to save announcement: $e"),
+              backgroundColor: Colors.redAccent),
         );
       }
     } finally {
@@ -329,7 +345,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Delete failed: $e"), backgroundColor: Colors.redAccent),
+          SnackBar(
+              content: Text("Delete failed: $e"),
+              backgroundColor: Colors.redAccent),
         );
       }
     }
@@ -351,14 +369,17 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
     if (time == null) return;
 
-    final selected = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final selected =
+        DateTime(date.year, date.month, date.day, time.hour, time.minute);
     setState(() {
       if (isScheduled) {
         _formScheduledAt = selected;
-        _formControllers.scheduledAt.text = DateFormat('yyyy-MM-dd HH:mm').format(selected);
+        _formControllers.scheduledAt.text =
+            DateFormat('yyyy-MM-dd HH:mm').format(selected);
       } else {
         _formExpiresAt = selected;
-        _formControllers.expiresAt.text = DateFormat('yyyy-MM-dd HH:mm').format(selected);
+        _formControllers.expiresAt.text =
+            DateFormat('yyyy-MM-dd HH:mm').format(selected);
       }
     });
   }
@@ -371,7 +392,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final isDesktop = screenWidth > 1100;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -380,42 +402,47 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             flex: 7,
             child: SingleChildScrollView(
               controller: _leftScrollController,
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(theme, isDark),
-                    const SizedBox(height: 24),
-                    _buildMetricsGrid(isDark),
-                    const SizedBox(height: 24),
-                    _isCreatingOrEditing ? _buildFormCard(theme, isDark) : _buildTableCard(theme, isDark),
-                  ],
-                ),
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(theme, isDark),
+                  const SizedBox(height: 24),
+                  _buildMetricsGrid(isDark),
+                  const SizedBox(height: 24),
+                  _isCreatingOrEditing
+                      ? _buildFormCard(theme, isDark)
+                      : _buildTableCard(theme, isDark),
+                ],
               ),
+            ),
           ),
-          
+
           // Right Sidebar Panel (desktop only)
           if (isDesktop)
             Container(
               width: 320,
               decoration: BoxDecoration(
-                border: Border(left: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0))),
+                border: Border(
+                    left: BorderSide(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0))),
                 color: isDark ? const Color(0xFF0B0F19) : Colors.white,
               ),
               child: SingleChildScrollView(
                 controller: _rightScrollController,
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildDoughnutCard(isDark),
-                      const SizedBox(height: 24),
-                      _buildRecentAnnouncements(isDark),
-                      const SizedBox(height: 24),
-                      _buildQuickActionsCard(isDark),
-                    ],
-                  ),
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildDoughnutCard(isDark),
+                    const SizedBox(height: 24),
+                    _buildRecentAnnouncements(isDark),
+                    const SizedBox(height: 24),
+                    _buildQuickActionsCard(isDark),
+                  ],
                 ),
+              ),
             ),
         ],
       ),
@@ -443,7 +470,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               Text(
                 'Create, manage and publish important announcements for institutions, staff, students and parents.',
                 style: TextStyle(
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   fontSize: 12,
                 ),
               ),
@@ -454,10 +483,15 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           ElevatedButton.icon(
             onPressed: _openCreateForm,
             icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-            label: const Text('Create Announcement', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+            label: const Text('Create Announcement',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
           ),
@@ -482,7 +516,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         }
 
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((width - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((width - totalSpacing) / cols).floorToDouble();
 
         final cards = [
           _buildMetricCard(
@@ -530,7 +565,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+          children:
+              cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
         );
       },
     );
@@ -549,7 +585,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
         boxShadow: [
           if (!isDark)
             BoxShadow(
@@ -570,7 +607,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 child: Text(
                   title,
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
@@ -605,7 +644,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               Text(
                 subtitle,
                 style: TextStyle(
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   fontSize: 10,
                 ),
                 overflow: TextOverflow.ellipsis,
@@ -626,7 +667,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -636,11 +678,15 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           _isLoading
               ? SizedBox(
                   height: 300,
-                  child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+                  child: Center(
+                      child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.primary)),
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final tableWidth = constraints.maxWidth < 950 ? 950.0 : constraints.maxWidth;
+                    final tableWidth = constraints.maxWidth < 950
+                        ? 950.0
+                        : constraints.maxWidth;
                     return SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: SizedBox(
@@ -658,39 +704,68 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           children: [
                             TableRow(
                               decoration: BoxDecoration(
-                                border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9))),
+                                border: Border(
+                                    bottom: BorderSide(
+                                        color: isDark
+                                            ? Colors.white10
+                                            : const Color(0xFFF1F5F9))),
                               ),
                               children: [
                                 _buildSortableHeader("Title", "title"),
-                                const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text("Audience", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
-                                _buildSortableHeader("Institution", "school_id"),
+                                const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 12),
+                                    child: Text("Audience",
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B)))),
+                                _buildSortableHeader(
+                                    "Institution", "school_id"),
                                 _buildSortableHeader("Priority", "priority"),
                                 _buildSortableHeader("Status", "status"),
-                                _buildSortableHeader("Published / Scheduled On", "created_at"),
-                                const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text("Actions", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF64748B)))),
+                                _buildSortableHeader(
+                                    "Published / Scheduled On", "created_at"),
+                                const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 12),
+                                    child: Text("Actions",
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B)))),
                               ],
                             ),
                             ...filteredAnnouncements.map((ann) {
                               return TableRow(
                                 decoration: BoxDecoration(
-                                  border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9))),
+                                  border: Border(
+                                      bottom: BorderSide(
+                                          color: isDark
+                                              ? Colors.white10
+                                              : const Color(0xFFF1F5F9))),
                                 ),
                                 children: [
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           ann['title'] ?? "",
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          ann['description'] ?? "No description",
-                                          style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                          ann['description'] ??
+                                              "No description",
+                                          style: const TextStyle(
+                                              fontSize: 10,
+                                              color: Color(0xFF64748B)),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -698,44 +773,65 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                     ),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
-                                    child: _buildAudienceBadges(ann['audience']),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
+                                    child:
+                                        _buildAudienceBadges(ann['audience']),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
                                     child: Text(
-                                      ann['school'] != null ? ann['school']['name'] : "All Institutions",
-                                      style: TextStyle(fontSize: 11, color: ann['school'] != null ? null : const Color(0xFF64748B)),
+                                      ann['school'] != null
+                                          ? ann['school']['name']
+                                          : "All Institutions",
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: ann['school'] != null
+                                              ? null
+                                              : const Color(0xFF64748B)),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
                                     child: _buildPriorityBadge(ann['priority']),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
                                     child: _buildStatusBadge(ann['status']),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 12),
                                     child: Text(
                                       _formatDate(ann),
                                       style: const TextStyle(fontSize: 11),
                                     ),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 8),
                                     child: Row(
                                       children: [
                                         IconButton(
-                                          icon: Icon(Icons.edit_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                                          icon: Icon(Icons.edit_rounded,
+                                              size: 14,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
                                           onPressed: () => _openEditForm(ann),
                                           tooltip: "Edit",
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.delete_outline_rounded, size: 14, color: Color(0xFFEF4444)),
-                                          onPressed: () => _showConfirmDelete(ann['id']),
+                                          icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 14,
+                                              color: Color(0xFFEF4444)),
+                                          onPressed: () =>
+                                              _showConfirmDelete(ann['id']),
                                           tooltip: "Delete",
                                         ),
                                       ],
@@ -769,7 +865,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           decoration: BoxDecoration(
             color: isDark ? Colors.white10 : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            border: Border.all(
+                color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
           ),
           child: TextField(
             onChanged: (val) {
@@ -782,9 +879,11 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             decoration: const InputDecoration(
               hintText: "Search announcements...",
               hintStyle: TextStyle(fontSize: 11, color: Colors.grey),
-              prefixIcon: Icon(Icons.search_rounded, size: 14, color: Colors.grey),
+              prefixIcon:
+                  Icon(Icons.search_rounded, size: 14, color: Colors.grey),
               border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              contentPadding:
+                  EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             ),
             style: const TextStyle(fontSize: 12),
           ),
@@ -806,7 +905,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         ),
         _buildDropdownFilter(
           _selectedInstitution,
-          ["All Institutions", "Global"] + _schools.map((s) => s['id'].toString()).toList(),
+          ["All Institutions", "Global"] +
+              _schools.map((s) => s['id'].toString()).toList(),
           (val) {
             if (val != null) {
               setState(() {
@@ -820,13 +920,16 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           isDark,
           displayMapper: (id) {
             if (id == "All Institutions" || id == "Global") return id;
-            final match = _schools.firstWhere((s) => s['id'].toString() == id, orElse: () => null);
+            final match = _schools.firstWhere((s) => s['id'].toString() == id,
+                orElse: () => null);
             return match != null ? match['name'].toString() : id;
           },
         ),
         _buildDropdownFilter(
           _selectedAudience,
-          ["All Audience"] + _roles.map((r) => r['name'].toString()).toList() + ["public"],
+          ["All Audience"] +
+              _roles.map((r) => r['name'].toString()).toList() +
+              ["public"],
           (val) {
             if (val != null) {
               setState(() {
@@ -870,9 +973,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     bool isDark, {
     String Function(String)? displayMapper,
   }) {
-    final activeValue = items.contains(value)
-        ? value
-        : (items.isNotEmpty ? items.first : null);
+    final activeValue =
+        items.contains(value) ? value : (items.isNotEmpty ? items.first : null);
 
     return Container(
       height: 36,
@@ -880,13 +982,17 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       decoration: BoxDecoration(
         color: isDark ? Colors.white10 : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: activeValue,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 11, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontSize: 11,
+              fontWeight: FontWeight.bold),
           onChanged: onChanged,
           items: items.map((String item) {
             return DropdownMenuItem<String>(
@@ -925,7 +1031,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 11,
-                  color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                  color: isActive
+                      ? Theme.of(context).colorScheme.primary
+                      : const Color(0xFF64748B),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -933,10 +1041,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             const SizedBox(width: 4),
             Icon(
               isActive
-                  ? (_sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (_sortAsc
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+              color: isActive
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF94A3B8),
             ),
           ],
         ),
@@ -952,7 +1064,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       audiences = [audienceData];
     }
     if (audiences.isEmpty) {
-      return const Text("None", style: TextStyle(fontSize: 10, color: Colors.grey));
+      return const Text("None",
+          style: TextStyle(fontSize: 10, color: Colors.grey));
     }
     return Wrap(
       spacing: 4,
@@ -962,10 +1075,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         Color bg = Colors.blue.withValues(alpha: 0.1);
         Color text = Colors.blue;
 
-        if (label.toLowerCase() == 'parents' || label.toLowerCase() == 'parent') {
+        if (label.toLowerCase() == 'parents' ||
+            label.toLowerCase() == 'parent') {
           bg = Colors.purple.withValues(alpha: 0.1);
           text = Colors.purple;
-        } else if (label.toLowerCase() == 'staff' || label.toLowerCase() == 'teacher' || label.toLowerCase() == 'admin' || label.toLowerCase() == 'super_admin') {
+        } else if (label.toLowerCase() == 'staff' ||
+            label.toLowerCase() == 'teacher' ||
+            label.toLowerCase() == 'admin' ||
+            label.toLowerCase() == 'super_admin') {
           bg = Colors.teal.withValues(alpha: 0.1);
           text = Colors.teal;
         } else if (label.toLowerCase() == 'public') {
@@ -975,10 +1092,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+          decoration:
+              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
           child: Text(
             label.toUpperCase(),
-            style: TextStyle(color: text, fontSize: 9, fontWeight: FontWeight.bold),
+            style: TextStyle(
+                color: text, fontSize: 9, fontWeight: FontWeight.bold),
           ),
         );
       }).toList(),
@@ -1000,7 +1119,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         ),
         child: Text(
           priority ?? "Medium",
-          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              color: color, fontSize: 10, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -1025,10 +1145,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       alignment: Alignment.centerLeft,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
         child: Text(
           status ?? "Draft",
-          style: TextStyle(color: text, fontSize: 10, fontWeight: FontWeight.bold),
+          style:
+              TextStyle(color: text, fontSize: 10, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -1079,15 +1201,20 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 },
                 child: Container(
                   margin: const EdgeInsets.symmetric(horizontal: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                    color: isCurrent
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     "$page",
                     style: TextStyle(
-                      color: isCurrent ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                      color: isCurrent
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : Colors.black87),
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
@@ -1112,13 +1239,18 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               decoration: BoxDecoration(
                 color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
               ),
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<int>.fromMenuItems(
                   value: _pageSize,
-                  dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 11, fontWeight: FontWeight.bold),
+                  dropdownColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
+                  style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold),
                   onChanged: (val) {
                     if (val != null) {
                       setState(() {
@@ -1144,7 +1276,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   }
 
   Widget _buildDoughnutCard(bool isDark) {
-    final breakdown = Map<String, dynamic>.from(_stats['audience_breakdown'] ?? {});
+    final breakdown =
+        Map<String, dynamic>.from(_stats['audience_breakdown'] ?? {});
     final total = breakdown.values.fold(0, (sum, val) => sum + (val as int));
 
     List<PieChartSectionData> sections = [];
@@ -1173,12 +1306,17 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Audience Overview", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+          const Text("Audience Overview",
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit')),
           const SizedBox(height: 20),
           SizedBox(
             height: 140,
@@ -1187,7 +1325,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 PieChart(
                   PieChartData(
                     sections: sections.isEmpty
-                        ? [PieChartSectionData(value: 1, color: Colors.grey.withValues(alpha: 0.2), radius: 10)]
+                        ? [
+                            PieChartSectionData(
+                                value: 1,
+                                color: Colors.grey.withValues(alpha: 0.2),
+                                radius: 10)
+                          ]
                         : sections,
                     centerSpaceRadius: 40,
                     sectionsSpace: 3,
@@ -1202,11 +1345,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                           fontFamily: 'Outfit',
                         ),
                       ),
-                      const Text("Total", style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                      const Text("Total",
+                          style: TextStyle(
+                              fontSize: 10, color: Color(0xFF64748B))),
                     ],
                   ),
                 ),
@@ -1217,7 +1363,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           ...List.generate(breakdown.keys.length, (idx) {
             final key = breakdown.keys.elementAt(idx);
             final val = breakdown[key];
-            final pct = total > 0 ? (val / total * 100).toStringAsFixed(2) : "0.00";
+            final pct =
+                total > 0 ? (val / total * 100).toStringAsFixed(2) : "0.00";
             return InkWell(
               onTap: () {
                 setState(() {
@@ -1242,10 +1389,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(key, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        Text(key,
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w600)),
                       ],
                     ),
-                    Text("$val ($pct%)", style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    Text("$val ($pct%)",
+                        style: const TextStyle(
+                            fontSize: 11, color: Color(0xFF64748B))),
                   ],
                 ),
               ),
@@ -1264,15 +1415,21 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Recent Announcements", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+          const Text("Recent Announcements",
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit')),
           const SizedBox(height: 16),
           recent.isEmpty
-              ? const Text("No announcements found", style: TextStyle(fontSize: 11, color: Color(0xFF64748B)))
+              ? const Text("No announcements found",
+                  style: TextStyle(fontSize: 11, color: Color(0xFF64748B)))
               : ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -1287,10 +1444,15 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(Icons.campaign_rounded, color: Theme.of(context).colorScheme.primary, size: 14),
+                            child: Icon(Icons.campaign_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 14),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1299,15 +1461,20 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               children: [
                                 Text(
                                   ann['title'] ?? "",
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  ann['published_at'] != null 
-                                    ? DateFormat('MMM dd, yyyy').format(DateTime.parse(ann['published_at']).toLocal())
-                                    : "Draft",
-                                  style: const TextStyle(fontSize: 9, color: Color(0xFF64748B)),
+                                  ann['published_at'] != null
+                                      ? DateFormat('MMM dd, yyyy').format(
+                                          DateTime.parse(ann['published_at'])
+                                              .toLocal())
+                                      : "Draft",
+                                  style: const TextStyle(
+                                      fontSize: 9, color: Color(0xFF64748B)),
                                 ),
                               ],
                             ),
@@ -1329,24 +1496,36 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Quick Actions", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+          const Text("Quick Actions",
+              style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit')),
           const SizedBox(height: 12),
-          _buildQuickActionTile("Announcement Templates", "Use pre-built templates", Icons.file_copy_outlined, isDark),
+          _buildQuickActionTile("Announcement Templates",
+              "Use pre-built templates", Icons.file_copy_outlined, isDark),
           const SizedBox(height: 8),
-          _buildQuickActionTile("Audience Groups", "Manage audience lists", Icons.groups_outlined, isDark),
+          _buildQuickActionTile("Audience Groups", "Manage audience lists",
+              Icons.groups_outlined, isDark),
           const SizedBox(height: 8),
-          _buildQuickActionTile("Notification Settings", "Configure delivery preferences", Icons.notifications_none_rounded, isDark),
+          _buildQuickActionTile(
+              "Notification Settings",
+              "Configure delivery preferences",
+              Icons.notifications_none_rounded,
+              isDark),
         ],
       ),
     );
   }
 
-  Widget _buildQuickActionTile(String title, String desc, IconData icon, bool isDark) {
+  Widget _buildQuickActionTile(
+      String title, String desc, IconData icon, bool isDark) {
     return InkWell(
       onTap: () {
         if (title == "Announcement Templates") {
@@ -1367,13 +1546,18 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 2),
-                  Text(desc, style: const TextStyle(fontSize: 9, color: Color(0xFF64748B))),
+                  Text(desc,
+                      style: const TextStyle(
+                          fontSize: 9, color: Color(0xFF64748B))),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF64748B)),
+            const Icon(Icons.chevron_right_rounded,
+                size: 16, color: Color(0xFF64748B)),
           ],
         ),
       ),
@@ -1388,32 +1572,36 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
         final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
         final subtitleColor = isDark ? Colors.white60 : const Color(0xFF64748B);
-        
+
         final templates = [
           {
             "title": "Sports Day Announcement",
-            "description": "Annual sports day will be held on June 20 at main ground. Attend and support!",
+            "description":
+                "Annual sports day will be held on June 20 at main ground. Attend and support!",
             "audience": ["STUDENT", "TEACHER"],
             "priority": "Low",
             "status": "Scheduled"
           },
           {
             "title": "PTM Schedule Notice",
-            "description": "Parent Teacher Meeting is scheduled for next Saturday from 9 AM to 1 PM.",
+            "description":
+                "Parent Teacher Meeting is scheduled for next Saturday from 9 AM to 1 PM.",
             "audience": ["PARENT", "ADMIN"],
             "priority": "Medium",
             "status": "Published"
           },
           {
             "title": "Holiday Notice",
-            "description": "School will remain closed on upcoming Monday on account of national holiday.",
+            "description":
+                "School will remain closed on upcoming Monday on account of national holiday.",
             "audience": ["STUDENT", "TEACHER", "PARENT"],
             "priority": "High",
             "status": "Scheduled"
           },
           {
             "title": "Staff Meeting Invitation",
-            "description": "Weekly staff review meeting is scheduled on Friday at 3:00 PM in conference hall.",
+            "description":
+                "Weekly staff review meeting is scheduled on Friday at 3:00 PM in conference hall.",
             "audience": ["TEACHER"],
             "priority": "Medium",
             "status": "Draft"
@@ -1422,7 +1610,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
         return AlertDialog(
           backgroundColor: cardColor,
-          title: Text("Select Announcement Template", style: TextStyle(color: textColor, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+          title: Text("Select Announcement Template",
+              style: TextStyle(
+                  color: textColor,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit')),
           content: SizedBox(
             width: 400,
             child: ListView.separated(
@@ -1433,15 +1626,23 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 final t = templates[idx];
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(t['title'] as String, style: TextStyle(color: textColor, fontSize: 12, fontWeight: FontWeight.bold)),
-                  subtitle: Text(t['description'] as String, style: TextStyle(color: subtitleColor, fontSize: 10), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  title: Text(t['title'] as String,
+                      style: TextStyle(
+                          color: textColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold)),
+                  subtitle: Text(t['description'] as String,
+                      style: TextStyle(color: subtitleColor, fontSize: 10),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 10),
                   onTap: () {
                     Navigator.of(context).pop();
                     _openCreateForm();
                     // Populate fields
                     _formControllers.title.text = t['title'] as String;
-                    _formControllers.description.text = t['description'] as String;
+                    _formControllers.description.text =
+                        t['description'] as String;
                     setState(() {
                       _formAudiences = List<String>.from(t['audience'] as List);
                       _formPriority = t['priority'] as String;
@@ -1477,26 +1678,41 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
         final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
         final subtitleColor = isDark ? Colors.white60 : const Color(0xFF64748B);
-        
-        final breakdown = Map<String, dynamic>.from(_stats['audience_breakdown'] ?? {});
-        
+
+        final breakdown =
+            Map<String, dynamic>.from(_stats['audience_breakdown'] ?? {});
+
         return AlertDialog(
           backgroundColor: cardColor,
-          title: Text("Audience Groups Overview", style: TextStyle(color: textColor, fontSize: 14, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+          title: Text("Audience Groups Overview",
+              style: TextStyle(
+                  color: textColor,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit')),
           content: SizedBox(
             width: 320,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildGroupTile("Students", breakdown['Student'] ?? 0, Icons.school_outlined, textColor, subtitleColor),
+                _buildGroupTile("Students", breakdown['Student'] ?? 0,
+                    Icons.school_outlined, textColor, subtitleColor),
                 const Divider(),
-                _buildGroupTile("Teachers", breakdown['Teacher'] ?? 0, Icons.people_outline, textColor, subtitleColor),
+                _buildGroupTile("Teachers", breakdown['Teacher'] ?? 0,
+                    Icons.people_outline, textColor, subtitleColor),
                 const Divider(),
-                _buildGroupTile("Parents", breakdown['Parent'] ?? 0, Icons.family_restroom_outlined, textColor, subtitleColor),
+                _buildGroupTile("Parents", breakdown['Parent'] ?? 0,
+                    Icons.family_restroom_outlined, textColor, subtitleColor),
                 const Divider(),
-                _buildGroupTile("Admins", breakdown['Admin'] ?? 0, Icons.admin_panel_settings_outlined, textColor, subtitleColor),
+                _buildGroupTile(
+                    "Admins",
+                    breakdown['Admin'] ?? 0,
+                    Icons.admin_panel_settings_outlined,
+                    textColor,
+                    subtitleColor),
                 const Divider(),
-                _buildGroupTile("Directors", breakdown['Director'] ?? 0, Icons.work_outline, textColor, subtitleColor),
+                _buildGroupTile("Directors", breakdown['Director'] ?? 0,
+                    Icons.work_outline, textColor, subtitleColor),
               ],
             ),
           ),
@@ -1511,11 +1727,15 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
   }
 
-  Widget _buildGroupTile(String name, int count, IconData icon, Color textColor, Color subtitleColor) {
+  Widget _buildGroupTile(String name, int count, IconData icon, Color textColor,
+      Color subtitleColor) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 16),
-      title: Text(name, style: TextStyle(color: textColor, fontSize: 12, fontWeight: FontWeight.bold)),
+      leading:
+          Icon(icon, color: Theme.of(context).colorScheme.primary, size: 16),
+      title: Text(name,
+          style: TextStyle(
+              color: textColor, fontSize: 12, fontWeight: FontWeight.bold)),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
@@ -1524,7 +1744,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         ),
         child: Text(
           "$count Active",
-          style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
+          style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 9,
+              fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -1535,9 +1758,11 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: isDarkTheme(context) ? const Color(0xFF1E293B) : Colors.white,
+          backgroundColor:
+              isDarkTheme(context) ? const Color(0xFF1E293B) : Colors.white,
           title: const Text("Delete Announcement"),
-          content: const Text("Are you sure you want to permanently delete this announcement?"),
+          content: const Text(
+              "Are you sure you want to permanently delete this announcement?"),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -1548,8 +1773,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 Navigator.pop(context);
                 _deleteAnnouncement(id);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-              child: const Text("Delete", style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444)),
+              child:
+                  const Text("Delete", style: TextStyle(color: Colors.white)),
             ),
           ],
         );
@@ -1562,14 +1789,16 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   }
 
   Widget _buildFormCard(ThemeData theme, bool isDark) {
-    final titleLabel = _editingAnnouncement == null ? 'New Announcement' : 'Edit Announcement';
+    final titleLabel =
+        _editingAnnouncement == null ? 'New Announcement' : 'Edit Announcement';
 
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1593,22 +1822,29 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          
           TextField(
             controller: _formControllers.title,
-            decoration: _buildInputDecoration("Announcement Title", "Enter announcement title...", Icons.title_rounded, theme, isDark),
+            decoration: _buildInputDecoration(
+                "Announcement Title",
+                "Enter announcement title...",
+                Icons.title_rounded,
+                theme,
+                isDark),
             style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 16),
-
           TextField(
             controller: _formControllers.description,
             maxLines: 4,
-            decoration: _buildInputDecoration("Description / Body", "Compose announcement body...", Icons.description_outlined, theme, isDark),
+            decoration: _buildInputDecoration(
+                "Description / Body",
+                "Compose announcement body...",
+                Icons.description_outlined,
+                theme,
+                isDark),
             style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 16),
-
           Row(
             children: [
               Expanded(
@@ -1618,7 +1854,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     Text(
                       "Audience (Select multiple)",
                       style: TextStyle(
-                        color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF64748B),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                         fontFamily: 'Outfit',
@@ -1628,12 +1865,20 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: (_roles.map((r) => r['name'].toString()).toList() + ["public"]).map<Widget>((roleName) {
+                      children:
+                          (_roles.map((r) => r['name'].toString()).toList() +
+                                  ["public"])
+                              .map<Widget>((roleName) {
                         final isSelected = _formAudiences.contains(roleName);
                         return FilterChip(
-                          label: Text(roleName.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                          label: Text(roleName.toUpperCase(),
+                              style: const TextStyle(
+                                  fontSize: 10, fontWeight: FontWeight.bold)),
                           selected: isSelected,
-                          selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                          selectedColor: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.2),
                           checkmarkColor: Theme.of(context).colorScheme.primary,
                           onSelected: (bool selected) {
                             setState(() {
@@ -1655,7 +1900,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 child: _buildFormDropdown(
                   "Institution",
                   _formSchoolId ?? "All Institutions",
-                  ["All Institutions"] + _schools.map((s) => s['id'].toString()).toList(),
+                  ["All Institutions"] +
+                      _schools.map((s) => s['id'].toString()).toList(),
                   (val) {
                     setState(() {
                       _formSchoolId = val == "All Institutions" ? null : val;
@@ -1665,7 +1911,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   isDark,
                   displayMapper: (id) {
                     if (id == "All Institutions") return id;
-                    final match = _schools.firstWhere((s) => s['id'].toString() == id, orElse: () => null);
+                    final match = _schools.firstWhere(
+                        (s) => s['id'].toString() == id,
+                        orElse: () => null);
                     return match != null ? match['name'].toString() : id;
                   },
                 ),
@@ -1673,7 +1921,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ],
           ),
           const SizedBox(height: 16),
-
           Row(
             children: [
               Expanded(
@@ -1704,7 +1951,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ],
           ),
           const SizedBox(height: 16),
-
           Row(
             children: [
               Expanded(
@@ -1713,7 +1959,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   child: IgnorePointer(
                     child: TextField(
                       controller: _formControllers.scheduledAt,
-                      decoration: _buildInputDecoration("Scheduled Publish Time", "Pick publish time...", Icons.calendar_today_rounded, theme, isDark),
+                      decoration: _buildInputDecoration(
+                          "Scheduled Publish Time",
+                          "Pick publish time...",
+                          Icons.calendar_today_rounded,
+                          theme,
+                          isDark),
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -1726,7 +1977,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   child: IgnorePointer(
                     child: TextField(
                       controller: _formControllers.expiresAt,
-                      decoration: _buildInputDecoration("Expiry Date & Time", "Pick expiry time...", Icons.event_busy_rounded, theme, isDark),
+                      decoration: _buildInputDecoration(
+                          "Expiry Date & Time",
+                          "Pick expiry time...",
+                          Icons.event_busy_rounded,
+                          theme,
+                          isDark),
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -1735,30 +1991,47 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             ],
           ),
           const SizedBox(height: 24),
-
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               OutlinedButton(
                 onPressed: () => setState(() => _isCreatingOrEditing = false),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  side: BorderSide(
+                      color: isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 ),
-                child: Text('Cancel', style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF64748B), fontSize: 12, fontWeight: FontWeight.bold)),
+                child: Text('Cancel',
+                    style: TextStyle(
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
               ),
               const SizedBox(width: 12),
               ElevatedButton(
                 onPressed: _isActionLoading ? null : _saveAnnouncement,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 ),
                 child: _isActionLoading
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Save', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Save',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -1776,9 +2049,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     bool isDark, {
     String Function(String)? displayMapper,
   }) {
-    final activeValue = items.contains(value)
-        ? value
-        : (items.isNotEmpty ? items.first : null);
+    final activeValue =
+        items.contains(value) ? value : (items.isNotEmpty ? items.first : null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1798,21 +2070,28 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           height: 38,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.02)
+                : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
               value: activeValue,
               isExpanded: true,
               dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 12),
+              style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 12),
               onChanged: onChanged,
               items: items.map((String item) {
                 return DropdownMenuItem<String>(
                   value: item,
-                  child: Text(displayMapper != null ? displayMapper(item) : item, style: const TextStyle(fontSize: 12)),
+                  child: Text(
+                      displayMapper != null ? displayMapper(item) : item,
+                      style: const TextStyle(fontSize: 12)),
                 );
               }).toList(),
             ),
@@ -1822,24 +2101,30 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
   }
 
-  InputDecoration _buildInputDecoration(String label, String hint, IconData icon, ThemeData theme, bool isDark) {
+  InputDecoration _buildInputDecoration(
+      String label, String hint, IconData icon, ThemeData theme, bool isDark) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       prefixIcon: Icon(icon, color: const Color(0xFF64748B), size: 16),
-      labelStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold),
+      labelStyle: const TextStyle(
+          color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold),
       hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
       floatingLabelBehavior: FloatingLabelBehavior.always,
       filled: true,
-      fillColor: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+      fillColor: isDark
+          ? Colors.white.withValues(alpha: 0.02)
+          : const Color(0xFFF8FAFC),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
+        borderSide: BorderSide(
+            color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+        borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

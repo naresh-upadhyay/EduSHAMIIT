@@ -32,7 +32,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             children: [
               CircularProgressIndicator(strokeWidth: 2.5),
               SizedBox(height: 12),
-              Text('Loading student 360 profile...', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              Text('Loading student 360 profile...',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
             ],
           ),
         ),
@@ -92,7 +93,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                   const SizedBox(height: 16),
 
                   // Inner Tab View Content
-                  _buildInnerTabContent(context, ref, state.studentDrawerTab, detail, notifier, isDark),
+                  _buildInnerTabContent(context, ref, state.studentDrawerTab,
+                      detail, notifier, isDark),
                 ],
               ),
             ),
@@ -126,15 +128,22 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         CircleAvatar(
           radius: 34,
           backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.12),
-          backgroundImage: detail.avatarUrl != null && detail.avatarUrl!.startsWith('http')
-              ? NetworkImage(detail.avatarUrl!)
-              : null,
-          child: detail.avatarUrl == null || !detail.avatarUrl!.startsWith('http')
-              ? Text(
-                  detail.studentName.isNotEmpty ? detail.studentName[0].toUpperCase() : 'S',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
-                )
-              : null,
+          backgroundImage:
+              detail.avatarUrl != null && detail.avatarUrl!.startsWith('http')
+                  ? NetworkImage(detail.avatarUrl!)
+                  : null,
+          child:
+              detail.avatarUrl == null || !detail.avatarUrl!.startsWith('http')
+                  ? Text(
+                      detail.studentName.isNotEmpty
+                          ? detail.studentName[0].toUpperCase()
+                          : 'S',
+                      style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF2563EB)),
+                    )
+                  : null,
         ),
         const SizedBox(height: 10),
 
@@ -213,7 +222,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildInnerTabBar(int activeTab, HostelNotifier notifier, bool isDark) {
+  Widget _buildInnerTabBar(
+      int activeTab, HostelNotifier notifier, bool isDark) {
     const tabs = ['Overview', 'Details', 'Fees', 'Leave/Outing', 'Documents'];
 
     return Container(
@@ -256,7 +266,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
                       color: isSelected
                           ? (isDark ? Colors.white : const Color(0xFF0F172A))
                           : const Color(0xFF64748B),
@@ -319,13 +330,17 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
           ),
           child: Column(
             children: [
-              _buildInfoGridRow('Date of Admission', detail.admissionDate, 'Hostel', detail.hostelName, isDark),
+              _buildInfoGridRow('Date of Admission', detail.admissionDate,
+                  'Hostel', detail.hostelName, isDark),
               const Divider(height: 14),
-              _buildInfoGridRow('Room & Bed', detail.roomAndBed, 'Hostel Type', detail.hostelType, isDark),
+              _buildInfoGridRow('Room & Bed', detail.roomAndBed, 'Hostel Type',
+                  detail.hostelType, isDark),
               const Divider(height: 14),
-              _buildInfoGridRow('Fee Plan', detail.feePlan, 'Blood Group', detail.bloodGroup, isDark),
+              _buildInfoGridRow('Fee Plan', detail.feePlan, 'Blood Group',
+                  detail.bloodGroup, isDark),
               const Divider(height: 14),
-              _buildInfoGridRow('Emergency Contact', detail.emergencyContact, 'Address', detail.address, isDark),
+              _buildInfoGridRow('Emergency Contact', detail.emergencyContact,
+                  'Address', detail.address, isDark),
             ],
           ),
         ),
@@ -350,33 +365,42 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             _buildQuickActionButton(
               label: 'Change Room',
               icon: Icons.swap_horiz_rounded,
-              bgColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
+              bgColor: isDark
+                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                  : const Color(0xFFEFF6FF),
               textColor: Theme.of(context).colorScheme.primary,
               onTap: () {
                 showDialog(
                   context: context,
-                  builder: (ctx) => TransferHostelStudentDialog(student: _asRosterItem(detail)),
+                  builder: (ctx) => TransferHostelStudentDialog(
+                      student: _asRosterItem(detail)),
                 );
               },
             ),
             _buildQuickActionButton(
               label: 'Leave/Outing',
               icon: Icons.exit_to_app_rounded,
-              bgColor: isDark ? const Color(0xFF4C1D95).withValues(alpha: 0.3) : const Color(0xFFF5F3FF),
+              bgColor: isDark
+                  ? const Color(0xFF4C1D95).withValues(alpha: 0.3)
+                  : const Color(0xFFF5F3FF),
               textColor: const Color(0xFF7C3AED),
               onTap: () => notifier.setStudentDrawerTab(3),
             ),
             _buildQuickActionButton(
               label: 'Fee Details',
               icon: Icons.payments_outlined,
-              bgColor: isDark ? const Color(0xFF14532D).withValues(alpha: 0.3) : const Color(0xFFF0FDF4),
+              bgColor: isDark
+                  ? const Color(0xFF14532D).withValues(alpha: 0.3)
+                  : const Color(0xFFF0FDF4),
               textColor: const Color(0xFF16A34A),
               onTap: () => notifier.setStudentDrawerTab(2),
             ),
             _buildQuickActionButton(
               label: 'Generate ID Card',
               icon: Icons.badge_outlined,
-              bgColor: isDark ? const Color(0xFF78350F).withValues(alpha: 0.3) : const Color(0xFFFFFBEB),
+              bgColor: isDark
+                  ? const Color(0xFF78350F).withValues(alpha: 0.3)
+                  : const Color(0xFFFFFBEB),
               textColor: const Color(0xFFD97706),
               onTap: () {
                 showDialog(
@@ -388,7 +412,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             _buildQuickActionButton(
               label: 'Add Complaint',
               icon: Icons.report_problem_outlined,
-              bgColor: isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.3) : const Color(0xFFFFF1F2),
+              bgColor: isDark
+                  ? const Color(0xFF7F1D1D).withValues(alpha: 0.3)
+                  : const Color(0xFFFFF1F2),
               textColor: const Color(0xFFE11D48),
               onTap: () {
                 showDialog(
@@ -404,26 +430,33 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             _buildQuickActionButton(
               label: 'View Documents',
               icon: Icons.folder_shared_outlined,
-              bgColor: isDark ? const Color(0xFF312E81).withValues(alpha: 0.3) : const Color(0xFFEEF2FF),
+              bgColor: isDark
+                  ? const Color(0xFF312E81).withValues(alpha: 0.3)
+                  : const Color(0xFFEEF2FF),
               textColor: Theme.of(context).colorScheme.primary,
               onTap: () => notifier.setStudentDrawerTab(4),
             ),
             _buildQuickActionButton(
               label: 'Send Message',
               icon: Icons.chat_bubble_outline_rounded,
-              bgColor: isDark ? const Color(0xFF134E4A).withValues(alpha: 0.3) : const Color(0xFFF0FDFA),
+              bgColor: isDark
+                  ? const Color(0xFF134E4A).withValues(alpha: 0.3)
+                  : const Color(0xFFF0FDFA),
               textColor: const Color(0xFF0D9488),
               onTap: () => _showMessageDialog(context, detail, isDark),
             ),
             _buildQuickActionButton(
               label: 'More Actions',
               icon: Icons.more_horiz_rounded,
-              bgColor: isDark ? const Color(0xFF334155).withValues(alpha: 0.3) : const Color(0xFFF8FAFC),
+              bgColor: isDark
+                  ? const Color(0xFF334155).withValues(alpha: 0.3)
+                  : const Color(0xFFF8FAFC),
               textColor: const Color(0xFF64748B),
               onTap: () {
                 showModalBottomSheet(
                   context: context,
-                  builder: (ctx) => _buildMoreActionsSheet(context, detail, notifier),
+                  builder: (ctx) =>
+                      _buildMoreActionsSheet(context, detail, notifier),
                 );
               },
             ),
@@ -443,7 +476,10 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
               onTap: () => _showActivitiesDialog(context, detail, isDark),
               child: Text(
                 'View All',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary),
               ),
             ),
           ],
@@ -461,7 +497,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildInfoGridRow(String label1, String value1, String label2, String value2, bool isDark) {
+  Widget _buildInfoGridRow(
+      String label1, String value1, String label2, String value2, bool isDark) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -473,7 +510,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                 label1,
                 style: TextStyle(
                   fontSize: 11,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
               const SizedBox(height: 2),
@@ -497,7 +536,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                 label2,
                 style: TextStyle(
                   fontSize: 11,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
               const SizedBox(height: 2),
@@ -557,7 +598,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildTimelineItem(HostelStudentActivity act, bool isLast, bool isDark) {
+  Widget _buildTimelineItem(
+      HostelStudentActivity act, bool isLast, bool isDark) {
     Color dotColor = const Color(0xFF2563EB);
     if (act.badgeColor == 'green') dotColor = const Color(0xFF16A34A);
     if (act.badgeColor == 'orange') dotColor = const Color(0xFFEA580C);
@@ -590,7 +632,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                     margin: const EdgeInsets.only(top: 3),
                     width: 8,
                     height: 8,
-                    decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                    decoration:
+                        BoxDecoration(color: dotColor, shape: BoxShape.circle),
                   ),
                 ),
               ),
@@ -614,7 +657,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                       act.subtext,
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -636,13 +681,30 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
       children: [
         _buildSectionHeader('Personal & Family Information', isDark),
         const SizedBox(height: 8),
-        _buildDetailRow('Gender', detail.gender.isNotEmpty ? detail.gender : 'Not Specified', isDark),
-        _buildDetailRow('Father\'s Name', detail.fatherName.isNotEmpty ? detail.fatherName : 'Not Specified', isDark),
-        _buildDetailRow('Mother\'s Name', detail.motherName.isNotEmpty ? detail.motherName : 'Not Specified', isDark),
-        _buildDetailRow('Guardian Relation', detail.guardianRelation.isNotEmpty ? detail.guardianRelation : 'Guardian', isDark),
-        _buildDetailRow('Primary Phone', detail.phone.isNotEmpty ? detail.phone : 'Not Specified', isDark),
-        _buildDetailRow('Email Address', detail.email.isNotEmpty ? detail.email : 'Not Specified', isDark),
-        _buildDetailRow('Permanent Address', detail.address.isNotEmpty ? detail.address : 'Not Specified', isDark),
+        _buildDetailRow('Gender',
+            detail.gender.isNotEmpty ? detail.gender : 'Not Specified', isDark),
+        _buildDetailRow(
+            'Father\'s Name',
+            detail.fatherName.isNotEmpty ? detail.fatherName : 'Not Specified',
+            isDark),
+        _buildDetailRow(
+            'Mother\'s Name',
+            detail.motherName.isNotEmpty ? detail.motherName : 'Not Specified',
+            isDark),
+        _buildDetailRow(
+            'Guardian Relation',
+            detail.guardianRelation.isNotEmpty
+                ? detail.guardianRelation
+                : 'Guardian',
+            isDark),
+        _buildDetailRow('Primary Phone',
+            detail.phone.isNotEmpty ? detail.phone : 'Not Specified', isDark),
+        _buildDetailRow('Email Address',
+            detail.email.isNotEmpty ? detail.email : 'Not Specified', isDark),
+        _buildDetailRow(
+            'Permanent Address',
+            detail.address.isNotEmpty ? detail.address : 'Not Specified',
+            isDark),
       ],
     );
   }
@@ -650,7 +712,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
   // ==========================================================================
   // INNER TAB 2: FEES
   // ==========================================================================
-  Widget _buildFeesTab(BuildContext context, HostelStudentDetail360 detail, bool isDark) {
+  Widget _buildFeesTab(
+      BuildContext context, HostelStudentDetail360 detail, bool isDark) {
     final fee = detail.feeSummary;
     final planName = fee['plan_name']?.toString() ?? detail.feePlan;
     final initialPaid = detail.initialPaymentAmount > 0
@@ -671,21 +734,29 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  Icon(Icons.event_repeat_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.event_repeat_rounded,
+                      size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
-                  Text('Billing Plan: $planName', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text('Billing Plan: $planName',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600)),
                 ],
               ),
               Text(
                 'Initial Paid: ₹${initialPaid.toStringAsFixed(0)}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF16A34A)),
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF16A34A)),
               ),
             ],
           ),
@@ -695,15 +766,18 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: _buildSmallFeeCard('Total Billed', '₹$billed', Theme.of(context).colorScheme.primary, isDark),
+              child: _buildSmallFeeCard('Total Billed', '₹$billed',
+                  Theme.of(context).colorScheme.primary, isDark),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _buildSmallFeeCard('Paid Amount', '₹$paid', const Color(0xFF16A34A), isDark),
+              child: _buildSmallFeeCard(
+                  'Paid Amount', '₹$paid', const Color(0xFF16A34A), isDark),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _buildSmallFeeCard('Pending Dues', '₹$dues', const Color(0xFFDC2626), isDark),
+              child: _buildSmallFeeCard(
+                  'Pending Dues', '₹$dues', const Color(0xFFDC2626), isDark),
             ),
           ],
         ),
@@ -713,7 +787,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         const SizedBox(height: 8),
 
         if (invoices.isEmpty)
-          const Text('No recent invoice records', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)))
+          const Text('No recent invoice records',
+              style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)))
         else
           ...invoices.map((inv) {
             final m = inv as Map<String, dynamic>;
@@ -722,7 +797,10 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
               margin: const EdgeInsets.only(bottom: 6),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -730,18 +808,29 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(m['invoice_no'] ?? 'INV', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      Text(m['date'] ?? '', style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                      Text(m['invoice_no'] ?? 'INV',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
+                      Text(m['date'] ?? '',
+                          style: const TextStyle(
+                              fontSize: 10, color: Color(0xFF64748B))),
                     ],
                   ),
-                  Text('₹${m['amount']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  Text('₹${m['amount']}',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w700)),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: const Color(0xFFDCFCE7),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(m['status'] ?? 'PAID', style: const TextStyle(fontSize: 10, color: Color(0xFF15803D), fontWeight: FontWeight.bold)),
+                    child: Text(m['status'] ?? 'PAID',
+                        style: const TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF15803D),
+                            fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -751,20 +840,25 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  Widget _buildSmallFeeCard(String title, String val, Color color, bool isDark) {
+  Widget _buildSmallFeeCard(
+      String title, String val, Color color, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+          Text(title,
+              style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
           const SizedBox(height: 2),
-          Text(val, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
+          Text(val,
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.bold, color: color)),
         ],
       ),
     );
@@ -788,7 +882,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildSectionHeader('Outing & Gate Passes (${leaves.length})', isDark),
+            _buildSectionHeader(
+                'Outing & Gate Passes (${leaves.length})', isDark),
             ElevatedButton.icon(
               onPressed: () async {
                 final res = await showDialog<bool>(
@@ -810,7 +905,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                 }
               },
               icon: const Icon(Icons.add, size: 14, color: Colors.white),
-              label: const Text('New Pass', style: TextStyle(fontSize: 11, color: Colors.white)),
+              label: const Text('New Pass',
+                  style: TextStyle(fontSize: 11, color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 28),
                 backgroundColor: const Color(0xFF7C3AED),
@@ -827,21 +923,35 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.directions_walk_rounded, size: 36, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                Icon(Icons.directions_walk_rounded,
+                    size: 36,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
                 const SizedBox(height: 8),
                 Text(
                   'No Movements or Passes',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Click "+ New Pass" above to submit a movement request.',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -866,14 +976,18 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                 statusColor = const Color(0xFF64748B);
             }
             final title = l.reason.isNotEmpty ? l.reason : l.requestSubtype;
-            final passTag = (l.passNumber.isNotEmpty) ? 'Pass #${l.passNumber} · ' : '';
+            final passTag =
+                (l.passNumber.isNotEmpty) ? 'Pass #${l.passNumber} · ' : '';
 
             return Container(
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -887,21 +1001,26 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: statusColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           l.status,
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: statusColor),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor),
                         ),
                       ),
                     ],
@@ -909,7 +1028,11 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                   const SizedBox(height: 4),
                   Text(
                     '$passTag${l.leaveType} · Out: ${l.startDate} · Return: ${l.endDate}${l.destination.isNotEmpty ? ' · Dest: ${l.destination}' : ''}',
-                    style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -922,7 +1045,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
   // ==========================================================================
   // INNER TAB 4: DOCUMENTS (Dynamic Upload, Download & Delete from DB)
   // ==========================================================================
-  Widget _buildDocumentsTab(BuildContext context, WidgetRef ref, HostelStudentDetail360 detail, bool isDark) {
+  Widget _buildDocumentsTab(BuildContext context, WidgetRef ref,
+      HostelStudentDetail360 detail, bool isDark) {
     final docs = detail.documents;
 
     return Column(
@@ -933,9 +1057,12 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
           children: [
             _buildSectionHeader('Verified Documents (${docs.length})', isDark),
             ElevatedButton.icon(
-              onPressed: () => _showUploadDocumentDialog(context, ref, detail, isDark),
-              icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
-              label: const Text('Upload', style: TextStyle(fontSize: 11, color: Colors.white)),
+              onPressed: () =>
+                  _showUploadDocumentDialog(context, ref, detail, isDark),
+              icon: const Icon(Icons.upload_file_rounded,
+                  size: 14, color: Colors.white),
+              label: const Text('Upload',
+                  style: TextStyle(fontSize: 11, color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 28),
                 backgroundColor: Theme.of(context).colorScheme.primary,
@@ -952,21 +1079,35 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.folder_open_rounded, size: 36, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                Icon(Icons.folder_open_rounded,
+                    size: 36,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
                 const SizedBox(height: 8),
                 Text(
                   'No Documents Uploaded',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   'Click "Upload" above to attach verified student records.',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -974,7 +1115,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         else
           ...docs.map((d) {
             final isPdf = d.fileExtension == 'PDF';
-            final isImage = d.fileExtension == 'JPG' || d.fileExtension == 'PNG' || d.fileExtension == 'JPEG';
+            final isImage = d.fileExtension == 'JPG' ||
+                d.fileExtension == 'PNG' ||
+                d.fileExtension == 'JPEG';
             final docIcon = isPdf
                 ? Icons.picture_as_pdf_rounded
                 : isImage
@@ -991,7 +1134,10 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
@@ -1013,39 +1159,51 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
                           '${d.fileExtension} · ${d.fileSizeFormatted} · ${d.documentType.replaceAll('_', ' ')}',
-                          style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 10, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.download_rounded,
+                        size: 18, color: Color(0xFF64748B)),
                     splashRadius: 16,
                     tooltip: 'Download',
                     onPressed: () async {
                       final ext = d.fileExtension.toLowerCase();
-                      final baseName = d.documentName.replaceAll(RegExp(r'\s+'), '_');
-                      final filename = baseName.toLowerCase().endsWith('.$ext') ? baseName : '$baseName.$ext';
+                      final baseName =
+                          d.documentName.replaceAll(RegExp(r'\s+'), '_');
+                      final filename = baseName.toLowerCase().endsWith('.$ext')
+                          ? baseName
+                          : '$baseName.$ext';
 
                       // 1. Download real original bytes from backend download endpoint
-                      final realBytes = await ref.read(hostelProvider.notifier).downloadStudentDocument(d.id);
+                      final realBytes = await ref
+                          .read(hostelProvider.notifier)
+                          .downloadStudentDocument(d.id);
                       if (realBytes != null && realBytes.isNotEmpty) {
-                        await getDownloadHelper().downloadBytes(realBytes, filename);
-                      } else if (d.fileUrl.isNotEmpty && d.fileUrl.startsWith('http')) {
+                        await getDownloadHelper()
+                            .downloadBytes(realBytes, filename);
+                      } else if (d.fileUrl.isNotEmpty &&
+                          d.fileUrl.startsWith('http')) {
                         // 2. Direct public URL fallback
-                        await getDownloadHelper().downloadFile(d.fileUrl, filename);
+                        await getDownloadHelper()
+                            .downloadFile(d.fileUrl, filename);
                       } else {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Failed to download document: file content is not available'),
+                              content: Text(
+                                  'Failed to download document: file content is not available'),
                               backgroundColor: Color(0xFFDC2626),
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -1057,7 +1215,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Downloaded ${d.documentName} successfully'),
+                            content: Text(
+                                'Downloaded ${d.documentName} successfully'),
                             backgroundColor: const Color(0xFF16A34A),
                             behavior: SnackBarBehavior.floating,
                           ),
@@ -1066,7 +1225,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                    icon: const Icon(Icons.delete_outline_rounded,
+                        size: 18, color: Color(0xFFDC2626)),
                     splashRadius: 16,
                     tooltip: 'Delete Document',
                     onPressed: () async {
@@ -1074,19 +1234,26 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                         context: context,
                         builder: (ctx) => AlertDialog(
                           title: const Text('Delete Document?'),
-                          content: Text('Are you sure you want to delete "${d.documentName}"?'),
+                          content: Text(
+                              'Are you sure you want to delete "${d.documentName}"?'),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                            TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel')),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFDC2626)),
                               onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                              child: const Text('Delete',
+                                  style: TextStyle(color: Colors.white)),
                             ),
                           ],
                         ),
                       );
                       if (confirm == true) {
-                        await ref.read(hostelProvider.notifier).deleteStudentDocument(d.id);
+                        await ref
+                            .read(hostelProvider.notifier)
+                            .deleteStudentDocument(d.id);
                       }
                     },
                   ),
@@ -1098,7 +1265,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  void _showUploadDocumentDialog(BuildContext context, WidgetRef ref, HostelStudentDetail360 detail, bool isDark) {
+  void _showUploadDocumentDialog(BuildContext context, WidgetRef ref,
+      HostelStudentDetail360 detail, bool isDark) {
     final nameController = TextEditingController();
     String docType = 'ADMISSION_FORM';
     PlatformFile? pickedFile;
@@ -1110,10 +1278,12 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             title: Row(
               children: [
-                Icon(Icons.upload_file_rounded, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.upload_file_rounded,
+                    color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   'Upload Student Document',
@@ -1136,7 +1306,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                       'Attach a verified official document for ${detail.studentName}.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -1151,34 +1323,62 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                     const SizedBox(height: 6),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: docType,
-                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      dropdownColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       decoration: InputDecoration(
                         border: const OutlineInputBorder(),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
                         ),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'ADMISSION_FORM', child: Text('Admission Form (Signed)')),
-                        DropdownMenuItem(value: 'MEDICAL_CERTIFICATE', child: Text('Medical Fitness Certificate')),
-                        DropdownMenuItem(value: 'GUARDIAN_CONSENT', child: Text('Guardian Consent Letter')),
-                        DropdownMenuItem(value: 'ID_PROOF', child: Text('Aadhaar / Identity Proof')),
-                        DropdownMenuItem(value: 'FEE_RECEIPT', child: Text('Fee Payment Receipt')),
-                        DropdownMenuItem(value: 'DISCIPLINARY', child: Text('Disciplinary / Undertaking')),
-                        DropdownMenuItem(value: 'OTHER', child: Text('Other Verified Document')),
+                        DropdownMenuItem(
+                            value: 'ADMISSION_FORM',
+                            child: Text('Admission Form (Signed)')),
+                        DropdownMenuItem(
+                            value: 'MEDICAL_CERTIFICATE',
+                            child: Text('Medical Fitness Certificate')),
+                        DropdownMenuItem(
+                            value: 'GUARDIAN_CONSENT',
+                            child: Text('Guardian Consent Letter')),
+                        DropdownMenuItem(
+                            value: 'ID_PROOF',
+                            child: Text('Aadhaar / Identity Proof')),
+                        DropdownMenuItem(
+                            value: 'FEE_RECEIPT',
+                            child: Text('Fee Payment Receipt')),
+                        DropdownMenuItem(
+                            value: 'DISCIPLINARY',
+                            child: Text('Disciplinary / Undertaking')),
+                        DropdownMenuItem(
+                            value: 'OTHER',
+                            child: Text('Other Verified Document')),
                       ],
                       onChanged: (v) {
                         if (v != null) {
                           setDialogState(() {
                             docType = v;
                             if (nameController.text.isEmpty) {
-                              if (v == 'ADMISSION_FORM') nameController.text = 'Signed Admission Form';
-                              if (v == 'MEDICAL_CERTIFICATE') nameController.text = 'Medical Fitness Certificate';
-                              if (v == 'GUARDIAN_CONSENT') nameController.text = 'Guardian Consent Letter';
-                              if (v == 'ID_PROOF') nameController.text = 'Identity Proof';
-                              if (v == 'FEE_RECEIPT') nameController.text = 'Initial Fee Receipt';
+                              if (v == 'ADMISSION_FORM')
+                                nameController.text = 'Signed Admission Form';
+                              if (v == 'MEDICAL_CERTIFICATE')
+                                nameController.text =
+                                    'Medical Fitness Certificate';
+                              if (v == 'GUARDIAN_CONSENT')
+                                nameController.text = 'Guardian Consent Letter';
+                              if (v == 'ID_PROOF')
+                                nameController.text = 'Identity Proof';
+                              if (v == 'FEE_RECEIPT')
+                                nameController.text = 'Initial Fee Receipt';
                             }
                           });
                         }
@@ -1196,14 +1396,25 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                     const SizedBox(height: 6),
                     TextField(
                       controller: nameController,
-                      style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       decoration: InputDecoration(
                         hintText: 'e.g. Hostel Admission Form (Signed)',
-                        hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                        hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8)),
                         border: const OutlineInputBorder(),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1)),
                         ),
                       ),
                     ),
@@ -1223,8 +1434,22 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                           final result = await FilePicker.platform.pickFiles(
                             type: FileType.custom,
                             allowedExtensions: [
-                              'pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg',
-                              'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx', 'txt'
+                              'pdf',
+                              'jpg',
+                              'jpeg',
+                              'png',
+                              'webp',
+                              'gif',
+                              'bmp',
+                              'svg',
+                              'doc',
+                              'docx',
+                              'xls',
+                              'xlsx',
+                              'csv',
+                              'ppt',
+                              'pptx',
+                              'txt'
                             ],
                             withData: true,
                           );
@@ -1232,7 +1457,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                             setDialogState(() {
                               pickedFile = result.files.first;
                               if (nameController.text.trim().isEmpty) {
-                                nameController.text = pickedFile!.name.split('.').first;
+                                nameController.text =
+                                    pickedFile!.name.split('.').first;
                               }
                             });
                           }
@@ -1241,22 +1467,31 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 16, horizontal: 12),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: pickedFile != null
                                 ? const Color(0xFF16A34A)
-                                : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                                : (isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1)),
                             style: BorderStyle.solid,
                           ),
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                         ),
                         child: Row(
                           children: [
                             Icon(
-                              pickedFile != null ? Icons.check_circle_rounded : Icons.attach_file_rounded,
-                              color: pickedFile != null ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
+                              pickedFile != null
+                                  ? Icons.check_circle_rounded
+                                  : Icons.attach_file_rounded,
+                              color: pickedFile != null
+                                  ? const Color(0xFF16A34A)
+                                  : Theme.of(context).colorScheme.primary,
                               size: 24,
                             ),
                             const SizedBox(width: 10),
@@ -1265,11 +1500,17 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    pickedFile != null ? pickedFile!.name : 'Click to select file (PDF, Image, DOCX)',
+                                    pickedFile != null
+                                        ? pickedFile!.name
+                                        : 'Click to select file (PDF, Image, DOCX)',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      fontWeight: pickedFile != null ? FontWeight.w600 : FontWeight.normal,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      fontWeight: pickedFile != null
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1277,7 +1518,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                                   if (pickedFile != null)
                                     Text(
                                       '${(pickedFile!.size / 1024).toStringAsFixed(1)} KB',
-                                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                                      style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: Color(0xFF64748B)),
                                     ),
                                 ],
                               ),
@@ -1301,7 +1544,9 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                     : () async {
                         if (pickedFile == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Please select a document file first')),
+                            const SnackBar(
+                                content: Text(
+                                    'Please select a document file first')),
                           );
                           return;
                         }
@@ -1314,47 +1559,91 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                         final ext = filename.split('.').last.toLowerCase();
                         final String mime;
                         switch (ext) {
-                          case 'pdf': mime = 'application/pdf'; break;
+                          case 'pdf':
+                            mime = 'application/pdf';
+                            break;
                           case 'jpg':
-                          case 'jpeg': mime = 'image/jpeg'; break;
-                          case 'png': mime = 'image/png'; break;
-                          case 'webp': mime = 'image/webp'; break;
-                          case 'gif': mime = 'image/gif'; break;
-                          case 'bmp': mime = 'image/bmp'; break;
-                          case 'svg': mime = 'image/svg+xml'; break;
-                          case 'doc': mime = 'application/msword'; break;
-                          case 'docx': mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'; break;
-                          case 'xls': mime = 'application/vnd.ms-excel'; break;
-                          case 'xlsx': mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; break;
-                          case 'csv': mime = 'text/csv'; break;
-                          case 'ppt': mime = 'application/vnd.ms-powerpoint'; break;
-                          case 'pptx': mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'; break;
-                          case 'txt': mime = 'text/plain'; break;
-                          default: mime = 'application/octet-stream';
+                          case 'jpeg':
+                            mime = 'image/jpeg';
+                            break;
+                          case 'png':
+                            mime = 'image/png';
+                            break;
+                          case 'webp':
+                            mime = 'image/webp';
+                            break;
+                          case 'gif':
+                            mime = 'image/gif';
+                            break;
+                          case 'bmp':
+                            mime = 'image/bmp';
+                            break;
+                          case 'svg':
+                            mime = 'image/svg+xml';
+                            break;
+                          case 'doc':
+                            mime = 'application/msword';
+                            break;
+                          case 'docx':
+                            mime =
+                                'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                            break;
+                          case 'xls':
+                            mime = 'application/vnd.ms-excel';
+                            break;
+                          case 'xlsx':
+                            mime =
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                            break;
+                          case 'csv':
+                            mime = 'text/csv';
+                            break;
+                          case 'ppt':
+                            mime = 'application/vnd.ms-powerpoint';
+                            break;
+                          case 'pptx':
+                            mime =
+                                'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+                            break;
+                          case 'txt':
+                            mime = 'text/plain';
+                            break;
+                          default:
+                            mime = 'application/octet-stream';
                         }
 
                         setDialogState(() => isUploading = true);
-                        await ref.read(hostelProvider.notifier).uploadStudentDocument(
-                          studentId: detail.studentId,
-                          documentName: title,
-                          documentType: docType,
-                          fileSizeBytes: size,
-                          mimeType: mime,
-                          admissionId: detail.admissionId,
-                          fileBytes: pickedFile!.bytes,
-                          fileName: filename,
-                        );
+                        await ref
+                            .read(hostelProvider.notifier)
+                            .uploadStudentDocument(
+                              studentId: detail.studentId,
+                              documentName: title,
+                              documentType: docType,
+                              fileSizeBytes: size,
+                              mimeType: mime,
+                              admissionId: detail.admissionId,
+                              fileBytes: pickedFile!.bytes,
+                              fileName: filename,
+                            );
                         if (dialogCtx.mounted) {
                           Navigator.pop(dialogCtx);
                         }
                       },
                 icon: isUploading
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.cloud_upload_rounded, size: 16, color: Colors.white),
-                label: const Text('Upload Document', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.cloud_upload_rounded,
+                        size: 16, color: Colors.white),
+                label: const Text('Upload Document',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w600)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 ),
               ),
             ],
@@ -1364,14 +1653,16 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     );
   }
 
-  void _showMessageDialog(BuildContext context, HostelStudentDetail360 detail, bool isDark) {
+  void _showMessageDialog(
+      BuildContext context, HostelStudentDetail360 detail, bool isDark) {
     final messageController = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF0D9488)),
+            const Icon(Icons.chat_bubble_outline_rounded,
+                color: Color(0xFF0D9488)),
             const SizedBox(width: 8),
             Text('Message ${detail.studentName}'),
           ],
@@ -1401,26 +1692,30 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0D9488)),
             onPressed: () {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Message dispatched to ${detail.studentName} & Emergency Contact (${detail.emergencyContact})'),
+                  content: Text(
+                      'Message dispatched to ${detail.studentName} & Emergency Contact (${detail.emergencyContact})'),
                   backgroundColor: const Color(0xFF16A34A),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
             },
             icon: const Icon(Icons.send_rounded, size: 16, color: Colors.white),
-            label: const Text('Send Notice', style: TextStyle(color: Colors.white)),
+            label: const Text('Send Notice',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  void _showActivitiesDialog(BuildContext context, HostelStudentDetail360 detail, bool isDark) {
+  void _showActivitiesDialog(
+      BuildContext context, HostelStudentDetail360 detail, bool isDark) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1443,7 +1738,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                   itemCount: detail.activities.length,
                   itemBuilder: (ctx, i) {
                     final act = detail.activities[i];
-                    return _buildTimelineItem(act, i == detail.activities.length - 1, isDark);
+                    return _buildTimelineItem(
+                        act, i == detail.activities.length - 1, isDark);
                   },
                 ),
         ),
@@ -1468,7 +1764,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+          Text(label,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1489,13 +1786,15 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     bool isDark,
   ) {
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert_rounded, size: 18, color: Color(0xFF64748B)),
+      icon: const Icon(Icons.more_vert_rounded,
+          size: 18, color: Color(0xFF64748B)),
       splashRadius: 18,
       onSelected: (val) {
         if (val == 'transfer') {
           showDialog(
             context: context,
-            builder: (ctx) => TransferHostelStudentDialog(student: _asRosterItem(detail)),
+            builder: (ctx) =>
+                TransferHostelStudentDialog(student: _asRosterItem(detail)),
           );
         } else if (val == 'release') {
           showDialog(
@@ -1505,7 +1804,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         } else if (val == 'checkout') {
           showDialog(
             context: context,
-            builder: (ctx) => CheckoutHostelStudentDialog(student: _asRosterItem(detail)),
+            builder: (ctx) =>
+                CheckoutHostelStudentDialog(student: _asRosterItem(detail)),
           );
         }
       },
@@ -1526,7 +1826,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             children: [
               Icon(Icons.bed_outlined, size: 16, color: Color(0xFFD97706)),
               SizedBox(width: 8),
-              Text('Release Bed Allocation', style: TextStyle(fontSize: 13, color: Color(0xFFD97706))),
+              Text('Release Bed Allocation',
+                  style: TextStyle(fontSize: 13, color: Color(0xFFD97706))),
             ],
           ),
         ),
@@ -1536,7 +1837,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
             children: [
               Icon(Icons.logout_rounded, size: 16, color: Color(0xFFDC2626)),
               SizedBox(width: 8),
-              Text('Check Out Student', style: TextStyle(fontSize: 13, color: Color(0xFFDC2626))),
+              Text('Check Out Student',
+                  style: TextStyle(fontSize: 13, color: Color(0xFFDC2626))),
             ],
           ),
         ),
@@ -1554,13 +1856,15 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: Icon(Icons.swap_horiz_rounded, color: Theme.of(context).colorScheme.primary),
+            leading: Icon(Icons.swap_horiz_rounded,
+                color: Theme.of(context).colorScheme.primary),
             title: const Text('Transfer Student to Another Room'),
             onTap: () {
               Navigator.pop(context);
               showDialog(
                 context: context,
-                builder: (ctx) => TransferHostelStudentDialog(student: _asRosterItem(detail)),
+                builder: (ctx) =>
+                    TransferHostelStudentDialog(student: _asRosterItem(detail)),
               );
             },
           ),
@@ -1571,7 +1875,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
               Navigator.pop(context);
               showDialog(
                 context: context,
-                builder: (ctx) => ReleaseBedDialog(student: _asRosterItem(detail)),
+                builder: (ctx) =>
+                    ReleaseBedDialog(student: _asRosterItem(detail)),
               );
             },
           ),
@@ -1582,7 +1887,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
               Navigator.pop(context);
               showDialog(
                 context: context,
-                builder: (ctx) => CheckoutHostelStudentDialog(student: _asRosterItem(detail)),
+                builder: (ctx) =>
+                    CheckoutHostelStudentDialog(student: _asRosterItem(detail)),
               );
             },
           ),

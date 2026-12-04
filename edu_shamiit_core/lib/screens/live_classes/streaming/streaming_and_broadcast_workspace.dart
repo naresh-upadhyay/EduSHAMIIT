@@ -10,10 +10,12 @@ class StreamingAndBroadcastWorkspace extends StatefulWidget {
   const StreamingAndBroadcastWorkspace({super.key});
 
   @override
-  State<StreamingAndBroadcastWorkspace> createState() => _StreamingAndBroadcastWorkspaceState();
+  State<StreamingAndBroadcastWorkspace> createState() =>
+      _StreamingAndBroadcastWorkspaceState();
 }
 
-class _StreamingAndBroadcastWorkspaceState extends State<StreamingAndBroadcastWorkspace> {
+class _StreamingAndBroadcastWorkspaceState
+    extends State<StreamingAndBroadcastWorkspace> {
   late BroadcastProvider _provider;
 
   @override
@@ -42,7 +44,8 @@ class _StreamingAndBroadcastWorkspaceState extends State<StreamingAndBroadcastWo
             children: [
               // Top Header Banner
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
@@ -55,7 +58,9 @@ class _StreamingAndBroadcastWorkspaceState extends State<StreamingAndBroadcastWo
                         color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.sensors, color: Theme.of(context).colorScheme.primary, size: 22),
+                      child: Icon(Icons.sensors,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 22),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
@@ -87,21 +92,42 @@ class _StreamingAndBroadcastWorkspaceState extends State<StreamingAndBroadcastWo
 
               // 5 Sub-tab Pills Bar
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 color: Colors.white,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _buildTabPill(index: 0, label: 'Live Streaming', icon: Icons.sensors, provider: provider),
+                      _buildTabPill(
+                          index: 0,
+                          label: 'Live Streaming',
+                          icon: Icons.sensors,
+                          provider: provider),
                       const SizedBox(width: 8),
-                      _buildTabPill(index: 1, label: 'Scheduled Broadcasts', icon: Icons.calendar_today, provider: provider),
+                      _buildTabPill(
+                          index: 1,
+                          label: 'Scheduled Broadcasts',
+                          icon: Icons.calendar_today,
+                          provider: provider),
                       const SizedBox(width: 8),
-                      _buildTabPill(index: 2, label: 'Past Streams', icon: Icons.play_circle_outline, provider: provider),
+                      _buildTabPill(
+                          index: 2,
+                          label: 'Past Streams',
+                          icon: Icons.play_circle_outline,
+                          provider: provider),
                       const SizedBox(width: 8),
-                      _buildTabPill(index: 3, label: 'Stream Analytics', icon: Icons.bar_chart, provider: provider),
+                      _buildTabPill(
+                          index: 3,
+                          label: 'Stream Analytics',
+                          icon: Icons.bar_chart,
+                          provider: provider),
                       const SizedBox(width: 8),
-                      _buildTabPill(index: 4, label: 'Settings', icon: Icons.settings, provider: provider),
+                      _buildTabPill(
+                          index: 4,
+                          label: 'Settings',
+                          icon: Icons.settings,
+                          provider: provider),
                     ],
                   ),
                 ),
@@ -136,7 +162,9 @@ class _StreamingAndBroadcastWorkspaceState extends State<StreamingAndBroadcastWo
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFF1F5F9),
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(

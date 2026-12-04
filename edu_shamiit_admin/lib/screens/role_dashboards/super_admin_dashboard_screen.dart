@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math';
 import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
@@ -10,14 +9,16 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
-  const SuperAdminDashboardScreen({super.key});
+  final Map<String, dynamic>? initialData;
+  const SuperAdminDashboardScreen({super.key, this.initialData});
 
   @override
   ConsumerState<SuperAdminDashboardScreen> createState() =>
       _SuperAdminDashboardScreenState();
 }
 
-class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardScreen> {
+class _SuperAdminDashboardScreenState
+    extends ConsumerState<SuperAdminDashboardScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   Map<String, dynamic> _data = {};
@@ -55,11 +56,18 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     final perm = ref.read(permissionProvider);
     final role = (user?['role'] ?? '').toString().toLowerCase();
     final sid = user?['school_id']?.toString();
-    final hasCrossInst = perm.isLoaded ? perm.hasCrossInstitutionAccess : (role == 'super_admin' || role == 'superadmin');
+    final hasCrossInst = perm.isLoaded
+        ? perm.hasCrossInstitutionAccess
+        : (role == 'super_admin' || role == 'superadmin');
     if (!hasCrossInst && sid != null && sid.isNotEmpty) {
       _selectedSchoolId = sid;
     }
-    _fetchStats();
+    if (widget.initialData != null) {
+      _data = Map<String, dynamic>.from(widget.initialData!);
+      _isLoading = false;
+    } else {
+      _fetchStats();
+    }
     _fetchUnreadNotifications();
     // Prevent browser from intercepting Ctrl+K (Chrome address bar focus)
     _ctrlKSubscription = interceptAdminCtrlK();
@@ -80,7 +88,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     });
 
     try {
-      final schoolParam = _selectedSchoolId != 'all' ? '&school_id=$_selectedSchoolId' : '';
+      final schoolParam =
+          _selectedSchoolId != 'all' ? '&school_id=$_selectedSchoolId' : '';
       final res = await ApiService().get(
         '/admin/schools/dashboard-stats?range=$_selectedRange&range_user=$_selectedUserRange&range_revenue=$_selectedRevenueRange$schoolParam',
         useCache: false,
@@ -134,7 +143,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     }
     String lastThree = valStr.substring(valStr.length - 3);
     String remaining = valStr.substring(0, valStr.length - 3);
-    
+
     List<String> groups = [];
     while (remaining.length > 2) {
       groups.insert(0, remaining.substring(remaining.length - 2));
@@ -162,13 +171,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     return '${groups.join(',')},$lastThree';
   }
 
-  void _showRangeSelector(BuildContext context, bool isDark, String targetSection) {
+  void _showRangeSelector(
+      BuildContext context, bool isDark, String targetSection) {
     showDialog(
       context: context,
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: Container(
             width: 380,
             padding: const EdgeInsets.all(20),
@@ -184,10 +195,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(Icons.date_range_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                          child: Icon(Icons.date_range_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 18),
                         ),
                         const SizedBox(width: 10),
                         Text(
@@ -195,7 +211,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           style: GoogleFonts.outfit(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                       ],
@@ -208,15 +225,55 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                   ],
                 ),
                 const SizedBox(height: 16),
-                _buildRangePresetItem(dialogContext, targetSection, 'last_7_days', 'Last 7 Days', 'Mon to Sun register & active session trend', Icons.calendar_view_week_rounded, Colors.purple, isDark),
+                _buildRangePresetItem(
+                    dialogContext,
+                    targetSection,
+                    'last_7_days',
+                    'Last 7 Days',
+                    'Mon to Sun register & active session trend',
+                    Icons.calendar_view_week_rounded,
+                    Colors.purple,
+                    isDark),
                 const SizedBox(height: 10),
-                _buildRangePresetItem(dialogContext, targetSection, 'last_30_days', 'Last 30 Days', 'Monthly overview grouped by weekly aggregates', Icons.calendar_view_month_rounded, Colors.blue, isDark),
+                _buildRangePresetItem(
+                    dialogContext,
+                    targetSection,
+                    'last_30_days',
+                    'Last 30 Days',
+                    'Monthly overview grouped by weekly aggregates',
+                    Icons.calendar_view_month_rounded,
+                    Colors.blue,
+                    isDark),
                 const SizedBox(height: 10),
-                _buildRangePresetItem(dialogContext, targetSection, 'this_month', 'This Month', 'Month-to-date collections and active counts', Icons.today_rounded, Colors.teal, isDark),
+                _buildRangePresetItem(
+                    dialogContext,
+                    targetSection,
+                    'this_month',
+                    'This Month',
+                    'Month-to-date collections and active counts',
+                    Icons.today_rounded,
+                    Colors.teal,
+                    isDark),
                 const SizedBox(height: 10),
-                _buildRangePresetItem(dialogContext, targetSection, 'this_year', 'This Year', 'Full annual statistics broken down by month', Icons.analytics_rounded, Colors.amber, isDark),
+                _buildRangePresetItem(
+                    dialogContext,
+                    targetSection,
+                    'this_year',
+                    'This Year',
+                    'Full annual statistics broken down by month',
+                    Icons.analytics_rounded,
+                    Colors.amber,
+                    isDark),
                 const SizedBox(height: 10),
-                _buildRangePresetItem(dialogContext, targetSection, 'custom', 'Custom Range...', 'Select start and end dates from calendar', Icons.edit_calendar_rounded, Colors.deepOrange, isDark),
+                _buildRangePresetItem(
+                    dialogContext,
+                    targetSection,
+                    'custom',
+                    'Custom Range...',
+                    'Select start and end dates from calendar',
+                    Icons.edit_calendar_rounded,
+                    Colors.deepOrange,
+                    isDark),
               ],
             ),
           ),
@@ -225,10 +282,11 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Future<void> _showCustomRangePicker(BuildContext context, bool isDark, String targetSection) async {
+  Future<void> _showCustomRangePicker(
+      BuildContext context, bool isDark, String targetSection) async {
     DateTime? startDate = DateTime.now().subtract(const Duration(days: 7));
     DateTime? endDate = DateTime.now();
-    
+
     await showDialog(
       context: context,
       builder: (dialogContext) {
@@ -236,7 +294,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           builder: (context, setDialogState) {
             return Dialog(
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               child: Container(
                 width: 340,
                 padding: const EdgeInsets.all(20),
@@ -252,12 +311,13 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           style: GoogleFonts.outfit(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          icon: Icon(Icons.close, size: 18),
+                          icon: const Icon(Icons.close, size: 18),
                           color: Colors.grey,
                         ),
                       ],
@@ -265,7 +325,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     const SizedBox(height: 16),
                     Text(
                       'Start Date',
-                      style: GoogleFonts.outfit(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
+                      style: GoogleFonts.outfit(
+                          fontSize: 11,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 6),
                     InkWell(
@@ -276,11 +339,20 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           firstDate: DateTime(2025),
                           lastDate: DateTime.now(),
                           builder: (context, child) => Theme(
-                            data: isDark ? ThemeData.dark().copyWith(
-                              colorScheme: ColorScheme.dark(primary: Theme.of(context).colorScheme.primary, surface: Color(0xFF1E293B)),
-                            ) : ThemeData.light().copyWith(
-                              colorScheme: ColorScheme.light(primary: Theme.of(context).colorScheme.primary),
-                            ),
+                            data: isDark
+                                ? ThemeData.dark().copyWith(
+                                    colorScheme: ColorScheme.dark(
+                                        primary: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        surface: const Color(0xFF1E293B)),
+                                  )
+                                : ThemeData.light().copyWith(
+                                    colorScheme: ColorScheme.light(
+                                        primary: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                  ),
                             child: child!,
                           ),
                         );
@@ -291,20 +363,33 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         }
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              startDate == null ? 'Select Date' : "${startDate!.day}/${startDate!.month}/${startDate!.year}",
-                              style: GoogleFonts.outfit(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                              startDate == null
+                                  ? 'Select Date'
+                                  : "${startDate!.day}/${startDate!.month}/${startDate!.year}",
+                              style: GoogleFonts.outfit(
+                                  fontSize: 13,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
                             ),
-                            Icon(Icons.calendar_today_rounded, size: 14, color: Colors.grey),
+                            const Icon(Icons.calendar_today_rounded,
+                                size: 14, color: Colors.grey),
                           ],
                         ),
                       ),
@@ -312,7 +397,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     const SizedBox(height: 16),
                     Text(
                       'End Date',
-                      style: GoogleFonts.outfit(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
+                      style: GoogleFonts.outfit(
+                          fontSize: 11,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 6),
                     InkWell(
@@ -323,11 +411,20 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           firstDate: startDate ?? DateTime(2025),
                           lastDate: DateTime.now(),
                           builder: (context, child) => Theme(
-                            data: isDark ? ThemeData.dark().copyWith(
-                              colorScheme: ColorScheme.dark(primary: Theme.of(context).colorScheme.primary, surface: Color(0xFF1E293B)),
-                            ) : ThemeData.light().copyWith(
-                              colorScheme: ColorScheme.light(primary: Theme.of(context).colorScheme.primary),
-                            ),
+                            data: isDark
+                                ? ThemeData.dark().copyWith(
+                                    colorScheme: ColorScheme.dark(
+                                        primary: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        surface: const Color(0xFF1E293B)),
+                                  )
+                                : ThemeData.light().copyWith(
+                                    colorScheme: ColorScheme.light(
+                                        primary: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                  ),
                             child: child!,
                           ),
                         );
@@ -338,20 +435,33 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         }
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              endDate == null ? 'Select Date' : "${endDate!.day}/${endDate!.month}/${endDate!.year}",
-                              style: GoogleFonts.outfit(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                              endDate == null
+                                  ? 'Select Date'
+                                  : "${endDate!.day}/${endDate!.month}/${endDate!.year}",
+                              style: GoogleFonts.outfit(
+                                  fontSize: 13,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
                             ),
-                            const Icon(Icons.calendar_today_rounded, size: 14, color: Colors.grey),
+                            const Icon(Icons.calendar_today_rounded,
+                                size: 14, color: Colors.grey),
                           ],
                         ),
                       ),
@@ -362,28 +472,35 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       children: [
                         TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          child: Text('Cancel', style: GoogleFonts.outfit(color: Colors.grey)),
+                          child: Text('Cancel',
+                              style: GoogleFonts.outfit(color: Colors.grey)),
                         ),
                         const SizedBox(width: 12),
                         ElevatedButton(
                           onPressed: () {
                             if (startDate != null && endDate != null) {
-                              final startStr = "${startDate!.day}/${startDate!.month}";
-                              final endStr = "${endDate!.day}/${endDate!.month}/${endDate!.year}";
+                              final startStr =
+                                  "${startDate!.day}/${startDate!.month}";
+                              final endStr =
+                                  "${endDate!.day}/${endDate!.month}/${endDate!.year}";
                               setState(() {
                                 if (targetSection == 'default') {
                                   _selectedRange = 'last_30_days';
                                   _selectedRangeLabel = "$startStr - $endStr";
                                   _selectedUserRange = 'last_30_days';
-                                  _selectedUserRangeLabel = "$startStr - $endStr";
+                                  _selectedUserRangeLabel =
+                                      "$startStr - $endStr";
                                   _selectedRevenueRange = 'last_30_days';
-                                  _selectedRevenueRangeLabel = "$startStr - $endStr";
+                                  _selectedRevenueRangeLabel =
+                                      "$startStr - $endStr";
                                 } else if (targetSection == 'user') {
                                   _selectedUserRange = 'last_30_days';
-                                  _selectedUserRangeLabel = "$startStr - $endStr";
+                                  _selectedUserRangeLabel =
+                                      "$startStr - $endStr";
                                 } else if (targetSection == 'revenue') {
                                   _selectedRevenueRange = 'last_30_days';
-                                  _selectedRevenueRangeLabel = "$startStr - $endStr";
+                                  _selectedRevenueRangeLabel =
+                                      "$startStr - $endStr";
                                 }
                               });
                               _fetchStats();
@@ -391,11 +508,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                             Navigator.pop(dialogContext);
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
-                          child: Text('Apply', style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
+                          child: Text('Apply',
+                              style: GoogleFonts.outfit(
+                                  fontWeight: FontWeight.w600)),
                         ),
                       ],
                     ),
@@ -409,7 +530,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Widget _buildRangePresetItem(BuildContext dialogContext, String targetSection, String key, String title, String subtitle, IconData icon, Color color, bool isDark) {
+  Widget _buildRangePresetItem(
+      BuildContext dialogContext,
+      String targetSection,
+      String key,
+      String title,
+      String subtitle,
+      IconData icon,
+      Color color,
+      bool isDark) {
     final isSelected = (targetSection == 'default' && _selectedRange == key) ||
         (targetSection == 'user' && _selectedUserRange == key) ||
         (targetSection == 'revenue' && _selectedRevenueRange == key);
@@ -444,12 +573,16 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected 
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) 
-              : (isDark ? const Color(0xFF0F172A).withValues(alpha: 0.15) : const Color(0xFFF8FAFC)),
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+              : (isDark
+                  ? const Color(0xFF0F172A).withValues(alpha: 0.15)
+                  : const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -485,7 +618,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               ),
             ),
             if (isSelected)
-              Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+              Icon(Icons.check_circle_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 18),
           ],
         ),
       ),
@@ -528,7 +662,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: _selectedSchoolId,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: isDark ? Colors.white70 : const Color(0xFF64748B)),
           style: GoogleFonts.outfit(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -542,7 +678,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.domain_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.domain_rounded,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 160),
@@ -583,7 +720,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: _selectedAcademicYear,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: isDark ? Colors.white70 : const Color(0xFF64748B)),
           style: GoogleFonts.outfit(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -615,13 +754,16 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         };
       }).toList();
     }
-    return [{'id': 'all', 'name': 'All Campuses (Enterprise)'}];
+    return [
+      {'id': 'all', 'name': 'All Campuses (Enterprise)'}
+    ];
   }
 
   Widget _buildInstitutePill(bool isDark) {
     final inst = _data['institute'] as Map<String, dynamic>?;
     final user = ref.watch(authProvider).userData;
-    final instName = (inst?['name'] ?? user?['school_name'] ?? 'My Institute').toString();
+    final instName =
+        (inst?['name'] ?? user?['school_name'] ?? 'My Institute').toString();
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -635,7 +777,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.apartment_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+          Icon(Icons.apartment_rounded,
+              size: 15, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
@@ -658,8 +801,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       BuildContext context, bool isDark, Map<String, dynamic> inst) {
     final name = (inst['name'] ?? 'Institute').toString();
     final board = (inst['board'] ?? '').toString().trim();
-    final status = (inst['subscription_status'] ?? 'active').toString().toUpperCase();
-    final tier = (inst['subscription_tier'] ?? 'standard').toString().toUpperCase();
+    final status =
+        (inst['subscription_status'] ?? 'active').toString().toUpperCase();
+    final tier =
+        (inst['subscription_tier'] ?? 'standard').toString().toUpperCase();
     final address = (inst['address'] ?? '').toString().trim();
     final phone = (inst['phone'] ?? '').toString().trim();
     final ownerName = (inst['owner_name'] ?? '').toString().trim();
@@ -692,7 +837,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 14 : 18),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF13182C) : Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -709,22 +854,22 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 ),
               ],
       ),
-      child: Wrap(
-        spacing: 20,
-        runSpacing: 14,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 720;
+          final badgeBlock = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 52,
-                height: 52,
+                width: isCompact ? 46 : 52,
+                height: isCompact ? 46 : 52,
                 decoration: BoxDecoration(
                   gradient: (logoUrl == null || logoUrl.isEmpty)
                       ? LinearGradient(
-                          colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
+                          colors: [
+                            Theme.of(context).colorScheme.primary,
+                            const Color(0xFF7C3AED),
+                          ],
                         )
                       : null,
                   image: (logoUrl != null && logoUrl.isNotEmpty)
@@ -740,7 +885,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         child: Text(
                           initials.isEmpty ? 'IN' : initials,
                           style: GoogleFonts.outfit(
-                            fontSize: 18,
+                            fontSize: isCompact ? 16 : 18,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
                           ),
@@ -748,9 +893,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       )
                     : null,
               ),
-              const SizedBox(width: 14),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -762,17 +906,20 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         Text(
                           name,
                           style: GoogleFonts.outfit(
-                            fontSize: 17,
+                            fontSize: isCompact ? 15.5 : 17,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: statusColor.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                            border: Border.all(
+                                color: statusColor.withValues(alpha: 0.35)),
                           ),
                           child: Text(
                             status,
@@ -784,9 +931,13 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -800,9 +951,12 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         ),
                         if (board.isNotEmpty)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
@@ -810,7 +964,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                               style: GoogleFonts.outfit(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF475569),
                               ),
                             ),
                           ),
@@ -818,7 +974,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     ),
                     const SizedBox(height: 6),
                     Wrap(
-                      spacing: 14,
+                      spacing: 12,
                       runSpacing: 4,
                       children: [
                         if (address.isNotEmpty)
@@ -826,16 +982,21 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.location_on_outlined,
-                                  size: 13, color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+                                  size: 13,
+                                  color: isDark
+                                      ? Colors.white54
+                                      : const Color(0xFF64748B)),
                               const SizedBox(width: 4),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 260),
+                              Flexible(
                                 child: Text(
                                   address,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.outfit(
                                     fontSize: 11.5,
-                                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                    color: isDark
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
                                   ),
                                 ),
                               ),
@@ -846,13 +1007,22 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.phone_outlined,
-                                  size: 13, color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+                                  size: 13,
+                                  color: isDark
+                                      ? Colors.white54
+                                      : const Color(0xFF64748B)),
                               const SizedBox(width: 4),
-                              Text(
-                                phone,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
-                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              Flexible(
+                                child: Text(
+                                  phone,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 11.5,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
+                                  ),
                                 ),
                               ),
                             ],
@@ -862,15 +1032,26 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.verified_user_outlined,
-                                  size: 13, color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+                                  size: 13,
+                                  color: isDark
+                                      ? Colors.white54
+                                      : const Color(0xFF64748B)),
                               const SizedBox(width: 4),
-                              Text(
-                                ownerName.isNotEmpty && ownerEmail.isNotEmpty
-                                    ? '$ownerName ($ownerEmail)'
-                                    : (ownerName.isNotEmpty ? ownerName : ownerEmail),
-                                style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
-                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              Flexible(
+                                child: Text(
+                                  ownerName.isNotEmpty && ownerEmail.isNotEmpty
+                                      ? '$ownerName ($ownerEmail)'
+                                      : (ownerName.isNotEmpty
+                                          ? ownerName
+                                          : ownerEmail),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 11.5,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
+                                  ),
                                 ),
                               ),
                             ],
@@ -881,15 +1062,18 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 ),
               ),
             ],
-          ),
-          Wrap(
-            spacing: 12,
+          );
+
+          final statChips = Wrap(
+            spacing: 10,
             runSpacing: 8,
             children: [
               _buildInstituteStatChip(
                 isDark,
                 'Students',
-                maxStudents > 0 ? '$studentsCount / $maxStudents' : '$studentsCount',
+                maxStudents > 0
+                    ? '$studentsCount / $maxStudents'
+                    : '$studentsCount',
                 Icons.school_outlined,
                 Theme.of(context).colorScheme.primary,
               ),
@@ -924,8 +1108,28 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                   const Color(0xFFF59E0B),
                 ),
             ],
-          ),
-        ],
+          );
+
+          if (isCompact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                badgeBlock,
+                const SizedBox(height: 14),
+                statChips,
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: badgeBlock),
+              const SizedBox(width: 16),
+              Flexible(child: statChips),
+            ],
+          );
+        },
       ),
     );
   }
@@ -937,7 +1141,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -983,21 +1188,25 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
 
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
+        backgroundColor:
+            isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
         body: Center(
-          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+          child: CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
 
     if (_errorMessage != null) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
+        backgroundColor:
+            isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
+              const Icon(Icons.error_outline_rounded,
+                  color: Colors.redAccent, size: 48),
               const SizedBox(height: 16),
               Text(
                 'Failed to load dashboard metrics',
@@ -1021,7 +1230,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               )
             ],
@@ -1040,7 +1250,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       focusNode: _keyboardFocusNode,
       autofocus: true,
       onKeyEvent: (KeyEvent event) {
-        final isCtrlPressed = HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed;
+        final isCtrlPressed = HardwareKeyboard.instance.isControlPressed ||
+            HardwareKeyboard.instance.isMetaPressed;
         if (isCtrlPressed && event.logicalKey == LogicalKeyboardKey.keyK) {
           if (event is KeyDownEvent) {
             _showSearchOverlay(context, isDark);
@@ -1048,19 +1259,24 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         }
       },
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
+        backgroundColor:
+            isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
         body: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
+            final isMobile = width < 768;
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              padding: EdgeInsets.symmetric(
+                horizontal: isMobile ? 12 : 24,
+                vertical: isMobile ? 12 : 20,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildTopBar(context, isDark),
+                  _buildTopBar(context, isDark, width),
                   const SizedBox(height: 16),
-                  _buildHeaderRow(context, isDark),
+                  _buildHeaderRow(context, isDark, width),
                   if (_data['institute'] is Map) ...[
                     const SizedBox(height: 16),
                     _buildInstituteInfoCard(
@@ -1070,19 +1286,19 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     ),
                   ],
                   const SizedBox(height: 18),
-                  
+
                   // ZONE 1: INSTITUTIONAL VITALS (6 Core Metric Badges)
                   _buildInstitutionalVitals(context, isDark, width),
                   const SizedBox(height: 20),
-                  
+
                   // ZONE 2: 6 VISUAL INTELLIGENCE GRAPHS
                   _buildVisualIntelligenceMatrix(context, isDark, width),
                   const SizedBox(height: 20),
-                  
+
                   // ZONE 3: EXECUTIVE ACTION TRIAGE ("Needs Immediate Attention")
                   _buildActionTriageHub(context, isDark, width),
                   const SizedBox(height: 20),
-                  
+
                   // ZONE 4: SENIOR LEADERSHIP FAST ACTIONS & PLATFORM PULSE
                   _buildFastActionsAndPlatformPulse(context, isDark, width),
                   const SizedBox(height: 32),
@@ -1095,15 +1311,136 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Widget _buildTopBar(BuildContext context, bool isDark) {
+  Widget _buildTopBar(BuildContext context, bool isDark, double width) {
     final authState = ref.watch(authProvider);
     final user = authState.userData;
     final userName = user?['full_name'] ?? 'Super Admin';
-    final userRole = user?['role']?.toString().replaceAll('_', ' ').toUpperCase() ?? 'SUPER ADMIN';
+    final userRole =
+        user?['role']?.toString().replaceAll('_', ' ').toUpperCase() ??
+            'SUPER ADMIN';
     final avatarUrl = user?['avatar_url'];
     final initials = userName.isNotEmpty
-        ? userName.split(' ').map((n) => n.isNotEmpty ? n[0] : '').take(2).join().toUpperCase()
+        ? userName
+            .split(' ')
+            .map((n) => n.isNotEmpty ? n[0] : '')
+            .take(2)
+            .join()
+            .toUpperCase()
         : 'SA';
+    final isMobile = width < 768;
+    final showDesktopBadges = width >= 980;
+    final shellHasTopBar = hasShellTopBar(context);
+
+    final searchPill = InkWell(
+      onTap: () => _showSearchOverlay(context, isDark),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 40,
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+          ),
+        ),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 14),
+        child: Row(
+          children: [
+            Icon(
+              Icons.search_rounded,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.58)
+                  : const Color(0xFF64748B),
+              size: 18,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Search modules, routes, users...',
+                style: GoogleFonts.outfit(
+                  fontSize: 12,
+                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (!isMobile) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                ),
+                child: Text(
+                  'Ctrl + K',
+                  style: GoogleFonts.outfit(
+                    fontSize: 10,
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    if (isMobile) {
+      return Row(
+        children: [
+          Expanded(child: searchPill),
+          const SizedBox(width: 8),
+          if (!shellHasTopBar) ...[
+            _buildNotificationButton(isDark),
+            const SizedBox(width: 6),
+          ],
+          _buildHelpButton(isDark),
+          if (!shellHasTopBar) ...[
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: () => context.go('/admin/my-profile'),
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  gradient: avatarUrl == null
+                      ? LinearGradient(colors: [
+                          Theme.of(context).colorScheme.primary,
+                          Theme.of(context).colorScheme.primary
+                        ])
+                      : null,
+                  image: avatarUrl != null
+                      ? DecorationImage(
+                          image: NetworkImage(avatarUrl), fit: BoxFit.cover)
+                      : null,
+                  shape: BoxShape.circle,
+                ),
+                child: avatarUrl == null
+                    ? Center(
+                        child: Text(
+                          initials,
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+          ],
+        ],
+      );
+    }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1112,146 +1449,112 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         Expanded(
           child: Row(
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: InkWell(
-                  onTap: () => _showSearchOverlay(context, isDark),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.search_rounded,
-                          color: isDark ? Colors.white.withValues(alpha: 0.58) : const Color(0xFF64748B),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Search modules, routes, users...',
-                            style: GoogleFonts.outfit(
-                              fontSize: 12,
-                              color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                          ),
-                          child: Text(
-                            'Ctrl + K',
-                            style: GoogleFonts.outfit(
-                              fontSize: 10,
-                              color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: searchPill,
                 ),
               ),
-              const SizedBox(width: 12),
-              if (Responsive.isDesktop(context))
+              if (showDesktopBadges) ...[
+                const SizedBox(width: 12),
                 if (ref.watch(permissionProvider).hasCrossInstitutionAccess)
                   _buildCampusSelector(isDark)
                 else
                   _buildInstitutePill(isDark),
-              if (Responsive.isDesktop(context))
                 const SizedBox(width: 12),
-              if (Responsive.isDesktop(context))
                 _buildAcademicYearBadge(isDark),
+              ],
             ],
           ),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 12),
         // Notifications, Help, Profile
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _buildNotificationButton(isDark),
-            const SizedBox(width: 12),
+            if (!shellHasTopBar) ...[
+              _buildNotificationButton(isDark),
+              const SizedBox(width: 10),
+            ],
             _buildHelpButton(isDark),
-            const SizedBox(width: 20),
-            Container(
-              width: 1,
-              height: 32,
-              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-            ),
-            const SizedBox(width: 20),
-            InkWell(
-              onTap: () => context.go('/admin/my-profile'),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        gradient: avatarUrl == null
-                            ? LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary])
-                            : null,
-                        image: avatarUrl != null
-                            ? DecorationImage(image: NetworkImage(avatarUrl), fit: BoxFit.cover)
-                            : null,
-                        shape: BoxShape.circle,
-                      ),
-                      child: avatarUrl == null
-                          ? Center(
-                              child: Text(
-                                initials,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+            if (!shellHasTopBar) ...[
+              const SizedBox(width: 16),
+              Container(
+                width: 1,
+                height: 32,
+                color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              ),
+              const SizedBox(width: 16),
+              InkWell(
+                onTap: () => context.go('/admin/my-profile'),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 4.0, vertical: 4.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          gradient: avatarUrl == null
+                              ? LinearGradient(colors: [
+                                  Theme.of(context).colorScheme.primary,
+                                  Theme.of(context).colorScheme.primary
+                                ])
+                              : null,
+                          image: avatarUrl != null
+                              ? DecorationImage(
+                                  image: NetworkImage(avatarUrl),
+                                  fit: BoxFit.cover)
+                              : null,
+                          shape: BoxShape.circle,
+                        ),
+                        child: avatarUrl == null
+                            ? Center(
+                                child: Text(
+                                  initials,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    if (Responsive.isDesktop(context))
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            userName,
-                            style: GoogleFonts.outfit(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            ),
-                          ),
-                          Text(
-                            userRole,
-                            style: GoogleFonts.outfit(
-                              fontSize: 10,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
+                              )
+                            : null,
                       ),
-                  ],
+                      if (width >= 1024) ...[
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              userName,
+                              style: GoogleFonts.outfit(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
+                              ),
+                            ),
+                            Text(
+                              userRole,
+                              style: GoogleFonts.outfit(
+                                fontSize: 10,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ],
@@ -1279,7 +1582,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 ),
               ),
               child: Icon(
-                count > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
+                count > 0
+                    ? Icons.notifications_rounded
+                    : Icons.notifications_none_rounded,
                 color: count > 0
                     ? Theme.of(context).colorScheme.primary
                     : (isDark ? Colors.white70 : const Color(0xFF475569)),
@@ -1291,12 +1596,14 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 top: -4,
                 right: -4,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEF4444),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                  constraints:
+                      const BoxConstraints(minWidth: 16, minHeight: 16),
                   child: Center(
                     child: Text(
                       count > 99 ? '99+' : '$count',
@@ -1380,7 +1687,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
                       child: Row(
                         children: [
-                          Icon(Icons.notifications_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                          Icon(Icons.notifications_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 20),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -1388,15 +1697,19 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                               style: GoogleFonts.outfit(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                           ),
                           if (_unreadNotifications > 0)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                color: const Color(0xFFEF4444)
+                                    .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -1418,7 +1731,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         ],
                       ),
                     ),
-                    Divider(height: 1, color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    Divider(
+                        height: 1,
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                     // Alert items
                     if (_recentAlerts.isEmpty)
                       Padding(
@@ -1427,13 +1743,16 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           children: [
                             Icon(Icons.check_circle_outline_rounded,
                                 size: 40,
-                                color: isDark ? Colors.white24 : Colors.black26),
+                                color:
+                                    isDark ? Colors.white24 : Colors.black26),
                             const SizedBox(height: 12),
                             Text(
                               'All clear! No alerts right now.',
                               style: GoogleFonts.outfit(
                                 fontSize: 13,
-                                color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+                                color: isDark
+                                    ? Colors.white54
+                                    : const Color(0xFF94A3B8),
                               ),
                             ),
                           ],
@@ -1447,13 +1766,18 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           itemCount: _recentAlerts.length,
                           separatorBuilder: (_, __) => Divider(
                             height: 1,
-                            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                            color: isDark
+                                ? Colors.white10
+                                : const Color(0xFFE2E8F0),
                             indent: 18,
                             endIndent: 18,
                           ),
                           itemBuilder: (context, i) {
-                            final alert = _recentAlerts[i] as Map<String, dynamic>;
-                            final priority = alert['priority']?.toString().toLowerCase() ?? 'info';
+                            final alert =
+                                _recentAlerts[i] as Map<String, dynamic>;
+                            final priority =
+                                alert['priority']?.toString().toLowerCase() ??
+                                    'info';
                             final isRead = alert['is_read'] == true;
                             final Color priorityColor = priority == 'critical'
                                 ? const Color(0xFFEF4444)
@@ -1476,11 +1800,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                                 context.go('/admin/alerts-notifications');
                               },
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 18, vertical: 12),
                                 color: isRead
                                     ? Colors.transparent
                                     : (isDark
-                                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.06)
+                                        ? Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.06)
                                         : const Color(0xFFEEF2FF)),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1489,37 +1817,50 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                                       width: 32,
                                       height: 32,
                                       decoration: BoxDecoration(
-                                        color: priorityColor.withValues(alpha: 0.12),
+                                        color: priorityColor.withValues(
+                                            alpha: 0.12),
                                         shape: BoxShape.circle,
                                       ),
-                                      child: Icon(priorityIcon, color: priorityColor, size: 16),
+                                      child: Icon(priorityIcon,
+                                          color: priorityColor, size: 16),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
                                               Expanded(
                                                 child: Text(
-                                                  alert['title']?.toString() ?? 'System Alert',
+                                                  alert['title']?.toString() ??
+                                                      'System Alert',
                                                   style: GoogleFonts.outfit(
                                                     fontSize: 12,
-                                                    fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
-                                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                    fontWeight: isRead
+                                                        ? FontWeight.normal
+                                                        : FontWeight.bold,
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                            0xFF0F172A),
                                                   ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                               if (!isRead)
                                                 Container(
                                                   width: 6,
                                                   height: 6,
-                                                  margin: const EdgeInsets.only(left: 6),
+                                                  margin: const EdgeInsets.only(
+                                                      left: 6),
                                                   decoration: BoxDecoration(
-                                                    color: Theme.of(context).colorScheme.primary,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .primary,
                                                     shape: BoxShape.circle,
                                                   ),
                                                 ),
@@ -1530,7 +1871,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                                             alert['message']?.toString() ?? '',
                                             style: GoogleFonts.outfit(
                                               fontSize: 11,
-                                              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                              color: isDark
+                                                  ? Colors.white54
+                                                  : const Color(0xFF64748B),
                                             ),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
@@ -1546,7 +1889,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         ),
                       ),
                     // Footer
-                    Divider(height: 1, color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    Divider(
+                        height: 1,
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                     InkWell(
                       onTap: () {
                         Navigator.pop(context);
@@ -1570,7 +1916,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                            Icon(Icons.arrow_forward_rounded,
+                                size: 14,
+                                color: Theme.of(context).colorScheme.primary),
                           ],
                         ),
                       ),
@@ -1592,7 +1940,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       builder: (context) {
         return Dialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Container(
             width: 420,
             padding: const EdgeInsets.all(24),
@@ -1605,10 +1954,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.help_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                      child: Icon(Icons.help_outline_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                          size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1617,12 +1971,13 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         style: GoogleFonts.outfit(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close_rounded, size: 18),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       color: Colors.grey,
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -1642,7 +1997,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 _buildShortcutRow(isDark, 'Ctrl + K', 'Open global search'),
                 _buildShortcutRow(isDark, 'Ctrl + /', 'Open AI assistant'),
                 _buildShortcutRow(isDark, 'Ctrl + D', 'Go to Dashboard'),
-                _buildShortcutRow(isDark, 'Ctrl + N', 'New entry (context aware)'),
+                _buildShortcutRow(
+                    isDark, 'Ctrl + N', 'New entry (context aware)'),
                 _buildShortcutRow(isDark, 'Esc', 'Close dialog / overlay'),
                 const SizedBox(height: 20),
                 Text(
@@ -1655,21 +2011,27 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                   ),
                 ),
                 const SizedBox(height: 10),
-                _buildHelpLink(context, isDark, Icons.school_rounded, 'Schools Directory', '/admin/schools'),
-                _buildHelpLink(context, isDark, Icons.people_alt_rounded, 'User Management', '/admin/users'),
-                _buildHelpLink(context, isDark, Icons.tune_rounded, 'System Config', '/admin/config'),
-                _buildHelpLink(context, isDark, Icons.notifications_rounded, 'Alerts & Notifications', '/admin/alerts-notifications'),
+                _buildHelpLink(context, isDark, Icons.school_rounded,
+                    'Schools Directory', '/admin/schools'),
+                _buildHelpLink(context, isDark, Icons.people_alt_rounded,
+                    'User Management', '/admin/users'),
+                _buildHelpLink(context, isDark, Icons.tune_rounded,
+                    'System Config', '/admin/config'),
+                _buildHelpLink(context, isDark, Icons.notifications_rounded,
+                    'Alerts & Notifications', '/admin/alerts-notifications'),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.check_rounded, size: 16),
-                    label: Text('Got it', style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
+                    label: Text('Got it',
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
@@ -1692,7 +2054,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
             ),
             child: Text(
               key,
@@ -1718,7 +2081,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Widget _buildHelpLink(BuildContext context, bool isDark, IconData icon, String label, String route) {
+  Widget _buildHelpLink(BuildContext context, bool isDark, IconData icon,
+      String label, String route) {
     return InkWell(
       onTap: () {
         Navigator.pop(context);
@@ -1740,152 +2104,180 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               ),
             ),
             const Spacer(),
-            const Icon(Icons.chevron_right_rounded, size: 14, color: Colors.grey),
+            const Icon(Icons.chevron_right_rounded,
+                size: 14, color: Colors.grey),
           ],
         ),
       ),
     );
   }
 
-
-  Widget _buildHeaderRow(BuildContext context, bool isDark) {
+  Widget _buildHeaderRow(BuildContext context, bool isDark, double width) {
     final authState = ref.watch(authProvider);
     final user = authState.userData;
     final userName = user?['full_name'] ?? 'Admin';
     final inst = _data['institute'] as Map<String, dynamic>?;
-    final headerTitle = inst != null && (inst['name']?.toString().isNotEmpty ?? false)
-        ? '${inst['name']} Dashboard'
-        : 'Executive Command Intelligence';
+    final headerTitle =
+        inst != null && (inst['name']?.toString().isNotEmpty ?? false)
+            ? '${inst['name']} Dashboard'
+            : 'Executive Command Intelligence';
     final headerSub = inst != null
         ? 'Welcome, $userName. Real-time institute overview for ${inst['name'] ?? 'your school'}.'
         : 'Welcome, $userName. Real-time institutional health across Academics, Finance, Transport, Hostel, HR & Campus Safety.';
+    final isCompact = width < 760;
+
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              headerTitle,
+              style: GoogleFonts.outfit(
+                fontSize: isCompact ? 19 : 22,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
+              ),
+              child: Text(
+                'LIVE TELEMETRY',
+                style: GoogleFonts.outfit(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.primary,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          headerSub,
+          style: GoogleFonts.outfit(
+            fontSize: 12,
+            color: isDark ? Colors.white60 : const Color(0xFF64748B),
+          ),
+          maxLines: isCompact ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+
+    final actionButtons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          onPressed: _fetchStats,
+          tooltip: 'Refresh Intelligence',
+          icon: Icon(
+            Icons.refresh_rounded,
+            size: 20,
+            color: isDark ? Colors.white70 : const Color(0xFF475569),
+          ),
+          style: IconButton.styleFrom(
+            backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(
+                  color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            ),
+          ),
+        ),
+        InkWell(
+          onTap: () => _showRangeSelector(context, isDark, 'default'),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                  color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.calendar_today_outlined,
+                  size: 14,
+                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _selectedRangeLabel,
+                  style: GoogleFonts.outfit(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: isDark ? Colors.white : const Color(0xFF475569),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                ),
+              ],
+            ),
+          ),
+        ),
+        ElevatedButton.icon(
+          onPressed: () => _showExportPreview(context, isDark),
+          icon: const Icon(Icons.download_rounded, size: 16),
+          label: Text(
+            'Export Brief',
+            style:
+                GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            elevation: 0,
+          ),
+        ),
+      ],
+    );
+
+    if (isCompact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          titleBlock,
+          const SizedBox(height: 12),
+          actionButtons,
+        ],
+      );
+    }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      headerTitle,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
-                    ),
-                    child: Text(
-                      'LIVE TELEMETRY',
-                      style: GoogleFonts.outfit(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                headerSub,
-                style: GoogleFonts.outfit(
-                  fontSize: 12,
-                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            IconButton(
-              onPressed: _fetchStats,
-              tooltip: 'Refresh Intelligence',
-              icon: Icon(
-                Icons.refresh_rounded,
-                size: 20,
-                color: isDark ? Colors.white70 : const Color(0xFF475569),
-              ),
-              style: IconButton.styleFrom(
-                backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            InkWell(
-              onTap: () => _showRangeSelector(context, isDark, 'default'),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      size: 14,
-                      color: isDark ? Colors.white70 : const Color(0xFF475569),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _selectedRangeLabel,
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? Colors.white : const Color(0xFF475569),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: () => _showExportPreview(context, isDark),
-              icon: Icon(Icons.download_rounded, size: 16),
-              label: Text(
-                'Export Brief',
-                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                elevation: 0,
-              ),
-            )
-          ],
-        )
+        Expanded(child: titleBlock),
+        const SizedBox(width: 12),
+        Flexible(child: actionButtons),
       ],
     );
   }
@@ -1893,19 +2285,24 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   // =========================================================================
   // ZONE 1: INSTITUTIONAL VITALS (6 Core Metric Badges)
   // =========================================================================
-  Widget _buildInstitutionalVitals(BuildContext context, bool isDark, [double? outerWidth]) {
+  Widget _buildInstitutionalVitals(BuildContext context, bool isDark,
+      [double? outerWidth]) {
     final vitals = _data['vitals'] as Map<String, dynamic>? ?? {};
     final int totalStud = (_data['total_students'] as num?)?.toInt() ?? 2456;
     final int totalStaff = (_data['total_staff'] as num?)?.toInt() ?? 145;
-    final double totalRev = ((_data['total_revenue'] ?? 4875250) as num).toDouble();
-    final double totalOverdue = ((vitals['total_fee_overdue'] ?? 1324750) as num).toDouble();
+    final double totalRev =
+        ((_data['total_revenue'] ?? 4875250) as num).toDouble();
+    final double totalOverdue =
+        ((vitals['total_fee_overdue'] ?? 1324750) as num).toDouble();
 
     final List<Map<String, dynamic>> vitalsCards = [
       {
         'title': 'Student Attendance',
         'value': '${vitals['student_attendance_pct'] ?? 94.2}%',
-        'badge': '${formatNumber((vitals['students_present'] as num?)?.toInt() ?? totalStud)} Present',
-        'sub': '${formatNumber((vitals['students_absent'] as num?)?.toInt() ?? 142)} absent today',
+        'badge':
+            '${formatNumber((vitals['students_present'] as num?)?.toInt() ?? totalStud)} Present',
+        'sub':
+            '${formatNumber((vitals['students_absent'] as num?)?.toInt() ?? 142)} absent today',
         'icon': Icons.school_rounded,
         'color': Theme.of(context).colorScheme.primary,
         'bg': const Color(0xFFEEF2FF),
@@ -1915,7 +2312,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         'title': 'Faculty On Duty',
         'value': '${vitals['faculty_present'] ?? 142} / $totalStaff',
         'badge': '${vitals['faculty_attendance_pct'] ?? 97.9}% Active',
-        'sub': 'Ratio ${vitals['student_teacher_ratio'] ?? "17:1"} • 0 shortages',
+        'sub':
+            'Ratio ${vitals['student_teacher_ratio'] ?? "17:1"} • 0 shortages',
         'icon': Icons.badge_rounded,
         'color': const Color(0xFF10B981),
         'bg': const Color(0xFFECFDF5),
@@ -1933,7 +2331,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       },
       {
         'title': 'Active Transport Fleet',
-        'value': '${vitals['vehicles_active'] ?? 10} / ${vitals['total_vehicles'] ?? 10}',
+        'value':
+            '${vitals['vehicles_active'] ?? 10} / ${vitals['total_vehicles'] ?? 10}',
         'badge': '100% On-Route',
         'sub': '29 corridors • 1,254.8 km',
         'icon': Icons.directions_bus_rounded,
@@ -1943,9 +2342,11 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       },
       {
         'title': 'Hostel Bed Occupancy',
-        'value': '${vitals['hostel_occupied_beds'] ?? 15} / ${vitals['hostel_total_beds'] ?? 36}',
+        'value':
+            '${vitals['hostel_occupied_beds'] ?? 15} / ${vitals['hostel_total_beds'] ?? 36}',
         'badge': '${vitals['hostel_occupancy_pct'] ?? 41.7}% Filled',
-        'sub': '${vitals['hostel_students_out'] ?? 16} out • ${vitals['hostel_overdue_curfew'] ?? 3} overdue',
+        'sub':
+            '${vitals['hostel_students_out'] ?? 16} out • ${vitals['hostel_overdue_curfew'] ?? 3} overdue',
         'icon': Icons.hotel_rounded,
         'color': const Color(0xFFF59E0B),
         'bg': const Color(0xFFFFFBEB),
@@ -1981,7 +2382,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         }
 
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((availableWidth - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((availableWidth - totalSpacing) / cols).floorToDouble();
 
         return Wrap(
           spacing: spacing,
@@ -1997,7 +2399,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Widget _buildVitalCard(BuildContext context, Map<String, dynamic> c, bool isDark) {
+  Widget _buildVitalCard(
+      BuildContext context, Map<String, dynamic> c, bool isDark) {
     final color = c['color'] as Color;
     final route = c['route'] as String;
 
@@ -2013,7 +2416,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFE2E8F0),
               width: 1.0,
             ),
             boxShadow: [
@@ -2040,13 +2445,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Center(
-                      child: Icon(c['icon'] as IconData, size: 14, color: color),
+                      child:
+                          Icon(c['icon'] as IconData, size: 14, color: color),
                     ),
                   ),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: isDark ? 0.16 : 0.08),
                         borderRadius: BorderRadius.circular(4),
@@ -2102,7 +2509,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       style: GoogleFonts.outfit(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w400,
-                        color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                        color:
+                            isDark ? Colors.white38 : const Color(0xFF94A3B8),
                         height: 1.15,
                       ),
                       maxLines: 1,
@@ -2126,7 +2534,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   // =========================================================================
   // ZONE 2: THE 6 VISUAL INTELLIGENCE GRAPHS
   // =========================================================================
-  Widget _buildVisualIntelligenceMatrix(BuildContext context, bool isDark, double width) {
+  Widget _buildVisualIntelligenceMatrix(
+      BuildContext context, bool isDark, double width) {
     final isDesktop = width >= 1200;
     final isTablet = width >= 768 && width < 1200;
 
@@ -2220,15 +2629,16 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     final gAtt = _data['graph_attendance'] as Map<String, dynamic>? ?? {};
     final double studentPct = (gAtt['student_pct'] as num?)?.toDouble() ?? 94.2;
     final double facultyPct = (gAtt['faculty_pct'] as num?)?.toDouble() ?? 97.9;
-    final trend = (gAtt['trend'] as List<dynamic>?) ?? [
-      {'day': 'Mon', 'rate': 93.8},
-      {'day': 'Tue', 'rate': 95.1},
-      {'day': 'Wed', 'rate': 94.6},
-      {'day': 'Thu', 'rate': 96.2},
-      {'day': 'Fri', 'rate': 93.4},
-      {'day': 'Sat', 'rate': 91.2},
-      {'day': 'Today', 'rate': studentPct},
-    ];
+    final trend = (gAtt['trend'] as List<dynamic>?) ??
+        [
+          {'day': 'Mon', 'rate': 93.8},
+          {'day': 'Tue', 'rate': 95.1},
+          {'day': 'Wed', 'rate': 94.6},
+          {'day': 'Thu', 'rate': 96.2},
+          {'day': 'Fri', 'rate': 93.4},
+          {'day': 'Sat', 'rate': 91.2},
+          {'day': 'Today', 'rate': studentPct},
+        ];
 
     return _buildChartContainer(
       isDark: isDark,
@@ -2264,7 +2674,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                             style: GoogleFonts.outfit(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                           Text(
@@ -2287,19 +2699,28 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 2,
                       children: [
                         Text(
                           '7-Day Daily Trend',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.outfit(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white70 : const Color(0xFF475569),
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF475569),
                           ),
                         ),
                         Text(
                           'Staff: $facultyPct%',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.outfit(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
@@ -2326,14 +2747,31 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             ],
           ),
           const SizedBox(height: 12),
-          Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), height: 1),
+          Divider(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              height: 1),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMiniIndicator('Students Present', formatNumber((gAtt['present_count'] as num?)?.toInt() ?? 2314), const Color(0xFF10B981), isDark),
-              _buildMiniIndicator('Absent', formatNumber((gAtt['absent_count'] as num?)?.toInt() ?? 142), const Color(0xFFEF4444), isDark),
-              _buildMiniIndicator('Faculty Duty', '$facultyPct%', Theme.of(context).colorScheme.primary, isDark),
+              Expanded(
+                  child: _buildMiniIndicator(
+                      'Students Present',
+                      formatNumber(
+                          (gAtt['present_count'] as num?)?.toInt() ?? 2314),
+                      const Color(0xFF10B981),
+                      isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator(
+                      'Absent',
+                      formatNumber(
+                          (gAtt['absent_count'] as num?)?.toInt() ?? 142),
+                      const Color(0xFFEF4444),
+                      isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('Faculty Duty', '$facultyPct%',
+                      Theme.of(context).colorScheme.primary, isDark)),
             ],
           ),
         ],
@@ -2347,14 +2785,17 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   Widget _buildFinanceCard(BuildContext context, bool isDark) {
     final gFin = _data['graph_finance'] as Map<String, dynamic>? ?? {};
     final double billed = ((gFin['total_billed'] ?? 6200000) as num).toDouble();
-    final double collected = ((gFin['total_collected'] ?? 4875250) as num).toDouble();
-    final double pending = ((gFin['pending_amount'] ?? 1324750) as num).toDouble();
+    final double collected =
+        ((gFin['total_collected'] ?? 4875250) as num).toDouble();
+    final double pending =
+        ((gFin['pending_amount'] ?? 1324750) as num).toDouble();
     final double rate = ((gFin['realization_pct'] ?? 78.5) as num).toDouble();
-    final buckets = gFin['aging_buckets'] as Map<String, dynamic>? ?? {
-      'under_30': pending * 0.55,
-      'days_30_60': pending * 0.30,
-      'over_60': pending * 0.15,
-    };
+    final buckets = gFin['aging_buckets'] as Map<String, dynamic>? ??
+        {
+          'under_30': pending * 0.55,
+          'days_30_60': pending * 0.30,
+          'over_60': pending * 0.15,
+        };
 
     final double u30 = ((buckets['under_30'] ?? 728000) as num).toDouble();
     final double d60 = ((buckets['days_30_60'] ?? 397000) as num).toDouble();
@@ -2373,20 +2814,30 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Realization: $rate%',
-                style: GoogleFonts.outfit(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Flexible(
+                child: Text(
+                  'Realization: $rate%',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
                 ),
               ),
-              Text(
-                '${formatCurrency(collected)} / ${formatCurrency(billed)}',
-                style: GoogleFonts.outfit(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF10B981),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${formatCurrency(collected)} / ${formatCurrency(billed)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: GoogleFonts.outfit(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF10B981),
+                  ),
                 ),
               ),
             ],
@@ -2398,8 +2849,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               height: 10,
               child: LinearProgressIndicator(
                 value: (rate / 100.0).clamp(0.0, 1.0),
-                backgroundColor: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                backgroundColor:
+                    isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                valueColor:
+                    const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
               ),
             ),
           ),
@@ -2426,14 +2879,32 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             ),
           ),
           const SizedBox(height: 12),
-          Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), height: 1),
+          Divider(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              height: 1),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMiniIndicator('< 30 Days', '₹${formatNumber(u30.toInt())}', const Color(0xFFF59E0B), isDark),
-              _buildMiniIndicator('30-60 Days', '₹${formatNumber(d60.toInt())}', const Color(0xFFF97316), isDark),
-              _buildMiniIndicator('> 60 Days', '₹${formatNumber(o60.toInt())}', const Color(0xFFEF4444), isDark),
+              Expanded(
+                  child: _buildMiniIndicator(
+                      '< 30 Days',
+                      '₹${formatNumber(u30.toInt())}',
+                      const Color(0xFFF59E0B),
+                      isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator(
+                      '30-60 Days',
+                      '₹${formatNumber(d60.toInt())}',
+                      const Color(0xFFF97316),
+                      isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator(
+                      '> 60 Days',
+                      '₹${formatNumber(o60.toInt())}',
+                      const Color(0xFFEF4444),
+                      isDark)),
             ],
           ),
         ],
@@ -2448,9 +2919,11 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     final gFleet = _data['graph_fleet'] as Map<String, dynamic>? ?? {};
     final int totalV = (gFleet['total_vehicles'] as num?)?.toInt() ?? 10;
     final int activeV = (gFleet['active_vehicles'] as num?)?.toInt() ?? 10;
-    final double punctuality = ((gFleet['punctuality_pct'] ?? 98.4) as num).toDouble();
+    final double punctuality =
+        ((gFleet['punctuality_pct'] ?? 98.4) as num).toDouble();
     final int routes = (gFleet['total_routes'] as num?)?.toInt() ?? 29;
-    final double km = ((gFleet['total_distance_km'] ?? 1254.8) as num).toDouble();
+    final double km =
+        ((gFleet['total_distance_km'] ?? 1254.8) as num).toDouble();
 
     return _buildChartContainer(
       isDark: isDark,
@@ -2486,7 +2959,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           style: GoogleFonts.outfit(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         Text(
@@ -2508,27 +2982,42 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildTelemetryRow('Active Corridors', '$routes Routes', isDark),
+                    _buildTelemetryRow(
+                        'Active Corridors', '$routes Routes', isDark),
                     const SizedBox(height: 6),
-                    _buildTelemetryRow('Distance Covered', '${km.toStringAsFixed(1)} km', isDark),
+                    _buildTelemetryRow('Distance Covered',
+                        '${km.toStringAsFixed(1)} km', isDark),
                     const SizedBox(height: 6),
-                    _buildTelemetryRow('Punctuality Score', '$punctuality%', isDark, highlightColor: const Color(0xFF10B981)),
+                    _buildTelemetryRow(
+                        'Punctuality Score', '$punctuality%', isDark,
+                        highlightColor: const Color(0xFF10B981)),
                     const SizedBox(height: 6),
-                    _buildTelemetryRow('Safety Incidents', '0 Alerts Nominal', isDark, highlightColor: const Color(0xFF0EA5E9)),
+                    _buildTelemetryRow(
+                        'Safety Incidents', '0 Alerts Nominal', isDark,
+                        highlightColor: const Color(0xFF0EA5E9)),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), height: 1),
+          Divider(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              height: 1),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMiniIndicator('Active Fleet', '$activeV Buses', const Color(0xFF10B981), isDark),
-              _buildMiniIndicator('Delayed', '0 Buses', const Color(0xFF64748B), isDark),
-              _buildMiniIndicator('Punctuality', '$punctuality%', const Color(0xFF0EA5E9), isDark),
+              Expanded(
+                  child: _buildMiniIndicator('Active Fleet', '$activeV Buses',
+                      const Color(0xFF10B981), isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator(
+                      'Delayed', '0 Buses', const Color(0xFF64748B), isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('Punctuality', '$punctuality%',
+                      const Color(0xFF0EA5E9), isDark)),
             ],
           ),
         ],
@@ -2543,15 +3032,17 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     final gHostel = _data['graph_hostel'] as Map<String, dynamic>? ?? {};
     final int beds = (gHostel['total_beds'] as num?)?.toInt() ?? 36;
     final int occ = (gHostel['occupied_beds'] as num?)?.toInt() ?? 15;
-    final double occPct = ((gHostel['occupancy_pct'] ?? 41.7) as num).toDouble();
+    final double occPct =
+        ((gHostel['occupancy_pct'] ?? 41.7) as num).toDouble();
     final int outCount = (gHostel['currently_out'] as num?)?.toInt() ?? 16;
     final int overdue = (gHostel['overdue_curfew'] as num?)?.toInt() ?? 3;
-    final buildings = (gHostel['buildings'] as List<dynamic>?) ?? [
-      {'name': 'Boys Hostel A', 'occupied': 9, 'total': 27, 'pct': 33.3},
-      {'name': 'Boys Hostel B', 'occupied': 2, 'total': 5, 'pct': 40.0},
-      {'name': 'Girls Hostel A', 'occupied': 2, 'total': 2, 'pct': 100.0},
-      {'name': 'Girls Hostel B', 'occupied': 2, 'total': 2, 'pct': 100.0},
-    ];
+    final buildings = (gHostel['buildings'] as List<dynamic>?) ??
+        [
+          {'name': 'Boys Hostel A', 'occupied': 9, 'total': 27, 'pct': 33.3},
+          {'name': 'Boys Hostel B', 'occupied': 2, 'total': 5, 'pct': 40.0},
+          {'name': 'Girls Hostel A', 'occupied': 2, 'total': 2, 'pct': 100.0},
+          {'name': 'Girls Hostel B', 'occupied': 2, 'total': 2, 'pct': 100.0},
+        ];
 
     return _buildChartContainer(
       isDark: isDark,
@@ -2566,20 +3057,30 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Occupancy: $occPct%',
-                style: GoogleFonts.outfit(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Flexible(
+                child: Text(
+                  'Occupancy: $occPct%',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
                 ),
               ),
-              Text(
-                '$occ / $beds Beds Allocated',
-                style: GoogleFonts.outfit(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFFF59E0B),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '$occ / $beds Beds Allocated',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: GoogleFonts.outfit(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFF59E0B),
+                  ),
                 ),
               ),
             ],
@@ -2599,7 +3100,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         b['name']?.toString() ?? '',
                         style: GoogleFonts.outfit(
                           fontSize: 10,
-                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                          color:
+                              isDark ? Colors.white70 : const Color(0xFF475569),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -2612,9 +3114,13 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           height: 6,
                           child: LinearProgressIndicator(
                             value: (p / 100.0).clamp(0.0, 1.0),
-                            backgroundColor: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                            backgroundColor: isDark
+                                ? Colors.white12
+                                : const Color(0xFFE2E8F0),
                             valueColor: AlwaysStoppedAnimation<Color>(
-                              p > 80 ? const Color(0xFFEF4444) : const Color(0xFFF59E0B),
+                              p > 80
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFFF59E0B),
                             ),
                           ),
                         ),
@@ -2626,7 +3132,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       style: GoogleFonts.outfit(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                        color:
+                            isDark ? Colors.white60 : const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -2635,14 +3142,23 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             }).toList(),
           ),
           const SizedBox(height: 6),
-          Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), height: 1),
+          Divider(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              height: 1),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMiniIndicator('In Campus', '$occ Active', const Color(0xFF10B981), isDark),
-              _buildMiniIndicator('On Gate Pass', '$outCount Out', const Color(0xFF0EA5E9), isDark),
-              _buildMiniIndicator('Curfew Alert', '$overdue Overdue', const Color(0xFFEF4444), isDark),
+              Expanded(
+                  child: _buildMiniIndicator('In Campus', '$occ Active',
+                      const Color(0xFF10B981), isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('On Gate Pass', '$outCount Out',
+                      const Color(0xFF0EA5E9), isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('Curfew Alert', '$overdue Overdue',
+                      const Color(0xFFEF4444), isDark)),
             ],
           ),
         ],
@@ -2674,29 +3190,40 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.check_circle_outline_rounded, size: 12, color: Color(0xFF10B981)),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Teacher-Student Ratio: $ratio (Optimal)',
-                      style: GoogleFonts.outfit(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF10B981),
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981)
+                        .withValues(alpha: isDark ? 0.2 : 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.check_circle_outline_rounded,
+                          size: 12, color: Color(0xFF10B981)),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Teacher-Student Ratio: $ratio (Optimal)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF10B981),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '$faculty Faculty',
                 style: GoogleFonts.outfit(
@@ -2719,24 +3246,37 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           const SizedBox(height: 8),
           Row(
             children: [
-              _buildFunnelStage('Openings', '$openings', Theme.of(context).colorScheme.primary, isDark),
+              _buildFunnelStage('Openings', '$openings',
+                  Theme.of(context).colorScheme.primary, isDark),
               _buildFunnelArrow(isDark),
-              _buildFunnelStage('Applied', '$candidates', const Color(0xFF0EA5E9), isDark),
+              _buildFunnelStage(
+                  'Applied', '$candidates', const Color(0xFF0EA5E9), isDark),
               _buildFunnelArrow(isDark),
-              _buildFunnelStage('Interview', '$interviews', const Color(0xFFF59E0B), isDark),
+              _buildFunnelStage(
+                  'Interview', '$interviews', const Color(0xFFF59E0B), isDark),
               _buildFunnelArrow(isDark),
-              _buildFunnelStage('Joiners', '3', const Color(0xFF10B981), isDark),
+              _buildFunnelStage(
+                  'Joiners', '3', const Color(0xFF10B981), isDark),
             ],
           ),
           const SizedBox(height: 12),
-          Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), height: 1),
+          Divider(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              height: 1),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMiniIndicator('On Duty Today', '97.9%', const Color(0xFF10B981), isDark),
-              _buildMiniIndicator('Open Roles', '$openings Active', Theme.of(context).colorScheme.primary, isDark),
-              _buildMiniIndicator('Onboarding', '3 Joining', const Color(0xFFF59E0B), isDark),
+              Expanded(
+                  child: _buildMiniIndicator('On Duty Today', '97.9%',
+                      const Color(0xFF10B981), isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('Open Roles', '$openings Active',
+                      Theme.of(context).colorScheme.primary, isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('Onboarding', '3 Joining',
+                      const Color(0xFFF59E0B), isDark)),
             ],
           ),
         ],
@@ -2752,14 +3292,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     final int today = (gSec['visitors_today'] as num?)?.toInt() ?? 24;
     final int inside = (gSec['currently_inside'] as num?)?.toInt() ?? 8;
     final int checkout = (gSec['checked_out'] as num?)?.toInt() ?? 16;
-    final hourly = (gSec['hourly_inflow'] as List<dynamic>?) ?? [
-      {'hour': '08:00', 'count': 4},
-      {'hour': '10:00', 'count': 12},
-      {'hour': '12:00', 'count': 18},
-      {'hour': '14:00', 'count': 15},
-      {'hour': '16:00', 'count': 9},
-      {'hour': '18:00', 'count': 3},
-    ];
+    final hourly = (gSec['hourly_inflow'] as List<dynamic>?) ??
+        [
+          {'hour': '08:00', 'count': 4},
+          {'hour': '10:00', 'count': 12},
+          {'hour': '12:00', 'count': 18},
+          {'hour': '14:00', 'count': 15},
+          {'hour': '16:00', 'count': 9},
+          {'hour': '18:00', 'count': 3},
+        ];
 
     return _buildChartContainer(
       isDark: isDark,
@@ -2774,18 +3315,24 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '$inside Inside Campus',
-                style: GoogleFonts.outfit(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Flexible(
+                child: Text(
+                  '$inside Inside Campus',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.2 : 0.1),
+                  color: const Color(0xFF10B981)
+                      .withValues(alpha: isDark ? 0.2 : 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
@@ -2811,12 +3358,13 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       style: GoogleFonts.outfit(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white70 : const Color(0xFF475569),
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF475569),
                       ),
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
-                      height: 52,
+                      height: 60,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: hourly.map((h) {
@@ -2824,23 +3372,28 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           final double hRatio = (count / 20.0).clamp(0.1, 1.0);
                           return Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 3),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 3),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   Container(
-                                    height: 38 * hRatio,
+                                    height: 36 * hRatio,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.85),
+                                      color: const Color(0xFF8B5CF6)
+                                          .withValues(alpha: 0.85),
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
                                     h['hour']?.toString().substring(0, 2) ?? '',
+                                    maxLines: 1,
                                     style: GoogleFonts.outfit(
                                       fontSize: 9,
-                                      color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                                      color: isDark
+                                          ? Colors.white38
+                                          : const Color(0xFF94A3B8),
                                     ),
                                   ),
                                 ],
@@ -2856,14 +3409,23 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             ],
           ),
           const SizedBox(height: 10),
-          Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), height: 1),
+          Divider(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              height: 1),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMiniIndicator('Today Inflow', '$today Total', const Color(0xFF8B5CF6), isDark),
-              _buildMiniIndicator('Checked Out', '$checkout Done', const Color(0xFF10B981), isDark),
-              _buildMiniIndicator('Security Alerts', '0 Flagged', const Color(0xFF0EA5E9), isDark),
+              Expanded(
+                  child: _buildMiniIndicator('Today Inflow', '$today Total',
+                      const Color(0xFF8B5CF6), isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('Checked Out', '$checkout Done',
+                      const Color(0xFF10B981), isDark)),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: _buildMiniIndicator('Security Alerts', '0 Flagged',
+                      const Color(0xFF0EA5E9), isDark)),
             ],
           ),
         ],
@@ -2905,38 +3467,54 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: isDark ? 0.2 : 0.1),
-                      borderRadius: BorderRadius.circular(8),
+              Expanded(
+                flex: 3,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: iconColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(icon, size: 16, color: iconColor),
                     ),
-                    child: Icon(icon, size: 16, color: iconColor),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    title,
-                    style: GoogleFonts.outfit(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              InkWell(
-                onTap: onAction,
-                borderRadius: BorderRadius.circular(4),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Text(
-                    actionLabel,
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.primary,
+              const SizedBox(width: 6),
+              Flexible(
+                flex: 2,
+                child: InkWell(
+                  onTap: onAction,
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Text(
+                      actionLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: GoogleFonts.outfit(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ),
                 ),
@@ -2950,20 +3528,30 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Widget _buildMiniIndicator(String label, String value, Color color, bool isDark) {
+  Widget _buildMiniIndicator(
+      String label, String value, Color color, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            Container(
+                width: 6,
+                height: 6,
+                decoration:
+                    BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 5),
-            Text(
-              label,
-              style: GoogleFonts.outfit(
-                fontSize: 10,
-                color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.outfit(
+                  fontSize: 10,
+                  color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                ),
               ),
             ),
           ],
@@ -2973,6 +3561,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           padding: const EdgeInsets.only(left: 11),
           child: Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.outfit(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -2984,23 +3574,37 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Widget _buildTelemetryRow(String label, String value, bool isDark, {Color? highlightColor}) {
+  Widget _buildTelemetryRow(String label, String value, bool isDark,
+      {Color? highlightColor}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.outfit(
-            fontSize: 11,
-            color: isDark ? Colors.white60 : const Color(0xFF64748B),
+        Expanded(
+          flex: 5,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.outfit(
+              fontSize: 11,
+              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+            ),
           ),
         ),
-        Text(
-          value,
-          style: GoogleFonts.outfit(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: highlightColor ?? (isDark ? Colors.white : const Color(0xFF0F172A)),
+        const SizedBox(width: 6),
+        Flexible(
+          flex: 4,
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: GoogleFonts.outfit(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: highlightColor ??
+                  (isDark ? Colors.white : const Color(0xFF0F172A)),
+            ),
           ),
         ),
       ],
@@ -3056,48 +3660,88 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   // =========================================================================
   // ZONE 3: ACTION TRIAGE ENGINE ("Needs Immediate Attention")
   // =========================================================================
-  Widget _buildActionTriageHub(BuildContext context, bool isDark, double width) {
-    final triageItems = (_data['action_triage'] as List<dynamic>?) ?? [
-      {
-        'id': 'triage_curfew',
-        'category': 'Hostel Life',
-        'severity': 'critical',
-        'title': '3 Hostellers Overdue Past Curfew (8:00 PM)',
-        'description': 'Residents exited on gate pass and missed evening reporting deadline.',
-        'action_label': 'Review Gate Passes',
-        'route': '/admin/hostel',
-      },
-      {
-        'id': 'triage_fees',
-        'category': 'Finance & Revenue',
-        'severity': 'warning',
-        'title': '₹13.25L Outstanding Dues Realization',
-        'description': 'Uncollected semester tuition fees requiring notification broadcast.',
-        'action_label': 'Fee Console',
-        'route': '/admin/finance',
-      },
-      {
-        'id': 'triage_fleet',
-        'category': 'Transport Safety',
-        'severity': 'info',
-        'title': '10 Fleet Vehicles Active • Live GPS Nominal',
-        'description': 'All 29 corridors actively tracking with 98.4% route punctuality.',
-        'action_label': 'Live GPS Tracker',
-        'route': '/admin/vehicle-dashboard',
-      },
-      {
-        'id': 'triage_facility',
-        'category': 'Campus Facilities',
-        'severity': 'warning',
-        'title': '2 Urgent Campus Maintenance Work Orders Pending',
-        'description': 'Hostel electrical & HVAC tickets flagged with urgent resolution priority.',
-        'action_label': 'Inspect Tickets',
-        'route': '/admin/hostel',
-      },
-    ];
+  Widget _buildActionTriageHub(
+      BuildContext context, bool isDark, double width) {
+    final triageItems = (_data['action_triage'] as List<dynamic>?) ??
+        [
+          {
+            'id': 'triage_curfew',
+            'category': 'Hostel Life',
+            'severity': 'critical',
+            'title': '3 Hostellers Overdue Past Curfew (8:00 PM)',
+            'description':
+                'Residents exited on gate pass and missed evening reporting deadline.',
+            'action_label': 'Review Gate Passes',
+            'route': '/admin/hostel',
+          },
+          {
+            'id': 'triage_fees',
+            'category': 'Finance & Revenue',
+            'severity': 'warning',
+            'title': '₹13.25L Outstanding Dues Realization',
+            'description':
+                'Uncollected semester tuition fees requiring notification broadcast.',
+            'action_label': 'Fee Console',
+            'route': '/admin/finance',
+          },
+          {
+            'id': 'triage_fleet',
+            'category': 'Transport Safety',
+            'severity': 'info',
+            'title': '10 Fleet Vehicles Active • Live GPS Nominal',
+            'description':
+                'All 29 corridors actively tracking with 98.4% route punctuality.',
+            'action_label': 'Live GPS Tracker',
+            'route': '/admin/vehicle-dashboard',
+          },
+          {
+            'id': 'triage_facility',
+            'category': 'Campus Facilities',
+            'severity': 'warning',
+            'title': '2 Urgent Campus Maintenance Work Orders Pending',
+            'description':
+                'Hostel electrical & HVAC tickets flagged with urgent resolution priority.',
+            'action_label': 'Inspect Tickets',
+            'route': '/admin/hostel',
+          },
+        ];
+
+    final isCompact = width < 680;
+    final triageBadge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.2 : 0.1),
+        borderRadius: BorderRadius.circular(20),
+        border:
+            Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                  color: Color(0xFFEF4444), shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '${triageItems.length} Actionable Items',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.outfit(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFFEF4444),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isCompact ? 14 : 20),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -3117,74 +3761,62 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.25 : 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.bolt_rounded, size: 20, color: Color(0xFFF59E0B)),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Executive Action Triage • Needs Immediate Attention',
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'Priority institutional items requiring senior leadership intervention & fast decisions',
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+                  color: const Color(0xFFF59E0B)
+                      .withValues(alpha: isDark ? 0.25 : 0.12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: const Icon(Icons.bolt_rounded,
+                    size: 20, color: Color(0xFFF59E0B)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
                     Text(
-                      '${triageItems.length} Actionable Items',
+                      'Executive Action Triage • Needs Immediate Attention',
+                      style: GoogleFonts.outfit(
+                        fontSize: isCompact ? 14.5 : 16,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Priority institutional items requiring senior leadership intervention & fast decisions',
                       style: GoogleFonts.outfit(
                         fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFFEF4444),
+                        color:
+                            isDark ? Colors.white60 : const Color(0xFF64748B),
                       ),
                     ),
+                    if (isCompact) ...[
+                      const SizedBox(height: 8),
+                      triageBadge,
+                    ],
                   ],
                 ),
               ),
+              if (!isCompact) ...[
+                const SizedBox(width: 12),
+                triageBadge,
+              ],
             ],
           ),
           const SizedBox(height: 16),
           // Items grid or list
           LayoutBuilder(
             builder: (context, constraints) {
-              final width = constraints.maxWidth;
+              final w = constraints.maxWidth;
               const spacing = 12.0;
-              final int cols = width >= 800 ? 2 : 1;
-              final double cardWidth = ((width - (cols - 1) * spacing) / cols).floorToDouble();
+              final int cols = w >= 800 ? 2 : 1;
+              final double cardWidth =
+                  ((w - (cols - 1) * spacing) / cols).floorToDouble();
 
               return Wrap(
                 spacing: spacing,
@@ -3192,7 +3824,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 children: triageItems.map((item) {
                   return SizedBox(
                     width: cardWidth,
-                    child: _buildTriageCard(context, item as Map<String, dynamic>, isDark),
+                    child: _buildTriageCard(context,
+                        item as Map<String, dynamic>, isDark, isCompact),
                   );
                 }).toList(),
               );
@@ -3203,7 +3836,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     );
   }
 
-  Widget _buildTriageCard(BuildContext context, Map<String, dynamic> item, bool isDark) {
+  Widget _buildTriageCard(
+      BuildContext context, Map<String, dynamic> item, bool isDark,
+      [bool isCompact = false]) {
     final severity = item['severity']?.toString().toLowerCase() ?? 'info';
     final route = item['route']?.toString() ?? '/admin/dashboard';
     final actionLabel = item['action_label']?.toString() ?? 'View Details';
@@ -3218,6 +3853,76 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       sevIcon = Icons.warning_amber_rounded;
     }
 
+    final actionButton = ElevatedButton(
+      onPressed: () => context.push(route),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: sevColor,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        elevation: 0,
+      ),
+      child: Text(
+        actionLabel,
+        style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold),
+      ),
+    );
+
+    final contentBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: sevColor.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                item['category']?.toString().toUpperCase() ?? 'TRIAGE',
+                style: GoogleFonts.outfit(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  color: sevColor,
+                ),
+              ),
+            ),
+            Text(
+              item['title']?.toString() ?? '',
+              style: GoogleFonts.outfit(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+              maxLines: isCompact ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          item['description']?.toString() ?? '',
+          style: GoogleFonts.outfit(
+            fontSize: 10,
+            color: isDark ? Colors.white60 : const Color(0xFF64748B),
+          ),
+          maxLines: isCompact ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        if (isCompact) ...[
+          const SizedBox(height: 8),
+          actionButton,
+        ],
+      ],
+    );
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -3228,6 +3933,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         ),
       ),
       child: Row(
+        crossAxisAlignment:
+            isCompact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
           Container(
             padding: const EdgeInsets.all(8),
@@ -3238,73 +3945,11 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             child: Icon(sevIcon, color: sevColor, size: 18),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: sevColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        item['category']?.toString().toUpperCase() ?? 'TRIAGE',
-                        style: GoogleFonts.outfit(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: sevColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        item['title']?.toString() ?? '',
-                        style: GoogleFonts.outfit(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  item['description']?.toString() ?? '',
-                  style: GoogleFonts.outfit(
-                    fontSize: 10,
-                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          ElevatedButton(
-            onPressed: () => context.push(route),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: sevColor,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-              elevation: 0,
-            ),
-            child: Text(
-              actionLabel,
-              style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold),
-            ),
-          ),
+          Expanded(child: contentBlock),
+          if (!isCompact) ...[
+            const SizedBox(width: 10),
+            actionButton,
+          ],
         ],
       ),
     );
@@ -3313,153 +3958,180 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   // =========================================================================
   // ZONE 4: SENIOR LEADERSHIP FAST ACTIONS & SYSTEM OVERVIEW
   // =========================================================================
-  Widget _buildFastActionsAndPlatformPulse(BuildContext context, bool isDark, double width) {
+  Widget _buildFastActionsAndPlatformPulse(
+      BuildContext context, bool isDark, double width) {
     final sys = _data['system_overview'] as Map<String, dynamic>? ?? {};
+
+    final fastActionsCard = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.flash_on_rounded,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Executive Fast Operations',
+                  style: GoogleFonts.outfit(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _buildFastActionButton(
+                context: context,
+                label: 'Broadcast Circular',
+                icon: Icons.campaign_rounded,
+                color: Theme.of(context).colorScheme.primary,
+                isDark: isDark,
+                onTap: () => context.push('/admin/announcements'),
+              ),
+              _buildFastActionButton(
+                context: context,
+                label: 'Emergency Broadcast',
+                icon: Icons.emergency_rounded,
+                color: const Color(0xFFEF4444),
+                isDark: isDark,
+                onTap: () => context.push('/admin/emergency'),
+              ),
+              _buildFastActionButton(
+                context: context,
+                label: 'Approve Leaves',
+                icon: Icons.approval_rounded,
+                color: const Color(0xFF10B981),
+                isDark: isDark,
+                onTap: () => context.push('/admin/hr/overview'),
+              ),
+              _buildFastActionButton(
+                context: context,
+                label: 'Export Brief PDF',
+                icon: Icons.download_rounded,
+                color: const Color(0xFF0EA5E9),
+                isDark: isDark,
+                onTap: () => _showExportPreview(context, isDark),
+              ),
+              _buildFastActionButton(
+                context: context,
+                label: 'System Config',
+                icon: Icons.settings_rounded,
+                color: const Color(0xFF64748B),
+                isDark: isDark,
+                onTap: () => context.push('/admin/config'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final platformPulseCard = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(Icons.cloud_done_rounded,
+                        size: 18, color: Color(0xFF10B981)),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Platform Health & Pulse',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'OPERATIONAL',
+                  style: GoogleFonts.outfit(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF10B981),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 20,
+            runSpacing: 10,
+            children: [
+              _buildPulseItem('Server Uptime',
+                  sys['server_status']?.toString() ?? '99.98%', isDark),
+              _buildPulseItem('Database',
+                  sys['database_status']?.toString() ?? 'Healthy', isDark),
+              _buildPulseItem('Active Sessions',
+                  '${sys['active_sessions'] ?? 156}', isDark),
+              _buildPulseItem('Version',
+                  sys['system_version']?.toString() ?? 'v2.6.1', isDark),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    if (width < 1100) {
+      return Column(
+        children: [
+          fastActionsCard,
+          const SizedBox(height: 16),
+          platformPulseCard,
+        ],
+      );
+    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Fast actions
-        Expanded(
-          flex: width >= 1100 ? 7 : 12,
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.flash_on_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Executive Fast Operations',
-                      style: GoogleFonts.outfit(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    _buildFastActionButton(
-                      context: context,
-                      label: 'Broadcast Circular',
-                      icon: Icons.campaign_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                      isDark: isDark,
-                      onTap: () => context.push('/admin/announcements'),
-                    ),
-                    _buildFastActionButton(
-                      context: context,
-                      label: 'Emergency Broadcast',
-                      icon: Icons.emergency_rounded,
-                      color: const Color(0xFFEF4444),
-                      isDark: isDark,
-                      onTap: () => context.push('/admin/emergency'),
-                    ),
-                    _buildFastActionButton(
-                      context: context,
-                      label: 'Approve Leaves',
-                      icon: Icons.approval_rounded,
-                      color: const Color(0xFF10B981),
-                      isDark: isDark,
-                      onTap: () => context.push('/admin/hr/overview'),
-                    ),
-                    _buildFastActionButton(
-                      context: context,
-                      label: 'Export Brief PDF',
-                      icon: Icons.download_rounded,
-                      color: const Color(0xFF0EA5E9),
-                      isDark: isDark,
-                      onTap: () => _showExportPreview(context, isDark),
-                    ),
-                    _buildFastActionButton(
-                      context: context,
-                      label: 'System Config',
-                      icon: Icons.settings_rounded,
-                      color: const Color(0xFF64748B),
-                      isDark: isDark,
-                      onTap: () => context.push('/admin/config'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (width >= 1100) const SizedBox(width: 20),
-        // Platform pulse card
-        if (width >= 1100)
-          Expanded(
-            flex: 5,
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.cloud_done_rounded, size: 18, color: Color(0xFF10B981)),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Platform Health & Pulse',
-                            style: GoogleFonts.outfit(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'OPERATIONAL',
-                          style: GoogleFonts.outfit(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF10B981),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildPulseItem('Server Uptime', sys['server_status']?.toString() ?? '99.98%', isDark),
-                      _buildPulseItem('Database', sys['database_status']?.toString() ?? 'Healthy', isDark),
-                      _buildPulseItem('Active Sessions', '${sys['active_sessions'] ?? 156}', isDark),
-                      _buildPulseItem('Version', sys['system_version']?.toString() ?? 'v2.6.1', isDark),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+        Expanded(flex: 7, child: fastActionsCard),
+        const SizedBox(width: 20),
+        Expanded(flex: 5, child: platformPulseCard),
       ],
     );
   }
@@ -3487,12 +4159,16 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           children: [
             Icon(icon, size: 14, color: color),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: GoogleFonts.outfit(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: color,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.outfit(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
               ),
             ),
           ],
@@ -3612,7 +4288,9 @@ class _MiniBarSparklinePainter extends CustomPainter {
 
       final isLast = i == count - 1;
       final paint = Paint()
-        ..color = isLast ? barColor : (isDark ? Colors.white24 : const Color(0xFFCBD5E1))
+        ..color = isLast
+            ? barColor
+            : (isDark ? Colors.white24 : const Color(0xFFCBD5E1))
         ..style = PaintingStyle.fill;
 
       final rrect = RRect.fromRectAndRadius(
@@ -3730,7 +4408,8 @@ class _DefaulterAgingBarPainter extends CustomPainter {
         ..color = isDark ? Colors.white12 : const Color(0xFFE2E8F0)
         ..style = PaintingStyle.fill;
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height), const Radius.circular(4)),
+        RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height),
+            const Radius.circular(4)),
         paint,
       );
       return;
@@ -3745,12 +4424,14 @@ class _DefaulterAgingBarPainter extends CustomPainter {
     final p3 = Paint()..color = const Color(0xFFEF4444);
 
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w1, size.height), const Radius.circular(3)),
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, 0, w1, size.height), const Radius.circular(3)),
       p1,
     );
     canvas.drawRect(Rect.fromLTWH(w1, 0, w2, size.height), p2);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w1 + w2, 0, w3, size.height), const Radius.circular(3)),
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(w1 + w2, 0, w3, size.height), const Radius.circular(3)),
       p3,
     );
   }
@@ -3785,9 +4466,9 @@ class PieChartPainter extends CustomPainter {
     values.forEach((key, val) {
       final sweepAngle = (val / total) * 2 * 3.14159;
       paint.color = colors[i % colors.length];
-      
+
       canvas.drawArc(rect, startAngle + 0.05, sweepAngle - 0.1, false, paint);
-      
+
       startAngle += sweepAngle;
       i++;
     });
@@ -3814,11 +4495,8 @@ class LineChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (addedData.isEmpty || activeData.isEmpty) return;
 
-    final double maxVal = [
-      ...addedData,
-      ...activeData,
-      10.0
-    ].fold(0.0, (max, val) => val > max ? val : max);
+    final double maxVal = [...addedData, ...activeData, 10.0]
+        .fold(0.0, (max, val) => val > max ? val : max);
 
     final Paint gridPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.05)
@@ -3833,7 +4511,8 @@ class LineChartPainter extends CustomPainter {
     _drawLine(canvas, size, activeData, maxVal, activeColor);
   }
 
-  void _drawLine(Canvas canvas, Size size, List<double> data, double maxVal, Color color) {
+  void _drawLine(
+      Canvas canvas, Size size, List<double> data, double maxVal, Color color) {
     final Paint linePaint = Paint()
       ..color = color
       ..strokeWidth = 2.5
@@ -4282,7 +4961,8 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
               const SizedBox(width: 10),
               Text(
                 'Report exported successfully as ${_selectedTemplate.toUpperCase()}!',
-                style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600),
+                style: GoogleFonts.outfit(
+                    fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -4313,13 +4993,14 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                   style: GoogleFonts.outfit(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                    color:
+                        widget.isDark ? Colors.white : const Color(0xFF0F172A),
                   ),
                 ),
                 if (!_isGenerating)
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close),
+                    icon: const Icon(Icons.close),
                     color: Colors.grey,
                   ),
               ],
@@ -4333,21 +5014,33 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
               ),
             ),
             const SizedBox(height: 20),
-            
             if (!_isGenerating) ...[
               // Preview templates
-              _buildTemplateOption('pdf', 'Executive PDF Report', 'Includes custom pie charts, line graphs, alerts summary & styled pages.', Icons.picture_as_pdf_outlined),
+              _buildTemplateOption(
+                  'pdf',
+                  'Executive PDF Report',
+                  'Includes custom pie charts, line graphs, alerts summary & styled pages.',
+                  Icons.picture_as_pdf_outlined),
               const SizedBox(height: 12),
-              _buildTemplateOption('xlsx', 'Excel Data Worksheet', 'Detailed spreadsheets with tabular logs, payment rows, and statistics.', Icons.table_view_outlined),
+              _buildTemplateOption(
+                  'xlsx',
+                  'Excel Data Worksheet',
+                  'Detailed spreadsheets with tabular logs, payment rows, and statistics.',
+                  Icons.table_view_outlined),
               const SizedBox(height: 12),
-              _buildTemplateOption('csv', 'CSV Flat Database Dump', 'Raw comma-separated database values suitable for import.', Icons.insert_drive_file_outlined),
+              _buildTemplateOption(
+                  'csv',
+                  'CSV Flat Database Dump',
+                  'Raw comma-separated database values suitable for import.',
+                  Icons.insert_drive_file_outlined),
               const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: Text('Cancel', style: GoogleFonts.outfit(color: Colors.grey)),
+                    child: Text('Cancel',
+                        style: GoogleFonts.outfit(color: Colors.grey)),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
@@ -4355,10 +5048,13 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: Text('Generate & Download', style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
+                    child: Text('Generate & Download',
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -4370,7 +5066,9 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                     CircularProgressIndicator(
                       value: _progress,
                       color: Theme.of(context).colorScheme.primary,
-                      backgroundColor: widget.isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                      backgroundColor: widget.isDark
+                          ? Colors.white10
+                          : const Color(0xFFE2E8F0),
                     ),
                     const SizedBox(height: 20),
                     Text(
@@ -4378,7 +5076,9 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                       style: GoogleFonts.outfit(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: widget.isDark ? Colors.white70 : const Color(0xFF475569),
+                        color: widget.isDark
+                            ? Colors.white70
+                            : const Color(0xFF475569),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -4400,7 +5100,8 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
     );
   }
 
-  Widget _buildTemplateOption(String id, String title, String desc, IconData icon) {
+  Widget _buildTemplateOption(
+      String id, String title, String desc, IconData icon) {
     final isSelected = _selectedTemplate == id;
     return InkWell(
       onTap: () => setState(() => _selectedTemplate = id),
@@ -4408,16 +5109,24 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? Theme.of(context).colorScheme.primary : (widget.isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : (widget.isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
             width: isSelected ? 1.5 : 1,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey, size: 28),
+            Icon(icon,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.grey,
+                size: 28),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -4428,7 +5137,9 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                     style: GoogleFonts.outfit(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: widget.isDark
+                          ? Colors.white
+                          : const Color(0xFF0F172A),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -4540,24 +5251,32 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
               decoration: InputDecoration(
                 hintText: 'Type school, user, or panel name to search...',
                 hintStyle: GoogleFonts.outfit(color: Colors.grey, fontSize: 13),
-                prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.primary),
-                suffixIcon: _queryController.text.isNotEmpty ? IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    _queryController.clear();
-                    _onSearchChanged('');
-                  },
-                ) : null,
+                prefixIcon: Icon(Icons.search_rounded,
+                    color: Theme.of(context).colorScheme.primary),
+                suffixIcon: _queryController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _queryController.clear();
+                          _onSearchChanged('');
+                        },
+                      )
+                    : null,
                 filled: true,
-                fillColor: widget.isDark ? const Color(0xFF0F172A).withValues(alpha: 0.3) : const Color(0xFFF1F5F9),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                fillColor: widget.isDark
+                    ? const Color(0xFF0F172A).withValues(alpha: 0.3)
+                    : const Color(0xFFF1F5F9),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none),
               ),
               onChanged: _onSearchChanged,
             ),
             if (_isLoading)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: LinearProgressIndicator(color: Theme.of(context).colorScheme.primary, minHeight: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(
+                    color: Theme.of(context).colorScheme.primary, minHeight: 2),
               )
             else
               const SizedBox(height: 16),
@@ -4575,53 +5294,61 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
             const SizedBox(height: 8),
             Container(
               constraints: const BoxConstraints(maxHeight: 300),
-              child: _filteredResults.isEmpty ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text('No results match your search query.', style: GoogleFonts.outfit(color: Colors.grey, fontSize: 12)),
-              ) : ListView.builder(
-                shrinkWrap: true,
-                itemCount: _filteredResults.length,
-                itemBuilder: (context, idx) {
-                  final res = _filteredResults[idx];
-                  IconData icon = Icons.business_outlined;
-                  Color col = const Color(0xFF10B981);
-                  if (res['type'] == 'user') {
-                    icon = Icons.person_outline_rounded;
-                    col = const Color(0xFF3B82F6);
-                  } else if (res['type'] == 'system') {
-                    icon = Icons.settings_outlined;
-                    col = const Color(0xFF8B5CF6);
-                  }
+              child: _filteredResults.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Text('No results match your search query.',
+                          style: GoogleFonts.outfit(
+                              color: Colors.grey, fontSize: 12)),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _filteredResults.length,
+                      itemBuilder: (context, idx) {
+                        final res = _filteredResults[idx];
+                        IconData icon = Icons.business_outlined;
+                        Color col = const Color(0xFF10B981);
+                        if (res['type'] == 'user') {
+                          icon = Icons.person_outline_rounded;
+                          col = const Color(0xFF3B82F6);
+                        } else if (res['type'] == 'system') {
+                          icon = Icons.settings_outlined;
+                          col = const Color(0xFF8B5CF6);
+                        }
 
-                  return ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: col.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(icon, color: col, size: 18),
+                        return ListTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: col.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(icon, color: col, size: 18),
+                          ),
+                          title: Text(
+                            res['title'],
+                            style: GoogleFonts.outfit(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: widget.isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                            ),
+                          ),
+                          subtitle: Text(
+                            res['subtitle'],
+                            style: GoogleFonts.outfit(
+                                fontSize: 10, color: Colors.grey),
+                          ),
+                          trailing: const Icon(Icons.arrow_forward_ios_rounded,
+                              size: 12, color: Colors.grey),
+                          onTap: () {
+                            Navigator.pop(context);
+                            context.go(res['route']);
+                          },
+                        );
+                      },
                     ),
-                    title: Text(
-                      res['title'],
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
-                    ),
-                    subtitle: Text(
-                      res['subtitle'],
-                      style: GoogleFonts.outfit(fontSize: 10, color: Colors.grey),
-                    ),
-                    trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Colors.grey),
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.go(res['route']);
-                    },
-                  );
-                },
-              ),
             ),
           ],
         ),

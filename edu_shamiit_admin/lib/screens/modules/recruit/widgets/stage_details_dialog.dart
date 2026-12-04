@@ -56,24 +56,35 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
 
   final TextEditingController _searchController = TextEditingController();
 
-  List<String> _stages = ['All', ...HRLookupHelper.instance.getCachedLabels('RECRUITMENT_STAGE')];
+  List<String> _stages = [
+    'All',
+    ...HRLookupHelper.instance.getCachedLabels('RECRUITMENT_STAGE')
+  ];
   List<String> _departments = [
     'All',
     ...HRLookupHelper.instance.getCachedLabels('DEPARTMENT'),
   ];
   List<String> _positions = ['All'];
-  List<String> _sources = ['All', ...HRLookupHelper.instance.getCachedLabels('RECRUITMENT_SOURCE')];
+  List<String> _sources = [
+    'All',
+    ...HRLookupHelper.instance.getCachedLabels('RECRUITMENT_SOURCE')
+  ];
 
   @override
   void initState() {
     super.initState();
     HRLookupHelper.instance.addListener(_onLookupsChanged);
     final rawStage = widget.stage.trim();
-    final normalizedStage = rawStage.toLowerCase() == 'selected candidates' ? 'Selected' : rawStage;
-    _selectedStage = (normalizedStage.isNotEmpty && normalizedStage.toLowerCase() != 'applied')
+    final normalizedStage =
+        rawStage.toLowerCase() == 'selected candidates' ? 'Selected' : rawStage;
+    _selectedStage = (normalizedStage.isNotEmpty &&
+            normalizedStage.toLowerCase() != 'applied')
         ? normalizedStage
-        : (widget.jobId != null ? 'All' : (normalizedStage.isEmpty ? 'All' : normalizedStage));
-    if (widget.initialDepartment != null && widget.initialDepartment!.isNotEmpty) {
+        : (widget.jobId != null
+            ? 'All'
+            : (normalizedStage.isEmpty ? 'All' : normalizedStage));
+    if (widget.initialDepartment != null &&
+        widget.initialDepartment!.isNotEmpty) {
       _selectedDepartment = widget.initialDepartment!;
       if (!_departments.contains(_selectedDepartment)) {
         _departments.add(_selectedDepartment);
@@ -90,9 +101,12 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
   }
 
   Future<void> _loadLookups([bool forceRefresh = true]) async {
-    final stages = await HRLookupHelper.instance.getLookupLabels('RECRUITMENT_STAGE', forceRefresh: forceRefresh);
-    final depts = await HRLookupHelper.instance.getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
-    final sources = await HRLookupHelper.instance.getLookupLabels('RECRUITMENT_SOURCE', forceRefresh: forceRefresh);
+    final stages = await HRLookupHelper.instance
+        .getLookupLabels('RECRUITMENT_STAGE', forceRefresh: forceRefresh);
+    final depts = await HRLookupHelper.instance
+        .getLookupLabels('DEPARTMENT', forceRefresh: forceRefresh);
+    final sources = await HRLookupHelper.instance
+        .getLookupLabels('RECRUITMENT_SOURCE', forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _stages = ['All', ...stages];
@@ -102,7 +116,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
 
         final Set<String> deptSet = {
           'All',
-          if (widget.initialDepartment != null && widget.initialDepartment!.isNotEmpty) widget.initialDepartment!,
+          if (widget.initialDepartment != null &&
+              widget.initialDepartment!.isNotEmpty)
+            widget.initialDepartment!,
           if (_selectedDepartment.isNotEmpty) _selectedDepartment,
           ...depts,
         };
@@ -185,7 +201,8 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
       );
 
       if (res['success'] == true) {
-        final List<dynamic> loadedCandidates = res['data'] as List<dynamic>? ?? [];
+        final List<dynamic> loadedCandidates =
+            res['data'] as List<dynamic>? ?? [];
         final Set<String> posSet = {'All'};
         for (final c in loadedCandidates) {
           final p = (c['job_title'] ?? '').toString().trim();
@@ -198,7 +215,8 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
         setState(() {
           _candidates = loadedCandidates;
           _positions = posSet.toList();
-          _pagination = res['pagination'] as Map<String, dynamic>? ?? _pagination;
+          _pagination =
+              res['pagination'] as Map<String, dynamic>? ?? _pagination;
           _isLoading = false;
           _selectedCandidateIds.clear();
           _selectAll = false;
@@ -217,11 +235,15 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
     }
   }
 
-  Future<void> _moveStage(String applicationId, String targetStage, {String? notes}) async {
+  Future<void> _moveStage(String applicationId, String targetStage,
+      {String? notes}) async {
     try {
       final res = await _api.post(
         '/recruitment/applications/$applicationId/move-stage',
-        {'to_stage': targetStage, 'notes': notes ?? 'Moved via Stage Workspace'},
+        {
+          'to_stage': targetStage,
+          'notes': notes ?? 'Moved via Stage Workspace'
+        },
       );
       if (res['success'] == true) {
         if (!mounted) return;
@@ -273,7 +295,8 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Are you sure you want to reject this candidate application?'),
+            const Text(
+                'Are you sure you want to reject this candidate application?'),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
@@ -286,11 +309,15 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            child: const Text('Confirm Rejection', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
+            child: const Text('Confirm Rejection',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -300,12 +327,18 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
       try {
         final res = await _api.post(
           '/recruitment/applications/$applicationId/reject',
-          {'reason': reasonController.text.trim().isEmpty ? 'Not selected' : reasonController.text.trim()},
+          {
+            'reason': reasonController.text.trim().isEmpty
+                ? 'Not selected'
+                : reasonController.text.trim()
+          },
         );
         if (res['success'] == true) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Candidate application marked as Rejected'), backgroundColor: Color(0xFFEF4444)),
+            const SnackBar(
+                content: Text('Candidate application marked as Rejected'),
+                backgroundColor: Color(0xFFEF4444)),
           );
           _fetchStageData(page: _pagination['page'] ?? 1);
           widget.onDataChanged();
@@ -313,7 +346,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text(e.toString().replaceAll('ApiException: ', '')),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -333,7 +368,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
       if (res['success'] == true) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? 'Bulk action executed'), backgroundColor: const Color(0xFF10B981)),
+          SnackBar(
+              content: Text(res['message'] ?? 'Bulk action executed'),
+              backgroundColor: const Color(0xFF10B981)),
         );
         _fetchStageData(page: _pagination['page'] ?? 1);
         widget.onDataChanged();
@@ -341,7 +378,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceAll('ApiException: ', '')), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text(e.toString().replaceAll('ApiException: ', '')),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -361,7 +400,8 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
       ),
       transitionBuilder: (ctx, anim, _, child) {
         return SlideTransition(
-          position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(
+          position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero)
+              .animate(
             CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
           ),
           child: child,
@@ -376,7 +416,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -409,7 +451,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final recordsInPagination = _pagination['total_records'] as int? ?? 0;
-    final totalRecords = _isLoading && recordsInPagination == 0 ? widget.candidateCount : recordsInPagination;
+    final totalRecords = _isLoading && recordsInPagination == 0
+        ? widget.candidateCount
+        : recordsInPagination;
     final totalPages = _pagination['total_pages'] as int? ?? 1;
     final currentPage = _pagination['page'] as int? ?? 1;
     final badgeText = widget.jobTitle != null
@@ -420,11 +464,14 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
             ? '$totalRecords Candidates ($_selectedDepartment)'
             : '$totalRecords Candidates');
 
-    String subtitleText = 'Candidate pipeline management, progression workflows, evaluation & bulk actions.';
+    String subtitleText =
+        'Candidate pipeline management, progression workflows, evaluation & bulk actions.';
     if (widget.jobTitle != null) {
-      subtitleText = 'Viewing candidates who specifically applied for this job opening (${widget.jobCode ?? ''}).';
+      subtitleText =
+          'Viewing candidates who specifically applied for this job opening (${widget.jobCode ?? ''}).';
     } else if (_selectedDepartment != 'All' && _selectedPosition != 'All') {
-      subtitleText = 'Filtered by Department: $_selectedDepartment • Position: $_selectedPosition';
+      subtitleText =
+          'Filtered by Department: $_selectedDepartment • Position: $_selectedPosition';
     } else if (_selectedDepartment != 'All') {
       subtitleText = 'Filtered by Department: $_selectedDepartment';
     } else if (_selectedPosition != 'All') {
@@ -454,10 +501,15 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.filter_alt_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
+                        child: Icon(Icons.filter_alt_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -472,23 +524,33 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                         ? 'Applicants: ${widget.jobTitle}'
                                         : _selectedStage.toLowerCase() == 'all'
                                             ? 'All Candidates Workspace'
-                                            : (_selectedStage.toLowerCase() == 'selected' || _selectedStage.toLowerCase() == 'selected candidates')
+                                            : (_selectedStage.toLowerCase() ==
+                                                        'selected' ||
+                                                    _selectedStage
+                                                            .toLowerCase() ==
+                                                        'selected candidates')
                                                 ? 'Stage Workspace: Selected Candidates'
                                                 : 'Stage Workspace: $_selectedStage',
                                     style: TextStyle(
                                       fontSize: 20,
                                       fontWeight: FontWeight.bold,
                                       fontFamily: 'Outfit',
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
@@ -496,7 +558,8 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ),
@@ -507,7 +570,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                               subtitleText,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -533,213 +598,369 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-
-                // Search Box
-                SizedBox(
-                  width: 260,
-                  height: 38,
-                  child: TextField(
-                    controller: _searchController,
-                    style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                    decoration: InputDecoration(
-                      hintText: 'Search candidate by name, email, code...',
-                      hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF94A3B8)),
-                      filled: true,
-                      fillColor: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                  // Search Box
+                  SizedBox(
+                    width: 260,
+                    height: 38,
+                    child: TextField(
+                      controller: _searchController,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      decoration: InputDecoration(
+                        hintText: 'Search candidate by name, email, code...',
+                        hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            size: 18, color: Color(0xFF94A3B8)),
+                        filled: true,
+                        fillColor: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(
+                            vertical: 0, horizontal: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFE2E8F0)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFE2E8F0)),
+                        ),
                       ),
-                      enabledBorder: OutlineInputBorder(
+                      onChanged: (val) {
+                        _searchQuery = val;
+                        _fetchStageData(page: 1);
+                      },
+                      onSubmitted: (_) {
+                        _fetchStageData(page: 1);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+
+                  // Stage Filter Dropdown
+                  SizedBox(
+                    width: 150,
+                    height: 38,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String>.fromMenuItems(
+                          value: _stages.contains(_selectedStage)
+                              ? _selectedStage
+                              : 'All',
+                          isExpanded: true,
+                          dropdownColor:
+                              isDark ? const Color(0xFF13182C) : Colors.white,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          items: _stages
+                              .map((st) => DropdownMenuItem(
+                                    value: st,
+                                    child: Text(
+                                      st == 'All'
+                                          ? 'All Stages'
+                                          : (st == 'Selected'
+                                              ? 'Selected Candidates'
+                                              : st),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _selectedStage = val);
+                              _fetchStageData(page: 1);
+                            }
+                          },
+                        ),
                       ),
                     ),
-                    onChanged: (val) {
-                      _searchQuery = val;
+                  ),
+                  const SizedBox(width: 10),
+
+                  // Department Dropdown
+                  SizedBox(
+                    width: 150,
+                    height: 38,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String>.fromMenuItems(
+                          value: _departments.contains(_selectedDepartment)
+                              ? _selectedDepartment
+                              : 'All',
+                          isExpanded: true,
+                          dropdownColor:
+                              isDark ? const Color(0xFF13182C) : Colors.white,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          items: _departments
+                              .map((dept) => DropdownMenuItem(
+                                    value: dept,
+                                    child: Text(
+                                      dept,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _selectedDepartment = val);
+                              _fetchStageData(page: 1);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+
+                  // Source Filter Dropdown
+                  SizedBox(
+                    width: 140,
+                    height: 38,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String>.fromMenuItems(
+                          value: _sources.contains(_selectedSource)
+                              ? _selectedSource
+                              : 'All',
+                          isExpanded: true,
+                          dropdownColor:
+                              isDark ? const Color(0xFF13182C) : Colors.white,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          items: _sources
+                              .map((src) => DropdownMenuItem(
+                                    value: src,
+                                    child: Text(
+                                      src,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _selectedSource = val);
+                              _fetchStageData(page: 1);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+
+                  // Position / Job Title Dropdown
+                  SizedBox(
+                    width: 150,
+                    height: 38,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String>.fromMenuItems(
+                          value: _positions.contains(_selectedPosition)
+                              ? _selectedPosition
+                              : 'All',
+                          isExpanded: true,
+                          dropdownColor:
+                              isDark ? const Color(0xFF13182C) : Colors.white,
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          items: _positions
+                              .map((pos) => DropdownMenuItem(
+                                    value: pos,
+                                    child: Text(
+                                      pos == 'All' ? 'All Roles' : pos,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _selectedPosition = val);
+                              _fetchStageData(page: 1);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+
+                  // Refresh Button
+                  SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: IconButton(
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      padding: EdgeInsets.zero,
+                      onPressed: () =>
+                          _fetchStageData(page: _pagination['page'] ?? 1),
+                      tooltip: 'Refresh',
+                      style: IconButton.styleFrom(
+                        backgroundColor: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFE2E8F0)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+
+                  // Reset Filters Button
+                  SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: IconButton(
+                      icon: const Icon(Icons.filter_alt_off_rounded, size: 20),
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                          _selectedStage = 'All';
+                          _selectedDepartment = 'All';
+                          _selectedPosition = 'All';
+                          _selectedSource = 'All';
+                        });
+                        _fetchStageData(page: 1);
+                      },
+                      tooltip: 'Reset All Filters',
+                      style: IconButton.styleFrom(
+                        backgroundColor: isDark
+                            ? const Color(0xFF0B0E1B)
+                            : const Color(0xFFF8FAFC),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFFE2E8F0)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Active Filter Tags Bar
+            if (_selectedStage != 'All' ||
+                _selectedDepartment != 'All' ||
+                _selectedPosition != 'All' ||
+                _selectedSource != 'All' ||
+                _searchQuery.trim().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Active Filters:',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF64748B))),
+                  if (_selectedDepartment != 'All')
+                    _buildActiveFilterChip('Dept: $_selectedDepartment', () {
+                      setState(() => _selectedDepartment = 'All');
                       _fetchStageData(page: 1);
-                    },
-                    onSubmitted: (_) {
+                    }),
+                  if (_selectedStage != 'All')
+                    _buildActiveFilterChip('Stage: $_selectedStage', () {
+                      setState(() => _selectedStage = 'All');
                       _fetchStageData(page: 1);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 10),
-
-                // Stage Filter Dropdown
-                SizedBox(
-                  width: 150,
-                  height: 38,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _stages.contains(_selectedStage) ? _selectedStage : 'All',
-                        isExpanded: true,
-                        dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                        items: _stages.map((st) => DropdownMenuItem(
-                          value: st,
-                          child: Text(
-                            st == 'All' ? 'All Stages' : (st == 'Selected' ? 'Selected Candidates' : st),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedStage = val);
-                            _fetchStageData(page: 1);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-
-                // Department Dropdown
-                SizedBox(
-                  width: 150,
-                  height: 38,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _departments.contains(_selectedDepartment) ? _selectedDepartment : 'All',
-                        isExpanded: true,
-                        dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                        items: _departments.map((dept) => DropdownMenuItem(
-                          value: dept,
-                          child: Text(
-                            dept,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedDepartment = val);
-                            _fetchStageData(page: 1);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-
-                // Source Filter Dropdown
-                SizedBox(
-                  width: 140,
-                  height: 38,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _sources.contains(_selectedSource) ? _selectedSource : 'All',
-                        isExpanded: true,
-                        dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                        items: _sources.map((src) => DropdownMenuItem(
-                          value: src,
-                          child: Text(
-                            src,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedSource = val);
-                            _fetchStageData(page: 1);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-
-                // Position / Job Title Dropdown
-                SizedBox(
-                  width: 150,
-                  height: 38,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: _positions.contains(_selectedPosition) ? _selectedPosition : 'All',
-                        isExpanded: true,
-                        dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                        items: _positions.map((pos) => DropdownMenuItem(
-                          value: pos,
-                          child: Text(
-                            pos == 'All' ? 'All Roles' : pos,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedPosition = val);
-                            _fetchStageData(page: 1);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-
-                // Refresh Button
-                SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: IconButton(
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
-                    padding: EdgeInsets.zero,
-                    onPressed: () => _fetchStageData(page: _pagination['page'] ?? 1),
-                    tooltip: 'Refresh',
-                    style: IconButton.styleFrom(
-                      backgroundColor: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-
-                // Reset Filters Button
-                SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: IconButton(
-                    icon: const Icon(Icons.filter_alt_off_rounded, size: 20),
-                    padding: EdgeInsets.zero,
-                    onPressed: () {
+                    }),
+                  if (_selectedPosition != 'All')
+                    _buildActiveFilterChip('Role: $_selectedPosition', () {
+                      setState(() => _selectedPosition = 'All');
+                      _fetchStageData(page: 1);
+                    }),
+                  if (_selectedSource != 'All')
+                    _buildActiveFilterChip('Source: $_selectedSource', () {
+                      setState(() => _selectedSource = 'All');
+                      _fetchStageData(page: 1);
+                    }),
+                  if (_searchQuery.trim().isNotEmpty)
+                    _buildActiveFilterChip('Search: "$_searchQuery"', () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                      _fetchStageData(page: 1);
+                    }),
+                  InkWell(
+                    onTap: () {
                       _searchController.clear();
                       setState(() {
                         _searchQuery = '';
@@ -750,103 +971,55 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                       });
                       _fetchStageData(page: 1);
                     },
-                    tooltip: 'Reset All Filters',
-                    style: IconButton.styleFrom(
-                      backgroundColor: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                      ),
+                    borderRadius: BorderRadius.circular(4),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Text('Clear All',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFEF4444))),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-
-          // Active Filter Tags Bar
-          if (_selectedStage != 'All' ||
-              _selectedDepartment != 'All' ||
-              _selectedPosition != 'All' ||
-              _selectedSource != 'All' ||
-              _searchQuery.trim().isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text('Active Filters:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
-                if (_selectedDepartment != 'All')
-                  _buildActiveFilterChip('Dept: $_selectedDepartment', () {
-                    setState(() => _selectedDepartment = 'All');
-                    _fetchStageData(page: 1);
-                  }),
-                if (_selectedStage != 'All')
-                  _buildActiveFilterChip('Stage: $_selectedStage', () {
-                    setState(() => _selectedStage = 'All');
-                    _fetchStageData(page: 1);
-                  }),
-                if (_selectedPosition != 'All')
-                  _buildActiveFilterChip('Role: $_selectedPosition', () {
-                    setState(() => _selectedPosition = 'All');
-                    _fetchStageData(page: 1);
-                  }),
-                if (_selectedSource != 'All')
-                  _buildActiveFilterChip('Source: $_selectedSource', () {
-                    setState(() => _selectedSource = 'All');
-                    _fetchStageData(page: 1);
-                  }),
-                if (_searchQuery.trim().isNotEmpty)
-                  _buildActiveFilterChip('Search: "$_searchQuery"', () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                    _fetchStageData(page: 1);
-                  }),
-                InkWell(
-                  onTap: () {
-                    _searchController.clear();
-                    setState(() {
-                      _searchQuery = '';
-                      _selectedStage = 'All';
-                      _selectedDepartment = 'All';
-                      _selectedPosition = 'All';
-                      _selectedSource = 'All';
-                    });
-                    _fetchStageData(page: 1);
-                  },
-                  borderRadius: BorderRadius.circular(4),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text('Clear All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFEF4444))),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
 
             // Bulk Actions Bar (Shown when candidates selected)
             if (_selectedCandidateIds.isNotEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                  border: Border.all(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
                     Text(
                       '${_selectedCandidateIds.length} candidate(s) selected',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                     const Spacer(),
                     PopupMenuButton<String>(
                       tooltip: 'Move Selected Candidates',
                       offset: const Offset(0, 36),
-                      constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      constraints:
+                          const BoxConstraints(minWidth: 280, maxWidth: 360),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       onSelected: (target) {
                         if (target == '__open_stepper__') return;
                         if (target == '__reject__') {
@@ -855,7 +1028,8 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                         }
                         _executeBulkAction('move_stage', targetStage: target);
                       },
-                      itemBuilder: (ctx) => RecruitmentPipelineStage.buildPipelineMenu(
+                      itemBuilder: (ctx) =>
+                          RecruitmentPipelineStage.buildPipelineMenu(
                         context: ctx,
                         currentStage: widget.stage,
                         isBulk: true,
@@ -864,13 +1038,17 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                         includeRejectAction: true,
                       ),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.primary,
                           borderRadius: BorderRadius.circular(6),
                           boxShadow: [
                             BoxShadow(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.25),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -878,11 +1056,17 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.drive_file_move_outlined, color: Colors.white, size: 15),
+                            Icon(Icons.drive_file_move_outlined,
+                                color: Colors.white, size: 15),
                             SizedBox(width: 6),
-                            Text('Move Stage', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                            Text('Move Stage',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold)),
                             SizedBox(width: 4),
-                            Icon(Icons.arrow_drop_down, color: Colors.white, size: 16),
+                            Icon(Icons.arrow_drop_down,
+                                color: Colors.white, size: 16),
                           ],
                         ),
                       ),
@@ -890,11 +1074,15 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: () => _executeBulkAction('reject'),
-                      icon: const Icon(Icons.cancel_outlined, size: 14, color: Color(0xFFEF4444)),
-                      label: const Text('Bulk Reject', style: TextStyle(color: Color(0xFFEF4444), fontSize: 12)),
+                      icon: const Icon(Icons.cancel_outlined,
+                          size: 14, color: Color(0xFFEF4444)),
+                      label: const Text('Bulk Reject',
+                          style: TextStyle(
+                              color: Color(0xFFEF4444), fontSize: 12)),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Color(0xFFEF4444)),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                       ),
                     ),
                   ],
@@ -905,17 +1093,24 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
             // Candidate Table / Workspace
             Expanded(
               child: _isLoading
-                  ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
+                  ? Center(
+                      child: CircularProgressIndicator(
+                          color: Theme.of(context).colorScheme.primary))
                   : _errorMessage != null
                       ? Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 40),
+                              const Icon(Icons.error_outline_rounded,
+                                  color: Color(0xFFEF4444), size: 40),
                               const SizedBox(height: 12),
-                              Text(_errorMessage!, style: const TextStyle(color: Color(0xFFEF4444))),
+                              Text(_errorMessage!,
+                                  style: const TextStyle(
+                                      color: Color(0xFFEF4444))),
                               const SizedBox(height: 12),
-                              ElevatedButton(onPressed: () => _fetchStageData(), child: const Text('Retry')),
+                              ElevatedButton(
+                                  onPressed: () => _fetchStageData(),
+                                  child: const Text('Retry')),
                             ],
                           ),
                         )
@@ -929,7 +1124,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                     Icon(
                                       Icons.person_search_rounded,
                                       size: 56,
-                                      color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                                      color: isDark
+                                          ? const Color(0xFF475569)
+                                          : const Color(0xFF94A3B8),
                                     ),
                                     const SizedBox(height: 16),
                                     Text(
@@ -940,7 +1137,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w600,
-                                        color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                                        color: isDark
+                                            ? const Color(0xFFF1F5F9)
+                                            : const Color(0xFF1E293B),
                                       ),
                                     ),
                                     const SizedBox(height: 8),
@@ -951,7 +1150,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 13,
-                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -963,7 +1164,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                               child: SingleChildScrollView(
                                 child: DataTable(
                                   headingRowColor: WidgetStateProperty.all(
-                                    isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                                    isDark
+                                        ? const Color(0xFF0B0E1B)
+                                        : const Color(0xFFF8FAFC),
                                   ),
                                   horizontalMargin: 12,
                                   columnSpacing: 20,
@@ -977,7 +1180,9 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                             _selectAll = val ?? false;
                                             if (_selectAll) {
                                               _selectedCandidateIds.addAll(
-                                                _candidates.map((c) => c['candidate_id'].toString()),
+                                                _candidates.map((c) =>
+                                                    c['candidate_id']
+                                                        .toString()),
                                               );
                                             } else {
                                               _selectedCandidateIds.clear();
@@ -986,21 +1191,50 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                         },
                                       ),
                                     ),
-                                    const DataColumn(label: Text('Candidate', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    const DataColumn(label: Text('Position', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    const DataColumn(label: Text('Experience', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    const DataColumn(label: Text('Applied Date', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    const DataColumn(label: Text('Source', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    const DataColumn(label: Text('Stage & Status', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    const DataColumn(label: Text('Interview', style: TextStyle(fontWeight: FontWeight.bold))),
-                                    const DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Candidate',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Position',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Experience',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Applied Date',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Source',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Stage & Status',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Interview',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
+                                    const DataColumn(
+                                        label: Text('Actions',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold))),
                                   ],
                                   rows: _candidates.map((cand) {
-                                    final candId = cand['candidate_id'].toString();
-                                    final appId = cand['application_id'].toString();
-                                    final isChecked = _selectedCandidateIds.contains(candId);
+                                    final candId =
+                                        cand['candidate_id'].toString();
+                                    final appId =
+                                        cand['application_id'].toString();
+                                    final isChecked =
+                                        _selectedCandidateIds.contains(candId);
                                     final interview = cand['latest_interview'];
-                                    final candidateStage = cand['current_stage']?.toString() ?? widget.stage;
+                                    final candidateStage =
+                                        cand['current_stage']?.toString() ??
+                                            widget.stage;
 
                                     return DataRow(
                                       selected: isChecked,
@@ -1011,11 +1245,16 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                             onChanged: (val) {
                                               setState(() {
                                                 if (val == true) {
-                                                  _selectedCandidateIds.add(candId);
+                                                  _selectedCandidateIds
+                                                      .add(candId);
                                                 } else {
-                                                  _selectedCandidateIds.remove(candId);
+                                                  _selectedCandidateIds
+                                                      .remove(candId);
                                                 }
-                                                _selectAll = _selectedCandidateIds.length == _candidates.length;
+                                                _selectAll =
+                                                    _selectedCandidateIds
+                                                            .length ==
+                                                        _candidates.length;
                                               });
                                             },
                                           ),
@@ -1023,30 +1262,58 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                         // Candidate Avatar & Name
                                         DataCell(
                                           InkWell(
-                                            onTap: () => _openCandidateDrawer(candId),
+                                            onTap: () =>
+                                                _openCandidateDrawer(candId),
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 CircleAvatar(
                                                   radius: 16,
-                                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                                  backgroundColor:
+                                                      Theme.of(context)
+                                                          .colorScheme
+                                                          .primary
+                                                          .withValues(
+                                                              alpha: 0.1),
                                                   child: Text(
-                                                    (cand['full_name'] ?? 'C')[0].toUpperCase(),
-                                                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 13),
+                                                    (cand['full_name'] ??
+                                                            'C')[0]
+                                                        .toUpperCase(),
+                                                    style: TextStyle(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .primary,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 13),
                                                   ),
                                                 ),
                                                 const SizedBox(width: 10),
                                                 Column(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
                                                   children: [
                                                     Text(
                                                       cand['full_name'] ?? '',
-                                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                                      style: const TextStyle(
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          fontSize: 13),
                                                     ),
                                                     Text(
-                                                      cand['email'] ?? cand['candidate_code'] ?? '',
-                                                      style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                                      cand['email'] ??
+                                                          cand[
+                                                              'candidate_code'] ??
+                                                          '',
+                                                      style: TextStyle(
+                                                          fontSize: 11,
+                                                          color: isDark
+                                                              ? const Color(
+                                                                  0xFF94A3B8)
+                                                              : const Color(
+                                                                  0xFF64748B)),
                                                     ),
                                                   ],
                                                 ),
@@ -1057,96 +1324,156 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                         // Position & Dept
                                         DataCell(
                                           Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
-                                              Text(cand['job_title'] ?? '-', style: const TextStyle(fontSize: 13)),
-                                              Text(cand['department'] ?? '', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                              Text(cand['job_title'] ?? '-',
+                                                  style: const TextStyle(
+                                                      fontSize: 13)),
+                                              Text(cand['department'] ?? '',
+                                                  style: const TextStyle(
+                                                      fontSize: 11,
+                                                      color:
+                                                          Color(0xFF64748B))),
                                             ],
                                           ),
                                         ),
                                         // Experience
-                                        DataCell(Text('${cand['experience_years'] ?? 0} yrs', style: const TextStyle(fontSize: 12))),
+                                        DataCell(Text(
+                                            '${cand['experience_years'] ?? 0} yrs',
+                                            style:
+                                                const TextStyle(fontSize: 12))),
                                         // Applied Date
                                         DataCell(Text(
                                           cand['applied_date'] != null
-                                              ? cand['applied_date'].toString().split('T')[0]
+                                              ? cand['applied_date']
+                                                  .toString()
+                                                  .split('T')[0]
                                               : '-',
                                           style: const TextStyle(fontSize: 12),
                                         )),
                                         // Source
                                         DataCell(
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF0284C7).withValues(alpha: 0.1),
-                                              borderRadius: BorderRadius.circular(12),
+                                              color: const Color(0xFF0284C7)
+                                                  .withValues(alpha: 0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
                                             ),
                                             child: Text(
                                               cand['source'] ?? 'Direct',
-                                              style: const TextStyle(fontSize: 11, color: Color(0xFF0284C7), fontWeight: FontWeight.w500),
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF0284C7),
+                                                  fontWeight: FontWeight.w500),
                                             ),
                                           ),
                                         ),
                                         // Stage & Status (Interactive Progression Chip)
                                         DataCell(
                                           Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               PopupMenuButton<String>(
-                                                tooltip: 'Recruitment Progression for ${cand['full_name']}',
+                                                tooltip:
+                                                    'Recruitment Progression for ${cand['full_name']}',
                                                 offset: const Offset(0, 32),
-                                                constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                constraints:
+                                                    const BoxConstraints(
+                                                        minWidth: 280,
+                                                        maxWidth: 360),
+                                                shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12)),
                                                 onSelected: (target) {
-                                                  if (target == '__open_stepper__') {
-                                                    _openStageProgressionDialogFor(cand);
-                                                  } else if (target == '__reject__') {
+                                                  if (target ==
+                                                      '__open_stepper__') {
+                                                    _openStageProgressionDialogFor(
+                                                        cand);
+                                                  } else if (target ==
+                                                      '__reject__') {
                                                     _rejectApplication(appId);
                                                   } else {
                                                     _moveStage(appId, target);
                                                   }
                                                 },
-                                                itemBuilder: (ctx) => RecruitmentPipelineStage.buildPipelineMenu(
+                                                itemBuilder: (ctx) =>
+                                                    RecruitmentPipelineStage
+                                                        .buildPipelineMenu(
                                                   context: ctx,
                                                   currentStage: candidateStage,
                                                   includeModalTrigger: true,
                                                   includeRejectAction: true,
                                                 ),
                                                 child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2.5),
                                                   decoration: BoxDecoration(
-                                                    color: _getStageColor(candidateStage).withValues(alpha: 0.12),
-                                                    borderRadius: BorderRadius.circular(12),
-                                                    border: Border.all(color: _getStageColor(candidateStage).withValues(alpha: 0.3)),
+                                                    color: _getStageColor(
+                                                            candidateStage)
+                                                        .withValues(
+                                                            alpha: 0.12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12),
+                                                    border: Border.all(
+                                                        color: _getStageColor(
+                                                                candidateStage)
+                                                            .withValues(
+                                                                alpha: 0.3)),
                                                   ),
                                                   child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
                                                     children: [
                                                       Text(
                                                         candidateStage,
                                                         style: TextStyle(
                                                           fontSize: 11,
-                                                          fontWeight: FontWeight.bold,
-                                                          color: _getStageColor(candidateStage),
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: _getStageColor(
+                                                              candidateStage),
                                                         ),
                                                       ),
                                                       const SizedBox(width: 3),
-                                                      Icon(Icons.arrow_drop_down, size: 14, color: _getStageColor(candidateStage)),
+                                                      Icon(
+                                                          Icons.arrow_drop_down,
+                                                          size: 14,
+                                                          color: _getStageColor(
+                                                              candidateStage)),
                                                     ],
                                                   ),
                                                 ),
                                               ),
                                               if (cand['stage_status'] != null)
                                                 Padding(
-                                                  padding: const EdgeInsets.only(top: 2, left: 2),
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          top: 2, left: 2),
                                                   child: Text(
-                                                    cand['stage_status'].toString(),
+                                                    cand['stage_status']
+                                                        .toString(),
                                                     style: TextStyle(
                                                       fontSize: 10,
-                                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                                      fontWeight: FontWeight.w500,
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF94A3B8)
+                                                          : const Color(
+                                                              0xFF64748B),
+                                                      fontWeight:
+                                                          FontWeight.w500,
                                                     ),
                                                   ),
                                                 ),
@@ -1158,9 +1485,17 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                           interview != null
                                               ? Text(
                                                   '${interview['round'] ?? 'Round'}: ${interview['status'] ?? ''}',
-                                                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary),
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary),
                                                 )
-                                              : const Text('None', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                                              : const Text('None',
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color:
+                                                          Color(0xFF94A3B8))),
                                         ),
                                         // Actions Menu
                                         DataCell(
@@ -1168,62 +1503,112 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               IconButton(
-                                                icon: const Icon(Icons.visibility_outlined, size: 18),
+                                                icon: const Icon(
+                                                    Icons.visibility_outlined,
+                                                    size: 18),
                                                 tooltip: 'View Profile',
-                                                color: Theme.of(context).colorScheme.primary,
-                                                onPressed: () => _openCandidateDrawer(candId),
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                                onPressed: () =>
+                                                    _openCandidateDrawer(
+                                                        candId),
                                               ),
                                               PopupMenuButton<String>(
-                                                icon: const Icon(Icons.more_vert_rounded, size: 18),
+                                                icon: const Icon(
+                                                    Icons.more_vert_rounded,
+                                                    size: 18),
                                                 offset: const Offset(0, 36),
-                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12)),
                                                 onSelected: (val) {
                                                   if (val == 'next') {
-                                                    final next = RecruitmentPipelineStage.getNextStage(candidateStage);
+                                                    final next =
+                                                        RecruitmentPipelineStage
+                                                            .getNextStage(
+                                                                candidateStage);
                                                     if (next != null) {
-                                                      _moveStage(appId, next.key);
+                                                      _moveStage(
+                                                          appId, next.key);
                                                     }
                                                   } else if (val == 'prev') {
-                                                    final prev = RecruitmentPipelineStage.getPreviousStage(candidateStage);
+                                                    final prev =
+                                                        RecruitmentPipelineStage
+                                                            .getPreviousStage(
+                                                                candidateStage);
                                                     if (prev != null) {
-                                                      _moveStage(appId, prev.key);
+                                                      _moveStage(
+                                                          appId, prev.key);
                                                     }
                                                   } else if (val == 'stepper') {
-                                                    _openStageProgressionDialogFor(cand);
-                                                  } else if (val == 'interview') {
+                                                    _openStageProgressionDialogFor(
+                                                        cand);
+                                                  } else if (val ==
+                                                      'interview') {
                                                     showDialog(
                                                       context: context,
-                                                      builder: (ctx) => ScheduleInterviewDialog(
+                                                      builder: (ctx) =>
+                                                          ScheduleInterviewDialog(
                                                         applicationId: appId,
-                                                        candidateName: cand['full_name'] ?? '',
-                                                        jobTitle: cand['job_title'] ?? '',
+                                                        candidateName:
+                                                            cand['full_name'] ??
+                                                                '',
+                                                        jobTitle:
+                                                            cand['job_title'] ??
+                                                                '',
                                                         onScheduled: () {
-                                                          _fetchStageData(page: _pagination['page'] ?? 1);
-                                                          widget.onDataChanged();
+                                                          _fetchStageData(
+                                                              page: _pagination[
+                                                                      'page'] ??
+                                                                  1);
+                                                          widget
+                                                              .onDataChanged();
                                                         },
                                                       ),
                                                     );
                                                   } else if (val == 'drawer') {
-                                                    _openCandidateDrawer(candId);
+                                                    _openCandidateDrawer(
+                                                        candId);
                                                   } else if (val == 'reject') {
                                                     _rejectApplication(appId);
                                                   }
                                                 },
                                                 itemBuilder: (ctx) {
-                                                  final nextStage = RecruitmentPipelineStage.getNextStage(candidateStage);
-                                                  final prevStage = RecruitmentPipelineStage.getPreviousStage(candidateStage);
+                                                  final nextStage =
+                                                      RecruitmentPipelineStage
+                                                          .getNextStage(
+                                                              candidateStage);
+                                                  final prevStage =
+                                                      RecruitmentPipelineStage
+                                                          .getPreviousStage(
+                                                              candidateStage);
                                                   return [
                                                     if (nextStage != null)
                                                       PopupMenuItem(
                                                         value: 'next',
                                                         child: Row(
                                                           children: [
-                                                            const Icon(Icons.arrow_forward_rounded, size: 15, color: Color(0xFF10B981)),
-                                                            const SizedBox(width: 8),
+                                                            const Icon(
+                                                                Icons
+                                                                    .arrow_forward_rounded,
+                                                                size: 15,
+                                                                color: Color(
+                                                                    0xFF10B981)),
+                                                            const SizedBox(
+                                                                width: 8),
                                                             Expanded(
                                                               child: Text(
                                                                 'Advance to: ${nextStage.label}',
-                                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF065F46)),
+                                                                style: const TextStyle(
+                                                                    fontSize:
+                                                                        12,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color: Color(
+                                                                        0xFF065F46)),
                                                               ),
                                                             ),
                                                           ],
@@ -1234,12 +1619,25 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                                         value: 'prev',
                                                         child: Row(
                                                           children: [
-                                                            const Icon(Icons.arrow_back_rounded, size: 15, color: Color(0xFFF59E0B)),
-                                                            const SizedBox(width: 8),
+                                                            const Icon(
+                                                                Icons
+                                                                    .arrow_back_rounded,
+                                                                size: 15,
+                                                                color: Color(
+                                                                    0xFFF59E0B)),
+                                                            const SizedBox(
+                                                                width: 8),
                                                             Expanded(
                                                               child: Text(
                                                                 'Rollback to: ${prevStage.label}',
-                                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                                                                style: const TextStyle(
+                                                                    fontSize:
+                                                                        12,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color: Color(
+                                                                        0xFF92400E)),
                                                               ),
                                                             ),
                                                           ],
@@ -1249,11 +1647,27 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                                       value: 'stepper',
                                                       child: Row(
                                                         children: [
-                                                          Icon(Icons.tune_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
-                                                          SizedBox(width: 8),
+                                                          Icon(
+                                                              Icons
+                                                                  .tune_rounded,
+                                                              size: 15,
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .primary),
+                                                          const SizedBox(
+                                                              width: 8),
                                                           Text(
                                                             'Pipeline Stepper...',
-                                                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                                                            style: TextStyle(
+                                                                fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                                color: Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .primary),
                                                           ),
                                                         ],
                                                       ),
@@ -1263,9 +1677,18 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                                       value: 'interview',
                                                       child: Row(
                                                         children: [
-                                                          Icon(Icons.event_available_outlined, size: 15, color: Color(0xFF64748B)),
+                                                          Icon(
+                                                              Icons
+                                                                  .event_available_outlined,
+                                                              size: 15,
+                                                              color: Color(
+                                                                  0xFF64748B)),
                                                           SizedBox(width: 8),
-                                                          Text('Schedule Interview', style: TextStyle(fontSize: 12)),
+                                                          Text(
+                                                              'Schedule Interview',
+                                                              style: TextStyle(
+                                                                  fontSize:
+                                                                      12)),
                                                         ],
                                                       ),
                                                     ),
@@ -1273,9 +1696,18 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                                       value: 'drawer',
                                                       child: Row(
                                                         children: [
-                                                          Icon(Icons.badge_outlined, size: 15, color: Color(0xFF64748B)),
+                                                          Icon(
+                                                              Icons
+                                                                  .badge_outlined,
+                                                              size: 15,
+                                                              color: Color(
+                                                                  0xFF64748B)),
                                                           SizedBox(width: 8),
-                                                          Text('Candidate 360 View', style: TextStyle(fontSize: 12)),
+                                                          Text(
+                                                              'Candidate 360 View',
+                                                              style: TextStyle(
+                                                                  fontSize:
+                                                                      12)),
                                                         ],
                                                       ),
                                                     ),
@@ -1284,9 +1716,22 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                                       value: 'reject',
                                                       child: Row(
                                                         children: [
-                                                          Icon(Icons.cancel_outlined, size: 15, color: Color(0xFFEF4444)),
+                                                          Icon(
+                                                              Icons
+                                                                  .cancel_outlined,
+                                                              size: 15,
+                                                              color: Color(
+                                                                  0xFFEF4444)),
                                                           SizedBox(width: 8),
-                                                          Text('Reject Application', style: TextStyle(fontSize: 12, color: Color(0xFFEF4444), fontWeight: FontWeight.w600)),
+                                                          Text(
+                                                              'Reject Application',
+                                                              style: TextStyle(
+                                                                  fontSize: 12,
+                                                                  color: Color(
+                                                                      0xFFEF4444),
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600)),
                                                         ],
                                                       ),
                                                     ),
@@ -1310,8 +1755,12 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
             const SizedBox(height: 12),
             Builder(
               builder: (context) {
-                final startRecord = _candidates.isNotEmpty ? ((currentPage - 1) * _pageSize) + 1 : 0;
-                final endRecord = _candidates.isNotEmpty ? ((currentPage - 1) * _pageSize) + _candidates.length : 0;
+                final startRecord = _candidates.isNotEmpty
+                    ? ((currentPage - 1) * _pageSize) + 1
+                    : 0;
+                final endRecord = _candidates.isNotEmpty
+                    ? ((currentPage - 1) * _pageSize) + _candidates.length
+                    : 0;
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -1320,7 +1769,12 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                         _candidates.isEmpty
                             ? 'Showing 0 to 0 of $totalRecords candidates'
                             : 'Showing $startRecord to $endRecord of $totalRecords candidates',
-                        style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                            fontWeight: FontWeight.w500),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -1332,22 +1786,39 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                           height: 32,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF0B0E1B)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : const Color(0xFFCBD5E1)),
                           ),
                           child: DropdownButtonHideUnderline(
                             child: AppSearchableDropdown<int>.fromMenuItems(
                               value: _pageSize,
                               isDense: true,
-                              dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                              style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF1E293B), fontWeight: FontWeight.w600),
+                              dropdownColor: isDark
+                                  ? const Color(0xFF13182C)
+                                  : Colors.white,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF1E293B),
+                                  fontWeight: FontWeight.w600),
                               items: const [
-                                DropdownMenuItem(value: 5, child: Text('5 per page')),
-                                DropdownMenuItem(value: 10, child: Text('10 per page')),
-                                DropdownMenuItem(value: 20, child: Text('20 per page')),
-                                DropdownMenuItem(value: 50, child: Text('50 per page')),
-                                DropdownMenuItem(value: 100, child: Text('100 per page')),
+                                DropdownMenuItem(
+                                    value: 5, child: Text('5 per page')),
+                                DropdownMenuItem(
+                                    value: 10, child: Text('10 per page')),
+                                DropdownMenuItem(
+                                    value: 20, child: Text('20 per page')),
+                                DropdownMenuItem(
+                                    value: 50, child: Text('50 per page')),
+                                DropdownMenuItem(
+                                    value: 100, child: Text('100 per page')),
                               ],
                               onChanged: (newSize) {
                                 if (newSize != null && newSize != _pageSize) {
@@ -1366,33 +1837,50 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                         IconButton(
                           icon: const Icon(Icons.first_page_rounded, size: 18),
                           tooltip: 'First Page',
-                          onPressed: currentPage > 1 ? () => _fetchStageData(page: 1) : null,
+                          onPressed: currentPage > 1
+                              ? () => _fetchStageData(page: 1)
+                              : null,
                         ),
                         IconButton(
-                          icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                          icon:
+                              const Icon(Icons.chevron_left_rounded, size: 20),
                           tooltip: 'Previous Page',
-                          onPressed: currentPage > 1 ? () => _fetchStageData(page: currentPage - 1) : null,
+                          onPressed: currentPage > 1
+                              ? () => _fetchStageData(page: currentPage - 1)
+                              : null,
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '$currentPage of $totalPages',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                          icon:
+                              const Icon(Icons.chevron_right_rounded, size: 20),
                           tooltip: 'Next Page',
-                          onPressed: currentPage < totalPages ? () => _fetchStageData(page: currentPage + 1) : null,
+                          onPressed: currentPage < totalPages
+                              ? () => _fetchStageData(page: currentPage + 1)
+                              : null,
                         ),
                         IconButton(
                           icon: const Icon(Icons.last_page_rounded, size: 18),
                           tooltip: 'Last Page',
-                          onPressed: currentPage < totalPages ? () => _fetchStageData(page: totalPages) : null,
+                          onPressed: currentPage < totalPages
+                              ? () => _fetchStageData(page: totalPages)
+                              : null,
                         ),
                       ],
                     ),

@@ -238,9 +238,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                           child: Row(
                             children: [
                               Icon(Icons.playlist_add_rounded,
-                                  size: 16, color: Theme.of(context).colorScheme.primary),
-                              SizedBox(width: 8),
-                              Text('Bulk Add Values',
+                                  size: 16,
+                                  color: Theme.of(context).colorScheme.primary),
+                              const SizedBox(width: 8),
+                              const Text('Bulk Add Values',
                                   style: TextStyle(fontSize: 12)),
                             ],
                           ),
@@ -276,9 +277,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                         child: Row(
                           children: [
                             Icon(Icons.history_rounded,
-                                size: 16, color: Theme.of(context).colorScheme.primary),
-                            SizedBox(width: 8),
-                            Text('Audit Trail Logs',
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 8),
+                            const Text('Audit Trail Logs',
                                 style: TextStyle(fontSize: 12)),
                           ],
                         ),
@@ -307,9 +309,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
           // Values Content
           if (state.isValuesLoading)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
+              padding: const EdgeInsets.symmetric(vertical: 40),
               child: Center(
-                  child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+                  child: CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.primary)),
             )
           else if (widget.values.isEmpty)
             Padding(
@@ -347,7 +350,8 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                         icon: const Icon(Icons.add_rounded, size: 16),
                         label: const Text('Add First Value'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 8),
@@ -398,7 +402,9 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                         'Rows:',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -406,27 +412,39 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                         height: 28,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                          color:
+                              isDark ? const Color(0xFF0F172A) : Colors.white,
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1),
                           ),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: AppSearchableDropdown<int>.fromMenuItems(
-                            value: [10, 25, 50, 100].contains(state.valuesPageSize) ? state.valuesPageSize : 10,
+                            value:
+                                [10, 25, 50, 100].contains(state.valuesPageSize)
+                                    ? state.valuesPageSize
+                                    : 10,
                             isDense: true,
                             isExpanded: false,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                             items: const [10, 25, 50, 100]
-                                .map((s) => DropdownMenuItem<int>(value: s, child: Text('$s')))
+                                .map((s) => DropdownMenuItem<int>(
+                                    value: s, child: Text('$s')))
                                 .toList(),
                             onChanged: (val) {
-                              if (val != null) ref.read(lookupProvider.notifier).setValuesPageSize(val);
+                              if (val != null)
+                                ref
+                                    .read(lookupProvider.notifier)
+                                    .setValuesPageSize(val);
                             },
                           ),
                         ),
@@ -481,7 +499,8 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
             ),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
             ),
           ),
           child: Row(
@@ -489,7 +508,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(Icons.swap_vert_rounded,
@@ -576,7 +598,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Icon(
@@ -593,7 +618,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                             horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
+                            colors: [
+                              Theme.of(context).colorScheme.primary,
+                              const Color(0xFF7C3AED)
+                            ],
                           ),
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -641,7 +669,8 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                                       fontFamily: 'monospace',
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ),
@@ -788,11 +817,13 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                 children: [
                   Expanded(
                     flex: 3,
-                    child: _buildSortableValHeader('VALUE', 'value_name', isDark),
+                    child:
+                        _buildSortableValHeader('VALUE', 'value_name', isDark),
                   ),
                   Expanded(
                     flex: 2,
-                    child: _buildSortableValHeader('CODE', 'value_code', isDark),
+                    child:
+                        _buildSortableValHeader('CODE', 'value_code', isDark),
                   ),
                   Expanded(
                     flex: 2,
@@ -800,7 +831,8 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                   ),
                   Expanded(
                     flex: 1,
-                    child: _buildSortableValHeader('SORT', 'sort_order', isDark),
+                    child:
+                        _buildSortableValHeader('SORT', 'sort_order', isDark),
                   ),
                   Expanded(
                     flex: 2,
@@ -1146,7 +1178,9 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                 letterSpacing: 0.5,
                 color: isCurrent
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1155,10 +1189,14 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
           const SizedBox(width: 2),
           Icon(
             isCurrent
-                ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 12,
-            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+            color: isCurrent
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
           ),
         ],
       ),

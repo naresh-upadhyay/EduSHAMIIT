@@ -23,10 +23,12 @@ class OnboardingStageTransitionDialog extends StatefulWidget {
   });
 
   @override
-  State<OnboardingStageTransitionDialog> createState() => _OnboardingStageTransitionDialogState();
+  State<OnboardingStageTransitionDialog> createState() =>
+      _OnboardingStageTransitionDialogState();
 }
 
-class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransitionDialog> {
+class _OnboardingStageTransitionDialogState
+    extends State<OnboardingStageTransitionDialog> {
   final ApiService _api = ApiService();
   final TextEditingController _notesController = TextEditingController();
 
@@ -129,7 +131,8 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
   Future<void> _submitTransition() async {
     if (_selectedStage == widget.currentStage) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a different stage to transition to.')),
+        const SnackBar(
+            content: Text('Please select a different stage to transition to.')),
       );
       return;
     }
@@ -137,7 +140,8 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
     setState(() => _isSubmitting = true);
 
     try {
-      final res = await _api.patch('/onboarding/records/${widget.onboardingId}/stage', {
+      final res =
+          await _api.patch('/onboarding/records/${widget.onboardingId}/stage', {
         'stage': _selectedStage,
         'notes': _notesController.text.trim(),
         'send_email': _notifyCandidate,
@@ -202,10 +206,14 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.published_with_changes_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                    child: Icon(Icons.published_with_changes_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -214,14 +222,19 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                       children: [
                         const Text(
                           'Advance Onboarding Stage',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Outfit'),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Transition candidate along the onboarding pipeline and track progress.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -239,18 +252,31 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.15),
                       child: Text(
-                        widget.candidateName.isNotEmpty ? widget.candidateName[0].toUpperCase() : 'C',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                        widget.candidateName.isNotEmpty
+                            ? widget.candidateName[0].toUpperCase()
+                            : 'C',
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -260,30 +286,39 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                         children: [
                           Text(
                             widget.candidateName,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 14),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '${widget.onboardingCode} • ${widget.designation} • ${widget.department}',
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: _getStageColor(widget.currentStage).withValues(alpha: 0.12),
+                        color: _getStageColor(widget.currentStage)
+                            .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: _getStageColor(widget.currentStage).withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: _getStageColor(widget.currentStage)
+                                .withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_getStageIcon(widget.currentStage), size: 13, color: _getStageColor(widget.currentStage)),
+                          Icon(_getStageIcon(widget.currentStage),
+                              size: 13,
+                              color: _getStageColor(widget.currentStage)),
                           const SizedBox(width: 4),
                           Text(
                             widget.currentStage,
@@ -307,7 +342,9 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF475569),
                   letterSpacing: 0.5,
                 ),
               ),
@@ -330,18 +367,28 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                           borderRadius: BorderRadius.circular(8),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 8),
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? stageColor.withValues(alpha: 0.15)
                                   : (isCurrent
-                                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
-                                      : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9))),
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.08)
+                                      : (isDark
+                                          ? const Color(0xFF1E293B)
+                                          : const Color(0xFFF1F5F9))),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: isSelected
                                     ? stageColor
-                                    : (isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1))),
+                                    : (isCurrent
+                                        ? Theme.of(context).colorScheme.primary
+                                        : (isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFCBD5E1))),
                                 width: isSelected ? 2 : 1,
                               ),
                             ),
@@ -352,9 +399,15 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      isPast ? Icons.check_circle_rounded : _getStageIcon(stage),
+                                      isPast
+                                          ? Icons.check_circle_rounded
+                                          : _getStageIcon(stage),
                                       size: 14,
-                                      color: isPast ? const Color(0xFF10B981) : (isSelected ? stageColor : const Color(0xFF64748B)),
+                                      color: isPast
+                                          ? const Color(0xFF10B981)
+                                          : (isSelected
+                                              ? stageColor
+                                              : const Color(0xFF64748B)),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
@@ -362,7 +415,9 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
-                                        color: isSelected ? stageColor : const Color(0xFF64748B),
+                                        color: isSelected
+                                            ? stageColor
+                                            : const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -372,10 +427,14 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                                   stage,
                                   style: TextStyle(
                                     fontSize: 11,
-                                    fontWeight: isSelected || isCurrent ? FontWeight.bold : FontWeight.w500,
+                                    fontWeight: isSelected || isCurrent
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
                                     color: isSelected
                                         ? stageColor
-                                        : (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B)),
+                                        : (isDark
+                                            ? const Color(0xFFE2E8F0)
+                                            : const Color(0xFF1E293B)),
                                   ),
                                 ),
                               ],
@@ -388,7 +447,9 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                             child: Icon(
                               Icons.arrow_forward_rounded,
                               size: 14,
-                              color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+                              color: isDark
+                                  ? const Color(0xFF475569)
+                                  : const Color(0xFFCBD5E1),
                             ),
                           ),
                       ],
@@ -399,14 +460,18 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
               const SizedBox(height: 20),
 
               // Target Stage Dropdown
-              const Text('Target Stage *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              const Text('Target Stage *',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: _selectedStage,
                 decoration: InputDecoration(
-                  prefixIcon: Icon(_getStageIcon(_selectedStage), color: _getStageColor(_selectedStage), size: 18),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  prefixIcon: Icon(_getStageIcon(_selectedStage),
+                      color: _getStageColor(_selectedStage), size: 18),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 items: _allStages.map((s) {
                   final color = _getStageColor(s);
@@ -417,12 +482,15 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                          decoration: BoxDecoration(
+                              color: color, shape: BoxShape.circle),
                         ),
                         const SizedBox(width: 8),
                         Text(s, style: const TextStyle(fontSize: 13)),
                         if (s == widget.currentStage)
-                          const Text(' (Current)', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                          const Text(' (Current)',
+                              style: TextStyle(
+                                  fontSize: 11, color: Color(0xFF94A3B8))),
                       ],
                     ),
                   );
@@ -434,16 +502,23 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
               const SizedBox(height: 16),
 
               // Transition Notes
-              const Text('Transition Notes / Remarks (Optional)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              const Text('Transition Notes / Remarks (Optional)',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               TextField(
                 controller: _notesController,
                 maxLines: 2,
                 style: const TextStyle(fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: 'e.g. Identity documents verified by HR coordinator; scheduling orientation session.',
-                  hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  hintText:
+                      'e.g. Identity documents verified by HR coordinator; scheduling orientation session.',
+                  hintStyle: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   contentPadding: const EdgeInsets.all(12),
                 ),
               ),
@@ -473,7 +548,8 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
 
               // Checkbox: Notify Candidate
               InkWell(
-                onTap: () => setState(() => _notifyCandidate = !_notifyCandidate),
+                onTap: () =>
+                    setState(() => _notifyCandidate = !_notifyCandidate),
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -482,17 +558,24 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                       Checkbox(
                         value: _notifyCandidate,
                         activeColor: Theme.of(context).colorScheme.primary,
-                        onChanged: (val) => setState(() => _notifyCandidate = val ?? true),
+                        onChanged: (val) =>
+                            setState(() => _notifyCandidate = val ?? true),
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Notify candidate via email', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            const Text('Notify candidate via email',
+                                style: TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w600)),
                             Text(
                               'Sends an automated stage update notification email with next steps to candidate.',
-                              style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ],
                         ),
@@ -508,10 +591,14 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Cancel'),
                   ),
@@ -519,16 +606,28 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                   ElevatedButton.icon(
                     onPressed: _isSubmitting ? null : _submitTransition,
                     icon: _isSubmitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.check_rounded,
+                            size: 16, color: Colors.white),
                     label: Text(
-                      _selectedStage != widget.currentStage ? 'Transition to $_selectedStage' : 'Confirm Transition',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      _selectedStage != widget.currentStage
+                          ? 'Transition to $_selectedStage'
+                          : 'Confirm Transition',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],

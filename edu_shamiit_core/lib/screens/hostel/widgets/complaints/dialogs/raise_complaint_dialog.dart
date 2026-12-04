@@ -29,7 +29,8 @@ class RaiseComplaintDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<RaiseComplaintDialog> createState() => _RaiseComplaintDialogState();
+  ConsumerState<RaiseComplaintDialog> createState() =>
+      _RaiseComplaintDialogState();
 }
 
 class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
@@ -38,8 +39,10 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
   final TextEditingController _locationTextController = TextEditingController();
-  final TextEditingController _equipmentTextController = TextEditingController();
-  final TextEditingController _customRoomTextController = TextEditingController();
+  final TextEditingController _equipmentTextController =
+      TextEditingController();
+  final TextEditingController _customRoomTextController =
+      TextEditingController();
   late final TextEditingController _reportedByController;
 
   String _category = 'Plumbing';
@@ -97,11 +100,14 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
   @override
   void initState() {
     super.initState();
-    _reportedByController = TextEditingController(text: widget.initialStudentName ?? 'Current User');
-    if (widget.initialHostelName != null && widget.initialHostelName!.isNotEmpty) {
+    _reportedByController = TextEditingController(
+        text: widget.initialStudentName ?? 'Current User');
+    if (widget.initialHostelName != null &&
+        widget.initialHostelName!.isNotEmpty) {
       _selectedHostelName = widget.initialHostelName!;
     }
-    if (widget.initialRoomNumber != null && widget.initialRoomNumber!.isNotEmpty) {
+    if (widget.initialRoomNumber != null &&
+        widget.initialRoomNumber!.isNotEmpty) {
       _selectedRoomNumber = widget.initialRoomNumber!;
     }
 
@@ -119,8 +125,10 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
   void _generateDynamicVisitTimes([List<String>? lookupOptions]) {
     final now = DateTime.now();
     final todayFmt = DateFormat('EEE, dd MMM').format(now);
-    final tomorrowFmt = DateFormat('EEE, dd MMM').format(now.add(const Duration(days: 1)));
-    final dayAfterFmt = DateFormat('EEE, dd MMM').format(now.add(const Duration(days: 2)));
+    final tomorrowFmt =
+        DateFormat('EEE, dd MMM').format(now.add(const Duration(days: 1)));
+    final dayAfterFmt =
+        DateFormat('EEE, dd MMM').format(now.add(const Duration(days: 2)));
 
     final list = <String>[
       'Any Time (Next Available Working Hour)',
@@ -152,9 +160,12 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
   }
 
   Future<void> _loadLookups() async {
-    final cats = await HostelLookupHelper.instance.getLookupLabels('HOSTEL_COMPLAINT_CATEGORY');
-    final prios = await HostelLookupHelper.instance.getLookupLabels('HOSTEL_COMPLAINT_PRIORITY');
-    final visitLookups = await HostelLookupHelper.instance.getLookupLabels('HOSTEL_PREFERRED_VISIT_TIME');
+    final cats = await HostelLookupHelper.instance
+        .getLookupLabels('HOSTEL_COMPLAINT_CATEGORY');
+    final prios = await HostelLookupHelper.instance
+        .getLookupLabels('HOSTEL_COMPLAINT_PRIORITY');
+    final visitLookups = await HostelLookupHelper.instance
+        .getLookupLabels('HOSTEL_PREFERRED_VISIT_TIME');
 
     if (mounted) {
       setState(() {
@@ -204,8 +215,10 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: isDark
-                ? ColorScheme.dark(primary: Theme.of(context).colorScheme.primary)
-                : ColorScheme.light(primary: Theme.of(context).colorScheme.primary),
+                ? ColorScheme.dark(
+                    primary: Theme.of(context).colorScheme.primary)
+                : ColorScheme.light(
+                    primary: Theme.of(context).colorScheme.primary),
           ),
           child: child!,
         );
@@ -255,14 +268,20 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
     }
 
     if (lower.contains('morning')) {
-      _preferredVisitStart = DateTime(targetDate.year, targetDate.month, targetDate.day, 9, 0);
-      _preferredVisitEnd = DateTime(targetDate.year, targetDate.month, targetDate.day, 12, 0);
+      _preferredVisitStart =
+          DateTime(targetDate.year, targetDate.month, targetDate.day, 9, 0);
+      _preferredVisitEnd =
+          DateTime(targetDate.year, targetDate.month, targetDate.day, 12, 0);
     } else if (lower.contains('afternoon')) {
-      _preferredVisitStart = DateTime(targetDate.year, targetDate.month, targetDate.day, 12, 0);
-      _preferredVisitEnd = DateTime(targetDate.year, targetDate.month, targetDate.day, 16, 0);
+      _preferredVisitStart =
+          DateTime(targetDate.year, targetDate.month, targetDate.day, 12, 0);
+      _preferredVisitEnd =
+          DateTime(targetDate.year, targetDate.month, targetDate.day, 16, 0);
     } else if (lower.contains('evening')) {
-      _preferredVisitStart = DateTime(targetDate.year, targetDate.month, targetDate.day, 16, 0);
-      _preferredVisitEnd = DateTime(targetDate.year, targetDate.month, targetDate.day, 19, 0);
+      _preferredVisitStart =
+          DateTime(targetDate.year, targetDate.month, targetDate.day, 16, 0);
+      _preferredVisitEnd =
+          DateTime(targetDate.year, targetDate.month, targetDate.day, 19, 0);
     } else if (lower.contains('immediate') || lower.contains('emergency')) {
       _preferredVisitStart = now;
       _preferredVisitEnd = now.add(const Duration(hours: 1));
@@ -374,11 +393,15 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
       'attachments': _attachments,
     };
 
-    final success = await ref.read(hostelProvider.notifier).createComplaint(payload);
+    final success =
+        await ref.read(hostelProvider.notifier).createComplaint(payload);
 
     if (mounted) {
       if (success && _markRoomMaintenance && _selectedRoomId != null) {
-        await ref.read(hostelProvider.notifier).service.saveRoom({'id': _selectedRoomId, 'status': 'MAINTENANCE'});
+        await ref
+            .read(hostelProvider.notifier)
+            .service
+            .saveRoom({'id': _selectedRoomId, 'status': 'MAINTENANCE'});
         await ref.read(hostelProvider.notifier).fetchRooms();
       }
       setState(() => _isSubmitting = false);
@@ -393,9 +416,11 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final fieldBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final tree = ref.watch(hostelProvider).structureTree;
 
@@ -403,15 +428,18 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
     HostelBuilding? currentBuilding;
     if (tree.isNotEmpty) {
       if (_selectedHostelId != null) {
-        currentBuilding = tree.firstWhereOrNull((b) => b.id == _selectedHostelId);
+        currentBuilding =
+            tree.firstWhereOrNull((b) => b.id == _selectedHostelId);
       }
       if (currentBuilding == null && _selectedHostelName.isNotEmpty) {
-        currentBuilding = tree.firstWhereOrNull((b) => b.name.toLowerCase() == _selectedHostelName.toLowerCase());
+        currentBuilding = tree.firstWhereOrNull(
+            (b) => b.name.toLowerCase() == _selectedHostelName.toLowerCase());
       }
       if (currentBuilding == null) {
         final provBuildingId = ref.read(hostelProvider).selectedBuildingId;
         if (provBuildingId != null) {
-          currentBuilding = tree.firstWhereOrNull((b) => b.id == provBuildingId);
+          currentBuilding =
+              tree.firstWhereOrNull((b) => b.id == provBuildingId);
         }
       }
       currentBuilding ??= tree.first;
@@ -420,7 +448,9 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
       _selectedHostelName = currentBuilding.name;
       _selectedBuildingId = currentBuilding.id;
       if (_selectedBuildingName.isEmpty) {
-        _selectedBuildingName = currentBuilding.code.isNotEmpty ? currentBuilding.code : currentBuilding.name;
+        _selectedBuildingName = currentBuilding.code.isNotEmpty
+            ? currentBuilding.code
+            : currentBuilding.name;
       }
     }
 
@@ -429,17 +459,23 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
     HostelFloor? currentFloor;
     if (availableFloors.isNotEmpty) {
       if (_selectedFloorId != null) {
-        currentFloor = availableFloors.firstWhereOrNull((f) => f.id == _selectedFloorId);
+        currentFloor =
+            availableFloors.firstWhereOrNull((f) => f.id == _selectedFloorId);
       }
       if (currentFloor == null && _selectedFloorName.isNotEmpty) {
-        currentFloor = availableFloors.firstWhereOrNull((f) => f.floorName.toLowerCase() == _selectedFloorName.toLowerCase());
+        currentFloor = availableFloors.firstWhereOrNull((f) =>
+            f.floorName.toLowerCase() == _selectedFloorName.toLowerCase());
       }
       if (currentFloor == null && widget.initialRoomNumber != null) {
         currentFloor = availableFloors.firstWhereOrNull(
-          (f) => f.rooms.any((r) => r.roomNumber.toLowerCase() == widget.initialRoomNumber!.toLowerCase()),
+          (f) => f.rooms.any((r) =>
+              r.roomNumber.toLowerCase() ==
+              widget.initialRoomNumber!.toLowerCase()),
         );
       }
-      currentFloor ??= availableFloors.firstWhereOrNull((f) => f.rooms.isNotEmpty) ?? availableFloors.first;
+      currentFloor ??=
+          availableFloors.firstWhereOrNull((f) => f.rooms.isNotEmpty) ??
+              availableFloors.first;
 
       _selectedFloorId = currentFloor.id;
       _selectedFloorName = currentFloor.floorName;
@@ -454,10 +490,12 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
     if (availableRooms.isNotEmpty) {
       if (!_isCustomRoom) {
         if (_selectedRoomId != null) {
-          currentRoom = availableRooms.firstWhereOrNull((r) => r.id == _selectedRoomId);
+          currentRoom =
+              availableRooms.firstWhereOrNull((r) => r.id == _selectedRoomId);
         }
         if (currentRoom == null && _selectedRoomNumber.isNotEmpty) {
-          currentRoom = availableRooms.firstWhereOrNull((r) => r.roomNumber.toLowerCase() == _selectedRoomNumber.toLowerCase());
+          currentRoom = availableRooms.firstWhereOrNull((r) =>
+              r.roomNumber.toLowerCase() == _selectedRoomNumber.toLowerCase());
         }
         currentRoom ??= availableRooms.first;
 
@@ -474,9 +512,14 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
     // 4. Resolve Building / Block options
     final blockOptions = <String>{
       if (_selectedBuildingName.isNotEmpty) _selectedBuildingName,
-      if (currentBuilding != null && currentBuilding.code.isNotEmpty) currentBuilding.code,
-      if (currentBuilding != null && currentBuilding.name.isNotEmpty) currentBuilding.name,
-      ...?currentBuilding?.floors.map((f) => f.wing).where((w) => w != null && w.isNotEmpty).cast<String>(),
+      if (currentBuilding != null && currentBuilding.code.isNotEmpty)
+        currentBuilding.code,
+      if (currentBuilding != null && currentBuilding.name.isNotEmpty)
+        currentBuilding.name,
+      ...?currentBuilding?.floors
+          .map((f) => f.wing)
+          .where((w) => w != null && w.isNotEmpty)
+          .cast<String>(),
     }.toList();
     if (blockOptions.isEmpty) blockOptions.add('Block A');
     if (!blockOptions.contains(_selectedBuildingName)) {
@@ -506,7 +549,8 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.report_problem_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                    child: Icon(Icons.report_problem_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -515,7 +559,10 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                       children: [
                         Text(
                           'Raise New Complaint',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: textPrimary),
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: textPrimary),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -538,29 +585,47 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
             // Form Body
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Title
-                      Text('Complaint Title *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+                      Text('Complaint Title *',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary)),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _titleController,
                         style: TextStyle(fontSize: 13, color: textPrimary),
                         decoration: InputDecoration(
-                          hintText: 'e.g. Water leakage in bathroom tap / AC not cooling',
-                          hintStyle: TextStyle(fontSize: 13, color: textSecondary),
+                          hintText:
+                              'e.g. Water leakage in bathroom tap / AC not cooling',
+                          hintStyle:
+                              TextStyle(fontSize: 13, color: textSecondary),
                           filled: true,
                           fillColor: fieldBg,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: borderColor)),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: borderColor)),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  width: 1.5)),
                         ),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a title' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Please enter a title'
+                            : null,
                       ),
                       const SizedBox(height: 16),
 
@@ -571,21 +636,39 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           final categoryField = Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Category *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+                              Text('Category *',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: textPrimary)),
                               const SizedBox(height: 6),
-                              AppSearchableDropdownFormField<String>.fromMenuItems(
+                              AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: _category,
                                 isExpanded: true,
                                 dropdownColor: cardBg,
-                                style: TextStyle(fontSize: 13, color: textPrimary),
+                                style:
+                                    TextStyle(fontSize: 13, color: textPrimary),
                                 decoration: InputDecoration(
                                   filled: true,
                                   fillColor: fieldBg,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide:
+                                          BorderSide(color: borderColor)),
+                                  enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide:
+                                          BorderSide(color: borderColor)),
                                 ),
-                                items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))).toList(),
+                                items: _categories
+                                    .map((c) => DropdownMenuItem(
+                                        value: c,
+                                        child: Text(c,
+                                            overflow: TextOverflow.ellipsis)))
+                                    .toList(),
                                 onChanged: (v) {
                                   if (v != null) setState(() => _category = v);
                                 },
@@ -596,21 +679,39 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           final priorityField = Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Priority', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+                              Text('Priority',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: textPrimary)),
                               const SizedBox(height: 6),
-                              AppSearchableDropdownFormField<String>.fromMenuItems(
+                              AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: _priority,
                                 isExpanded: true,
                                 dropdownColor: cardBg,
-                                style: TextStyle(fontSize: 13, color: textPrimary),
+                                style:
+                                    TextStyle(fontSize: 13, color: textPrimary),
                                 decoration: InputDecoration(
                                   filled: true,
                                   fillColor: fieldBg,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide:
+                                          BorderSide(color: borderColor)),
+                                  enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide:
+                                          BorderSide(color: borderColor)),
                                 ),
-                                items: _priorities.map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis))).toList(),
+                                items: _priorities
+                                    .map((p) => DropdownMenuItem(
+                                        value: p,
+                                        child: Text(p,
+                                            overflow: TextOverflow.ellipsis)))
+                                    .toList(),
                                 onChanged: (v) {
                                   if (v != null) setState(() => _priority = v);
                                 },
@@ -637,18 +738,24 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                         },
                       ),
 
-                      if (_priority.toLowerCase() == 'urgent' || _priority.toLowerCase() == 'critical') ...[
+                      if (_priority.toLowerCase() == 'urgent' ||
+                          _priority.toLowerCase() == 'critical') ...[
                         const SizedBox(height: 12),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDC2626).withValues(alpha: 0.08),
+                            color:
+                                const Color(0xFFDC2626).withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFDC2626).withValues(alpha: 0.25)),
+                            border: Border.all(
+                                color: const Color(0xFFDC2626)
+                                    .withValues(alpha: 0.25)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.build_circle_outlined, size: 22, color: Color(0xFFDC2626)),
+                              const Icon(Icons.build_circle_outlined,
+                                  size: 22, color: Color(0xFFDC2626)),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -656,11 +763,15 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                   children: [
                                     const Text(
                                       'Mark Room as MAINTENANCE',
-                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+                                      style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFDC2626)),
                                     ),
                                     Text(
                                       'Temporarily blocks new bed allocations while critical issue is repaired',
-                                      style: TextStyle(fontSize: 11, color: textSecondary),
+                                      style: TextStyle(
+                                          fontSize: 11, color: textSecondary),
                                     ),
                                   ],
                                 ),
@@ -668,7 +779,8 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                               Switch(
                                 value: _markRoomMaintenance,
                                 activeThumbColor: const Color(0xFFDC2626),
-                                onChanged: (v) => setState(() => _markRoomMaintenance = v),
+                                onChanged: (v) =>
+                                    setState(() => _markRoomMaintenance = v),
                               ),
                             ],
                           ),
@@ -682,17 +794,30 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          Icon(Icons.domain_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                          Text('Hostel Location & Asset Linkage', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary)),
+                          Icon(Icons.domain_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
+                          Text('Hostel Location & Asset Linkage',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: textPrimary)),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               'Rooms & Allocation Sync',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                              style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                         ],
@@ -710,36 +835,57 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           final isCompact = constraints.maxWidth < 520;
 
                           // 1. Hostel Dropdown
-                          final hostelField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                          final hostelField = AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: _selectedHostelId,
                             isExpanded: true,
                             dropdownColor: cardBg,
-                            style: TextStyle(fontSize: 12.5, color: textPrimary),
+                            style:
+                                TextStyle(fontSize: 12.5, color: textPrimary),
                             decoration: InputDecoration(
                               labelText: 'Hostel',
                               filled: true,
                               fillColor: fieldBg,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
                             ),
                             items: tree.isEmpty
-                                ? [DropdownMenuItem(value: _selectedHostelId, child: Text(_selectedHostelName.isNotEmpty ? _selectedHostelName : 'Loading Hostels...'))]
-                                : tree.map((b) => DropdownMenuItem(
-                                      value: b.id,
-                                      child: Text(b.name, overflow: TextOverflow.ellipsis),
-                                    )).toList(),
+                                ? [
+                                    DropdownMenuItem(
+                                        value: _selectedHostelId,
+                                        child: Text(
+                                            _selectedHostelName.isNotEmpty
+                                                ? _selectedHostelName
+                                                : 'Loading Hostels...'))
+                                  ]
+                                : tree
+                                    .map((b) => DropdownMenuItem(
+                                          value: b.id,
+                                          child: Text(b.name,
+                                              overflow: TextOverflow.ellipsis),
+                                        ))
+                                    .toList(),
                             onChanged: tree.isEmpty
                                 ? null
                                 : (newBuildingId) {
                                     if (newBuildingId != null) {
-                                      final b = tree.firstWhereOrNull((el) => el.id == newBuildingId);
+                                      final b = tree.firstWhereOrNull(
+                                          (el) => el.id == newBuildingId);
                                       if (b != null) {
                                         setState(() {
                                           _selectedHostelId = b.id;
                                           _selectedHostelName = b.name;
                                           _selectedBuildingId = b.id;
-                                          _selectedBuildingName = b.code.isNotEmpty ? b.code : b.name;
+                                          _selectedBuildingName =
+                                              b.code.isNotEmpty
+                                                  ? b.code
+                                                  : b.name;
                                           _selectedFloorId = null;
                                           _selectedFloorName = '';
                                           _selectedRoomId = null;
@@ -752,56 +898,83 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           );
 
                           // 2. Building / Block Dropdown
-                          final buildingField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                          final buildingField = AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: _selectedBuildingName,
                             isExpanded: true,
                             dropdownColor: cardBg,
-                            style: TextStyle(fontSize: 12.5, color: textPrimary),
+                            style:
+                                TextStyle(fontSize: 12.5, color: textPrimary),
                             decoration: InputDecoration(
                               labelText: 'Building / Block',
                               filled: true,
                               fillColor: fieldBg,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
                             ),
-                            items: blockOptions.map((blk) => DropdownMenuItem(
-                                  value: blk,
-                                  child: Text(blk, overflow: TextOverflow.ellipsis),
-                                )).toList(),
+                            items: blockOptions
+                                .map((blk) => DropdownMenuItem(
+                                      value: blk,
+                                      child: Text(blk,
+                                          overflow: TextOverflow.ellipsis),
+                                    ))
+                                .toList(),
                             onChanged: (val) {
-                              if (val != null) setState(() => _selectedBuildingName = val);
+                              if (val != null)
+                                setState(() => _selectedBuildingName = val);
                             },
                           );
 
                           // 3. Floor Dropdown
-                          final floorField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                          final floorField = AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: _selectedFloorId,
                             isExpanded: true,
                             dropdownColor: cardBg,
-                            style: TextStyle(fontSize: 12.5, color: textPrimary),
+                            style:
+                                TextStyle(fontSize: 12.5, color: textPrimary),
                             decoration: InputDecoration(
                               labelText: 'Floor',
                               filled: true,
                               fillColor: fieldBg,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
                             ),
                             items: availableFloors.isEmpty
-                                ? [const DropdownMenuItem(value: null, child: Text('No Floors Available', style: TextStyle(fontSize: 12)))]
-                                : availableFloors.map((f) => DropdownMenuItem(
-                                      value: f.id,
-                                      child: Text(
-                                        '${f.floorName} (${f.roomsCount} rooms)',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    )).toList(),
+                                ? [
+                                    const DropdownMenuItem(
+                                        value: null,
+                                        child: Text('No Floors Available',
+                                            style: TextStyle(fontSize: 12)))
+                                  ]
+                                : availableFloors
+                                    .map((f) => DropdownMenuItem(
+                                          value: f.id,
+                                          child: Text(
+                                            '${f.floorName} (${f.roomsCount} rooms)',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ))
+                                    .toList(),
                             onChanged: availableFloors.isEmpty
                                 ? null
                                 : (newFloorId) {
                                     if (newFloorId != null) {
-                                      final f = availableFloors.firstWhereOrNull((el) => el.id == newFloorId);
+                                      final f =
+                                          availableFloors.firstWhereOrNull(
+                                              (el) => el.id == newFloorId);
                                       if (f != null) {
                                         setState(() {
                                           _selectedFloorId = f.id;
@@ -816,22 +989,33 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           );
 
                           // 4. Room No. Dropdown
-                          final roomField = AppSearchableDropdownFormField<String>.fromMenuItems(
-                            initialValue: _isCustomRoom ? '__CUSTOM__' : _selectedRoomId,
+                          final roomField = AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
+                            initialValue:
+                                _isCustomRoom ? '__CUSTOM__' : _selectedRoomId,
                             isExpanded: true,
                             dropdownColor: cardBg,
-                            style: TextStyle(fontSize: 12.5, color: textPrimary),
+                            style:
+                                TextStyle(fontSize: 12.5, color: textPrimary),
                             decoration: InputDecoration(
                               labelText: 'Room No.',
                               filled: true,
                               fillColor: fieldBg,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
                             ),
                             items: [
                               ...availableRooms.map((r) {
-                                final statusLabel = r.status.toLowerCase() == 'occupied' ? 'Occupied' : 'Available';
+                                final statusLabel =
+                                    r.status.toLowerCase() == 'occupied'
+                                        ? 'Occupied'
+                                        : 'Available';
                                 return DropdownMenuItem<String>(
                                   value: r.id,
                                   child: Text(
@@ -842,7 +1026,12 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                               }),
                               DropdownMenuItem<String>(
                                 value: '__CUSTOM__',
-                                child: Text('+ Common Area / Custom Room', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                                child: Text('+ Common Area / Custom Room',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary)),
                               ),
                             ],
                             onChanged: (newRoomVal) {
@@ -853,7 +1042,8 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                   _selectedRoomNumber = '';
                                 });
                               } else if (newRoomVal != null) {
-                                final r = availableRooms.firstWhereOrNull((el) => el.id == newRoomVal);
+                                final r = availableRooms.firstWhereOrNull(
+                                    (el) => el.id == newRoomVal);
                                 if (r != null) {
                                   setState(() {
                                     _isCustomRoom = false;
@@ -866,7 +1056,8 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           );
 
                           // 5. Equipment / Asset Dropdown
-                          final equipmentField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                          final equipmentField = AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: _selectedEquipmentPreset,
                             isExpanded: true,
                             dropdownColor: cardBg,
@@ -875,21 +1066,35 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                               labelText: 'Equipment / Asset (Optional)',
                               filled: true,
                               fillColor: fieldBg,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
                             ),
-                            items: _equipmentPresets.map((eq) => DropdownMenuItem(
-                                  value: eq,
-                                  child: Text(eq, style: const TextStyle(fontSize: 11.5), overflow: TextOverflow.ellipsis),
-                                )).toList(),
+                            items: _equipmentPresets
+                                .map((eq) => DropdownMenuItem(
+                                      value: eq,
+                                      child: Text(eq,
+                                          style:
+                                              const TextStyle(fontSize: 11.5),
+                                          overflow: TextOverflow.ellipsis),
+                                    ))
+                                .toList(),
                             onChanged: (v) {
                               if (v != null) {
                                 setState(() {
                                   _selectedEquipmentPreset = v;
-                                  _isCustomEquipment = v == 'Other / Custom Equipment...';
+                                  _isCustomEquipment =
+                                      v == 'Other / Custom Equipment...';
                                   if (!_isCustomEquipment) {
-                                    _equipmentTextController.text = v == 'Not Specified / General Room' ? '' : v;
+                                    _equipmentTextController.text =
+                                        v == 'Not Specified / General Room'
+                                            ? ''
+                                            : v;
                                   }
                                 });
                               }
@@ -897,7 +1102,8 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           );
 
                           // 6. Dynamic Preferred Visit Time Dropdown with Calendar Picker Shortcut
-                          final visitTimeField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                          final visitTimeField = AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
                             initialValue: _preferredVisitTime,
                             isExpanded: true,
                             dropdownColor: cardBg,
@@ -906,27 +1112,43 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                               labelText: 'Preferred Visit Time',
                               filled: true,
                               fillColor: fieldBg,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor)),
                               suffixIcon: IconButton(
-                                icon: Icon(Icons.edit_calendar_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                                icon: Icon(Icons.edit_calendar_rounded,
+                                    size: 18,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                                 tooltip: 'Pick Exact Date & Time Slot',
                                 onPressed: _selectCustomVisitDateTime,
                               ),
                             ),
-                            items: _dynamicVisitTimes.map((t) => DropdownMenuItem(
-                                  value: t,
-                                  child: Text(
-                                    t,
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: t.startsWith('Today') || t.startsWith('Immediate') || t.startsWith('Custom') ? FontWeight.w600 : FontWeight.normal,
-                                      color: t.startsWith('Immediate') ? const Color(0xFFDC2626) : textPrimary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                )).toList(),
+                            items: _dynamicVisitTimes
+                                .map((t) => DropdownMenuItem(
+                                      value: t,
+                                      child: Text(
+                                        t,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: t.startsWith('Today') ||
+                                                  t.startsWith('Immediate') ||
+                                                  t.startsWith('Custom')
+                                              ? FontWeight.w600
+                                              : FontWeight.normal,
+                                          color: t.startsWith('Immediate')
+                                              ? const Color(0xFFDC2626)
+                                              : textPrimary,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ))
+                                .toList(),
                             onChanged: (v) {
                               if (v != null) {
                                 if (v == 'Pick Custom Date & Time Slot...') {
@@ -954,22 +1176,39 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                 floorField,
                                 const SizedBox(height: 10),
                                 roomField,
-                                if (_isCustomRoom || availableRooms.isEmpty) ...[
+                                if (_isCustomRoom ||
+                                    availableRooms.isEmpty) ...[
                                   const SizedBox(height: 8),
                                   TextFormField(
                                     controller: _customRoomTextController,
-                                    style: TextStyle(fontSize: 12.5, color: textPrimary),
+                                    style: TextStyle(
+                                        fontSize: 12.5, color: textPrimary),
                                     decoration: InputDecoration(
                                       labelText: 'Specify Room No. / Area',
-                                      hintText: 'e.g. 1st Floor Corridor / Washroom / Study Room',
-                                      hintStyle: TextStyle(fontSize: 11.5, color: textSecondary),
+                                      hintText:
+                                          'e.g. 1st Floor Corridor / Washroom / Study Room',
+                                      hintStyle: TextStyle(
+                                          fontSize: 11.5, color: textSecondary),
                                       filled: true,
                                       fillColor: fieldBg,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 8),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: borderColor)),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: borderColor)),
                                     ),
-                                    validator: (v) => _isCustomRoom && (v == null || v.trim().isEmpty) ? 'Please specify area or room' : null,
+                                    validator: (v) => _isCustomRoom &&
+                                            (v == null || v.trim().isEmpty)
+                                        ? 'Please specify area or room'
+                                        : null,
                                   ),
                                 ],
                                 const SizedBox(height: 10),
@@ -978,16 +1217,29 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                   const SizedBox(height: 8),
                                   TextFormField(
                                     controller: _equipmentTextController,
-                                    style: TextStyle(fontSize: 12.5, color: textPrimary),
+                                    style: TextStyle(
+                                        fontSize: 12.5, color: textPrimary),
                                     decoration: InputDecoration(
                                       labelText: 'Enter Custom Asset Name',
-                                      hintText: 'e.g. Study Table Lamp / Tap #2',
-                                      hintStyle: TextStyle(fontSize: 11.5, color: textSecondary),
+                                      hintText:
+                                          'e.g. Study Table Lamp / Tap #2',
+                                      hintStyle: TextStyle(
+                                          fontSize: 11.5, color: textSecondary),
                                       filled: true,
                                       fillColor: fieldBg,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 8),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: borderColor)),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide:
+                                              BorderSide(color: borderColor)),
                                     ),
                                   ),
                                 ],
@@ -1016,22 +1268,45 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                     child: Column(
                                       children: [
                                         roomField,
-                                        if (_isCustomRoom || availableRooms.isEmpty) ...[
+                                        if (_isCustomRoom ||
+                                            availableRooms.isEmpty) ...[
                                           const SizedBox(height: 8),
                                           TextFormField(
-                                            controller: _customRoomTextController,
-                                            style: TextStyle(fontSize: 12.5, color: textPrimary),
+                                            controller:
+                                                _customRoomTextController,
+                                            style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: textPrimary),
                                             decoration: InputDecoration(
-                                              labelText: 'Specify Room No. / Area',
-                                              hintText: 'e.g. 1st Floor Corridor / Washroom / Study Room',
-                                              hintStyle: TextStyle(fontSize: 11.5, color: textSecondary),
+                                              labelText:
+                                                  'Specify Room No. / Area',
+                                              hintText:
+                                                  'e.g. 1st Floor Corridor / Washroom / Study Room',
+                                              hintStyle: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: textSecondary),
                                               filled: true,
                                               fillColor: fieldBg,
-                                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 8),
+                                              border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: borderColor)),
+                                              enabledBorder: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: borderColor)),
                                             ),
-                                            validator: (v) => _isCustomRoom && (v == null || v.trim().isEmpty) ? 'Please specify area or room' : null,
+                                            validator: (v) => _isCustomRoom &&
+                                                    (v == null ||
+                                                        v.trim().isEmpty)
+                                                ? 'Please specify area or room'
+                                                : null,
                                           ),
                                         ],
                                       ],
@@ -1050,17 +1325,35 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                         if (_isCustomEquipment) ...[
                                           const SizedBox(height: 8),
                                           TextFormField(
-                                            controller: _equipmentTextController,
-                                            style: TextStyle(fontSize: 12.5, color: textPrimary),
+                                            controller:
+                                                _equipmentTextController,
+                                            style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: textPrimary),
                                             decoration: InputDecoration(
-                                              labelText: 'Enter Custom Asset Name',
-                                              hintText: 'e.g. Study Table Lamp / Tap #2',
-                                              hintStyle: TextStyle(fontSize: 11.5, color: textSecondary),
+                                              labelText:
+                                                  'Enter Custom Asset Name',
+                                              hintText:
+                                                  'e.g. Study Table Lamp / Tap #2',
+                                              hintStyle: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: textSecondary),
                                               filled: true,
                                               fillColor: fieldBg,
-                                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 8),
+                                              border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: borderColor)),
+                                              enabledBorder: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: borderColor)),
                                             ),
                                           ),
                                         ],
@@ -1078,31 +1371,50 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                       const SizedBox(height: 16),
 
                       // Description
-                      Text('Detailed Description *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+                      Text('Detailed Description *',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary)),
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _descController,
                         maxLines: 4,
                         style: TextStyle(fontSize: 13, color: textPrimary),
                         decoration: InputDecoration(
-                          hintText: 'Please describe the problem clearly, including frequency and specific symptoms...',
-                          hintStyle: TextStyle(fontSize: 12.5, color: textSecondary),
+                          hintText:
+                              'Please describe the problem clearly, including frequency and specific symptoms...',
+                          hintStyle:
+                              TextStyle(fontSize: 12.5, color: textSecondary),
                           filled: true,
                           fillColor: fieldBg,
                           contentPadding: const EdgeInsets.all(14),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: borderColor)),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: borderColor)),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  width: 1.5)),
                         ),
-                        validator: (v) => (v == null || v.trim().length < 5) ? 'Please provide a descriptive summary' : null,
+                        validator: (v) => (v == null || v.trim().length < 5)
+                            ? 'Please provide a descriptive summary'
+                            : null,
                       ),
                       const SizedBox(height: 14),
 
                       // Room entry permission checkbox
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                              : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: borderColor),
                         ),
@@ -1110,13 +1422,16 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           children: [
                             Checkbox(
                               value: _roomEntryPermission,
-                              activeColor: Theme.of(context).colorScheme.primary,
-                              onChanged: (v) => setState(() => _roomEntryPermission = v ?? true),
+                              activeColor:
+                                  Theme.of(context).colorScheme.primary,
+                              onChanged: (v) => setState(
+                                  () => _roomEntryPermission = v ?? true),
                             ),
                             Expanded(
                               child: Text(
                                 'Grant permission for maintenance technician to enter room in my absence if needed.',
-                                style: TextStyle(fontSize: 12, color: textPrimary),
+                                style:
+                                    TextStyle(fontSize: 12, color: textPrimary),
                               ),
                             ),
                           ],
@@ -1131,29 +1446,47 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          Text('Attachments & Photos', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
+                          Text('Attachments & Photos',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: textPrimary)),
                           if (_isUploadingPhoto)
                             Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 12),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   SizedBox(
                                     width: 14,
                                     height: 14,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
                                   ),
-                                  SizedBox(width: 8),
-                                  Text('Uploading...', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                                  const SizedBox(width: 8),
+                                  Text('Uploading...',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary)),
                                 ],
                               ),
                             )
                           else
                             TextButton.icon(
                               onPressed: _pickAndUploadAttachment,
-                              icon: const Icon(Icons.attach_file_rounded, size: 16),
-                              label: const Text('Add Document / Photo', style: TextStyle(fontSize: 12)),
-                              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
+                              icon: const Icon(Icons.attach_file_rounded,
+                                  size: 16),
+                              label: const Text('Add Document / Photo',
+                                  style: TextStyle(fontSize: 12)),
+                              style: TextButton.styleFrom(
+                                  foregroundColor:
+                                      Theme.of(context).colorScheme.primary),
                             ),
                         ],
                       ),
@@ -1173,7 +1506,8 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                 lower.endsWith('.png') ||
                                 lower.endsWith('.webp') ||
                                 lower.endsWith('.gif');
-                            final isDoc = lower.endsWith('.doc') || lower.endsWith('.docx');
+                            final isDoc = lower.endsWith('.doc') ||
+                                lower.endsWith('.docx');
                             final chipIcon = isPdf
                                 ? Icons.picture_as_pdf_rounded
                                 : isImage
@@ -1187,12 +1521,16 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                     ? Theme.of(context).colorScheme.primary
                                     : const Color(0xFF0D9488);
                             return Chip(
-                              avatar: Icon(chipIcon, size: 16, color: chipColor),
+                              avatar:
+                                  Icon(chipIcon, size: 16, color: chipColor),
                               label: Text(
-                                displayName.length > 25 ? '${displayName.substring(0, 22)}...' : displayName,
+                                displayName.length > 25
+                                    ? '${displayName.substring(0, 22)}...'
+                                    : displayName,
                                 style: const TextStyle(fontSize: 11),
                               ),
-                              deleteIcon: const Icon(Icons.close_rounded, size: 14),
+                              deleteIcon:
+                                  const Icon(Icons.close_rounded, size: 14),
                               onDeleted: () => _removeAttachment(idx),
                               backgroundColor: fieldBg,
                               side: BorderSide(color: borderColor),
@@ -1218,28 +1556,44 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                 runSpacing: 8,
                 children: [
                   OutlinedButton(
-                    onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: textSecondary,
                       side: BorderSide(color: borderColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('Cancel', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    child: const Text('Cancel',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
                   ElevatedButton.icon(
                     onPressed: _isSubmitting ? null : _submit,
                     icon: _isSubmitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.send_rounded, size: 16, color: Colors.white),
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.send_rounded,
+                            size: 16, color: Colors.white),
                     label: Text(
                       _isSubmitting ? 'Submitting...' : 'Submit Complaint',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
                     ),
                   ),

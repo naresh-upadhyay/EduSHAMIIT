@@ -4,14 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_core/utils/nav_helper.dart';
+import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
 import 'package:edu_shamiit_academic/core/services/student_api_service.dart';
+import 'package:edu_shamiit_academic/shared/providers/shell_topbar_provider.dart';
 import 'package:edu_shamiit_academic/features/student/transport/widgets/transport_header_and_tabs.dart';
 import 'package:edu_shamiit_academic/features/student/transport/widgets/live_tracking_tab.dart';
 import 'package:edu_shamiit_academic/features/student/transport/widgets/routes_tab.dart';
@@ -55,6 +57,7 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   Timer? _wsReconnectTimer;
   Timer? _fallbackPollTimer;
   String? _wsConnectedRouteId;
+  late final _topBarNotifier = ref.read(shellTopBarContextProvider.notifier);
 
   @override
   void initState() {
@@ -74,7 +77,39 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
       _wsChannel?.sink.close();
     } catch (_) {}
     _mapController.dispose();
+    Future.microtask(() {
+      try {
+        if (_topBarNotifier.mounted) {
+          _topBarNotifier.state = null;
+        }
+      } catch (_) {}
+    });
     super.dispose();
+  }
+
+  void _syncShellTopBar() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final tabLabel = (_activeTabIndex >= 0 && _activeTabIndex < kStudentTransportTabs.length)
+          ? kStudentTransportTabs[_activeTabIndex].label
+          : 'Live Tracking';
+      _topBarNotifier.state = ShellTopBarContext(
+        routePrefix: '/student/transport',
+        subtitle: tabLabel,
+        wards: _overview?.wards ?? const <WardSummary>[],
+        selectedWardId: _selectedStudentId,
+        requesterRole: _overview?.requesterRole,
+        isRefreshing: _isLoading,
+        onRefresh: _loadInitialData,
+        onSelectWard: (sid) {
+          setState(() => _selectedStudentId = sid);
+          _loadInitialData();
+        },
+        unreadAlertsCount: _alertsData.unreadCount,
+        onBellTap: () => _switchTab(4),
+      );
+    });
   }
 
   Future<void> _loadInitialData() async {
@@ -138,6 +173,7 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         _alertPrefs = results[4] as TransportAlertPreferences;
         _isLoading = false;
       });
+      _syncShellTopBar();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -145,6 +181,7 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         _isNetworkOffline = _overview != null;
         _error = e.toString().replaceFirst('ApiException: ', '');
       });
+      _syncShellTopBar();
     }
   }
 
@@ -309,40 +346,21 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     if (key == _lastPolylineKey && _routePolyline.length > 2) return;
     _lastPolylineKey = key;
 
-    final waypoints = pts.map((p) => '${p.longitude},${p.latitude}').join(';');
-    final backendCoords = await _api.getRouteGeometry(waypoints);
-    if (backendCoords.length > 2 && mounted) {
-      setState(() {
-        _routePolyline = backendCoords.map((c) => LatLng(c[0], c[1])).toList();
-      });
-      return;
-    }
-
-    try {
-      final url =
-          'https://router.project-osrm.org/route/v1/driving/$waypoints?overview=full&geometries=geojson';
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
-      if (res.statusCode == 200) {
-        final body = jsonDecode(res.body);
-        final coords = body['routes']?[0]?['geometry']?['coordinates'] as List?;
-        if (coords != null && coords.length > 2 && mounted) {
-          setState(() {
-            _routePolyline = coords
-                .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
-                .toList();
-          });
-          return;
-        }
-      }
-    } catch (_) {}
+    final osmCoords = await OsmRoutingHelper.fetchRoadPolyline(
+      pts.map((p) => OsmCoord(p.latitude, p.longitude)).toList(),
+      userAgent: 'EduSHAMIIT-Academic/1.0 (com.shamiit.edu_shamiit_academic)',
+    );
 
     if (mounted) {
-      setState(() => _routePolyline = pts);
+      setState(() {
+        _routePolyline = osmCoords.map((c) => LatLng(c.lat, c.lng)).toList();
+      });
     }
   }
 
   void _switchTab(int index) {
     setState(() => _activeTabIndex = index);
+    _syncShellTopBar();
     if (index == 1 && _routesData == null) {
       _api.getTransportRoutes(studentId: _selectedStudentId).then((r) {
         if (mounted) setState(() => _routesData = r);
@@ -500,25 +518,28 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   @override
   Widget build(BuildContext context) {
     final wards = _overview?.wards ?? const <WardSummary>[];
+    final showShellBar = hasShellTopBar(context);
 
     return Scaffold(
       backgroundColor: TransportTheme.bg,
       body: SafeArea(
+        top: !showShellBar,
         child: Column(
           children: [
-            TransportHeaderBar(
-              unreadAlertsCount: _alertsData.unreadCount,
-              onBellTap: () => _switchTab(4),
-              wards: wards,
-              selectedStudentId: _selectedStudentId,
-              requesterRole: _overview?.requesterRole,
-              isRefreshing: _isLoading,
-              onRefresh: _loadInitialData,
-              onSelectWard: (sid) {
-                setState(() => _selectedStudentId = sid);
-                _loadInitialData();
-              },
-            ),
+            if (!showShellBar)
+              TransportHeaderBar(
+                unreadAlertsCount: _alertsData.unreadCount,
+                onBellTap: () => _switchTab(4),
+                wards: wards,
+                selectedStudentId: _selectedStudentId,
+                requesterRole: _overview?.requesterRole,
+                isRefreshing: _isLoading,
+                onRefresh: _loadInitialData,
+                onSelectWard: (sid) {
+                  setState(() => _selectedStudentId = sid);
+                  _loadInitialData();
+                },
+              ),
             TransportFiveTabBar(
               activeIndex: _activeTabIndex,
               onTabSelected: _switchTab,

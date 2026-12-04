@@ -265,29 +265,36 @@ class _AlertNotificationCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (!item.isRead)
-                        Container(
-                          width: 7,
-                          height: 7,
-                          margin: const EdgeInsets.only(right: 6),
-                          decoration: const BoxDecoration(
-                            color: TransportTheme.primary,
-                            shape: BoxShape.circle,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!item.isRead)
+                            Container(
+                              width: 7,
+                              height: 7,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: const BoxDecoration(
+                                color: TransportTheme.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          Flexible(
+                            child: Text(
+                              item.title,
+                              style: GoogleFonts.inter(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: TransportTheme.textPrimary,
+                              ),
+                            ),
                           ),
-                        ),
-                      Expanded(
-                        child: Text(
-                          item.title,
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: TransportTheme.textPrimary,
-                          ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
                       Text(
                         timeLabel,
                         style: GoogleFonts.inter(

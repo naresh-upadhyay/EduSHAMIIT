@@ -368,8 +368,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     for (var c in _categories) {
       if (c is Map) {
         final status = (c['status'] ?? 'Active').toString().toLowerCase();
-        if (status != 'active')
+        if (status != 'active') {
           continue; // Only active categories visible in dropdowns
+        }
         final name = c['name']?.toString().trim();
         if (name != null && name.isNotEmpty && !list.contains(name)) {
           list.add(name);
@@ -414,16 +415,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       final vCatName = v['category_name']?.toString().toLowerCase().trim();
 
       if (catId != null && catId.isNotEmpty && vCatId == catId) return true;
-      if (catCode != null && catCode.isNotEmpty && vCatCode == catCode)
+      if (catCode != null && catCode.isNotEmpty && vCatCode == catCode) {
         return true;
+      }
       if (vType != null &&
           vType.isNotEmpty &&
           (catName != null && vType == catName ||
-              catCode != null && vType == catCode)) return true;
+              catCode != null && vType == catCode)) {
+        return true;
+      }
       if (vCatName != null &&
           vCatName.isNotEmpty &&
           catName != null &&
-          vCatName == catName) return true;
+          vCatName == catName) {
+        return true;
+      }
 
       return false;
     }).length;
@@ -610,14 +616,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return Scaffold(
       backgroundColor: _bg,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(w < 700 ? 12 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildHeader(),
-            const SizedBox(height: 20),
+            SizedBox(height: w < 700 ? 14 : 20),
             _buildTabBar(),
-            const SizedBox(height: 20),
+            SizedBox(height: w < 700 ? 14 : 20),
             _buildTabContent(isDesktop),
           ],
         ),
@@ -642,10 +648,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         children: [
           Icon(Icons.calendar_today_outlined, size: 14, color: _textSecondary),
           const SizedBox(width: 8),
-          Text(
-            'Today, 26 May 2024',
-            style: GoogleFonts.inter(
-                fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary),
+          Flexible(
+            child: Text(
+              'Today, 26 May 2024',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: _textPrimary),
+            ),
           ),
           const SizedBox(width: 4),
           Icon(Icons.keyboard_arrow_down, size: 16, color: _textSecondary),
@@ -657,9 +669,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       title = 'Fleet Management';
       desc = 'Manage and monitor all vehicles in your fleet.';
       final isBulkAdmin = ref.watch(isBulkAdminProvider);
-      actions = Row(
+      actions = Wrap(
+        spacing: 10,
+        runSpacing: 10,
         children: [
-          if (isBulkAdmin) ...[
+          if (isBulkAdmin)
             OutlinedButton.icon(
               onPressed: () {
                 showDialog(
@@ -698,11 +712,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               ),
             ),
-            const SizedBox(width: 12),
-          ],
           ElevatedButton.icon(
             onPressed: () => _showAddVehicleDialog(),
             icon: const Icon(Icons.add, size: 16),
@@ -713,7 +725,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               elevation: 0,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
           ),
         ],
@@ -730,13 +742,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         ),
       );
     } else if (_tabController.index == 3) {
       title = 'Vehicle Documents';
       desc = 'Manage all documents related to vehicles and track expiry dates.';
-      actions = Row(
+      actions = Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           ElevatedButton.icon(
             onPressed: () => _showAddDocumentDialog(),
@@ -748,44 +763,46 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               elevation: 0,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
           ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: _cardBg,
-              border: Border.all(color: _border),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: AppSearchableDropdown<String>.fromMenuItems(
-                value: _selectedVehicleFilter,
-                style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _textPrimary),
-                items: [
-                  const DropdownMenuItem(
-                      value: 'All', child: Text('Select Vehicle: All')),
-                  ..._vehicles.map((v) {
-                    final reg =
-                        v['registration_no'] ?? v['bus_number'] ?? 'Vehicle';
-                    return DropdownMenuItem(
-                        value: v['id'].toString(), child: Text(reg));
-                  }),
-                ],
-                onChanged: (val) {
-                  setState(() {
-                    _selectedVehicleFilter = val!;
-                    _docCurrentPage = 1;
-                  });
-                },
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 210),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                border: Border.all(color: _border),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: AppSearchableDropdown<String>.fromMenuItems(
+                  value: _selectedVehicleFilter,
+                  isExpanded: true,
+                  style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _textPrimary),
+                  items: [
+                    const DropdownMenuItem(
+                        value: 'All', child: Text('Select Vehicle: All')),
+                    ..._vehicles.map((v) {
+                      final reg =
+                          v['registration_no'] ?? v['bus_number'] ?? 'Vehicle';
+                      return DropdownMenuItem(
+                          value: v['id'].toString(), child: Text(reg));
+                    }),
+                  ],
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedVehicleFilter = val!;
+                      _docCurrentPage = 1;
+                    });
+                  },
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
           IconButton(
             icon: Icon(Icons.more_vert, color: _textSecondary),
             onPressed: () {},
@@ -794,47 +811,65 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       );
     }
 
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.inter(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: _textPrimary),
-              ),
-              const SizedBox(height: 4),
-              if (_tabController.index == 3) ...[
-                Row(
-                  children: [
-                    Text('Fleet Management',
-                        style: GoogleFonts.inter(
-                            fontSize: 12, color: _textSecondary)),
-                    const SizedBox(width: 6),
-                    Icon(Icons.chevron_right, size: 12, color: _textSecondary),
-                    const SizedBox(width: 6),
-                    Text('Vehicle Documents',
-                        style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: const Color(0xFF1E293B),
-                            fontWeight: FontWeight.w500)),
-                  ],
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 200, maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.inter(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
+                if (_tabController.index == 3) ...[
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text('Fleet Management',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: _textSecondary)),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.chevron_right,
+                          size: 12, color: _textSecondary),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text('Vehicle Documents',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: _textPrimary,
+                                fontWeight: FontWeight.w500)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  desc,
+                  style: GoogleFonts.inter(fontSize: 13, color: _textSecondary),
+                ),
               ],
-              Text(
-                desc,
-                style: GoogleFonts.inter(fontSize: 13, color: _textSecondary),
-              ),
-            ],
+            ),
           ),
-        ),
-        actions,
-      ],
+          actions,
+        ],
+      ),
     );
   }
 
@@ -1053,13 +1088,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               onViewAll: () => _tabController.animateTo(1)),
         ];
         if (constraints.maxWidth < 760) {
+          final int cols = constraints.maxWidth < 340 ? 1 : 2;
+          final double cw =
+              ((constraints.maxWidth - (cols - 1) * 12) / cols).floorToDouble();
           return Wrap(
             spacing: 12,
             runSpacing: 12,
-            children: cards
-                .map((c) =>
-                    SizedBox(width: (constraints.maxWidth - 12) / 2, child: c))
-                .toList(),
+            children: cards.map((c) => SizedBox(width: cw, child: c)).toList(),
           );
         }
         return Row(
@@ -1164,7 +1199,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final utilPctStr = total > 0 ? '${(utilRatio * 100).round()}%' : '0%';
 
     return Container(
-      height: 290,
+      constraints: const BoxConstraints(minHeight: 260),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: _cardBg,
@@ -1172,61 +1207,67 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text('Fleet Utilization',
               style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: _textPrimary)),
-          const SizedBox(height: 24),
-          Expanded(
-            child: Row(
+          const SizedBox(height: 20),
+          LayoutBuilder(builder: (context, constraints) {
+            final chart = Stack(
+              alignment: Alignment.center,
               children: [
-                Expanded(
-                  child: Center(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox(
-                          width: 120,
-                          height: 120,
-                          child: CircularProgressIndicator(
-                            value: utilRatio,
-                            strokeWidth: 16,
-                            backgroundColor: _border,
-                            valueColor:
-                                const AlwaysStoppedAnimation<Color>(_green),
-                          ),
-                        ),
-                        Text(utilPctStr,
-                            style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: _textPrimary)),
-                      ],
-                    ),
+                SizedBox(
+                  width: 112,
+                  height: 112,
+                  child: CircularProgressIndicator(
+                    value: utilRatio,
+                    strokeWidth: 14,
+                    backgroundColor: _border,
+                    valueColor: const AlwaysStoppedAnimation<Color>(_green),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _legendRow(
-                        'In Use', '$inUse (${_pct(inUse, total)})', _green),
-                    const SizedBox(height: 8),
-                    _legendRow('Idle', '$idle (${_pct(idle, total)})', _orange),
-                    const SizedBox(height: 8),
-                    _legendRow('Maintenance', '$maint (${_pct(maint, total)})',
-                        _accent),
-                    const SizedBox(height: 8),
-                    _legendRow('Out of Service',
-                        '$outOfSvc (${_pct(outOfSvc, total)})', _red),
-                  ],
-                ),
+                Text(utilPctStr,
+                    style: GoogleFonts.inter(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
               ],
-            ),
-          ),
+            );
+            final legend = Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _legendRow('In Use', '$inUse (${_pct(inUse, total)})', _green),
+                const SizedBox(height: 8),
+                _legendRow('Idle', '$idle (${_pct(idle, total)})', _orange),
+                const SizedBox(height: 8),
+                _legendRow(
+                    'Maintenance', '$maint (${_pct(maint, total)})', _accent),
+                const SizedBox(height: 8),
+                _legendRow('Out of Service',
+                    '$outOfSvc (${_pct(outOfSvc, total)})', _red),
+              ],
+            );
+            if (constraints.maxWidth < 280) {
+              return Column(
+                children: [
+                  chart,
+                  const SizedBox(height: 16),
+                  legend,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: Center(child: chart)),
+                const SizedBox(width: 12),
+                Flexible(child: legend),
+              ],
+            );
+          }),
         ],
       ),
     );
@@ -1234,23 +1275,31 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   Widget _legendRow(String label, String value, Color color) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
             width: 8,
             height: 8,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label,
-                style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-            Text(value,
-                style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: _textPrimary)),
-          ],
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+              Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
+            ],
+          ),
         ),
       ],
     );
@@ -1274,11 +1323,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Trip Activity Trend',
-                  style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary)),
+              Expanded(
+                child: Text('Trip Activity Trend',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -1342,7 +1396,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     }
 
     return Container(
-      height: 290,
+      constraints: const BoxConstraints(minHeight: 260),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: _cardBg,
@@ -1350,6 +1404,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text('Alerts & Notifications',
               style: GoogleFonts.inter(
@@ -1358,16 +1413,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   color: _textPrimary)),
           const SizedBox(height: 12),
           if (items.isEmpty)
-            Expanded(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
               child: Center(
                 child: Text('All vehicles and compliance docs are up to date.',
+                    textAlign: TextAlign.center,
                     style:
                         GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
               ),
             )
           else
             ...items.take(4),
-          const Spacer(),
+          const SizedBox(height: 8),
           Center(
             child: TextButton(
               onPressed: () => context.go('/admin/alerts-notifications'),
@@ -1432,7 +1489,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final dieselRatio = totalL > 0 ? (dieselL / totalL).clamp(0.0, 1.0) : 0.0;
 
     return Container(
-      height: 290,
+      constraints: const BoxConstraints(minHeight: 260),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: _cardBg,
@@ -1440,74 +1497,83 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Fuel Summary',
-                  style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary)),
+              Expanded(
+                child: Text('Fuel Summary',
+                    style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+              ),
               Text('This Month',
                   style:
                       GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
             ],
           ),
           const SizedBox(height: 20),
-          Expanded(
-            child: Row(
+          LayoutBuilder(builder: (context, constraints) {
+            final chart = Stack(
+              alignment: Alignment.center,
               children: [
-                Expanded(
-                  child: Center(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox(
-                          width: 120,
-                          height: 120,
-                          child: CircularProgressIndicator(
-                            value: dieselRatio,
-                            strokeWidth: 16,
-                            backgroundColor: _border,
-                            valueColor:
-                                const AlwaysStoppedAnimation<Color>(_green),
-                          ),
-                        ),
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text('${totalL.toStringAsFixed(1)} L',
-                                style: GoogleFonts.inter(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: _textPrimary)),
-                            Text('Total Fuel',
-                                style: GoogleFonts.inter(
-                                    fontSize: 9, color: _textSecondary)),
-                          ],
-                        ),
-                      ],
-                    ),
+                SizedBox(
+                  width: 112,
+                  height: 112,
+                  child: CircularProgressIndicator(
+                    value: dieselRatio,
+                    strokeWidth: 14,
+                    backgroundColor: _border,
+                    valueColor: const AlwaysStoppedAnimation<Color>(_green),
                   ),
                 ),
-                const SizedBox(width: 12),
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _legendRow(
-                        'Diesel', '${dieselL.toStringAsFixed(1)} L', _green),
-                    const SizedBox(height: 8),
-                    _legendRow(
-                        'Petrol', '${petrolL.toStringAsFixed(1)} L', _orange),
-                    const SizedBox(height: 8),
-                    _legendRow('CNG', '${cngL.toStringAsFixed(1)} L', _blue),
+                    Text('${totalL.toStringAsFixed(1)} L',
+                        style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
+                    Text('Total Fuel',
+                        style: GoogleFonts.inter(
+                            fontSize: 9, color: _textSecondary)),
                   ],
                 ),
               ],
-            ),
-          ),
+            );
+            final legend = Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _legendRow('Diesel', '${dieselL.toStringAsFixed(1)} L', _green),
+                const SizedBox(height: 8),
+                _legendRow(
+                    'Petrol', '${petrolL.toStringAsFixed(1)} L', _orange),
+                const SizedBox(height: 8),
+                _legendRow('CNG', '${cngL.toStringAsFixed(1)} L', _blue),
+              ],
+            );
+            if (constraints.maxWidth < 280) {
+              return Column(
+                children: [
+                  chart,
+                  const SizedBox(height: 16),
+                  legend,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: Center(child: chart)),
+                const SizedBox(width: 12),
+                Flexible(child: legend),
+              ],
+            );
+          }),
+          const SizedBox(height: 12),
           Center(
             child: TextButton(
               onPressed: _showFuelLogsDialog,
@@ -1531,7 +1597,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         : 1;
 
     return Container(
-      height: 290,
+      constraints: const BoxConstraints(minHeight: 260),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: _cardBg,
@@ -1539,15 +1605,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Top Vehicles by Odometer',
-                  style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary)),
+              Expanded(
+                child: Text('Top Vehicles by Odometer',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+              ),
+              const SizedBox(width: 8),
               Text('Current Fleet',
                   style:
                       GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
@@ -1555,7 +1627,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           ),
           const SizedBox(height: 12),
           if (top.isEmpty)
-            Expanded(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
               child: Center(
                 child: Text('No vehicle odometer data yet.',
                     style:
@@ -1575,7 +1648,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 (odo / maxOdo).clamp(0.0, 1.0),
               );
             }),
-          const Spacer(),
+          const SizedBox(height: 8),
           Center(
             child: TextButton(
               onPressed: () => _tabController.animateTo(1),
@@ -1642,7 +1715,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final pending = int.tryParse('${ms['pending'] ?? 0}') ?? 0;
 
     return Container(
-      height: 180,
+      constraints: const BoxConstraints(minHeight: 180),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: _cardBg,
@@ -1650,15 +1723,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Maintenance Overview',
-                  style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary)),
+              Expanded(
+                child: Text('Maintenance Overview',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+              ),
+              const SizedBox(width: 8),
               Text('All Records',
                   style:
                       GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
@@ -1679,7 +1758,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   child: _maintenanceStatItem('Pending', '$pending', _red)),
             ],
           ),
-          const Spacer(),
+          const SizedBox(height: 12),
           Center(
             child: TextButton(
               onPressed: () {
@@ -1725,7 +1804,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final totalCost = fuelCost + maintCost;
 
     return Container(
-      height: 180,
+      constraints: const BoxConstraints(minHeight: 180),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: _cardBg,
@@ -1733,15 +1812,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Cost Overview',
-                  style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary)),
+              Expanded(
+                child: Text('Cost Overview',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+              ),
               Text('This Month',
                   style:
                       GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
@@ -1749,30 +1833,37 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           ),
           const SizedBox(height: 16),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _costOverviewItem(
-                  'Total Cost',
-                  '₹ ${NumberFormat('#,##0').format(totalCost)}',
-                  _accent,
-                  '100%'),
-              _costOverviewItem(
-                  'Fuel Cost',
-                  '₹ ${NumberFormat('#,##0').format(fuelCost)}',
-                  _green,
-                  totalCost > 0
-                      ? '${(fuelCost / totalCost * 100).round()}%'
-                      : '0%'),
-              _costOverviewItem(
-                  'Service Cost',
-                  '₹ ${NumberFormat('#,##0').format(maintCost)}',
-                  _blue,
-                  totalCost > 0
-                      ? '${(maintCost / totalCost * 100).round()}%'
-                      : '0%'),
+              Expanded(
+                child: _costOverviewItem(
+                    'Total Cost',
+                    '₹ ${NumberFormat('#,##0').format(totalCost)}',
+                    _accent,
+                    '100%'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _costOverviewItem(
+                    'Fuel Cost',
+                    '₹ ${NumberFormat('#,##0').format(fuelCost)}',
+                    _green,
+                    totalCost > 0
+                        ? '${(fuelCost / totalCost * 100).round()}%'
+                        : '0%'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _costOverviewItem(
+                    'Service Cost',
+                    '₹ ${NumberFormat('#,##0').format(maintCost)}',
+                    _blue,
+                    totalCost > 0
+                        ? '${(maintCost / totalCost * 100).round()}%'
+                        : '0%'),
+              ),
             ],
           ),
-          const Spacer(),
+          const SizedBox(height: 12),
           Center(
             child: TextButton(
               onPressed: _showFuelLogsDialog,
@@ -1789,26 +1880,33 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _costOverviewItem(String label, String val, Color color, String pct) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(label,
-            style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 9.5, color: _textSecondary)),
         const SizedBox(height: 2),
-        Text(val,
-            style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: _textPrimary)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(val,
+              style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
+        ),
         const SizedBox(height: 2),
         Text(pct,
             style: GoogleFonts.inter(
-                fontSize: 9, color: color, fontWeight: FontWeight.bold)),
+                fontSize: 9.5, color: color, fontWeight: FontWeight.bold)),
       ],
     );
   }
 
   Widget _buildQuickActionsGridCard() {
     return Container(
-      height: 180,
+      constraints: const BoxConstraints(minHeight: 180),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
           color: _cardBg,
@@ -1816,6 +1914,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text('Quick Actions',
               style: GoogleFonts.inter(
@@ -1823,52 +1922,41 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   fontWeight: FontWeight.bold,
                   color: _textPrimary)),
           const SizedBox(height: 12),
-          Expanded(
-            child: Scrollbar(
-              thumbVisibility: true,
-              child: SingleChildScrollView(
-                child: GridView.count(
-                  shrinkWrap: true,
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: 2.2,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    _quickActionMiniItem(
-                        'Add Vehicle',
-                        Icons.add_circle_outline,
-                        _accent,
-                        () => _showAddVehicleDialog()),
-                    _quickActionMiniItem(
-                        'Add Category',
-                        Icons.category_outlined,
-                        _blue,
-                        () => _showAddCategoryDialog()),
-                    _quickActionMiniItem(
-                        'Add Document',
-                        Icons.note_add_outlined,
-                        Colors.teal,
-                        () => _showAddDocumentDialog()),
-                    _quickActionMiniItem(
-                        'Add Service',
-                        Icons.build_outlined,
-                        _orange,
-                        () => _showAddServiceRecordDialog(_selectedVehicle)),
-                    _quickActionMiniItem(
-                        'Log Fuel',
-                        Icons.local_gas_station_outlined,
-                        Colors.indigo,
-                        _showFuelLogsDialog),
-                    _quickActionMiniItem(
-                        'View Reports',
-                        Icons.analytics_outlined,
-                        _accent,
-                        () => context.go('/admin/route-management?tab=3')),
-                  ],
-                ),
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth < 380 ? 2 : 3;
+              return GridView.count(
+                shrinkWrap: true,
+                crossAxisCount: cols,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: cols == 2 ? 2.6 : 2.2,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  _quickActionMiniItem('Add Vehicle', Icons.add_circle_outline,
+                      _accent, () => _showAddVehicleDialog()),
+                  _quickActionMiniItem('Add Category', Icons.category_outlined,
+                      _blue, () => _showAddCategoryDialog()),
+                  _quickActionMiniItem('Add Document', Icons.note_add_outlined,
+                      Colors.teal, () => _showAddDocumentDialog()),
+                  _quickActionMiniItem(
+                      'Add Service',
+                      Icons.build_outlined,
+                      _orange,
+                      () => _showAddServiceRecordDialog(_selectedVehicle)),
+                  _quickActionMiniItem(
+                      'Log Fuel',
+                      Icons.local_gas_station_outlined,
+                      Colors.indigo,
+                      _showFuelLogsDialog),
+                  _quickActionMiniItem(
+                      'View Reports',
+                      Icons.analytics_outlined,
+                      _accent,
+                      () => context.go('/admin/route-management?tab=3')),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1880,14 +1968,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 13, color: color),
-      label: Flexible(
-        child: Text(
-          label,
-          style: GoogleFonts.inter(
-              fontSize: 10, color: _textPrimary, fontWeight: FontWeight.w600),
-          overflow: TextOverflow.ellipsis,
-          maxLines: 1,
-        ),
+      label: Text(
+        label,
+        style: GoogleFonts.inter(
+            fontSize: 10, color: _textPrimary, fontWeight: FontWeight.w600),
+        overflow: TextOverflow.ellipsis,
+        maxLines: 1,
       ),
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -2420,8 +2506,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildFuelIndicator(int? fuelPct) {
-    if (fuelPct == null)
+    if (fuelPct == null) {
       return Text('—', style: TextStyle(color: _textSecondary));
+    }
     Color c = _green;
     if (fuelPct < 20) {
       c = _red;
@@ -2546,42 +2633,56 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final maxPage = (total / _pageSize).ceil();
     return Padding(
       padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          Text(
-            'Showing ${min((_currentPage - 1) * _pageSize + 1, total)} to ${min(_currentPage * _pageSize, total)} of $total vehicles',
-            style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-          ),
-          const Spacer(),
-          IconButton(
-            icon: const Icon(Icons.chevron_left),
-            onPressed:
-                _currentPage > 1 ? () => setState(() => _currentPage--) : null,
-          ),
-          Text('$_currentPage / ${max(1, maxPage)}',
-              style:
-                  GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
-          IconButton(
-            icon: const Icon(Icons.chevron_right),
-            onPressed: _currentPage < maxPage
-                ? () => setState(() => _currentPage++)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          AppSearchableDropdown<int>.fromMenuItems(
-            value: _pageSize,
-            items: [5, 10, 20, 50]
-                .map(
-                    (s) => DropdownMenuItem(value: s, child: Text('$s / page')))
-                .toList(),
-            onChanged: (val) {
-              setState(() {
-                _pageSize = val ?? 10;
-                _currentPage = 1;
-              });
-            },
-          ),
-        ],
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            Text(
+              total == 0
+                  ? 'Showing 0 vehicles'
+                  : 'Showing ${min((_currentPage - 1) * _pageSize + 1, total)} to ${min(_currentPage * _pageSize, total)} of $total vehicles',
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: _currentPage > 1
+                      ? () => setState(() => _currentPage--)
+                      : null,
+                ),
+                Text('$_currentPage / ${max(1, maxPage)}',
+                    style: GoogleFonts.inter(
+                        fontSize: 12, fontWeight: FontWeight.bold)),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: _currentPage < maxPage
+                      ? () => setState(() => _currentPage++)
+                      : null,
+                ),
+                const SizedBox(width: 8),
+                AppSearchableDropdown<int>.fromMenuItems(
+                  value: _pageSize,
+                  items: [5, 10, 20, 50]
+                      .map((s) =>
+                          DropdownMenuItem(value: s, child: Text('$s / page')))
+                      .toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _pageSize = val ?? 10;
+                      _currentPage = 1;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3500,9 +3601,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           );
                         }
                       } catch (e) {
-                        if (ctx.mounted)
+                        if (ctx.mounted) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
                               SnackBar(content: Text('Error updating: $e')));
+                        }
                       }
                     }
                   },
@@ -3552,9 +3654,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     );
                   }
                 } catch (e) {
-                  if (ctx.mounted)
+                  if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
                         SnackBar(content: Text('Error deleting: $e')));
+                  }
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -3657,66 +3760,71 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   Widget _buildDetailsActionsFooter(dynamic v) {
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _detailsFooterBtn(Icons.map_outlined, 'View on Map',
-              () => _showLiveTrackingMapDialog(v)),
-          _detailsFooterBtn(Icons.edit_outlined, 'Edit Vehicle',
-              () => _showEditVehicleDialog(v)),
-          _detailsFooterBtn(Icons.person_outline, 'Assign Driver',
-              () => _showAssignDriverDialog(v)),
-          _detailsFooterBtn(Icons.route_outlined, 'Assign Route',
-              () => _showAssignRouteDialog(v)),
-          PopupMenuButton<String>(
-            tooltip: 'More options',
-            onSelected: (val) {
-              if (val == 'maintenance') {
-                _showAddServiceRecordDialog(v);
-              } else if (val == 'document') {
-                _showAddDocumentDialog();
-              } else if (val == 'delete') {
-                _deleteVehicleDialog(v);
-              }
-            },
-            itemBuilder: (ctx) => [
-              const PopupMenuItem(
-                  value: 'maintenance',
-                  child: Row(children: [
-                    Icon(Icons.build_outlined, size: 16),
-                    SizedBox(width: 8),
-                    Text('Schedule Maintenance')
-                  ])),
-              const PopupMenuItem(
-                  value: 'document',
-                  child: Row(children: [
-                    Icon(Icons.upload_file_outlined, size: 16),
-                    SizedBox(width: 8),
-                    Text('Upload Document')
-                  ])),
-              const PopupMenuItem(
-                  value: 'delete',
-                  child: Row(children: [
-                    Icon(Icons.delete_outline, size: 16, color: _red),
-                    SizedBox(width: 8),
-                    Text('Delete Vehicle', style: TextStyle(color: _red))
-                  ])),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Column(
-                children: [
-                  const Icon(Icons.more_horiz, size: 18, color: _accent),
-                  const SizedBox(height: 4),
-                  Text('More',
-                      style: GoogleFonts.inter(
-                          fontSize: 9, color: _textSecondary)),
-                ],
+      padding: const EdgeInsets.all(14),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceEvenly,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _detailsFooterBtn(Icons.map_outlined, 'View on Map',
+                () => _showLiveTrackingMapDialog(v)),
+            _detailsFooterBtn(Icons.edit_outlined, 'Edit Vehicle',
+                () => _showEditVehicleDialog(v)),
+            _detailsFooterBtn(Icons.person_outline, 'Assign Driver',
+                () => _showAssignDriverDialog(v)),
+            _detailsFooterBtn(Icons.route_outlined, 'Assign Route',
+                () => _showAssignRouteDialog(v)),
+            PopupMenuButton<String>(
+              tooltip: 'More options',
+              onSelected: (val) {
+                if (val == 'maintenance') {
+                  _showAddServiceRecordDialog(v);
+                } else if (val == 'document') {
+                  _showAddDocumentDialog();
+                } else if (val == 'delete') {
+                  _deleteVehicleDialog(v);
+                }
+              },
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                    value: 'maintenance',
+                    child: Row(children: [
+                      Icon(Icons.build_outlined, size: 16),
+                      SizedBox(width: 8),
+                      Text('Schedule Maintenance')
+                    ])),
+                const PopupMenuItem(
+                    value: 'document',
+                    child: Row(children: [
+                      Icon(Icons.upload_file_outlined, size: 16),
+                      SizedBox(width: 8),
+                      Text('Upload Document')
+                    ])),
+                const PopupMenuItem(
+                    value: 'delete',
+                    child: Row(children: [
+                      Icon(Icons.delete_outline, size: 16, color: _red),
+                      SizedBox(width: 8),
+                      Text('Delete Vehicle', style: TextStyle(color: _red))
+                    ])),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  children: [
+                    const Icon(Icons.more_horiz, size: 18, color: _accent),
+                    const SizedBox(height: 4),
+                    Text('More',
+                        style: GoogleFonts.inter(
+                            fontSize: 9, color: _textSecondary)),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -3834,9 +3942,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     );
                   }
                 } catch (e) {
-                  if (ctx.mounted)
+                  if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx)
                         .showSnackBar(SnackBar(content: Text('Error: $e')));
+                  }
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -3959,9 +4068,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     );
                   }
                 } catch (e) {
-                  if (ctx.mounted)
+                  if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx)
                         .showSnackBar(SnackBar(content: Text('Error: $e')));
+                  }
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -4082,9 +4192,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           );
                         }
                       } catch (e) {
-                        if (ctx.mounted)
+                        if (ctx.mounted) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
                               SnackBar(content: Text('Error saving: $e')));
+                        }
                       }
                     }
                   },
@@ -4515,50 +4626,63 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final maxPage = (total / _categoryPageSize).ceil();
     return Padding(
       padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          Text(
-            'Showing ${min((_categoryCurrentPage - 1) * _categoryPageSize + 1, total)} to ${min(_categoryCurrentPage * _categoryPageSize, total)} of $total categories',
-            style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-          ),
-          const Spacer(),
-          IconButton(
-            icon: Icon(Icons.chevron_left, color: _textSecondary),
-            onPressed: _categoryCurrentPage > 1
-                ? () => setState(() => _categoryCurrentPage--)
-                : null,
-          ),
-          Text('$_categoryCurrentPage / ${max(1, maxPage)}',
-              style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: _textPrimary)),
-          IconButton(
-            icon: Icon(Icons.chevron_right, color: _textSecondary),
-            onPressed: _categoryCurrentPage < maxPage
-                ? () => setState(() => _categoryCurrentPage++)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          AppSearchableDropdown<int>.fromMenuItems(
-            value: _categoryPageSize,
-            dropdownColor: _cardBg,
-            style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-            items: [5, 10, 20, 50]
-                .map((s) => DropdownMenuItem(
-                    value: s,
-                    child: Text('$s / page',
-                        style: GoogleFonts.inter(
-                            fontSize: 12, color: _textPrimary))))
-                .toList(),
-            onChanged: (val) {
-              setState(() {
-                _categoryPageSize = val ?? 10;
-                _categoryCurrentPage = 1;
-              });
-            },
-          ),
-        ],
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            Text(
+              total == 0
+                  ? 'Showing 0 categories'
+                  : 'Showing ${min((_categoryCurrentPage - 1) * _categoryPageSize + 1, total)} to ${min(_categoryCurrentPage * _categoryPageSize, total)} of $total categories',
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(Icons.chevron_left, color: _textSecondary),
+                  onPressed: _categoryCurrentPage > 1
+                      ? () => setState(() => _categoryCurrentPage--)
+                      : null,
+                ),
+                Text('$_categoryCurrentPage / ${max(1, maxPage)}',
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+                IconButton(
+                  icon: Icon(Icons.chevron_right, color: _textSecondary),
+                  onPressed: _categoryCurrentPage < maxPage
+                      ? () => setState(() => _categoryCurrentPage++)
+                      : null,
+                ),
+                const SizedBox(width: 8),
+                AppSearchableDropdown<int>.fromMenuItems(
+                  value: _categoryPageSize,
+                  dropdownColor: _cardBg,
+                  style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
+                  items: [5, 10, 20, 50]
+                      .map((s) => DropdownMenuItem(
+                          value: s,
+                          child: Text('$s / page',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12, color: _textPrimary))))
+                      .toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _categoryPageSize = val ?? 10;
+                      _categoryCurrentPage = 1;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -4602,11 +4726,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     children: [
                       Row(
                         children: [
-                          Text(c['name'] ?? '—',
-                              style: GoogleFonts.inter(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: _textPrimary)),
+                          Flexible(
+                            child: Text(c['name'] ?? '—',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary)),
+                          ),
                           const SizedBox(width: 8),
                           _buildCatStatusBadge(c['status'] ?? 'Active'),
                         ],
@@ -4823,8 +4951,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
         // KPI card columns based on available width
         int kpiColumns = 5;
-        if (availableWidth < 700) {
+        if (availableWidth < 340) {
           kpiColumns = 1;
+        } else if (availableWidth < 700) {
+          kpiColumns = 2;
         } else if (availableWidth < 950) {
           kpiColumns = 2;
         } else if (availableWidth < 1300) {
@@ -4971,23 +5101,28 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(
-                      value,
-                      style: GoogleFonts.inter(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: _textPrimary,
-                          height: 1.1),
+                    Flexible(
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: _textPrimary,
+                            height: 1.1),
+                      ),
                     ),
                     const SizedBox(width: 6),
-                    Expanded(
+                    Flexible(
                       child: Text(
                         subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             color: valueColor ?? color),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -5478,121 +5613,131 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
         // Pagination footer
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Showing ${total == 0 ? 0 : startIdx + 1} to $endIdx of $total documents',
-                style: GoogleFonts.inter(fontSize: 13, color: _textSecondary),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: _docCurrentPage > 1
-                        ? () => setState(() => _docCurrentPage--)
-                        : null,
-                  ),
-                  ...List.generate(totalPages > 5 ? 5 : totalPages, (i) {
-                    final p = i + 1;
-                    final isCurrent = p == _docCurrentPage;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: InkWell(
-                        onTap: () => setState(() => _docCurrentPage = p),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isCurrent ? _accent : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                            border:
-                                isCurrent ? null : Border.all(color: _border),
-                          ),
-                          child: Text(
-                            '$p',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: isCurrent ? Colors.white : _textPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                  if (totalPages > 5) ...[
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4),
-                      child: Text('...'),
+          padding: const EdgeInsets.all(14),
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                Text(
+                  'Showing ${total == 0 ? 0 : startIdx + 1} to $endIdx of $total documents',
+                  style:
+                      GoogleFonts.inter(fontSize: 12.5, color: _textSecondary),
+                ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  runSpacing: 6,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: _docCurrentPage > 1
+                          ? () => setState(() => _docCurrentPage--)
+                          : null,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: InkWell(
-                        onTap: () =>
-                            setState(() => _docCurrentPage = totalPages),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: _docCurrentPage == totalPages
-                                ? _accent
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                            border: _docCurrentPage == totalPages
-                                ? null
-                                : Border.all(color: _border),
+                    ...List.generate(totalPages > 5 ? 5 : totalPages, (i) {
+                      final p = i + 1;
+                      final isCurrent = p == _docCurrentPage;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: InkWell(
+                          onTap: () => setState(() => _docCurrentPage = p),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: isCurrent ? _accent : Colors.transparent,
+                              borderRadius: BorderRadius.circular(4),
+                              border:
+                                  isCurrent ? null : Border.all(color: _border),
+                            ),
+                            child: Text(
+                              '$p',
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: isCurrent ? Colors.white : _textPrimary,
+                              ),
+                            ),
                           ),
-                          child: Text(
-                            '$totalPages',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
+                        ),
+                      );
+                    }),
+                    if (totalPages > 5) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Text('...'),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: InkWell(
+                          onTap: () =>
+                              setState(() => _docCurrentPage = totalPages),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
                               color: _docCurrentPage == totalPages
-                                  ? Colors.white
-                                  : _textPrimary,
+                                  ? _accent
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(4),
+                              border: _docCurrentPage == totalPages
+                                  ? null
+                                  : Border.all(color: _border),
+                            ),
+                            child: Text(
+                              '$totalPages',
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: _docCurrentPage == totalPages
+                                    ? Colors.white
+                                    : _textPrimary,
+                              ),
                             ),
                           ),
                         ),
                       ),
+                    ],
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right),
+                      onPressed: _docCurrentPage < totalPages
+                          ? () => setState(() => _docCurrentPage++)
+                          : null,
                     ),
                   ],
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: _docCurrentPage < totalPages
-                        ? () => setState(() => _docCurrentPage++)
-                        : null,
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  border: Border.all(color: _border),
-                  borderRadius: BorderRadius.circular(6),
                 ),
-                child: DropdownButtonHideUnderline(
-                  child: AppSearchableDropdown<int>.fromMenuItems(
-                    value: _docPageSize,
-                    style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: _textPrimary,
-                        fontWeight: FontWeight.bold),
-                    items: [5, 10, 20, 50].map((size) {
-                      return DropdownMenuItem(
-                          value: size, child: Text('$size / page'));
-                    }).toList(),
-                    onChanged: (val) {
-                      setState(() {
-                        _docPageSize = val!;
-                        _docCurrentPage = 1;
-                      });
-                    },
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: AppSearchableDropdown<int>.fromMenuItems(
+                      value: _docPageSize,
+                      style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: _textPrimary,
+                          fontWeight: FontWeight.bold),
+                      items: [5, 10, 20, 50].map((size) {
+                        return DropdownMenuItem(
+                            value: size, child: Text('$size / page'));
+                      }).toList(),
+                      onChanged: (val) {
+                        setState(() {
+                          _docPageSize = val!;
+                          _docCurrentPage = 1;
+                        });
+                      },
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -6493,8 +6638,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final vehicleTypeList = List<String>.from(_dynamicCategoryOptions);
     String vehicleType =
         vehicleTypeList.isNotEmpty ? vehicleTypeList.first : 'AC Bus';
-    if (!vehicleTypeList.contains(vehicleType))
+    if (!vehicleTypeList.contains(vehicleType)) {
       vehicleTypeList.add(vehicleType);
+    }
     String fuelType = 'Diesel';
     String liveStatus = 'offline';
     String status = 'Active';
@@ -6969,45 +7115,61 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         };
                         if (selectedDriverId != 'none') {
                           payload['driver_id'] = selectedDriverId;
-                          if (driverNameCtrl.text.isNotEmpty)
+                          if (driverNameCtrl.text.isNotEmpty) {
                             payload['driver_name'] = driverNameCtrl.text;
-                          if (driverPhoneCtrl.text.isNotEmpty)
+                          }
+                          if (driverPhoneCtrl.text.isNotEmpty) {
                             payload['driver_phone'] = driverPhoneCtrl.text;
+                          }
                         }
-                        if (routeNameCtrl.text.isNotEmpty)
+                        if (routeNameCtrl.text.isNotEmpty) {
                           payload['route_name'] = routeNameCtrl.text;
-                        if (chassisCtrl.text.isNotEmpty)
+                        }
+                        if (chassisCtrl.text.isNotEmpty) {
                           payload['chassis_no'] = chassisCtrl.text;
-                        if (engineCtrl.text.isNotEmpty)
+                        }
+                        if (engineCtrl.text.isNotEmpty) {
                           payload['engine_no'] = engineCtrl.text;
-                        if (modelCtrl.text.isNotEmpty)
+                        }
+                        if (modelCtrl.text.isNotEmpty) {
                           payload['model'] = modelCtrl.text;
-                        if (mfgYearCtrl.text.isNotEmpty)
+                        }
+                        if (mfgYearCtrl.text.isNotEmpty) {
                           payload['year_of_mfg'] =
                               int.tryParse(mfgYearCtrl.text);
-                        if (colorCtrl.text.isNotEmpty)
+                        }
+                        if (colorCtrl.text.isNotEmpty) {
                           payload['color'] = colorCtrl.text;
-                        if (pucCtrl.text.isNotEmpty)
+                        }
+                        if (pucCtrl.text.isNotEmpty) {
                           payload['puc_no'] = pucCtrl.text;
-                        if (permitCtrl.text.isNotEmpty)
+                        }
+                        if (permitCtrl.text.isNotEmpty) {
                           payload['permit_no'] = permitCtrl.text;
-                        if (luggageCtrl.text.isNotEmpty)
+                        }
+                        if (luggageCtrl.text.isNotEmpty) {
                           payload['luggage_capacity'] = luggageCtrl.text;
-                        if (fuelTankCtrl.text.isNotEmpty)
+                        }
+                        if (fuelTankCtrl.text.isNotEmpty) {
                           payload['fuel_tank_capacity'] = fuelTankCtrl.text;
+                        }
                         payload['transmission'] = transmission;
-                        if (odoCtrl.text.isNotEmpty)
+                        if (odoCtrl.text.isNotEmpty) {
                           payload['odometer_km'] = int.tryParse(odoCtrl.text);
+                        }
                         payload['speed_governor'] = speedGovernor;
                         payload['cctv_installed'] = cctvInstalled;
                         payload['panic_button'] = panicButton;
-                        if (firstAidCtrl.text.isNotEmpty)
+                        if (firstAidCtrl.text.isNotEmpty) {
                           payload['first_aid_expiry'] = firstAidCtrl.text;
-                        if (fireExtCtrl.text.isNotEmpty)
+                        }
+                        if (fireExtCtrl.text.isNotEmpty) {
                           payload['fire_extinguisher_expiry'] =
                               fireExtCtrl.text;
-                        if (lastServicedCtrl.text.isNotEmpty)
+                        }
+                        if (lastServicedCtrl.text.isNotEmpty) {
                           payload['last_serviced_date'] = lastServicedCtrl.text;
+                        }
                         payload['ownership_type'] = ownershipType;
                         // Remove any null values
                         payload.removeWhere((k, v) => v == null);
@@ -7094,8 +7256,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     String ownershipType = v['ownership_type'] ?? 'School Owned';
 
     final vehicleTypeList = List<String>.from(_dynamicCategoryOptions);
-    if (!vehicleTypeList.contains(vehicleType))
+    if (!vehicleTypeList.contains(vehicleType)) {
       vehicleTypeList.add(vehicleType);
+    }
 
     final fuelTypeList = ['Diesel', 'Petrol', 'CNG', 'Electric', 'Hybrid'];
     if (!fuelTypeList.contains(fuelType)) fuelTypeList.add(fuelType);
@@ -7645,9 +7808,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         });
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (e) {
-                        if (ctx.mounted)
+                        if (ctx.mounted) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
                               SnackBar(content: Text('Error: $e')));
+                        }
                       }
                     }
                   },
@@ -8379,48 +8543,93 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         doc['device_id'] ??
         'Vehicle';
     final locMap = locData is Map ? locData : <String, dynamic>{};
+    final routeId = doc['route_id']?.toString();
+
+    List<LatLng> routePolyline = [];
+    List<LatLng> stopCoords = [];
+    bool routeLoadStarted = false;
 
     showDialog(
       context: context,
       builder: (ctx) {
-        return AlertDialog(
-          contentPadding: EdgeInsets.zero,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          content: SizedBox(
-            width: 800,
-            height: 600,
-            child: Column(
+        return StatefulBuilder(
+          builder: (ctx, setDlgState) {
+            if (!routeLoadStarted && routeId != null && routeId.isNotEmpty) {
+              routeLoadStarted = true;
+              ApiService()
+                  .get('/transport/routes/$routeId', useCache: false)
+                  .then((res) async {
+                final stops = (res['data']?['stops'] as List?) ?? const [];
+                final coords = <OsmCoord>[];
+                for (final s in stops) {
+                  final lat = double.tryParse(s['latitude']?.toString() ?? '');
+                  final lng = double.tryParse(s['longitude']?.toString() ?? '');
+                  if (lat != null && lng != null && lat != 0.0 && lng != 0.0) {
+                    coords.add(OsmCoord(lat, lng));
+                  }
+                }
+                if (coords.length >= 2) {
+                  final osmPts = await OsmRoutingHelper.fetchRoadPolyline(
+                    coords,
+                    userAgent: 'EduSHAMIIT-Admin/1.0 (com.edushamiit.admin)',
+                  );
+                  if (ctx.mounted) {
+                    setDlgState(() {
+                      stopCoords =
+                          coords.map((c) => LatLng(c.lat, c.lng)).toList();
+                      routePolyline =
+                          osmPts.map((c) => LatLng(c.lat, c.lng)).toList();
+                    });
+                  }
+                }
+              }).catchError((_) {});
+            }
+
+            final mq = MediaQuery.sizeOf(ctx);
+            final isMobileDlg = mq.width < 768;
+
+            final mapBody = Column(
               children: [
                 // Dialog Title/Header bar
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  decoration: const BoxDecoration(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    isMobileDlg ? MediaQuery.paddingOf(ctx).top + 10 : 14,
+                    12,
+                    12,
+                  ),
+                  decoration: BoxDecoration(
                     color: _accent,
-                    borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(16),
-                        topRight: Radius.circular(16)),
+                    borderRadius: isMobileDlg
+                        ? BorderRadius.zero
+                        : const BorderRadius.only(
+                            topLeft: Radius.circular(16),
+                            topRight: Radius.circular(16),
+                          ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.map, color: Colors.white),
-                      const SizedBox(width: 12),
+                      const Icon(Icons.map, color: Colors.white, size: 20),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Live GPS Tracking – $vehLabel',
+                              'Live GPS – $vehLabel',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
-                                  fontSize: 16,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white),
                             ),
                             Text(
-                              'Route: ${doc['route_name'] ?? 'Unassigned'} • Live Status: ${doc['live_status'] ?? doc['status'] ?? 'offline'}',
+                              'Route: ${doc['route_name'] ?? 'Unassigned'} • ${doc['live_status'] ?? doc['status'] ?? 'offline'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   color: Colors.white.withValues(alpha: 0.85)),
                             ),
                           ],
@@ -8434,7 +8643,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   ),
                 ),
 
-                // Map Area
+                // Map Area (OpenStreetMap + OSM Polyline)
                 Expanded(
                   child: Stack(
                     children: [
@@ -8445,12 +8654,41 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         ),
                         children: [
                           TileLayer(
-                            urlTemplate: _isDark
-                                ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-                                : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                            userAgentPackageName: 'com.shamiit.edu',
+                            urlTemplate: kOsmTileUrlTemplate,
+                            userAgentPackageName: 'com.edushamiit.admin',
+                            maxZoom: 19,
                             tileProvider: CancellableNetworkTileProvider(),
                           ),
+                          if (routePolyline.length >= 2)
+                            PolylineLayer(
+                              polylines: [
+                                Polyline(
+                                  points: routePolyline,
+                                  color: _accent,
+                                  strokeWidth: 4.5,
+                                ),
+                              ],
+                            ),
+                          if (stopCoords.isNotEmpty)
+                            MarkerLayer(
+                              markers: stopCoords
+                                  .map(
+                                    (pt) => Marker(
+                                      point: pt,
+                                      width: 16,
+                                      height: 16,
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                              color: _accent, width: 3),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
                           if (hasGps)
                             MarkerLayer(
                               markers: [
@@ -8485,75 +8723,48 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         ],
                       ),
 
-                      // Floating Stats Card in map
+                      // Floating Stats Card (compact bottom card on mobile, top-left on desktop)
                       Positioned(
-                        top: 20,
-                        left: 20,
-                        child: Card(
-                          color: _cardBg,
-                          elevation: 6,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          child: Container(
-                            width: 240,
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('Real-time Metrics',
-                                    style: GoogleFonts.inter(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                        color: _textPrimary)),
-                                const Divider(height: 16),
-                                _buildMapMetricRow('Speed',
-                                    '${locMap['speed'] ?? doc['speed'] ?? 0} km/h'),
-                                _buildMapMetricRow(
-                                    'Battery',
-                                    doc['battery_level'] != null
-                                        ? '${doc['battery_level']}%'
-                                        : 'N/A'),
-                                _buildMapMetricRow(
-                                    'Signal',
-                                    doc['signal_strength_pct'] != null
-                                        ? '${doc['signal_strength_pct']}%'
-                                        : 'N/A'),
-                                _buildMapMetricRow(
-                                    'Last Ping',
-                                    _fmtShortAgo(locMap['recorded_at']
-                                                    ?.toString() ??
-                                                doc['last_ping_at']?.toString())
-                                            .isEmpty
-                                        ? 'No ping'
-                                        : _fmtShortAgo(locMap['recorded_at']
-                                                ?.toString() ??
-                                            doc['last_ping_at']?.toString())),
-                                const SizedBox(height: 8),
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        (hasGps ? Colors.green : Colors.orange)
-                                            .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
+                        top: isMobileDlg ? null : 20,
+                        bottom: isMobileDlg ? 12 : null,
+                        left: 12,
+                        right: isMobileDlg ? 12 : null,
+                        child: SafeArea(
+                          top: false,
+                          child: Card(
+                            color: _cardBg.withValues(alpha: 0.96),
+                            elevation: 6,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14)),
+                            child: Container(
+                              width: isMobileDlg ? null : 240,
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Icon(
-                                          hasGps
-                                              ? Icons.check_circle
-                                              : Icons.gps_off,
-                                          color: hasGps
-                                              ? Colors.green
-                                              : Colors.orange,
-                                          size: 14),
-                                      const SizedBox(width: 6),
-                                      Expanded(
+                                      Text('Real-time Metrics',
+                                          style: GoogleFonts.inter(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: _textPrimary)),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: (hasGps
+                                                  ? Colors.green
+                                                  : Colors.orange)
+                                              .withValues(alpha: 0.14),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
                                         child: Text(
-                                          hasGps
-                                              ? 'GPS Coordinates Fixed'
-                                              : 'No GPS signal received yet',
+                                          hasGps ? 'GPS Fixed' : 'No GPS',
                                           style: GoogleFonts.inter(
                                               fontSize: 10,
                                               fontWeight: FontWeight.bold,
@@ -8564,8 +8775,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
+                                  const Divider(height: 14),
+                                  _buildMapMetricRow('Speed',
+                                      '${locMap['speed'] ?? doc['speed'] ?? 0} km/h'),
+                                  _buildMapMetricRow(
+                                      'Battery',
+                                      doc['battery_level'] != null
+                                          ? '${doc['battery_level']}%'
+                                          : 'N/A'),
+                                  _buildMapMetricRow(
+                                      'Signal',
+                                      doc['signal_strength_pct'] != null
+                                          ? '${doc['signal_strength_pct']}%'
+                                          : 'N/A'),
+                                  _buildMapMetricRow(
+                                      'Last Ping',
+                                      _fmtShortAgo(locMap['recorded_at']
+                                                      ?.toString() ??
+                                                  doc['last_ping_at']
+                                                      ?.toString())
+                                              .isEmpty
+                                          ? 'No ping'
+                                          : _fmtShortAgo(locMap['recorded_at']
+                                                  ?.toString() ??
+                                              doc['last_ping_at']?.toString())),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -8574,8 +8809,23 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   ),
                 ),
               ],
-            ),
-          ),
+            );
+
+            return Dialog(
+              insetPadding: isMobileDlg
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(isMobileDlg ? 0 : 16),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                width: isMobileDlg ? mq.width : 800,
+                height: isMobileDlg ? mq.height : 600,
+                child: mapBody,
+              ),
+            );
+          },
         );
       },
     );
@@ -8681,10 +8931,14 @@ class _PulseAnimationRingState extends State<_PulseAnimationRing>
           height: 20.0 + (_controller.value * 60.0),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Theme.of(context).colorScheme.primary
+            color: Theme.of(context)
+                .colorScheme
+                .primary
                 .withValues(alpha: 1.0 - _controller.value),
             border: Border.all(
-              color: Theme.of(context).colorScheme.primary
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
                   .withValues(alpha: 1.0 - _controller.value),
               width: 2,
             ),

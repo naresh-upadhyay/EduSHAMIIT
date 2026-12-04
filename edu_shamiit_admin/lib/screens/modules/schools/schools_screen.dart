@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:intl/intl.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
@@ -322,6 +323,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isMobile = Responsive.isMobile(context);
+    final shellHasTopBar = hasShellTopBar(context);
+    final showTopTabsInBody = isMobile || shellHasTopBar;
 
     final tabSwitcher = Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -345,30 +348,35 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: theme.cardColor,
-        elevation: 0,
-        title: Text(
-          isMobile ? 'Tenants & Subscriptions' : 'Tenant & Subscription Suite',
-          style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-            fontWeight: FontWeight.bold,
-            fontFamily: 'Outfit',
-            fontSize: isMobile ? 16 : 18,
-          ),
-        ),
-        actions: isMobile
-            ? null
-            : [
-                tabSwitcher,
-                const SizedBox(width: 16),
-              ],
-      ),
-      body: isMobile
+      appBar: shellHasTopBar
+          ? null
+          : AppBar(
+              backgroundColor: theme.cardColor,
+              elevation: 0,
+              title: Text(
+                isMobile
+                    ? 'Tenants & Subscriptions'
+                    : 'Tenant & Subscription Suite',
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit',
+                  fontSize: isMobile ? 16 : 18,
+                ),
+              ),
+              actions: isMobile
+                  ? null
+                  : [
+                      tabSwitcher,
+                      const SizedBox(width: 16),
+                    ],
+            ),
+      body: showTopTabsInBody
           ? Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   child: tabSwitcher,
                 ),
                 Expanded(child: _buildActiveTabBody(theme, isDark)),
@@ -396,7 +404,9 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -460,9 +470,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       decoration: InputDecoration(
         isDense: isMobile,
         hintText: 'Search tenants by name...',
-        hintStyle: TextStyle(color: const Color(0xFF64748B), fontSize: isMobile ? 11 : 12),
-        prefixIcon:
-            Icon(Icons.search, color: const Color(0xFF94A3B8), size: isMobile ? 16 : 18),
+        hintStyle: TextStyle(
+            color: const Color(0xFF64748B), fontSize: isMobile ? 11 : 12),
+        prefixIcon: Icon(Icons.search,
+            color: const Color(0xFF94A3B8), size: isMobile ? 16 : 18),
         filled: true,
         fillColor: theme.cardColor,
         contentPadding: EdgeInsets.symmetric(
@@ -485,8 +496,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     final filterChips = Row(
       mainAxisSize: MainAxisSize.min,
-      children:
-          ['All', 'Active', 'Expiring', 'Suspended'].map((status) {
+      children: ['All', 'Active', 'Expiring', 'Suspended'].map((status) {
         final isSelected = _filter == status;
         return Container(
           margin: const EdgeInsets.only(right: 6),
@@ -515,9 +525,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               side: isSelected
                   ? BorderSide.none
                   : BorderSide(
-                      color: isDark
-                          ? Colors.white10
-                          : const Color(0xFFE2E8F0),
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
                     ),
             ),
           ),
@@ -547,21 +555,22 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
         backgroundColor: const Color(0xFF10B981),
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+        padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
       ),
     );
 
     final addTenantBtn = ElevatedButton.icon(
       onPressed: () => _showSchoolForm(),
-      icon: Icon(Icons.add_rounded, size: 14),
+      icon: const Icon(Icons.add_rounded, size: 14),
       label: Text(isMobile ? 'Add' : 'Add Tenant',
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
       style: ElevatedButton.styleFrom(
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
       ),
     );
 
@@ -571,50 +580,54 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       tooltip: 'Refresh Tenants',
     );
 
-    Widget controlsRow;
-    if (isMobile) {
-      controlsRow = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final Widget controlsRow = LayoutBuilder(
+      builder: (context, constraints) {
+        final useCompactControls = isMobile || constraints.maxWidth < 1100;
+        if (useCompactControls) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: searchField),
-              const SizedBox(width: 6),
-              onboardWizardBtn,
-              const SizedBox(width: 6),
-              addTenantBtn,
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: _fetchSchools,
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                tooltip: 'Refresh Tenants',
-                constraints: const BoxConstraints(),
-                padding: EdgeInsets.zero,
+              searchField,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  onboardWizardBtn,
+                  addTenantBtn,
+                  IconButton(
+                    onPressed: _fetchSchools,
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    tooltip: 'Refresh Tenants',
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.all(6),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: filterChips,
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: filterChips,
-          ),
-        ],
-      );
-    } else {
-      controlsRow = Row(
-        children: [
-          Expanded(child: searchField),
-          const SizedBox(width: 16),
-          filterChips,
-          const SizedBox(width: 12),
-          onboardWizardBtn,
-          const SizedBox(width: 8),
-          addTenantBtn,
-          const SizedBox(width: 8),
-          refreshBtn,
-        ],
-      );
-    }
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: searchField),
+            const SizedBox(width: 16),
+            filterChips,
+            const SizedBox(width: 12),
+            onboardWizardBtn,
+            const SizedBox(width: 8),
+            addTenantBtn,
+            const SizedBox(width: 8),
+            refreshBtn,
+          ],
+        );
+      },
+    );
 
     return Padding(
       padding: EdgeInsets.all(isMobile ? 12 : 20),
@@ -622,7 +635,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           controlsRow,
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           // Smart Grid View
           Expanded(
@@ -635,13 +648,29 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     final crossCount = constraints.maxWidth > 1200
                         ? 3
                         : (constraints.maxWidth > 800 ? 2 : 1);
+                    if (crossCount == 1) {
+                      return ListView.separated(
+                        controller: _schoolsScrollController,
+                        itemCount: filteredList.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final school = filteredList[index];
+                          return _buildSchoolGridCard(
+                            school,
+                            theme,
+                            isDark,
+                            autoHeight: true,
+                          );
+                        },
+                      );
+                    }
                     return GridView.builder(
                       controller: _schoolsScrollController,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossCount,
                         crossAxisSpacing: 16,
                         mainAxisSpacing: 16,
-                        mainAxisExtent: isMobile ? 275 : 345,
+                        mainAxisExtent: 365,
                       ),
                       itemCount: filteredList.length,
                       itemBuilder: (context, index) {
@@ -657,7 +686,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
   }
 
   Widget _buildSchoolGridCard(
-      Map<String, dynamic> school, ThemeData theme, bool isDark) {
+      Map<String, dynamic> school, ThemeData theme, bool isDark,
+      {bool autoHeight = false}) {
     final isMobile = Responsive.isMobile(context);
     final status = school['subscription_status'] as String? ?? 'active';
     final tier = school['subscription_tier'] as String? ?? 'premium';
@@ -733,7 +763,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                 child: Container(
                   width: 40,
                   height: 40,
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.1),
                   child: logoUrl != null &&
                           logoUrl.isNotEmpty &&
                           (logoUrl.startsWith('http://') ||
@@ -745,10 +778,12 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                             return Center(
                               child: Text(
                                 name
-                                    .substring(0, name.length > 2 ? 2 : name.length)
+                                    .substring(
+                                        0, name.length > 2 ? 2 : name.length)
                                     .toUpperCase(),
                                 style: TextStyle(
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 13),
                               ),
@@ -786,7 +821,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       school['address'] ?? 'No address',
-                      style: TextStyle(
+                      style: const TextStyle(
                           color: Color(0xFF64748B), fontSize: 10),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -848,7 +883,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           else
             const SizedBox(height: 4),
 
-          const Spacer(),
+          if (autoHeight) const SizedBox(height: 10) else const Spacer(),
           const Divider(height: 1),
           const SizedBox(height: 4),
 
@@ -867,11 +902,13 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                 children: [
                   IconButton(
                     onPressed: () => _sendReminder(school['id'], name),
-                    icon: Icon(Icons.notification_important_outlined,
+                    icon: const Icon(Icons.notification_important_outlined,
                         color: Colors.orange, size: 18),
                     tooltip: 'Send Renewal Warning Email',
                     constraints: isMobile ? const BoxConstraints() : null,
-                    padding: isMobile ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
+                    padding: isMobile
+                        ? const EdgeInsets.all(4)
+                        : const EdgeInsets.all(8),
                   ),
                   if (isMobile) const SizedBox(width: 4),
                   IconButton(
@@ -880,7 +917,9 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                         color: Colors.redAccent, size: 18),
                     tooltip: 'Delete Tenant',
                     constraints: isMobile ? const BoxConstraints() : null,
-                    padding: isMobile ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
+                    padding: isMobile
+                        ? const EdgeInsets.all(4)
+                        : const EdgeInsets.all(8),
                   ),
                   if (isMobile) const SizedBox(width: 4),
                   IconButton(
@@ -889,7 +928,9 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                         color: Theme.of(context).colorScheme.primary, size: 18),
                     tooltip: 'Edit Subscription Details',
                     constraints: isMobile ? const BoxConstraints() : null,
-                    padding: isMobile ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
+                    padding: isMobile
+                        ? const EdgeInsets.all(4)
+                        : const EdgeInsets.all(8),
                   ),
                 ],
               ),
@@ -973,9 +1014,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       decoration: InputDecoration(
         isDense: isMobile,
         hintText: 'Search mail servers by school name...',
-        hintStyle: TextStyle(color: const Color(0xFF64748B), fontSize: isMobile ? 11 : 12),
-        prefixIcon:
-            Icon(Icons.search, color: const Color(0xFF94A3B8), size: isMobile ? 16 : 18),
+        hintStyle: TextStyle(
+            color: const Color(0xFF64748B), fontSize: isMobile ? 11 : 12),
+        prefixIcon: Icon(Icons.search,
+            color: const Color(0xFF94A3B8), size: isMobile ? 16 : 18),
         filled: true,
         fillColor: theme.cardColor,
         contentPadding: EdgeInsets.symmetric(
@@ -998,14 +1040,12 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     final filterChips = Row(
       mainAxisSize: MainAxisSize.min,
-      children:
-          ['All', 'Enabled', 'Disabled', 'Over Limit'].map((status) {
+      children: ['All', 'Enabled', 'Disabled', 'Over Limit'].map((status) {
         final isSelected = _mailFilter == status;
         return Container(
           margin: const EdgeInsets.only(right: 6),
           child: ChoiceChip(
-            label: Text(
-                status == 'Over Limit' ? 'Storage Warning' : status,
+            label: Text(status == 'Over Limit' ? 'Storage Warning' : status,
                 style: const TextStyle(fontSize: 11)),
             selected: isSelected,
             onSelected: (val) {
@@ -1030,9 +1070,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               side: isSelected
                   ? BorderSide.none
                   : BorderSide(
-                      color: isDark
-                          ? Colors.white10
-                          : const Color(0xFFE2E8F0),
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
                     ),
             ),
           ),
@@ -1042,15 +1080,15 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     final configureSmtpBtn = ElevatedButton.icon(
       onPressed: () => _showMailConfigForm({}),
-      icon: Icon(Icons.settings_outlined, size: 14),
+      icon: const Icon(Icons.settings_outlined, size: 14),
       label: Text(isMobile ? 'Configure' : 'Configure SMTP',
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
       style: ElevatedButton.styleFrom(
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
       ),
     );
 
@@ -1060,40 +1098,45 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       tooltip: 'Refresh Mail Servers',
     );
 
-    Widget controlsRow;
-    if (isMobile) {
-      controlsRow = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final Widget controlsRow = LayoutBuilder(
+      builder: (context, constraints) {
+        final useCompactControls = isMobile || constraints.maxWidth < 1100;
+        if (useCompactControls) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: searchField),
-              const SizedBox(width: 8),
-              configureSmtpBtn,
-              const SizedBox(width: 4),
-              refreshBtn,
+              searchField,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  configureSmtpBtn,
+                  refreshBtn,
+                ],
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: filterChips,
+              ),
             ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: filterChips,
-          ),
-        ],
-      );
-    } else {
-      controlsRow = Row(
-        children: [
-          Expanded(child: searchField),
-          const SizedBox(width: 16),
-          filterChips,
-          const SizedBox(width: 16),
-          configureSmtpBtn,
-          const SizedBox(width: 8),
-          refreshBtn,
-        ],
-      );
-    }
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: searchField),
+            const SizedBox(width: 16),
+            filterChips,
+            const SizedBox(width: 16),
+            configureSmtpBtn,
+            const SizedBox(width: 8),
+            refreshBtn,
+          ],
+        );
+      },
+    );
 
     return Padding(
       padding: EdgeInsets.all(isMobile ? 12 : 20),
@@ -1101,7 +1144,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           controlsRow,
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Expanded(
             child: filteredList.isEmpty
                 ? const Center(
@@ -1112,13 +1155,30 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     final crossCount = constraints.maxWidth > 1200
                         ? 3
                         : (constraints.maxWidth > 800 ? 2 : 1);
+                    if (crossCount == 1) {
+                      return ListView.separated(
+                        controller: _mailScrollController,
+                        itemCount: filteredList.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final sub =
+                              filteredList[index] as Map<String, dynamic>;
+                          return _buildMailSubGridCard(
+                            sub,
+                            theme,
+                            isDark,
+                            autoHeight: true,
+                          );
+                        },
+                      );
+                    }
                     return GridView.builder(
                       controller: _mailScrollController,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossCount,
                         crossAxisSpacing: 16,
                         mainAxisSpacing: 16,
-                        mainAxisExtent: isMobile ? 335 : 340,
+                        mainAxisExtent: 365,
                       ),
                       itemCount: filteredList.length,
                       itemBuilder: (context, index) {
@@ -1134,7 +1194,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
   }
 
   Widget _buildMailSubGridCard(
-      Map<String, dynamic> sub, ThemeData theme, bool isDark) {
+      Map<String, dynamic> sub, ThemeData theme, bool isDark,
+      {bool autoHeight = false}) {
     final isMobile = Responsive.isMobile(context);
     final bool enabled = sub['enabled'] ?? false;
     final String pricing = sub['pricing_model'] ?? 'per_email';
@@ -1145,8 +1206,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     final double percent = (sent / limit).clamp(0.0, 1.0);
 
     final mailPlanCode = sub['mail_plan_code'] as String? ?? 'mail_starter';
-    final plan = _plans.firstWhere((p) => p['code'] == mailPlanCode, orElse: () => null);
-    final planName = plan != null ? plan['name'] as String : mailPlanCode.toUpperCase();
+    final plan =
+        _plans.firstWhere((p) => p['code'] == mailPlanCode, orElse: () => null);
+    final planName =
+        plan != null ? plan['name'] as String : mailPlanCode.toUpperCase();
 
     // Advanced Mail Server configurations
     final String host = sub['mail_host'] ?? 'smtp.gmail.com';
@@ -1244,7 +1307,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Email Sent Relay',
+              const Text('Email Sent Relay',
                   style: TextStyle(color: Color(0xFF64748B), fontSize: 10)),
               Text('$sent / $limit sent',
                   style: const TextStyle(
@@ -1268,7 +1331,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Mail Storage Space',
+              const Text('Mail Storage Space',
                   style: TextStyle(color: Color(0xFF64748B), fontSize: 10)),
               Text(
                   '${sizeUsed.toStringAsFixed(1)} / ${sizeLimit.toStringAsFixed(0)} MB',
@@ -1302,12 +1365,15 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   Icon(Icons.error_outline_rounded,
                       color: Colors.redAccent, size: 12),
                   SizedBox(width: 6),
-                  Text(
-                    'Warning: Server Storage Limit Exceeded!',
-                    style: TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 8,
-                        fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: Text(
+                      'Warning: Server Storage Limit Exceeded!',
+                      style: TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -1315,7 +1381,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           else
             SizedBox(height: isMobile ? 4 : 8),
 
-          const Spacer(),
+          if (autoHeight) const SizedBox(height: 10) else const Spacer(),
           const Divider(height: 1),
           SizedBox(height: isMobile ? 4 : 8),
 
@@ -1329,8 +1395,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     style:
                         TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.08),
                   foregroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -1378,9 +1446,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       decoration: InputDecoration(
         isDense: isMobile,
         hintText: 'Search subscription plans...',
-        hintStyle: TextStyle(color: const Color(0xFF64748B), fontSize: isMobile ? 11 : 12),
-        prefixIcon:
-            Icon(Icons.search, color: const Color(0xFF94A3B8), size: isMobile ? 16 : 18),
+        hintStyle: TextStyle(
+            color: const Color(0xFF64748B), fontSize: isMobile ? 11 : 12),
+        prefixIcon: Icon(Icons.search,
+            color: const Color(0xFF94A3B8), size: isMobile ? 16 : 18),
         filled: true,
         fillColor: theme.cardColor,
         contentPadding: EdgeInsets.symmetric(
@@ -1425,9 +1494,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               backgroundColor: theme.cardColor,
               selectedColor: Theme.of(context).colorScheme.primary,
               labelStyle: TextStyle(
-                color: isSelected
-                    ? Colors.white
-                    : const Color(0xFF64748B),
+                color: isSelected ? Colors.white : const Color(0xFF64748B),
                 fontWeight: FontWeight.bold,
               ),
               shape: RoundedRectangleBorder(
@@ -1450,56 +1517,61 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF10B981),
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
       ),
     );
 
-    Widget controlsRow;
-    if (isMobile) {
-      controlsRow = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final Widget controlsRow = LayoutBuilder(
+      builder: (context, constraints) {
+        final useCompactControls = isMobile || constraints.maxWidth < 1100;
+        if (useCompactControls) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: searchField),
-              const SizedBox(width: 8),
-              addPlanBtn,
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: _fetchPlans,
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                tooltip: 'Refresh Plans',
-                constraints: const BoxConstraints(),
-                padding: EdgeInsets.zero,
+              searchField,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  addPlanBtn,
+                  IconButton(
+                    onPressed: _fetchPlans,
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    tooltip: 'Refresh Plans',
+                    constraints: const BoxConstraints(),
+                    padding: const EdgeInsets.all(6),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: filterChips,
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: filterChips,
-          ),
-        ],
-      );
-    } else {
-      controlsRow = Row(
-        children: [
-          Expanded(child: searchField),
-          const SizedBox(width: 16),
-          filterChips,
-          const SizedBox(width: 16),
-          addPlanBtn,
-          const SizedBox(width: 8),
-          IconButton(
-            onPressed: _fetchPlans,
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-            tooltip: 'Refresh Plans',
-          ),
-        ],
-      );
-    }
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: searchField),
+            const SizedBox(width: 16),
+            filterChips,
+            const SizedBox(width: 16),
+            addPlanBtn,
+            const SizedBox(width: 8),
+            IconButton(
+              onPressed: _fetchPlans,
+              icon: const Icon(Icons.refresh_rounded, size: 20),
+              tooltip: 'Refresh Plans',
+            ),
+          ],
+        );
+      },
+    );
 
     return Padding(
       padding: EdgeInsets.all(isMobile ? 12 : 20),
@@ -1508,7 +1580,6 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
         children: [
           controlsRow,
           const SizedBox(height: 16),
-
           Expanded(
             child: filteredPlans.isEmpty
                 ? const Center(
@@ -1519,13 +1590,29 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     final crossCount = constraints.maxWidth > 1200
                         ? 3
                         : (constraints.maxWidth > 800 ? 2 : 1);
+                    if (crossCount == 1) {
+                      return ListView.separated(
+                        controller: _plansScrollController,
+                        itemCount: filteredPlans.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final plan = filteredPlans[index];
+                          return _buildPlanGridCard(
+                            plan,
+                            theme,
+                            isDark,
+                            autoHeight: true,
+                          );
+                        },
+                      );
+                    }
                     return GridView.builder(
                       controller: _plansScrollController,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossCount,
                         crossAxisSpacing: 16,
                         mainAxisSpacing: 16,
-                        mainAxisExtent: isMobile ? 280 : 315,
+                        mainAxisExtent: 345,
                       ),
                       itemCount: filteredPlans.length,
                       itemBuilder: (context, index) {
@@ -1541,7 +1628,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
   }
 
   Widget _buildPlanGridCard(
-      Map<String, dynamic> plan, ThemeData theme, bool isDark) {
+      Map<String, dynamic> plan, ThemeData theme, bool isDark,
+      {bool autoHeight = false}) {
     final isMobile = Responsive.isMobile(context);
     final String name = plan['name'] ?? 'Unnamed Plan';
     final String code = plan['code'] ?? 'custom';
@@ -1570,20 +1658,26 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: autoHeight ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                name,
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  fontFamily: 'Outfit',
+              Expanded(
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    fontFamily: 'Outfit',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (discount > 0)
+              if (discount > 0) ...[
+                const SizedBox(width: 8),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1593,12 +1687,13 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   ),
                   child: Text(
                     '${discount.toInt()}% OFF',
-                    style: TextStyle(
+                    style: const TextStyle(
                         color: Color(0xFF10B981),
                         fontSize: 9,
                         fontWeight: FontWeight.bold),
                   ),
                 ),
+              ],
             ],
           ),
           SizedBox(height: isMobile ? 2 : 4),
@@ -1616,31 +1711,43 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           // Pricing
           Row(
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Monthly',
-                      style: TextStyle(color: Color(0xFF64748B), fontSize: 9)),
-                  Text('₹${priceMonth.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          fontFamily: 'Outfit')),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Monthly',
+                        style:
+                            TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('₹${priceMonth.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              fontFamily: 'Outfit')),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 32),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Annual (Save)',
-                      style: TextStyle(color: Color(0xFF64748B), fontSize: 9)),
-                  Text('₹${priceYear.toStringAsFixed(0)}',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: Theme.of(context).colorScheme.primary,
-                          fontFamily: 'Outfit')),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Annual (Save)',
+                        style:
+                            TextStyle(color: Color(0xFF64748B), fontSize: 9)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('₹${priceYear.toStringAsFixed(0)}',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: Theme.of(context).colorScheme.primary,
+                              fontFamily: 'Outfit')),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1651,7 +1758,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               margin: EdgeInsets.only(top: isMobile ? 4 : 8),
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
@@ -1683,36 +1793,66 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   color: Color(0xFF64748B))),
           SizedBox(height: isMobile ? 2 : 4),
 
-          Expanded(
-            child: ListView.builder(
-              itemCount: features.length,
-              padding: EdgeInsets.zero,
-              physics: const ClampingScrollPhysics(),
-              itemBuilder: (context, index) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0, right: 8.0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2.0),
-                        child: Icon(Icons.check_circle_rounded,
-                            color: Color(0xFF10B981), size: 10),
+          autoHeight
+              ? ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: features.length,
+                  padding: EdgeInsets.zero,
+                  itemBuilder: (context, index) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4.0, right: 8.0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 2.0),
+                            child: Icon(Icons.check_circle_rounded,
+                                color: Color(0xFF10B981), size: 10),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${features[index]}',
+                              style: const TextStyle(
+                                  fontSize: 10, fontFamily: 'Outfit'),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          features[index],
-                          style: const TextStyle(
-                              fontSize: 10, fontFamily: 'Outfit'),
+                    );
+                  },
+                )
+              : Expanded(
+                  child: ListView.builder(
+                    itemCount: features.length,
+                    padding: EdgeInsets.zero,
+                    physics: const ClampingScrollPhysics(),
+                    itemBuilder: (context, index) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4.0, right: 8.0),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2.0),
+                              child: Icon(Icons.check_circle_rounded,
+                                  color: Color(0xFF10B981), size: 10),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '${features[index]}',
+                                style: const TextStyle(
+                                    fontSize: 10, fontFamily: 'Outfit'),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-          ),
+                ),
 
           const Divider(height: 1),
           SizedBox(height: isMobile ? 4 : 8),
@@ -1723,7 +1863,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
             children: [
               IconButton(
                 onPressed: () => _deletePlan(plan['id'], name),
-                icon: Icon(Icons.delete_outline_rounded,
+                icon: const Icon(Icons.delete_outline_rounded,
                     color: Colors.redAccent, size: 18),
                 tooltip: 'Delete Plan',
               ),
@@ -1735,8 +1875,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     style:
                         TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.08),
                   foregroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -1917,10 +2059,14 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
         TextEditingController(text: s?['owner_email'] ?? '');
     _sendRenewalReminders = s?['send_renewal_reminders'] ?? true;
 
-    _mailHostController = TextEditingController(text: ms?['mail_host'] ?? 'smtp.gmail.com');
-    _mailPortController = TextEditingController(text: (ms?['mail_port'] ?? 587).toString());
-    _mailUsernameController = TextEditingController(text: ms?['mail_username'] ?? '');
-    _mailPasswordController = TextEditingController(text: ms?['mail_password'] ?? '');
+    _mailHostController =
+        TextEditingController(text: ms?['mail_host'] ?? 'smtp.gmail.com');
+    _mailPortController =
+        TextEditingController(text: (ms?['mail_port'] ?? 587).toString());
+    _mailUsernameController =
+        TextEditingController(text: ms?['mail_username'] ?? '');
+    _mailPasswordController =
+        TextEditingController(text: ms?['mail_password'] ?? '');
     _mailStorageController = TextEditingController(
         text: (ms?['mail_server_size_limit_mb'] ?? 1024.0).toString());
     _mailPlanCode = ms?['mail_plan_code'] ?? 'mail_starter';
@@ -2031,7 +2177,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       title: Text(title,
-          style: TextStyle(
+          style: const TextStyle(
               fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
       content: SizedBox(
         width: 700,
@@ -2095,7 +2241,10 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                       child: Container(
                         width: 56,
                         height: 56,
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         child: _logoController.text.isNotEmpty &&
                                 (_logoController.text.startsWith('http://') ||
                                     _logoController.text.startsWith('https://'))
@@ -2105,13 +2254,18 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                                 errorBuilder: (context, error, stackTrace) {
                                   return Center(
                                     child: Icon(Icons.business_rounded,
-                                        color: Theme.of(context).colorScheme.primary, size: 28),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        size: 28),
                                   );
                                 },
                               )
                             : Center(
                                 child: Icon(Icons.business_rounded,
-                                    color: Theme.of(context).colorScheme.primary, size: 28),
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    size: 28),
                               ),
                       ),
                     ),
@@ -2128,7 +2282,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                                   child: CircularProgressIndicator(
                                       strokeWidth: 1.5, color: Colors.white),
                                 )
-                              : Icon(Icons.cloud_upload_outlined,
+                              : const Icon(Icons.cloud_upload_outlined,
                                   size: 14),
                           label: Text(
                               _isUploadingLogo
@@ -2136,7 +2290,8 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                                   : 'Upload Logo Icon',
                               style: const TextStyle(fontSize: 11)),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8)),
@@ -2215,7 +2370,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _sendRenewalReminders,
-                  title: Text(
+                  title: const Text(
                       'Shoot renewal alert warnings to owner before expiry',
                       style: TextStyle(fontSize: 12)),
                   activeColor: Theme.of(context).colorScheme.primary,
@@ -2239,15 +2394,20 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 Row(
                   children: [
                     Expanded(
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: _tier,
                         style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                        decoration:
-                            const InputDecoration(labelText: 'ERP Subscription Plan *'),
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
+                        decoration: const InputDecoration(
+                            labelText: 'ERP Subscription Plan *'),
                         items: () {
                           final erpPlans = widget.plans
-                              .where((p) => p['plan_type'] == null || p['plan_type'] == 'erp')
+                              .where((p) =>
+                                  p['plan_type'] == null ||
+                                  p['plan_type'] == 'erp')
                               .toList();
                           if (!erpPlans.any((p) => p['code'] == _tier)) {
                             erpPlans.add({
@@ -2291,17 +2451,23 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: _status,
                         decoration: const InputDecoration(labelText: 'Status'),
                         items: () {
-                          final dropdownItems = ['active', 'expiring', 'suspended'];
+                          final dropdownItems = [
+                            'active',
+                            'expiring',
+                            'suspended'
+                          ];
                           if (!dropdownItems.contains(_status)) {
                             dropdownItems.add(_status);
                           }
                           return dropdownItems.map((status) {
                             return DropdownMenuItem(
-                                value: status, child: Text(status.toUpperCase()));
+                                value: status,
+                                child: Text(status.toUpperCase()));
                           }).toList();
                         }(),
                         onChanged: (val) {
@@ -2322,16 +2488,21 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                     ),
                     borderRadius: BorderRadius.circular(8),
                     color: _enableMailServer
-                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.05)
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.05)
                         : (isDark
                             ? const Color(0xFF1E293B)
                             : const Color(0xFFF8FAFC)),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   child: Row(
                     children: [
                       Icon(Icons.mail_outline_rounded,
-                          size: 20, color: Theme.of(context).colorScheme.primary),
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -2348,7 +2519,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            Text(
+                            const Text(
                               'Optional — activate SMTP mail subscription for this tenant',
                               style: TextStyle(
                                   fontSize: 11, color: Color(0xFF64748B)),
@@ -2382,7 +2553,8 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                       if (!list.any((p) => p['code'] == _mailPlanCode)) {
                         list.add({
                           'code': _mailPlanCode,
-                          'name': _mailPlanCode.toUpperCase().replaceAll('_', ' '),
+                          'name':
+                              _mailPlanCode.toUpperCase().replaceAll('_', ' '),
                           'plan_type': 'mail',
                           'price_per_month': 0.0,
                         });
@@ -2418,7 +2590,8 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 Row(
                   children: [
                     Expanded(
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                      child:
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: _pricingModel,
                         decoration:
                             const InputDecoration(labelText: 'Pricing Model'),
@@ -2612,7 +2785,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.pop(context),
           child:
-              Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+              const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
         ),
         ElevatedButton(
           onPressed: _isSaving ? null : _save,
@@ -2826,7 +2999,7 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      title: Text('Configure Transactional Mail Limits',
+      title: const Text('Configure Transactional Mail Limits',
           style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
       content: SizedBox(
         width: 500,
@@ -2855,9 +3028,11 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                       border: OutlineInputBorder(),
                     ),
                     items: () {
-                      final dropdownItems = List<Map<String, dynamic>>.from(widget.schools);
+                      final dropdownItems =
+                          List<Map<String, dynamic>>.from(widget.schools);
                       if (_selectedSchoolId != null &&
-                          !dropdownItems.any((s) => s['id'] == _selectedSchoolId)) {
+                          !dropdownItems
+                              .any((s) => s['id'] == _selectedSchoolId)) {
                         dropdownItems.insert(0, {
                           'id': _selectedSchoolId,
                           'name': 'Unknown School ID ($_selectedSchoolId)',
@@ -2906,7 +3081,8 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                     if (!list.any((p) => p['code'] == _mailPlanCode)) {
                       list.add({
                         'code': _mailPlanCode,
-                        'name': _mailPlanCode.toUpperCase().replaceAll('_', ' '),
+                        'name':
+                            _mailPlanCode.toUpperCase().replaceAll('_', ' '),
                         'plan_type': 'mail',
                         'price_per_month': 0.0,
                       });
@@ -2955,14 +3131,19 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                   decoration:
                       const InputDecoration(labelText: 'Mail Pricing Model'),
                   items: () {
-                    final dropdownItems = ['per_email', 'monthly_flat', 'unlimited'];
+                    final dropdownItems = [
+                      'per_email',
+                      'monthly_flat',
+                      'unlimited'
+                    ];
                     if (!dropdownItems.contains(_pricingModel)) {
                       dropdownItems.add(_pricingModel);
                     }
                     return dropdownItems.map((model) {
                       return DropdownMenuItem(
                           value: model,
-                          child: Text(model.replaceAll('_', ' ').toUpperCase()));
+                          child:
+                              Text(model.replaceAll('_', ' ').toUpperCase()));
                     }).toList();
                   }(),
                   onChanged: (val) {
@@ -3129,7 +3310,7 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.pop(context),
           child:
-              Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+              const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
         ),
         ElevatedButton(
           onPressed: _isSaving ? null : _save,
@@ -3412,7 +3593,7 @@ class _PlanFormDialogState extends State<PlanFormDialog> {
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.pop(context),
           child:
-              Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+              const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
         ),
         ElevatedButton(
           onPressed: _isSaving ? null : _save,

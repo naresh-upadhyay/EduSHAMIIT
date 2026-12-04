@@ -55,15 +55,22 @@ class MemberHeaderBar extends ConsumerWidget {
                     if (state.selectedStatus == 'SUSPENDED') ...[
                       const SizedBox(width: 10),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFFEF4444).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+                          border: Border.all(
+                              color: const Color(0xFFEF4444)
+                                  .withValues(alpha: 0.3)),
                         ),
                         child: const Text(
                           'Suspended View',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFEF4444)),
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFEF4444)),
                         ),
                       ),
                     ],
@@ -74,7 +81,9 @@ class MemberHeaderBar extends ConsumerWidget {
                   'Manage library members, their books, fines and membership details.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -93,13 +102,17 @@ class MemberHeaderBar extends ConsumerWidget {
                 // + Add Member Button
                 ElevatedButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Add Member', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  label: const Text('Add Member',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13.5)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
                     showDialog(
@@ -112,12 +125,20 @@ class MemberHeaderBar extends ConsumerWidget {
                 // Import Button
                 OutlinedButton.icon(
                   icon: const Icon(Icons.file_upload_outlined, size: 16),
-                  label: const Text('Import', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  label: const Text('Import',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                    side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    foregroundColor:
+                        isDark ? Colors.white : const Color(0xFF334155),
+                    side: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
                     showDialog(
@@ -131,12 +152,20 @@ class MemberHeaderBar extends ConsumerWidget {
               // Export Button
               OutlinedButton.icon(
                 icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Export', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                label: const Text('Export',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                  side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  foregroundColor:
+                      isDark ? Colors.white : const Color(0xFF334155),
+                  side: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 onPressed: () {
                   _triggerExport(context);
@@ -149,7 +178,10 @@ class MemberHeaderBar extends ConsumerWidget {
                   icon: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -159,7 +191,8 @@ class MemberHeaderBar extends ConsumerWidget {
                     ),
                   ),
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                   onSelected: (val) {
                     if (val == 'bulk' && state.selectedMemberIds.isNotEmpty) {
                       showDialog(
@@ -175,9 +208,12 @@ class MemberHeaderBar extends ConsumerWidget {
                       value: 'bulk',
                       child: Row(
                         children: [
-                          Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-                          SizedBox(width: 10),
-                          Text('Bulk Member Actions', style: TextStyle(fontSize: 13)),
+                          Icon(Icons.checklist_rounded,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 10),
+                          const Text('Bulk Member Actions',
+                              style: TextStyle(fontSize: 13)),
                         ],
                       ),
                     ),

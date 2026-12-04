@@ -26,10 +26,12 @@ class CreateLeaveOutingDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CreateLeaveOutingDialog> createState() => _CreateLeaveOutingDialogState();
+  ConsumerState<CreateLeaveOutingDialog> createState() =>
+      _CreateLeaveOutingDialogState();
 }
 
-class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialog> {
+class _CreateLeaveOutingDialogState
+    extends ConsumerState<CreateLeaveOutingDialog> {
   int _currentStep = 0;
 
   // Form State
@@ -46,11 +48,14 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
   final TextEditingController _reasonController = TextEditingController();
   final TextEditingController _destinationController = TextEditingController();
   final TextEditingController _guardianNameController = TextEditingController();
-  final TextEditingController _guardianPhoneController = TextEditingController();
-  final TextEditingController _companionNameController = TextEditingController();
+  final TextEditingController _guardianPhoneController =
+      TextEditingController();
+  final TextEditingController _companionNameController =
+      TextEditingController();
 
   DateTime _startDate = DateTime.now().add(const Duration(hours: 2));
-  TimeOfDay _startTime = TimeOfDay.fromDateTime(DateTime.now().add(const Duration(hours: 2)));
+  TimeOfDay _startTime =
+      TimeOfDay.fromDateTime(DateTime.now().add(const Duration(hours: 2)));
   DateTime _returnDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _returnTime = const TimeOfDay(hour: 18, minute: 0);
 
@@ -148,7 +153,9 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                           color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(Icons.add_task_rounded, size: 22, color: Theme.of(context).colorScheme.primary),
+                        child: Icon(Icons.add_task_rounded,
+                            size: 22,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(width: 12),
                       Column(
@@ -159,14 +166,18 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                           ),
                           Text(
                             'Step ${_currentStep + 1} of 4: ${_getStepTitle(_currentStep)}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],
@@ -176,7 +187,9 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded, size: 20),
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ],
               ),
@@ -185,8 +198,10 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
               // Progress Bar
               LinearProgressIndicator(
                 value: (_currentStep + 1) / 4,
-                backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                backgroundColor:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                    Theme.of(context).colorScheme.primary),
                 minHeight: 4,
                 borderRadius: BorderRadius.circular(2),
               ),
@@ -201,7 +216,11 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
               ),
 
               const SizedBox(height: 20),
-              Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              Divider(
+                  height: 1,
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
               const SizedBox(height: 16),
 
               // Step Navigation Buttons
@@ -225,19 +244,33 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                       if (_currentStep < 3)
                         ElevatedButton(
                           onPressed: _validateAndProceed,
-                          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-                          child: const Text('Continue', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary),
+                          child: const Text('Continue',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600)),
                         )
                       else
                         ElevatedButton.icon(
                           onPressed: _isSubmitting ? null : _submitRequest,
                           icon: _isSubmitting
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.check_rounded, size: 18, color: Colors.white),
-                          label: const Text('Submit Request', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.check_rounded,
+                                  size: 18, color: Colors.white),
+                          label: const Text('Submit Request',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF16A34A),
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 12),
                           ),
                         ),
                     ],
@@ -316,13 +349,17 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
       'expected_return_at': returnAt.toIso8601String(),
       'is_emergency': _isEmergency,
       'accompanied_by': _accompaniedBy,
-      'companion_name': _companionNameController.text.trim().isEmpty ? null : _companionNameController.text.trim(),
+      'companion_name': _companionNameController.text.trim().isEmpty
+          ? null
+          : _companionNameController.text.trim(),
       'transport_mode': _transportMode,
       'guardian_name': _guardianNameController.text.trim(),
       'guardian_phone': _guardianPhoneController.text.trim(),
     };
 
-    final ok = await ref.read(hostelProvider.notifier).createLeaveOutingRequest(payload);
+    final ok = await ref
+        .read(hostelProvider.notifier)
+        .createLeaveOutingRequest(payload);
     setState(() => _isSubmitting = false);
 
     if (ok && mounted) {
@@ -348,15 +385,20 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
   Widget _buildStep1Student(bool isDark) {
     final roster = ref.watch(hostelProvider).studentsRoster;
     final students = roster.isNotEmpty
-        ? roster.map((s) => {
-            'id': s.studentId,
-            'name': s.studentName,
-            'class': s.className,
-            'hostel': s.hostelName,
-            'room': s.roomNumber,
-            'guardian': s.guardianName.isNotEmpty ? s.guardianName : 'Guardian',
-            'phone': s.emergencyContact.isNotEmpty ? s.emergencyContact : 'N/A',
-          }).toList()
+        ? roster
+            .map((s) => {
+                  'id': s.studentId,
+                  'name': s.studentName,
+                  'class': s.className,
+                  'hostel': s.hostelName,
+                  'room': s.roomNumber,
+                  'guardian':
+                      s.guardianName.isNotEmpty ? s.guardianName : 'Guardian',
+                  'phone': s.emergencyContact.isNotEmpty
+                      ? s.emergencyContact
+                      : 'N/A',
+                })
+            .toList()
         : [
             {
               'id': 'a1000001-0000-0000-0000-000000000001',
@@ -407,22 +449,32 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
             margin: const EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(
               color: isSelected
-                  ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF))
-                  : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                  ? (isDark
+                      ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                      : const Color(0xFFEFF6FF))
+                  : (isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
                 width: isSelected ? 1.5 : 1.0,
               ),
             ),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFDBEAFE),
+                backgroundColor: isDark
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.5)
+                    : const Color(0xFFDBEAFE),
                 child: Text(
                   st['name']![0],
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
               title: Text(
@@ -437,10 +489,15 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                 '${st['class']} • ${st['hostel']} (Room ${st['room']})',
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
-              trailing: isSelected ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
+              trailing: isSelected
+                  ? Icon(Icons.check_circle_rounded,
+                      color: Theme.of(context).colorScheme.primary)
+                  : null,
               onTap: () {
                 setState(() {
                   _selectedStudentId = st['id'];
@@ -477,15 +534,24 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
         Row(
           children: [
             Expanded(
-              child: _buildTypeCard('LEAVE', 'Leave', 'Multi-day absence from hostel', Icons.flight_takeoff_rounded, isDark),
+              child: _buildTypeCard(
+                  'LEAVE',
+                  'Leave',
+                  'Multi-day absence from hostel',
+                  Icons.flight_takeoff_rounded,
+                  isDark),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _buildTypeCard('OUTING', 'Outing', 'Short daytime outing from hostel', Icons.directions_walk_rounded, isDark),
+              child: _buildTypeCard(
+                  'OUTING',
+                  'Outing',
+                  'Short daytime outing from hostel',
+                  Icons.directions_walk_rounded,
+                  isDark),
             ),
           ],
         ),
-
         const SizedBox(height: 16),
         Text(
           'Sub-Type',
@@ -500,19 +566,23 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
           initialValue: _requestSubtype,
           decoration: InputDecoration(
             border: const OutlineInputBorder(),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
-          items: (_requestType == 'LEAVE' ? _leaveSubtypes : _outingSubtypes).map((s) {
+          items: (_requestType == 'LEAVE' ? _leaveSubtypes : _outingSubtypes)
+              .map((s) {
             return DropdownMenuItem(value: s, child: Text(s));
           }).toList(),
           onChanged: (v) {
             if (v != null) setState(() => _requestSubtype = v);
           },
         ),
-
         const SizedBox(height: 14),
         Text(
           'Destination *',
@@ -525,17 +595,22 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
         const SizedBox(height: 6),
         TextField(
           controller: _destinationController,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style:
+              TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
           decoration: InputDecoration(
             hintText: 'e.g. Hometown (Jaipur) or City Market',
-            hintStyle: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+            hintStyle: TextStyle(
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
             border: const OutlineInputBorder(),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
         ),
-
         const SizedBox(height: 14),
         Text(
           'Reason *',
@@ -549,17 +624,22 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
         TextField(
           controller: _reasonController,
           maxLines: 2,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style:
+              TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
           decoration: InputDecoration(
             hintText: 'Specify movement purpose in detail...',
-            hintStyle: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+            hintStyle: TextStyle(
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
             border: const OutlineInputBorder(),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
         ),
-
         const SizedBox(height: 14),
         Row(
           children: [
@@ -581,7 +661,8 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                       final pickedDate = await showDatePicker(
                         context: context,
                         initialDate: _startDate,
-                        firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                        firstDate:
+                            DateTime.now().subtract(const Duration(days: 1)),
                         lastDate: DateTime.now().add(const Duration(days: 365)),
                       );
                       if (pickedDate != null && context.mounted) {
@@ -594,7 +675,8 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                             _startDate = pickedDate;
                             _startTime = pickedTime;
                             if (_returnDate.isBefore(_startDate)) {
-                              _returnDate = _startDate.add(const Duration(hours: 4));
+                              _returnDate =
+                                  _startDate.add(const Duration(hours: 4));
                             }
                           });
                         }
@@ -602,18 +684,28 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                     },
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
                       decoration: BoxDecoration(
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                          Icon(Icons.calendar_today_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 8),
                           Text(
                             '${_startDate.day.toString().padLeft(2, '0')}/${_startDate.month.toString().padLeft(2, '0')}/${_startDate.year} ${_startTime.format(context)}',
-                            style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)),
                           ),
                         ],
                       ),
@@ -659,18 +751,27 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                     },
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
                       decoration: BoxDecoration(
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFCBD5E1)),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.event_available_rounded, size: 16, color: Color(0xFF16A34A)),
+                          const Icon(Icons.event_available_rounded,
+                              size: 16, color: Color(0xFF16A34A)),
                           const SizedBox(width: 8),
                           Text(
                             '${_returnDate.day.toString().padLeft(2, '0')}/${_returnDate.month.toString().padLeft(2, '0')}/${_returnDate.year} ${_returnTime.format(context)}',
-                            style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)),
                           ),
                         ],
                       ),
@@ -707,7 +808,8 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
     );
   }
 
-  Widget _buildTypeCard(String type, String title, String sub, IconData icon, bool isDark) {
+  Widget _buildTypeCard(
+      String type, String title, String sub, IconData icon, bool isDark) {
     final isSelected = _requestType == type;
     return InkWell(
       onTap: () {
@@ -721,7 +823,9 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF))
+              ? (isDark
+                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                  : const Color(0xFFEFF6FF))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
@@ -735,7 +839,11 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
           children: [
             Icon(
               icon,
-              color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
               size: 24,
             ),
             const SizedBox(width: 10),
@@ -757,7 +865,9 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                     sub,
                     style: TextStyle(
                       fontSize: 10.5,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -784,28 +894,35 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
         const SizedBox(height: 10),
         TextField(
           controller: _guardianNameController,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style:
+              TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
           decoration: InputDecoration(
             labelText: 'Guardian Name',
             border: const OutlineInputBorder(),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _guardianPhoneController,
-          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style:
+              TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
           decoration: InputDecoration(
             labelText: 'Guardian Phone',
             border: const OutlineInputBorder(),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
         ),
-
         const SizedBox(height: 18),
         Text(
           'Accompaniment & Travel',
@@ -822,32 +939,44 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
             labelText: 'Accompanied By',
             border: const OutlineInputBorder(),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
-          items: const ['SELF', 'PARENT', 'GUARDIAN', 'AUTHORIZED_PERSON', 'STAFF', 'GROUP'].map((a) {
+          items: const [
+            'SELF',
+            'PARENT',
+            'GUARDIAN',
+            'AUTHORIZED_PERSON',
+            'STAFF',
+            'GROUP'
+          ].map((a) {
             return DropdownMenuItem(value: a, child: Text(a));
           }).toList(),
           onChanged: (v) {
             if (v != null) setState(() => _accompaniedBy = v);
           },
         ),
-
         if (_accompaniedBy != 'SELF') ...[
           const SizedBox(height: 12),
           TextField(
             controller: _companionNameController,
-            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF0F172A)),
             decoration: InputDecoration(
               labelText: 'Companion Name / Relation',
               border: const OutlineInputBorder(),
               enabledBorder: OutlineInputBorder(
-                borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                borderSide: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
               ),
             ),
           ),
         ],
-
         const SizedBox(height: 12),
         AppSearchableDropdownFormField<String>.fromMenuItems(
           initialValue: _transportMode,
@@ -855,7 +984,10 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
             labelText: 'Transport Mode',
             border: const OutlineInputBorder(),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
           items: _transportModes.map((t) {
@@ -875,7 +1007,8 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -891,15 +1024,22 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
             ),
           ),
           const SizedBox(height: 14),
-          _buildReviewRow('Student', '$_selectedStudentName ($_selectedStudentClass)', isDark),
-          _buildReviewRow('Hostel / Room', '$_selectedStudentHostel (Room $_selectedStudentRoom)', isDark),
+          _buildReviewRow('Student',
+              '$_selectedStudentName ($_selectedStudentClass)', isDark),
+          _buildReviewRow('Hostel / Room',
+              '$_selectedStudentHostel (Room $_selectedStudentRoom)', isDark),
           _buildReviewRow('Type', '$_requestType • $_requestSubtype', isDark),
           _buildReviewRow('Reason', _reasonController.text.trim(), isDark),
-          _buildReviewRow('Destination', _destinationController.text.trim(), isDark),
+          _buildReviewRow(
+              'Destination', _destinationController.text.trim(), isDark),
           _buildReviewRow('Accompanied By', _accompaniedBy, isDark),
           _buildReviewRow('Transport', _transportMode, isDark),
-          _buildReviewRow('Guardian', '${_guardianNameController.text} (${_guardianPhoneController.text})', isDark),
-          if (_isEmergency) _buildReviewRow('Priority', 'EMERGENCY LEAVE', isDark),
+          _buildReviewRow(
+              'Guardian',
+              '${_guardianNameController.text} (${_guardianPhoneController.text})',
+              isDark),
+          if (_isEmergency)
+            _buildReviewRow('Priority', 'EMERGENCY LEAVE', isDark),
         ],
       ),
     );
@@ -917,7 +1057,8 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
           ),

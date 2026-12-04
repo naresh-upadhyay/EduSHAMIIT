@@ -55,10 +55,10 @@ class _DeviceAccessPermissionsSubviewState
   List<EnterpriseRoleItem> _roles = [];
   List<EnterpriseUserAccessItem> _recentUsers = [];
   final List<EnterpriseUserGroupItem> _groups = [];
-  List<AccessPolicyItem> _policies = [];
-  List<AccessDelegationItem> _delegations = [];
-  List<AccessRequestItem> _accessRequests = [];
-  List<SecurityAuditLogItem> _auditLogs = [];
+  final List<AccessPolicyItem> _policies = [];
+  final List<AccessDelegationItem> _delegations = [];
+  final List<AccessRequestItem> _accessRequests = [];
+  final List<SecurityAuditLogItem> _auditLogs = [];
 
   // Canonical dropdown options from backend
   List<Map<String, dynamic>> _dropdownRoles = [];

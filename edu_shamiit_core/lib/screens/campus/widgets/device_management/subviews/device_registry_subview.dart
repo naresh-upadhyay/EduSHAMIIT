@@ -904,7 +904,8 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+            borderSide:
+                BorderSide(color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ),
@@ -1097,7 +1098,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
           InkWell(
             onTap: _clearAllFilters,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
                 'Reset All',
                 style: TextStyle(
@@ -1120,8 +1121,9 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
-        border:
-            Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -39,9 +39,15 @@ class AttachedVisitorDoc {
     }
     return {
       if (id != null) 'id': id,
-      'document_name': nameController.text.trim().isNotEmpty ? nameController.text.trim() : 'Document',
-      'document_type': typeController.text.trim().isNotEmpty ? typeController.text.trim() : 'ID Proof',
-      'file_url': fileData.isNotEmpty ? fileData : 'https://example.com/docs/${nameController.text.trim()}',
+      'document_name': nameController.text.trim().isNotEmpty
+          ? nameController.text.trim()
+          : 'Document',
+      'document_type': typeController.text.trim().isNotEmpty
+          ? typeController.text.trim()
+          : 'ID Proof',
+      'file_url': fileData.isNotEmpty
+          ? fileData
+          : 'https://example.com/docs/${nameController.text.trim()}',
       'file_size_bytes': size > 0 ? size : (bytes?.length ?? 1024),
       'verification_status': 'VERIFIED',
     };
@@ -59,10 +65,12 @@ class VisitorRegistrationDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<VisitorRegistrationDialog> createState() => _VisitorRegistrationDialogState();
+  ConsumerState<VisitorRegistrationDialog> createState() =>
+      _VisitorRegistrationDialogState();
 }
 
-class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationDialog> {
+class _VisitorRegistrationDialogState
+    extends ConsumerState<VisitorRegistrationDialog> {
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
@@ -71,7 +79,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
   final _companyController = TextEditingController();
   final _idNumberController = TextEditingController(text: 'XXXX-XXXX-1234');
   final _purposeController = TextEditingController(text: 'Meet Student');
-  final _hostController = TextEditingController(text: 'Rahul Sharma (Class 10 A)');
+  final _hostController =
+      TextEditingController(text: 'Rahul Sharma (Class 10 A)');
   final _vehicleController = TextEditingController();
   final _accompanyingController = TextEditingController(text: '0');
   final _remarksController = TextEditingController();
@@ -92,7 +101,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
   String? _existingPhotoUrl;
   final ImagePicker _picker = ImagePicker();
 
-  bool get _hasPhoto => _capturedPhotoBytes != null || (_existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty);
+  bool get _hasPhoto =>
+      _capturedPhotoBytes != null ||
+      (_existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty);
 
   ImageProvider? _getPreviewProvider() {
     if (_capturedPhotoBytes != null) {
@@ -105,15 +116,36 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
   }
 
   static const List<String> _types = [
-    'Parent', 'Official', 'Vendor', 'Relative', 'Delivery', 'Maintenance', 'Alumni', 'Guest'
+    'Parent',
+    'Official',
+    'Vendor',
+    'Relative',
+    'Delivery',
+    'Maintenance',
+    'Alumni',
+    'Guest'
   ];
 
   static const List<String> _idTypes = [
-    'Aadhaar Card', 'PAN Card', 'Driving License', 'Voter ID', 'Passport', 'Employee ID', 'Other'
+    'Aadhaar Card',
+    'PAN Card',
+    'Driving License',
+    'Voter ID',
+    'Passport',
+    'Employee ID',
+    'Other'
   ];
 
   static const List<String> _destinations = [
-    'Main Gate', 'Reception Desk', 'Library', 'Science Lab', 'Boys Hostel', 'Girls Hostel', 'Auditorium', 'Admin Office', 'Principal Office'
+    'Main Gate',
+    'Reception Desk',
+    'Library',
+    'Science Lab',
+    'Boys Hostel',
+    'Girls Hostel',
+    'Auditorium',
+    'Admin Office',
+    'Principal Office'
   ];
 
   @override
@@ -145,19 +177,25 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
         final detail = ref.read(visitorsProvider).selectedDetail;
         if (detail != null) {
           setState(() {
-            if (detail.email.isNotEmpty && detail.email != 'rajesh@gmail.com' && _emailController.text.isEmpty) {
+            if (detail.email.isNotEmpty &&
+                detail.email != 'rajesh@gmail.com' &&
+                _emailController.text.isEmpty) {
               _emailController.text = detail.email;
             }
-            if (detail.visitor['company'] != null && _companyController.text.isEmpty) {
+            if (detail.visitor['company'] != null &&
+                _companyController.text.isEmpty) {
               _companyController.text = detail.visitor['company'].toString();
             }
             if (detail.idType.isNotEmpty) {
               _idType = detail.idType;
             }
-            if (detail.idNumberMasked.isNotEmpty && _idNumberController.text == 'XXXX-XXXX-1234') {
+            if (detail.idNumberMasked.isNotEmpty &&
+                _idNumberController.text == 'XXXX-XXXX-1234') {
               _idNumberController.text = detail.idNumberMasked;
             }
-            if (detail.photoUrl != null && detail.photoUrl!.isNotEmpty && _capturedPhotoBytes == null) {
+            if (detail.photoUrl != null &&
+                detail.photoUrl!.isNotEmpty &&
+                _capturedPhotoBytes == null) {
               _existingPhotoUrl = detail.photoUrl;
               _capturedPhotoName = 'Current photo';
             }
@@ -196,7 +234,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
     super.dispose();
   }
 
-  Future<void> _addDocumentWithPicker({ImageSource source = ImageSource.gallery}) async {
+  Future<void> _addDocumentWithPicker(
+      {ImageSource source = ImageSource.gallery}) async {
     try {
       final XFile? file = await _picker.pickImage(
         source: source,
@@ -303,14 +342,17 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
       final notifier = ref.read(visitorsProvider.notifier);
       final res = await notifier.checkInstantRestriction(
         phone: cleanPhone,
-        idNumber: _idNumberController.text.trim() != 'XXXX-XXXX-1234' ? _idNumberController.text.trim() : null,
+        idNumber: _idNumberController.text.trim() != 'XXXX-XXXX-1234'
+            ? _idNumberController.text.trim()
+            : null,
       );
       if (mounted) {
         setState(() {
           _instantRestriction = res;
           if (res.profile != null) {
             final match = res.profile!;
-            _existingVisitorInfo = 'Returning visitor detected: ${match.fullName} (${match.visitorType})';
+            _existingVisitorInfo =
+                'Returning visitor detected: ${match.fullName} (${match.visitorType})';
             if (_nameController.text.isEmpty && match.fullName.isNotEmpty) {
               _nameController.text = match.fullName;
             }
@@ -326,7 +368,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
             if (match.idNumberMasked.isNotEmpty) {
               _idNumberController.text = match.idNumberMasked;
             }
-            if (match.photoUrl != null && match.photoUrl!.isNotEmpty && _capturedPhotoBytes == null) {
+            if (match.photoUrl != null &&
+                match.photoUrl!.isNotEmpty &&
+                _capturedPhotoBytes == null) {
               _existingPhotoUrl = match.photoUrl;
               _capturedPhotoName = 'Profile photo synchronized';
             }
@@ -363,12 +407,14 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
       ),
       child: Container(
         width: dialogWidth,
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
         child: Column(
           children: [
             // Modal Header
             Padding(
-              padding: EdgeInsets.fromLTRB(isNarrow ? 16 : 24, isNarrow ? 14 : 20, 16, 16),
+              padding: EdgeInsets.fromLTRB(
+                  isNarrow ? 16 : 24, isNarrow ? 14 : 20, 16, 16),
               child: Row(
                 children: [
                   Container(
@@ -377,12 +423,15 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.person_add_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                    child: Icon(Icons.person_add_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      widget.existingVisit != null ? 'Edit Visitor' : 'Register Visitor',
+                      widget.existingVisit != null
+                          ? 'Edit Visitor'
+                          : 'Register Visitor',
                       style: TextStyle(
                         fontSize: isNarrow ? 16 : 18,
                         fontWeight: FontWeight.w700,
@@ -391,7 +440,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.close_rounded,
+                        size: 20, color: Color(0xFF64748B)),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -408,19 +458,22 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (_instantRestriction != null && _instantRestriction!.isRestricted)
+                      if (_instantRestriction != null &&
+                          _instantRestriction!.isRestricted)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFEF2F2),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
+                            border: Border.all(
+                                color: const Color(0xFFEF4444), width: 1.5),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.security, color: Color(0xFFDC2626), size: 24),
+                              const Icon(Icons.security,
+                                  color: Color(0xFFDC2626), size: 24),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
@@ -436,10 +489,14 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      _instantRestriction!.restrictionReason.isNotEmpty
-                                          ? _instantRestriction!.restrictionReason
+                                      _instantRestriction!
+                                              .restrictionReason.isNotEmpty
+                                          ? _instantRestriction!
+                                              .restrictionReason
                                           : 'Visitor has an active security blacklist or temporary restriction on record. Supervisor override required.',
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D)),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF7F1D1D)),
                                     ),
                                   ],
                                 ),
@@ -450,7 +507,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                       else if (_existingVisitorInfo != null)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: const Color(0xFFEFF6FF),
                             borderRadius: BorderRadius.circular(8),
@@ -458,12 +516,17 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.verified_user_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                              Icon(Icons.verified_user_rounded,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   _existingVisitorInfo!,
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF1D4ED8), fontWeight: FontWeight.w500),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFF1D4ED8),
+                                      fontWeight: FontWeight.w500),
                                 ),
                               ),
                             ],
@@ -478,10 +541,14 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Row(
@@ -493,12 +560,16 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                 width: 80,
                                 height: 80,
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: _hasPhoto
                                         ? Theme.of(context).colorScheme.primary
-                                        : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                                        : (isDark
+                                            ? const Color(0xFF475569)
+                                            : const Color(0xFFCBD5E1)),
                                     width: _hasPhoto ? 2 : 1,
                                   ),
                                   image: _getPreviewProvider() != null
@@ -510,12 +581,15 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                 ),
                                 child: _getPreviewProvider() == null
                                     ? Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           Icon(
                                             Icons.camera_alt_rounded,
                                             size: 28,
-                                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                            color: isDark
+                                                ? const Color(0xFF64748B)
+                                                : const Color(0xFF94A3B8),
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
@@ -523,7 +597,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                             style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w500,
-                                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                              color: isDark
+                                                  ? const Color(0xFF64748B)
+                                                  : const Color(0xFF94A3B8),
                                             ),
                                           ),
                                         ],
@@ -546,7 +622,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                       fontWeight: FontWeight.w600,
                                       color: _hasPhoto
                                           ? const Color(0xFF16A34A)
-                                          : (isDark ? Colors.white : const Color(0xFF334155)),
+                                          : (isDark
+                                              ? Colors.white
+                                              : const Color(0xFF334155)),
                                     ),
                                   ),
                                   if (_capturedPhotoName != null)
@@ -554,7 +632,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                       _capturedPhotoName!,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                        color: isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8),
                                       ),
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -566,7 +646,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                       _buildPhotoButton(
                                         icon: Icons.camera_alt_rounded,
                                         label: 'Capture',
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         onTap: _capturePhoto,
                                         isDark: isDark,
                                       ),
@@ -606,7 +688,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                             label: 'Full Name *',
                             hint: 'e.g. Mr. Rajesh Kumar',
                             isDark: isDark,
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Name required' : null,
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Name required'
+                                : null,
                           ),
                           _buildTextField(
                             controller: _phoneController,
@@ -614,7 +698,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                             hint: '+91 98765 43210',
                             isDark: isDark,
                             onChanged: _checkExistingPhone,
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Phone required' : null,
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Phone required'
+                                : null,
                           ),
                         ],
                       ),
@@ -634,7 +720,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                             items: _types,
                             isDark: isDark,
                             onChanged: (val) {
-                              if (val != null) setState(() => _visitorType = val);
+                              if (val != null)
+                                setState(() => _visitorType = val);
                             },
                           ),
                         ],
@@ -669,16 +756,26 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
-                            child: _buildSectionTitle('Identity & Verification Documents', isDark),
+                            child: _buildSectionTitle(
+                                'Identity & Verification Documents', isDark),
                           ),
                           const SizedBox(width: 8),
                           OutlinedButton.icon(
-                            icon: Icon(Icons.add_circle_outline_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
-                            label: Text('Add Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                            icon: Icon(Icons.add_circle_outline_rounded,
+                                size: 15,
+                                color: Theme.of(context).colorScheme.primary),
+                            label: Text('Add Document',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color:
+                                        Theme.of(context).colorScheme.primary)),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: Color(0xFF93C5FD)),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
                             ),
                             onPressed: () => _addDocumentWithPicker(),
                           ),
@@ -687,7 +784,11 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                       const SizedBox(height: 4),
                       Text(
                         'Upload identity proofs (e.g. Adhar, PAN, Driving License, RC). You can type any custom document type.',
-                        style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                       const SizedBox(height: 10),
                       if (_documents.isEmpty)
@@ -695,25 +796,36 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.file_present_outlined, color: Color(0xFF94A3B8), size: 22),
+                              const Icon(Icons.file_present_outlined,
+                                  color: Color(0xFF94A3B8), size: 22),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   'No documents attached yet. Click "+ Add Document" to attach Adhar, DL, RC, etc.',
-                                  style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
                                 ),
                               ),
                               TextButton.icon(
-                                icon: const Icon(Icons.upload_file_rounded, size: 15),
-                                label: const Text('Attach', style: TextStyle(fontSize: 12)),
+                                icon: const Icon(Icons.upload_file_rounded,
+                                    size: 15),
+                                label: const Text('Attach',
+                                    style: TextStyle(fontSize: 12)),
                                 onPressed: () => _addDocumentWithPicker(),
                               ),
                             ],
@@ -738,7 +850,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                             label: 'Purpose of Visit *',
                             hint: 'e.g. Meet Student, Fee Payment, Official',
                             isDark: isDark,
-                            validator: (v) => v == null || v.trim().isEmpty ? 'Purpose required' : null,
+                            validator: (v) => v == null || v.trim().isEmpty
+                                ? 'Purpose required'
+                                : null,
                           ),
                           _buildDropdownField(
                             label: 'Destination / Checkpoint',
@@ -746,7 +860,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                             items: _destinations,
                             isDark: isDark,
                             onChanged: (val) {
-                              if (val != null) setState(() => _destination = val);
+                              if (val != null)
+                                setState(() => _destination = val);
                             },
                           ),
                         ],
@@ -776,18 +891,26 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
 
                       // Auto Check-In Toggle
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Row(
                           children: [
                             Switch(
                               value: _autoCheckIn,
-                              activeThumbColor: Theme.of(context).colorScheme.primary,
-                              onChanged: (val) => setState(() => _autoCheckIn = val),
+                              activeThumbColor:
+                                  Theme.of(context).colorScheme.primary,
+                              onChanged: (val) =>
+                                  setState(() => _autoCheckIn = val),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -799,12 +922,18 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                   ),
                                   Text(
                                     'Issues gate pass and logs entry checkpoint instantly',
-                                    style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B)),
                                   ),
                                 ],
                               ),
@@ -831,27 +960,46 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 12),
+                      side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: Text('Cancel', style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569))),
+                    child: Text('Cancel',
+                        style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF475569))),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitRegistration,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: _isSubmitting
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
                         : Text(
                             widget.existingVisit != null
                                 ? 'Save Changes'
-                                : (_autoCheckIn ? 'Register & Check In' : 'Register Visitor'),
-                            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                                : (_autoCheckIn
+                                    ? 'Register & Check In'
+                                    : 'Register Visitor'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white),
                           ),
                   ),
                 ],
@@ -889,9 +1037,11 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
               child: const Text('Cancel Entry'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626)),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Supervisor Override', style: TextStyle(color: Colors.white)),
+              child: const Text('Supervisor Override',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -906,7 +1056,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
 
     String? photoUrlPayload;
     if (_capturedPhotoBytes != null) {
-      photoUrlPayload = 'data:image/jpeg;base64,${base64Encode(_capturedPhotoBytes!)}';
+      photoUrlPayload =
+          'data:image/jpeg;base64,${base64Encode(_capturedPhotoBytes!)}';
     } else {
       photoUrlPayload = _existingPhotoUrl;
     }
@@ -914,16 +1065,24 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
     final payload = {
       'full_name': _nameController.text.trim(),
       'phone': _phoneController.text.trim(),
-      'email': _emailController.text.trim().isNotEmpty ? _emailController.text.trim() : null,
-      'company': _companyController.text.trim().isNotEmpty ? _companyController.text.trim() : null,
+      'email': _emailController.text.trim().isNotEmpty
+          ? _emailController.text.trim()
+          : null,
+      'company': _companyController.text.trim().isNotEmpty
+          ? _companyController.text.trim()
+          : null,
       'visitor_type': _visitorType,
       'id_type': _idType,
       'id_number_masked': _idNumberController.text.trim(),
       'purpose': _purposeController.text.trim(),
       'destination': _destination,
       'host_name': _hostController.text.trim(),
-      'vehicle_number': _vehicleController.text.trim().isNotEmpty ? _vehicleController.text.trim() : null,
-      'remarks': _remarksController.text.trim().isNotEmpty ? _remarksController.text.trim() : null,
+      'vehicle_number': _vehicleController.text.trim().isNotEmpty
+          ? _vehicleController.text.trim()
+          : null,
+      'remarks': _remarksController.text.trim().isNotEmpty
+          ? _remarksController.text.trim()
+          : null,
       'auto_check_in': _autoCheckIn,
       'has_photo': photoUrlPayload != null && photoUrlPayload.isNotEmpty,
       'photo_url': photoUrlPayload,
@@ -968,7 +1127,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
             const SizedBox(width: 4),
             Text(
               label,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w600, color: color),
             ),
           ],
         ),
@@ -976,13 +1136,16 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
     );
   }
 
-  Widget _buildResponsiveRow({required bool isNarrow, required List<Widget> children}) {
+  Widget _buildResponsiveRow(
+      {required bool isNarrow, required List<Widget> children}) {
     if (isNarrow) {
       return Column(
-        children: children.map((c) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: c,
-        )).toList(),
+        children: children
+            .map((c) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: c,
+                ))
+            .toList(),
       );
     }
     return Row(
@@ -1036,20 +1199,32 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
           maxLines: maxLines,
           onChanged: onChanged,
           validator: validator,
-          style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          style: TextStyle(
+              fontSize: 12.5,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            hintStyle: TextStyle(
+                fontSize: 12,
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             filled: true,
             fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              borderSide: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
           ),
         ),
@@ -1080,17 +1255,23 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : Colors.white,
-            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: DropdownButtonHideUnderline(
             child: AppSearchableDropdown<String>.fromMenuItems(
               value: items.contains(value) ? value : items.first,
               isExpanded: true,
-              style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
               dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               onChanged: onChanged,
-              items: items.map((it) => DropdownMenuItem(value: it, child: Text(it))).toList(),
+              items: items
+                  .map((it) => DropdownMenuItem(value: it, child: Text(it)))
+                  .toList(),
             ),
           ),
         ),
@@ -1098,14 +1279,16 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
     );
   }
 
-  Widget _buildDocumentAttachmentCard(AttachedVisitorDoc doc, int index, bool isDark) {
+  Widget _buildDocumentAttachmentCard(
+      AttachedVisitorDoc doc, int index, bool isDark) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1118,7 +1301,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                   color: const Color(0xFFDBEAFE),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.description_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
+                child: Icon(Icons.description_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1126,26 +1310,39 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      doc.nameController.text.isNotEmpty ? doc.nameController.text : 'Attachment #${index + 1}',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      doc.nameController.text.isNotEmpty
+                          ? doc.nameController.text
+                          : 'Attachment #${index + 1}',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       doc.bytes != null
                           ? '${(doc.bytes!.length / 1024).toStringAsFixed(1)} KB • Ready to upload'
-                          : (doc.url != null && doc.url!.isNotEmpty ? 'Attached document • Verified' : 'No file attached'),
-                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF16A34A), fontWeight: FontWeight.w500),
+                          : (doc.url != null && doc.url!.isNotEmpty
+                              ? 'Attached document • Verified'
+                              : 'No file attached'),
+                      style: const TextStyle(
+                          fontSize: 10.5,
+                          color: Color(0xFF16A34A),
+                          fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
               ),
               TextButton.icon(
                 icon: const Icon(Icons.upload_file_rounded, size: 14),
-                label: const Text('Change File', style: TextStyle(fontSize: 11)),
+                label:
+                    const Text('Change File', style: TextStyle(fontSize: 11)),
                 onPressed: () => _pickFileForDoc(doc),
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFDC2626), size: 18),
+                icon: const Icon(Icons.delete_outline_rounded,
+                    color: Color(0xFFDC2626), size: 18),
                 tooltip: 'Remove Attachment',
                 onPressed: () {
                   setState(() {
@@ -1159,17 +1356,30 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
           const SizedBox(height: 10),
           Text(
             'Document Type (Type custom name, e.g. Adhar, Driving License, RC) *',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF334155)),
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF334155)),
           ),
           const SizedBox(height: 6),
           TextField(
             controller: doc.typeController,
-            style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            style: TextStyle(
+                fontSize: 12.5,
+                color: isDark ? Colors.white : const Color(0xFF0F172A)),
             decoration: InputDecoration(
-              hintText: 'Type document type (e.g. Adhar, PAN, Driving License)...',
-              hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              hintText:
+                  'Type document type (e.g. Adhar, PAN, Driving License)...',
+              hintStyle: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               isDense: true,
             ),
             onChanged: (_) => setState(() {}),
@@ -1178,8 +1388,16 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
           Wrap(
             spacing: 6,
             runSpacing: 4,
-            children: ['Adhar', 'PAN Card', 'Driving License', 'Vehicle RC', 'Passport', 'Voter ID'].map((chip) {
-              final isSelected = doc.typeController.text.trim().toLowerCase() == chip.toLowerCase();
+            children: [
+              'Adhar',
+              'PAN Card',
+              'Driving License',
+              'Vehicle RC',
+              'Passport',
+              'Voter ID'
+            ].map((chip) {
+              final isSelected = doc.typeController.text.trim().toLowerCase() ==
+                  chip.toLowerCase();
               return InkWell(
                 onTap: () {
                   setState(() {
@@ -1188,9 +1406,14 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFE2E8F0)),
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : (isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFE2E8F0)),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1198,7 +1421,11 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w500,
-                      color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569)),
                     ),
                   ),
                 ),
@@ -1223,7 +1450,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF475569),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1233,7 +1462,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
               'Search student / staff',
               style: TextStyle(
                 fontSize: 10,
-                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                color:
+                    isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               ),
             ),
           ],
@@ -1244,13 +1474,16 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
           displayStringForOption: (item) => item.displayName,
           optionsBuilder: (textEditingValue) async {
             final query = textEditingValue.text.trim();
-            if (query.length < 2) return const Iterable<HostSearchResultItem>.empty();
+            if (query.length < 2)
+              return const Iterable<HostSearchResultItem>.empty();
             final notifier = ref.read(visitorsProvider.notifier);
             return await notifier.searchHosts(query);
           },
           onSelected: (item) {
             _hostController.text = item.displayName;
-            if (item.isStudent && item.hostelRoom != null && item.hostelRoom!.isNotEmpty) {
+            if (item.isStudent &&
+                item.hostelRoom != null &&
+                item.hostelRoom!.isNotEmpty) {
               if (item.hostelRoom!.toLowerCase().contains('girls')) {
                 setState(() => _destination = 'Girls Hostel');
               } else if (item.hostelRoom!.toLowerCase().contains('boys')) {
@@ -1258,7 +1491,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
               }
             }
           },
-          fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+          fieldViewBuilder:
+              (context, controller, focusNode, onEditingComplete) {
             controller.addListener(() {
               if (_hostController.text != controller.text) {
                 _hostController.text = controller.text;
@@ -1267,22 +1501,37 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
             return TextFormField(
               controller: controller,
               focusNode: focusNode,
-              validator: (v) => v == null || v.trim().isEmpty ? 'Host required' : null,
-              style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Host required' : null,
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
               decoration: InputDecoration(
                 hintText: 'e.g. Rahul Sharma, Anita Desai, Principal',
-                hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                prefixIcon: Icon(Icons.person_search_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                hintStyle: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8)),
+                prefixIcon: Icon(Icons.person_search_rounded,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 filled: true,
                 fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  borderSide: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
               ),
             );
@@ -1295,23 +1544,34 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                 borderRadius: BorderRadius.circular(8),
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280, maxWidth: 360),
+                  constraints:
+                      const BoxConstraints(maxHeight: 280, maxWidth: 360),
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     shrinkWrap: true,
                     itemCount: options.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    separatorBuilder: (_, __) => Divider(
+                        height: 1,
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                     itemBuilder: (context, index) {
                       final item = options.elementAt(index);
                       return ListTile(
                         dense: true,
                         leading: CircleAvatar(
                           radius: 16,
-                          backgroundColor: item.isStudent ? const Color(0xFFEFF6FF) : const Color(0xFFF3E8FF),
+                          backgroundColor: item.isStudent
+                              ? const Color(0xFFEFF6FF)
+                              : const Color(0xFFF3E8FF),
                           child: Icon(
-                            item.isStudent ? Icons.school_rounded : Icons.business_center_rounded,
+                            item.isStudent
+                                ? Icons.school_rounded
+                                : Icons.business_center_rounded,
                             size: 16,
-                            color: item.isStudent ? Theme.of(context).colorScheme.primary : Color(0xFF9333EA),
+                            color: item.isStudent
+                                ? Theme.of(context).colorScheme.primary
+                                : const Color(0xFF9333EA),
                           ),
                         ),
                         title: Row(
@@ -1322,15 +1582,20 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: item.isStudent ? const Color(0xFFDBEAFE) : const Color(0xFFF3E8FF),
+                                color: item.isStudent
+                                    ? const Color(0xFFDBEAFE)
+                                    : const Color(0xFFF3E8FF),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -1338,7 +1603,9 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                 style: TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
-                                  color: item.isStudent ? const Color(0xFF1D4ED8) : const Color(0xFF7E22CE),
+                                  color: item.isStudent
+                                      ? const Color(0xFF1D4ED8)
+                                      : const Color(0xFF7E22CE),
                                 ),
                               ),
                             ),
@@ -1350,22 +1617,31 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                             Text(
                               item.isStudent
                                   ? 'Class ${item.classSection ?? '-'} • Roll ${item.rollNumber ?? '-'}'
-                                  : (item.department.isNotEmpty ? item.department : (item.designation ?? 'Staff')),
+                                  : (item.department.isNotEmpty
+                                      ? item.department
+                                      : (item.designation ?? 'Staff')),
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
-                            if (item.hostelRoom != null && item.hostelRoom!.isNotEmpty)
+                            if (item.hostelRoom != null &&
+                                item.hostelRoom!.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.hotel_rounded, size: 12, color: Color(0xFF0D9488)),
+                                    const Icon(Icons.hotel_rounded,
+                                        size: 12, color: Color(0xFF0D9488)),
                                     const SizedBox(width: 4),
                                     Text(
                                       'Hostel: ${item.hostelRoom}',
-                                      style: const TextStyle(fontSize: 10.5, color: Color(0xFF0D9488), fontWeight: FontWeight.w600),
+                                      style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: Color(0xFF0D9488),
+                                          fontWeight: FontWeight.w600),
                                     ),
                                   ],
                                 ),
@@ -1373,20 +1649,26 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                             if (item.hasActiveOuting)
                               Container(
                                 margin: const EdgeInsets.only(top: 3),
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFFEF3C7),
                                   borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: const Color(0xFFF59E0B)),
+                                  border: Border.all(
+                                      color: const Color(0xFFF59E0B)),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(Icons.directions_walk, size: 12, color: Color(0xFFB45309)),
+                                    const Icon(Icons.directions_walk,
+                                        size: 12, color: Color(0xFFB45309)),
                                     const SizedBox(width: 4),
                                     Text(
                                       'OUTING PASS ACTIVE: ${item.outingDetails ?? "Approved"}',
-                                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
+                                      style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFB45309)),
                                     ),
                                   ],
                                 ),

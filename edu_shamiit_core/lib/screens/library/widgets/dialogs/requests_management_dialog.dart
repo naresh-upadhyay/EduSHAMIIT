@@ -3,15 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/circulation_provider.dart';
 import '../../models/circulation_models.dart';
 
-
 class RequestsManagementDialog extends ConsumerStatefulWidget {
   const RequestsManagementDialog({super.key});
 
   @override
-  ConsumerState<RequestsManagementDialog> createState() => _RequestsManagementDialogState();
+  ConsumerState<RequestsManagementDialog> createState() =>
+      _RequestsManagementDialogState();
 }
 
-class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDialog> {
+class _RequestsManagementDialogState
+    extends ConsumerState<RequestsManagementDialog> {
   bool _isLoading = true;
 
   @override
@@ -56,7 +57,8 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
                         color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.assignment_late_outlined, color: Color(0xFFF59E0B), size: 20),
+                      child: const Icon(Icons.assignment_late_outlined,
+                          color: Color(0xFFF59E0B), size: 20),
                     ),
                     const SizedBox(width: 12),
                     Text(
@@ -79,8 +81,10 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
 
             if (_isLoading)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                    child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.primary)),
               )
             else if (requests.isEmpty)
               Padding(
@@ -88,13 +92,28 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(Icons.inbox_rounded, size: 40, color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      Icon(Icons.inbox_rounded,
+                          size: 40,
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
                       const SizedBox(height: 8),
-                      Text('No pending book requests.', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                      Text('No pending book requests.',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A))),
                       const SizedBox(height: 4),
-                      Text('When members request books online, they will show up here for librarian review.',
+                      Text(
+                          'When members request books online, they will show up here for librarian review.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B))),
                     ],
                   ),
                 ),
@@ -128,13 +147,15 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
     );
   }
 
-  Widget _buildRequestCard(LibraryRequestModel req, CirculationNotifier notifier, bool isDark) {
+  Widget _buildRequestCard(
+      LibraryRequestModel req, CirculationNotifier notifier, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,7 +165,10 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
             children: [
               Text(
                 req.bookTitle,
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -152,18 +176,27 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
                   color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Text(req.status, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B))),
+                child: Text(req.status,
+                    style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF59E0B))),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             'Requested by ${req.memberName} (${req.memberCode} • ${req.memberRole}) on ${req.formattedCreatedAt}',
-            style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            style: TextStyle(
+                fontSize: 11.5,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           if (req.reason != null && req.reason!.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text('Reason: "${req.reason}"', style: const TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic)),
+            Text('Reason: "${req.reason}"',
+                style: const TextStyle(
+                    fontSize: 11.5, fontStyle: FontStyle.italic)),
           ],
           const SizedBox(height: 8),
           Row(
@@ -174,28 +207,36 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: req.availableCopies > 0 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                  color: req.availableCopies > 0
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFFEF4444),
                 ),
               ),
               Row(
                 children: [
                   TextButton.icon(
-                    icon: const Icon(Icons.close_rounded, size: 15, color: Color(0xFFEF4444)),
-                    label: const Text('Reject', style: TextStyle(color: Color(0xFFEF4444), fontSize: 12)),
+                    icon: const Icon(Icons.close_rounded,
+                        size: 15, color: Color(0xFFEF4444)),
+                    label: const Text('Reject',
+                        style:
+                            TextStyle(color: Color(0xFFEF4444), fontSize: 12)),
                     onPressed: () => _promptRejection(req.id, notifier),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     icon: const Icon(Icons.check_rounded, size: 15),
-                    label: const Text('Approve & Issue', style: TextStyle(fontSize: 12)),
+                    label: const Text('Approve & Issue',
+                        style: TextStyle(fontSize: 12)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                     ),
                     onPressed: req.availableCopies > 0
                         ? () async {
-                            final ok = await notifier.processRequest(requestId: req.id, action: 'ISSUE');
+                            final ok = await notifier.processRequest(
+                                requestId: req.id, action: 'ISSUE');
                             if (ok) _loadRequests();
                           }
                         : null,
@@ -217,12 +258,17 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
         title: const Text('Reject Library Request'),
         content: TextField(
           controller: reasonCtrl,
-          decoration: const InputDecoration(hintText: 'Enter reason for rejection...'),
+          decoration:
+              const InputDecoration(hintText: 'Enter reason for rejection...'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white),
             onPressed: () async {
               if (reasonCtrl.text.trim().isNotEmpty) {
                 Navigator.of(ctx).pop();

@@ -24,17 +24,20 @@ class DeviceLocationExplorerCard extends StatefulWidget {
   });
 
   @override
-  State<DeviceLocationExplorerCard> createState() => _DeviceLocationExplorerCardState();
+  State<DeviceLocationExplorerCard> createState() =>
+      _DeviceLocationExplorerCardState();
 }
 
-class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard> {
+class _DeviceLocationExplorerCardState
+    extends State<DeviceLocationExplorerCard> {
   String _searchQuery = '';
   final Set<String> _expandedNodeIds = {'entire_campus', 'B1', 'GF', '1F'};
 
   @override
   void didUpdateWidget(covariant DeviceLocationExplorerCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selectedNodeId != null && widget.selectedNodeId != oldWidget.selectedNodeId) {
+    if (widget.selectedNodeId != null &&
+        widget.selectedNodeId != oldWidget.selectedNodeId) {
       _expandedNodeIds.add(widget.selectedNodeId!);
     }
   }
@@ -63,7 +66,8 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                Icon(Icons.account_tree_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
+                Icon(Icons.account_tree_outlined,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -82,7 +86,8 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
                     onTap: widget.onClearLocation,
                     borderRadius: BorderRadius.circular(4),
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
                       child: Text(
                         'Reset',
                         style: TextStyle(
@@ -104,17 +109,27 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
               margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.location_on, size: 13, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.location_on,
+                      size: 13, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      widget.selectedBreadcrumb ?? widget.selectedNodeId ?? 'Filtered',
+                      widget.selectedBreadcrumb ??
+                          widget.selectedNodeId ??
+                          'Filtered',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -126,7 +141,9 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
                   if (widget.onClearLocation != null)
                     InkWell(
                       onTap: widget.onClearLocation,
-                      child: Icon(Icons.close_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                      child: Icon(Icons.close_rounded,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                 ],
               ),
@@ -138,25 +155,38 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
             child: SizedBox(
               height: 32,
               child: TextField(
-                onChanged: (val) => setState(() => _searchQuery = val.toLowerCase()),
-                style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                onChanged: (val) =>
+                    setState(() => _searchQuery = val.toLowerCase()),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
                 decoration: InputDecoration(
                   hintText: 'Search building, floor, room...',
                   hintStyle: const TextStyle(
                     fontSize: 11.5,
                     color: Color(0xFF94A3B8),
                   ),
-                  prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
+                  prefixIcon: const Icon(Icons.search,
+                      size: 16, color: Color(0xFF94A3B8)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                 ),
               ),
@@ -170,9 +200,12 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.tree != null && widget.tree!.children.isNotEmpty) ...[
+                  if (widget.tree != null &&
+                      widget.tree!.children.isNotEmpty) ...[
                     if (_searchQuery.isNotEmpty &&
-                        !widget.tree!.name.toLowerCase().contains(_searchQuery) &&
+                        !widget.tree!.name
+                            .toLowerCase()
+                            .contains(_searchQuery) &&
                         !_hasMatchingChild(widget.tree!, _searchQuery))
                       Padding(
                         padding: const EdgeInsets.all(16.0),
@@ -180,7 +213,9 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
                           'No matching locations found',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -215,21 +250,26 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
     String? parentFloorId,
     String? parentFloorName,
   }) {
-    if (_searchQuery.isNotEmpty && !node.name.toLowerCase().contains(_searchQuery)) {
+    if (_searchQuery.isNotEmpty &&
+        !node.name.toLowerCase().contains(_searchQuery)) {
       final hasMatching = _hasMatchingChild(node, _searchQuery);
       if (!hasMatching) return const SizedBox.shrink();
     }
 
-    final nodeId = node.id.isNotEmpty ? node.id : (node.code.isNotEmpty ? node.code : 'root');
-    final isExpanded = _expandedNodeIds.contains(nodeId) || _searchQuery.isNotEmpty || level == 0;
-    
+    final nodeId = node.id.isNotEmpty
+        ? node.id
+        : (node.code.isNotEmpty ? node.code : 'root');
+    final isExpanded = _expandedNodeIds.contains(nodeId) ||
+        _searchQuery.isNotEmpty ||
+        level == 0;
+
     // Check if currently selected
     final activeSel = widget.selectedNodeId;
-    final isSelected = activeSel != null && (
-      activeSel == nodeId ||
-      (node.code.isNotEmpty && activeSel == node.code) ||
-      (level == 0 && (activeSel == 'entire_campus' || activeSel == 'All'))
-    );
+    final isSelected = activeSel != null &&
+        (activeSel == nodeId ||
+            (node.code.isNotEmpty && activeSel == node.code) ||
+            (level == 0 &&
+                (activeSel == 'entire_campus' || activeSel == 'All')));
 
     IconData icon;
     if (level == 0) {
@@ -242,12 +282,16 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
       icon = Icons.meeting_room_outlined;
     }
 
-    final title = '${node.name}${node.deviceCount > 0 ? " (${node.deviceCount})" : ""}';
+    final title =
+        '${node.name}${node.deviceCount > 0 ? " (${node.deviceCount})" : ""}';
 
     // Track ancestry for child nodes
-    final currentBldId = level == 1 ? (node.id.isNotEmpty ? node.id : node.code) : parentBuildingId;
+    final currentBldId = level == 1
+        ? (node.id.isNotEmpty ? node.id : node.code)
+        : parentBuildingId;
     final currentBldName = level == 1 ? node.name : parentBuildingName;
-    final currentFloorId = level == 2 ? (node.id.isNotEmpty ? node.id : node.code) : parentFloorId;
+    final currentFloorId =
+        level == 2 ? (node.id.isNotEmpty ? node.id : node.code) : parentFloorId;
     final currentFloorName = level == 2 ? node.name : parentFloorName;
 
     return Column(
@@ -269,20 +313,25 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
             });
 
             if (level == 0) {
-              widget.onLocationSelected(null, null, null, 'entire_campus', 'Entire Campus');
+              widget.onLocationSelected(
+                  null, null, null, 'entire_campus', 'Entire Campus');
             } else if (level == 1) {
               final bldVal = node.id.isNotEmpty ? node.id : node.code;
               widget.onLocationSelected(bldVal, null, null, nodeId, node.name);
             } else if (level == 2) {
               final flVal = node.id.isNotEmpty ? node.id : node.code;
-              final crumb = currentBldName != null ? '$currentBldName > ${node.name}' : node.name;
-              widget.onLocationSelected(currentBldId, flVal, null, nodeId, crumb);
+              final crumb = currentBldName != null
+                  ? '$currentBldName > ${node.name}'
+                  : node.name;
+              widget.onLocationSelected(
+                  currentBldId, flVal, null, nodeId, crumb);
             } else {
               final rmVal = node.id.isNotEmpty ? node.id : node.code;
               final crumb = (currentBldName != null && currentFloorName != null)
                   ? '$currentBldName > $currentFloorName > ${node.name}'
                   : node.name;
-              widget.onLocationSelected(currentBldId, currentFloorId, rmVal, nodeId, crumb);
+              widget.onLocationSelected(
+                  currentBldId, currentFloorId, rmVal, nodeId, crumb);
             }
           },
         ),
@@ -310,7 +359,8 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
 
   Widget _buildEntireCampusFallback(bool isDark) {
     final activeSel = widget.selectedNodeId;
-    final isCampusSelected = activeSel == null || activeSel == 'entire_campus' || activeSel == 'All';
+    final isCampusSelected =
+        activeSel == null || activeSel == 'entire_campus' || activeSel == 'All';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -322,29 +372,45 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
           isSelected: isCampusSelected,
           level: 0,
           onTap: () {
-            widget.onLocationSelected(null, null, null, 'entire_campus', 'Entire Campus');
+            widget.onLocationSelected(
+                null, null, null, 'entire_campus', 'Entire Campus');
           },
         ),
 
         // Buildings (B1 to B6)
         _buildBuildingNode('B1', 'B1 - Academic Block (A)', 217, true, isDark, [
-          _buildFloorNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor (37)', true, isDark, [
-            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor', 'CR-1', 'Room CR-1 (Conference Room)', 6, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor', 'CL-1', 'Room CL-1 (Computer Lab - 1)', 6, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor', 'G001', 'Room G001 (Reception)', 6, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor', 'G002', 'Room G002 (Grade 1 - Section A)', 6, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor', 'G003', 'Room G003 (Grade 1 - Section B)', 5, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor', 'G004', 'Room G004 (Grade 1 - Section C)', 4, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor', 'G005', 'Room G005 (Grade 1 - Section D)', 4, isDark),
+          _buildFloorNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor (37)',
+              true, isDark, [
+            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor',
+                'CR-1', 'Room CR-1 (Conference Room)', 6, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor',
+                'CL-1', 'Room CL-1 (Computer Lab - 1)', 6, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor',
+                'G001', 'Room G001 (Reception)', 6, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor',
+                'G002', 'Room G002 (Grade 1 - Section A)', 6, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor',
+                'G003', 'Room G003 (Grade 1 - Section B)', 5, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor',
+                'G004', 'Room G004 (Grade 1 - Section C)', 4, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', 'GF', 'Ground Floor',
+                'G005', 'Room G005 (Grade 1 - Section D)', 4, isDark),
           ]),
-          _buildFloorNode('B1', 'Academic Block (A)', '1F', 'First Floor (29)', false, isDark, [
-            _buildRoomNode('B1', 'Academic Block (A)', '1F', 'First Floor', 'A1-101', 'Room A1-101 (Classroom)', 7, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', '1F', 'First Floor', 'A1-102', 'Room A1-102 (Classroom)', 6, isDark),
-            _buildRoomNode('B1', 'Academic Block (A)', '1F', 'First Floor', 'A1-103', 'Room A1-103 (Classroom)', 8, isDark),
+          _buildFloorNode('B1', 'Academic Block (A)', '1F', 'First Floor (29)',
+              false, isDark, [
+            _buildRoomNode('B1', 'Academic Block (A)', '1F', 'First Floor',
+                'A1-101', 'Room A1-101 (Classroom)', 7, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', '1F', 'First Floor',
+                'A1-102', 'Room A1-102 (Classroom)', 6, isDark),
+            _buildRoomNode('B1', 'Academic Block (A)', '1F', 'First Floor',
+                'A1-103', 'Room A1-103 (Classroom)', 8, isDark),
           ]),
-          _buildFloorNode('B1', 'Academic Block (A)', '2F', 'Second Floor (12)', false, isDark, []),
-          _buildFloorNode('B1', 'Academic Block (A)', 'F3', 'Third Floor (F3) (3)', false, isDark, []),
-          _buildFloorNode('B1', 'Academic Block (A)', 'F4', 'Fourth Floor (F4) (2)', false, isDark, []),
+          _buildFloorNode('B1', 'Academic Block (A)', '2F', 'Second Floor (12)',
+              false, isDark, []),
+          _buildFloorNode('B1', 'Academic Block (A)', 'F3',
+              'Third Floor (F3) (3)', false, isDark, []),
+          _buildFloorNode('B1', 'Academic Block (A)', 'F4',
+              'Fourth Floor (F4) (2)', false, isDark, []),
         ]),
         _buildBuildingNode('B2', 'B2 - Science Block', 1, false, isDark, []),
         _buildBuildingNode('B3', 'B3 - Admin Block', 1, false, isDark, []),
@@ -363,11 +429,14 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
     bool isDark,
     List<Widget> children,
   ) {
-    if (_searchQuery.isNotEmpty && !title.toLowerCase().contains(_searchQuery)) {
+    if (_searchQuery.isNotEmpty &&
+        !title.toLowerCase().contains(_searchQuery)) {
       return const SizedBox.shrink();
     }
 
-    final isExpanded = _expandedNodeIds.contains(bldCode) || _searchQuery.isNotEmpty || isDefaultExpanded;
+    final isExpanded = _expandedNodeIds.contains(bldCode) ||
+        _searchQuery.isNotEmpty ||
+        isDefaultExpanded;
     final isSelected = widget.selectedNodeId == bldCode;
 
     return Column(
@@ -404,7 +473,9 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
     bool isDark,
     List<Widget> children,
   ) {
-    final isExpanded = _expandedNodeIds.contains(floorCode) || _searchQuery.isNotEmpty || isDefaultExpanded;
+    final isExpanded = _expandedNodeIds.contains(floorCode) ||
+        _searchQuery.isNotEmpty ||
+        isDefaultExpanded;
     final isSelected = widget.selectedNodeId == floorCode;
 
     return Column(
@@ -424,7 +495,8 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
                 _expandedNodeIds.add(floorCode);
               }
             });
-            widget.onLocationSelected(bldCode, floorCode, null, floorCode, '$bldName > $title');
+            widget.onLocationSelected(
+                bldCode, floorCode, null, floorCode, '$bldName > $title');
           },
         ),
         if (isExpanded) ...children,
@@ -477,23 +549,31 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
       borderRadius: BorderRadius.circular(6),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 1),
-        padding: EdgeInsets.only(left: 8.0 + (level * 14.0), right: 8, top: 5, bottom: 5),
+        padding: EdgeInsets.only(
+            left: 8.0 + (level * 14.0), right: 8, top: 5, bottom: 5),
         decoration: BoxDecoration(
           color: isSelected
               ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: isSelected
-              ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.2)
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary, width: 1.2)
               : null,
         ),
         child: Row(
           children: [
             if (level < 3)
               Icon(
-                isExpanded ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_right_rounded,
+                isExpanded
+                    ? Icons.keyboard_arrow_down_rounded
+                    : Icons.keyboard_arrow_right_rounded,
                 size: 16,
-                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               )
             else
               const SizedBox(width: 16),
@@ -501,7 +581,11 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
             Icon(
               icon,
               size: 15,
-              color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 6),
             Expanded(

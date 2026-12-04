@@ -53,7 +53,8 @@ class SelectedLocationItem {
           displayName == other.displayName;
 
   @override
-  int get hashCode => roomId.hashCode ^ facilityId.hashCode ^ displayName.hashCode;
+  int get hashCode =>
+      roomId.hashCode ^ facilityId.hashCode ^ displayName.hashCode;
 }
 
 class LocationMultiSelector extends ConsumerStatefulWidget {
@@ -71,7 +72,8 @@ class LocationMultiSelector extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<LocationMultiSelector> createState() => _LocationMultiSelectorState();
+  ConsumerState<LocationMultiSelector> createState() =>
+      _LocationMultiSelectorState();
 }
 
 class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
@@ -87,7 +89,8 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
     _selectedItems.addAll(widget.initialSelected);
     if (widget.initialSourceTab != 0) {
       _sourceTab = widget.initialSourceTab;
-    } else if (widget.initialSelected.any((item) => item.locationType == 'facility')) {
+    } else if (widget.initialSelected
+        .any((item) => item.locationType == 'facility')) {
       _sourceTab = 1;
     }
   }
@@ -138,9 +141,11 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final textMuted =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final campusState = ref.watch(campusProvider);
     final facilitiesState = ref.watch(facilitiesProvider);
@@ -158,8 +163,10 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
     // Filter rooms by building, floor, and search query
     final searchQuery = _searchController.text.trim().toLowerCase();
     final filteredRooms = rooms.where((r) {
-      if (_selectedBuildingId != null && r.buildingId != _selectedBuildingId) return false;
-      if (_selectedFloorId != null && r.floorId != _selectedFloorId) return false;
+      if (_selectedBuildingId != null && r.buildingId != _selectedBuildingId)
+        return false;
+      if (_selectedFloorId != null && r.floorId != _selectedFloorId)
+        return false;
       if (searchQuery.isNotEmpty) {
         final match = r.name.toLowerCase().contains(searchQuery) ||
             r.roomNumber.toLowerCase().contains(searchQuery) ||
@@ -175,7 +182,9 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
         final name = (f['name'] ?? '').toString().toLowerCase();
         final code = (f['code'] ?? '').toString().toLowerCase();
         final category = (f['category'] ?? '').toString().toLowerCase();
-        if (!name.contains(searchQuery) && !code.contains(searchQuery) && !category.contains(searchQuery)) {
+        if (!name.contains(searchQuery) &&
+            !code.contains(searchQuery) &&
+            !category.contains(searchQuery)) {
           return false;
         }
       }
@@ -196,11 +205,16 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
                     color: _sourceTab == 0
-                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.15)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: _sourceTab == 0 ? Theme.of(context).colorScheme.primary : borderColor,
+                      color: _sourceTab == 0
+                          ? Theme.of(context).colorScheme.primary
+                          : borderColor,
                     ),
                   ),
                   child: Row(
@@ -209,15 +223,21 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                       Icon(
                         Icons.meeting_room_outlined,
                         size: 16,
-                        color: _sourceTab == 0 ? Theme.of(context).colorScheme.primary : textMuted,
+                        color: _sourceTab == 0
+                            ? Theme.of(context).colorScheme.primary
+                            : textMuted,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Buildings & Rooms',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: _sourceTab == 0 ? FontWeight.w700 : FontWeight.w500,
-                          color: _sourceTab == 0 ? Theme.of(context).colorScheme.primary : textMuted,
+                          fontWeight: _sourceTab == 0
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _sourceTab == 0
+                              ? Theme.of(context).colorScheme.primary
+                              : textMuted,
                         ),
                       ),
                     ],
@@ -238,7 +258,9 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: _sourceTab == 1 ? const Color(0xFF8B5CF6) : borderColor,
+                      color: _sourceTab == 1
+                          ? const Color(0xFF8B5CF6)
+                          : borderColor,
                     ),
                   ),
                   child: Row(
@@ -247,15 +269,21 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                       Icon(
                         Icons.park_outlined,
                         size: 16,
-                        color: _sourceTab == 1 ? const Color(0xFF8B5CF6) : textMuted,
+                        color: _sourceTab == 1
+                            ? const Color(0xFF8B5CF6)
+                            : textMuted,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Campus Facilities',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: _sourceTab == 1 ? FontWeight.w700 : FontWeight.w500,
-                          color: _sourceTab == 1 ? const Color(0xFF8B5CF6) : textMuted,
+                          fontWeight: _sourceTab == 1
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _sourceTab == 1
+                              ? const Color(0xFF8B5CF6)
+                              : textMuted,
                         ),
                       ),
                     ],
@@ -283,7 +311,9 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   onChanged: (_) => setState(() {}),
                   style: TextStyle(fontSize: 12, color: textPrimary),
                   decoration: InputDecoration(
-                    hintText: _sourceTab == 0 ? 'Search rooms by name, number, type...' : 'Search facilities...',
+                    hintText: _sourceTab == 0
+                        ? 'Search rooms by name, number, type...'
+                        : 'Search facilities...',
                     hintStyle: TextStyle(fontSize: 11.5, color: textMuted),
                     prefixIcon: Icon(Icons.search, size: 15, color: textMuted),
                     border: InputBorder.none,
@@ -299,9 +329,13 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   setState(() {
                     if (_sourceTab == 0) {
                       for (final r in filteredRooms) {
-                        final b = buildings.where((x) => x.id == r.buildingId).firstOrNull;
-                        final f = floors.where((x) => x.id == r.floorId).firstOrNull;
-                        final display = '${b?.code ?? "B"}/${r.roomNumber.isNotEmpty ? r.roomNumber : r.name}';
+                        final b = buildings
+                            .where((x) => x.id == r.buildingId)
+                            .firstOrNull;
+                        final f =
+                            floors.where((x) => x.id == r.floorId).firstOrNull;
+                        final display =
+                            '${b?.code ?? "B"}/${r.roomNumber.isNotEmpty ? r.roomNumber : r.name}';
                         _selectedItems.add(SelectedLocationItem(
                           buildingId: r.buildingId,
                           buildingName: b?.name,
@@ -328,7 +362,8 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   _notifyChange();
                 },
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   visualDensity: VisualDensity.compact,
                 ),
                 child: const Text('Select All', style: TextStyle(fontSize: 11)),
@@ -339,10 +374,12 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   _notifyChange();
                 },
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   visualDensity: VisualDensity.compact,
                 ),
-                child: Text('Clear', style: TextStyle(fontSize: 11, color: Colors.red[400])),
+                child: Text('Clear',
+                    style: TextStyle(fontSize: 11, color: Colors.red[400])),
               ),
             ],
           ],
@@ -361,12 +398,17 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   decoration: InputDecoration(
                     labelText: 'Building',
                     labelStyle: const TextStyle(fontSize: 11),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6)),
                     isDense: true,
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All Buildings', style: TextStyle(fontSize: 11.5))),
+                    const DropdownMenuItem(
+                        value: null,
+                        child: Text('All Buildings',
+                            style: TextStyle(fontSize: 11.5))),
                     ...buildings.map((b) => DropdownMenuItem(
                           value: b.id,
                           child: Text(
@@ -393,12 +435,17 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   decoration: InputDecoration(
                     labelText: 'Floor',
                     labelStyle: const TextStyle(fontSize: 11),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6)),
                     isDense: true,
                   ),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All Floors', style: TextStyle(fontSize: 11.5))),
+                    const DropdownMenuItem(
+                        value: null,
+                        child: Text('All Floors',
+                            style: TextStyle(fontSize: 11.5))),
                     ...filteredFloors.map((f) => DropdownMenuItem(
                           value: f.id,
                           child: Text(
@@ -432,7 +479,9 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
-                            rooms.isEmpty ? 'No rooms loaded. Check Buildings tab.' : 'No rooms match your filter.',
+                            rooms.isEmpty
+                                ? 'No rooms loaded. Check Buildings tab.'
+                                : 'No rooms match your filter.',
                             style: TextStyle(fontSize: 11.5, color: textMuted),
                           ),
                         ),
@@ -442,9 +491,14 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                         itemCount: filteredRooms.length,
                         itemBuilder: (context, idx) {
                           final r = filteredRooms[idx];
-                          final b = buildings.where((x) => x.id == r.buildingId).firstOrNull;
-                          final f = floors.where((x) => x.id == r.floorId).firstOrNull;
-                          final display = '${b?.code ?? "B"}/${r.roomNumber.isNotEmpty ? r.roomNumber : r.name}';
+                          final b = buildings
+                              .where((x) => x.id == r.buildingId)
+                              .firstOrNull;
+                          final f = floors
+                              .where((x) => x.id == r.floorId)
+                              .firstOrNull;
+                          final display =
+                              '${b?.code ?? "B"}/${r.roomNumber.isNotEmpty ? r.roomNumber : r.name}';
                           final item = SelectedLocationItem(
                             buildingId: r.buildingId,
                             buildingName: b?.name,
@@ -468,16 +522,20 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                                 '$display (${r.roomType})',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
                                   color: textPrimary,
                                 ),
                               ),
                               subtitle: Text(
                                 'Cap: ${r.maxCapacity > 0 ? r.maxCapacity : r.seatingCapacity} seats • Status: ${r.operationalStatus}',
-                                style: TextStyle(fontSize: 10, color: textMuted),
+                                style:
+                                    TextStyle(fontSize: 10, color: textMuted),
                               ),
                               controlAffinity: ListTileControlAffinity.leading,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
                             ),
                           );
                         },
@@ -487,7 +545,9 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
-                            facilities.isEmpty ? 'No campus facilities registered.' : 'No facilities match filter.',
+                            facilities.isEmpty
+                                ? 'No campus facilities registered.'
+                                : 'No facilities match filter.',
                             style: TextStyle(fontSize: 11.5, color: textMuted),
                           ),
                         ),
@@ -518,16 +578,20 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                                 name,
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
                                   color: textPrimary,
                                 ),
                               ),
                               subtitle: Text(
                                 '$cat • Cap: ${fac['capacity'] ?? "N/A"}',
-                                style: TextStyle(fontSize: 10, color: textMuted),
+                                style:
+                                    TextStyle(fontSize: 10, color: textMuted),
                               ),
                               controlAffinity: ListTileControlAffinity.leading,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
                             ),
                           );
                         },
@@ -556,19 +620,26 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     if (widget.allowMultiple && _selectedItems.length > 1)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                          color:
+                              const Color(0xFF10B981).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text(
                           'Bulk Generation Mode',
-                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFF10B981)),
+                          style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF10B981)),
                         ),
                       ),
                   ],
@@ -580,11 +651,16 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   children: _selectedItems.map((it) {
                     final isFacility = it.locationType == 'facility';
                     return Chip(
-                      label: Text(it.displayName, style: const TextStyle(fontSize: 10.5)),
+                      label: Text(it.displayName,
+                          style: const TextStyle(fontSize: 10.5)),
                       avatar: Icon(
-                        isFacility ? Icons.park_outlined : Icons.meeting_room_outlined,
+                        isFacility
+                            ? Icons.park_outlined
+                            : Icons.meeting_room_outlined,
                         size: 13,
-                        color: isFacility ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary,
+                        color: isFacility
+                            ? const Color(0xFF8B5CF6)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                       deleteIcon: const Icon(Icons.close, size: 12),
                       onDeleted: () => _removeItem(it),

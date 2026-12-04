@@ -287,31 +287,42 @@ class _StudentScheduleTabState extends State<StudentScheduleTab> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _TripStopsColumn(
-                          title: 'Morning Trip',
-                          subtitle: '(Home → School)',
-                          headerBg: const Color(0xFFEFF6FF),
-                          icon: Icons.wb_sunny_outlined,
-                          iconColor: const Color(0xFF2563EB),
-                          stops: selectedDay.pickupSummary?.stops ?? const [],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _TripStopsColumn(
-                          title: 'Afternoon Trip',
-                          subtitle: '(School → Home)',
-                          headerBg: const Color(0xFFFFF7ED),
-                          icon: Icons.nights_stay_outlined,
-                          iconColor: const Color(0xFFEA580C),
-                          stops: selectedDay.dropSummary?.stops ?? const [],
-                        ),
-                      ),
-                    ],
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final morningCol = _TripStopsColumn(
+                        title: 'Morning Trip',
+                        subtitle: '(Home → School)',
+                        headerBg: const Color(0xFFEFF6FF),
+                        icon: Icons.wb_sunny_outlined,
+                        iconColor: const Color(0xFF2563EB),
+                        stops: selectedDay.pickupSummary?.stops ?? const [],
+                      );
+                      final afternoonCol = _TripStopsColumn(
+                        title: 'Afternoon Trip',
+                        subtitle: '(School → Home)',
+                        headerBg: const Color(0xFFFFF7ED),
+                        icon: Icons.nights_stay_outlined,
+                        iconColor: const Color(0xFFEA580C),
+                        stops: selectedDay.dropSummary?.stops ?? const [],
+                      );
+                      if (constraints.maxWidth < 330) {
+                        return Column(
+                          children: [
+                            morningCol,
+                            const SizedBox(height: 10),
+                            afternoonCol,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: morningCol),
+                          const SizedBox(width: 10),
+                          Expanded(child: afternoonCol),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

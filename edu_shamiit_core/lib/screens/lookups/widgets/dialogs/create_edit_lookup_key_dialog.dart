@@ -10,10 +10,12 @@ class CreateEditLookupKeyDialog extends ConsumerStatefulWidget {
   const CreateEditLookupKeyDialog({super.key, this.lookupKey});
 
   @override
-  ConsumerState<CreateEditLookupKeyDialog> createState() => _CreateEditLookupKeyDialogState();
+  ConsumerState<CreateEditLookupKeyDialog> createState() =>
+      _CreateEditLookupKeyDialogState();
 }
 
-class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyDialog> {
+class _CreateEditLookupKeyDialogState
+    extends ConsumerState<CreateEditLookupKeyDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _codeController;
@@ -26,16 +28,56 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
   final List<Map<String, String>> _initialValues = [];
 
   final List<Map<String, dynamic>> _iconOptions = [
-    {'name': 'folder_outlined', 'icon': Icons.folder_outlined, 'label': 'General'},
-    {'name': 'calendar_today_rounded', 'icon': Icons.calendar_today_rounded, 'label': 'Calendar'},
-    {'name': 'grid_view_rounded', 'icon': Icons.grid_view_rounded, 'label': 'Modules'},
-    {'name': 'directions_bus_rounded', 'icon': Icons.directions_bus_rounded, 'label': 'Transport'},
-    {'name': 'people_outline_rounded', 'icon': Icons.people_outline_rounded, 'label': 'Users'},
-    {'name': 'description_outlined', 'icon': Icons.description_outlined, 'label': 'Docs'},
-    {'name': 'receipt_long_rounded', 'icon': Icons.receipt_long_rounded, 'label': 'Finance'},
-    {'name': 'event_busy_rounded', 'icon': Icons.event_busy_rounded, 'label': 'Leave'},
-    {'name': 'account_balance_wallet_rounded', 'icon': Icons.account_balance_wallet_rounded, 'label': 'Fees'},
-    {'name': 'alt_route_rounded', 'icon': Icons.alt_route_rounded, 'label': 'Routes'},
+    {
+      'name': 'folder_outlined',
+      'icon': Icons.folder_outlined,
+      'label': 'General'
+    },
+    {
+      'name': 'calendar_today_rounded',
+      'icon': Icons.calendar_today_rounded,
+      'label': 'Calendar'
+    },
+    {
+      'name': 'grid_view_rounded',
+      'icon': Icons.grid_view_rounded,
+      'label': 'Modules'
+    },
+    {
+      'name': 'directions_bus_rounded',
+      'icon': Icons.directions_bus_rounded,
+      'label': 'Transport'
+    },
+    {
+      'name': 'people_outline_rounded',
+      'icon': Icons.people_outline_rounded,
+      'label': 'Users'
+    },
+    {
+      'name': 'description_outlined',
+      'icon': Icons.description_outlined,
+      'label': 'Docs'
+    },
+    {
+      'name': 'receipt_long_rounded',
+      'icon': Icons.receipt_long_rounded,
+      'label': 'Finance'
+    },
+    {
+      'name': 'event_busy_rounded',
+      'icon': Icons.event_busy_rounded,
+      'label': 'Leave'
+    },
+    {
+      'name': 'account_balance_wallet_rounded',
+      'icon': Icons.account_balance_wallet_rounded,
+      'label': 'Fees'
+    },
+    {
+      'name': 'alt_route_rounded',
+      'icon': Icons.alt_route_rounded,
+      'label': 'Routes'
+    },
     {'name': 'flag_rounded', 'icon': Icons.flag_rounded, 'label': 'Priority'},
   ];
 
@@ -94,20 +136,19 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
       final filteredVals = _initialValues
           .where((v) => v['value_name']!.trim().isNotEmpty)
           .map((v) {
-            var code = v['value_code']!.trim().toUpperCase();
-            if (code.isEmpty) {
-              code = v['value_name']!
-                  .trim()
-                  .toUpperCase()
-                  .replaceAll(RegExp(r'[^A-Z0-9]+'), '_');
-            }
-            return {
-              'value_name': v['value_name']!.trim(),
-              'value_code': code,
-              'status': 'ACTIVE',
-            };
-          })
-          .toList();
+        var code = v['value_code']!.trim().toUpperCase();
+        if (code.isEmpty) {
+          code = v['value_name']!
+              .trim()
+              .toUpperCase()
+              .replaceAll(RegExp(r'[^A-Z0-9]+'), '_');
+        }
+        return {
+          'value_name': v['value_name']!.trim(),
+          'value_code': code,
+          'status': 'ACTIVE',
+        };
+      }).toList();
 
       if (filteredVals.isNotEmpty) {
         payload['initial_values'] = filteredVals;
@@ -116,21 +157,27 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
 
     bool success;
     if (isEdit) {
-      success = await ref.read(lookupProvider.notifier).updateLookupKey(widget.lookupKey!.id, payload);
+      success = await ref
+          .read(lookupProvider.notifier)
+          .updateLookupKey(widget.lookupKey!.id, payload);
     } else {
-      success = await ref.read(lookupProvider.notifier).createLookupKey(payload);
+      success =
+          await ref.read(lookupProvider.notifier).createLookupKey(payload);
     }
 
     if (success && mounted) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isEdit ? 'Lookup key updated successfully!' : 'Lookup key created successfully!'),
+          content: Text(isEdit
+              ? 'Lookup key updated successfully!'
+              : 'Lookup key created successfully!'),
           backgroundColor: const Color(0xFF10B981),
         ),
       );
     } else if (mounted) {
-      final err = ref.read(lookupProvider).errorMessage ?? 'Failed to save lookup key';
+      final err =
+          ref.read(lookupProvider).errorMessage ?? 'Failed to save lookup key';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(err),
@@ -162,7 +209,9 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
               ),
@@ -172,10 +221,14 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(Icons.folder_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
+                    child: Icon(Icons.folder_outlined,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -187,7 +240,8 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         Text(
@@ -196,7 +250,9 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                               : 'Create a new independent key with initial values',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -230,11 +286,15 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                     TextFormField(
                       controller: _nameController,
                       onChanged: _onNameChanged,
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Lookup Key Name is required' : null,
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'Lookup Key Name is required'
+                          : null,
                       decoration: InputDecoration(
                         hintText: 'e.g. Calendar Category, Vehicle Fuel Type',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -248,7 +308,8 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF334155),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF334155),
                           ),
                         ),
                         if (!isEdit)
@@ -256,10 +317,13 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                             children: [
                               Checkbox(
                                 value: _autoCode,
-                                activeColor: Theme.of(context).colorScheme.primary,
-                                onChanged: (val) => setState(() => _autoCode = val ?? true),
+                                activeColor:
+                                    Theme.of(context).colorScheme.primary,
+                                onChanged: (val) =>
+                                    setState(() => _autoCode = val ?? true),
                               ),
-                              const Text('Auto-generate', style: TextStyle(fontSize: 12)),
+                              const Text('Auto-generate',
+                                  style: TextStyle(fontSize: 12)),
                             ],
                           ),
                       ],
@@ -268,14 +332,21 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                     TextFormField(
                       controller: _codeController,
                       readOnly: isEdit || _autoCode,
-                      validator: (val) => val == null || val.trim().isEmpty ? 'Key Code is required' : null,
-                      style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
+                      validator: (val) => val == null || val.trim().isEmpty
+                          ? 'Key Code is required'
+                          : null,
+                      style: const TextStyle(
+                          fontFamily: 'monospace', fontWeight: FontWeight.w600),
                       decoration: InputDecoration(
                         hintText: 'e.g. CALENDAR_CATEGORY',
                         filled: isEdit || _autoCode,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        fillColor: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         helperText: isEdit
                             ? 'Key code is permanent so existing ERP modules never break.'
                             : 'Standard uppercase identifier used by modules.',
@@ -298,8 +369,10 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                       maxLines: 2,
                       decoration: InputDecoration(
                         hintText: 'Brief explanation of this category...',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -324,15 +397,25 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                           final opt = _iconOptions[idx];
                           final isSel = _selectedIcon == opt['name'];
                           return InkWell(
-                            onTap: () => setState(() => _selectedIcon = opt['name']),
+                            onTap: () =>
+                                setState(() => _selectedIcon = opt['name']),
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
                               width: 50,
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               decoration: BoxDecoration(
-                                color: isSel ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+                                color: isSel
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12)
+                                    : Colors.transparent,
                                 border: Border.all(
-                                  color: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
+                                  color: isSel
+                                      ? Theme.of(context).colorScheme.primary
+                                      : (isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFE2E8F0)),
                                   width: isSel ? 2 : 1,
                                 ),
                                 borderRadius: BorderRadius.circular(8),
@@ -343,15 +426,27 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                                   Icon(
                                     opt['icon'] as IconData,
                                     size: 18,
-                                    color: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF475569)),
+                                    color: isSel
+                                        ? Theme.of(context).colorScheme.primary
+                                        : (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF475569)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     opt['label'] as String,
                                     style: TextStyle(
                                       fontSize: 9,
-                                      fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
-                                      color: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+                                      fontWeight: isSel
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: isSel
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : (isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B)),
                                     ),
                                   ),
                                 ],
@@ -376,20 +471,29 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF334155),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF334155),
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              AppSearchableDropdownFormField<String>.fromMenuItems(
+                              AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: _status,
                                 decoration: InputDecoration(
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
-                                onChanged: (val) => setState(() => _status = val ?? 'ACTIVE'),
+                                onChanged: (val) =>
+                                    setState(() => _status = val ?? 'ACTIVE'),
                                 items: const [
-                                  DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
-                                  DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive')),
+                                  DropdownMenuItem(
+                                      value: 'ACTIVE', child: Text('Active')),
+                                  DropdownMenuItem(
+                                      value: 'INACTIVE',
+                                      child: Text('Inactive')),
                                 ],
                               ),
                             ],
@@ -408,20 +512,30 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? Colors.white : const Color(0xFF334155),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF334155),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                AppSearchableDropdownFormField<String>.fromMenuItems(
+                                AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
                                   initialValue: _keyType,
                                   decoration: InputDecoration(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
-                                  onChanged: (val) => setState(() => _keyType = val ?? 'CUSTOM'),
+                                  onChanged: (val) => setState(
+                                      () => _keyType = val ?? 'CUSTOM'),
                                   items: const [
-                                    DropdownMenuItem(value: 'CUSTOM', child: Text('Custom Key')),
-                                    DropdownMenuItem(value: 'SYSTEM', child: Text('System Key')),
+                                    DropdownMenuItem(
+                                        value: 'CUSTOM',
+                                        child: Text('Custom Key')),
+                                    DropdownMenuItem(
+                                        value: 'SYSTEM',
+                                        child: Text('System Key')),
                                   ],
                                 ),
                               ],
@@ -441,13 +555,16 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF334155),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF334155),
                             ),
                           ),
                           TextButton.icon(
                             onPressed: _addInitialValue,
                             icon: const Icon(Icons.add, size: 14),
-                            label: const Text('Add Row', style: TextStyle(fontSize: 12)),
+                            label: const Text('Add Row',
+                                style: TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),
@@ -456,17 +573,23 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Text(
                             'No initial values added yet. You can add values after creating the key or add a few rows here.',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         )
@@ -479,12 +602,18 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                                 Expanded(
                                   flex: 2,
                                   child: TextFormField(
-                                    initialValue: _initialValues[idx]['value_name'],
-                                    onChanged: (v) => _initialValues[idx]['value_name'] = v,
+                                    initialValue: _initialValues[idx]
+                                        ['value_name'],
+                                    onChanged: (v) =>
+                                        _initialValues[idx]['value_name'] = v,
                                     decoration: InputDecoration(
                                       hintText: 'Value Name (e.g. Exam)',
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 8),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
                                     ),
                                     style: const TextStyle(fontSize: 12),
                                   ),
@@ -493,19 +622,28 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                                 Expanded(
                                   flex: 2,
                                   child: TextFormField(
-                                    initialValue: _initialValues[idx]['value_code'],
-                                    onChanged: (v) => _initialValues[idx]['value_code'] = v,
+                                    initialValue: _initialValues[idx]
+                                        ['value_code'],
+                                    onChanged: (v) =>
+                                        _initialValues[idx]['value_code'] = v,
                                     decoration: InputDecoration(
                                       hintText: 'Code (Optional)',
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 8),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
                                     ),
-                                    style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                                    style: const TextStyle(
+                                        fontSize: 12, fontFamily: 'monospace'),
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline, size: 18, color: Colors.red),
-                                  onPressed: () => setState(() => _initialValues.removeAt(idx)),
+                                  icon: const Icon(Icons.remove_circle_outline,
+                                      size: 18, color: Colors.red),
+                                  onPressed: () => setState(
+                                      () => _initialValues.removeAt(idx)),
                                 ),
                               ],
                             ),
@@ -523,7 +661,9 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
               decoration: BoxDecoration(
                 border: Border(
                   top: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
                   ),
                 ),
               ),
@@ -533,8 +673,10 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: const Text('Cancel'),
                   ),
@@ -544,16 +686,21 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     child: state.isSaving
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
                           )
-                        : Text(isEdit ? 'Save Changes' : 'Create Key', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        : Text(isEdit ? 'Save Changes' : 'Create Key',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),

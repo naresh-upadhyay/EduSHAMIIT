@@ -59,7 +59,8 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
                       decoration: BoxDecoration(
                         color: const Color(0xFF1B3B2B), // Blackboard dark green
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF475569), width: 3),
+                        border: Border.all(
+                            color: const Color(0xFF475569), width: 3),
                       ),
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -88,7 +89,8 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
                           ),
                           const SizedBox(height: 10),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(6),
@@ -113,7 +115,8 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
                     bottom: 50,
                     left: 20,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(20),
@@ -124,19 +127,27 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
                         children: [
                           CircleAvatar(
                             radius: 10,
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            child: Text(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            child: const Text(
                               'RK',
-                              style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ),
-                          SizedBox(width: 6),
-                          Text(
+                          const SizedBox(width: 6),
+                          const Text(
                             'R. Kumar (Teacher)',
-                            style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600),
                           ),
-                          SizedBox(width: 6),
-                          Icon(Icons.mic, color: Colors.greenAccent, size: 14),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.mic,
+                              color: Colors.greenAccent, size: 14),
                         ],
                       ),
                     ),
@@ -156,7 +167,8 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
               children: [
                 // Red LIVE pill
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFFDC2626),
                     borderRadius: BorderRadius.circular(6),
@@ -204,7 +216,8 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
 
                 // Viewers Glass Pill
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(20),
@@ -240,7 +253,10 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Colors.transparent, Colors.black.withValues(alpha: 0.85)],
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.85)
+                  ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
@@ -271,19 +287,22 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
                       child: const LinearProgressIndicator(
                         value: 1.0,
                         backgroundColor: Colors.white24,
-                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFDC2626)),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(Color(0xFFDC2626)),
                         minHeight: 3,
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Icon(Icons.closed_caption, color: Colors.white70, size: 18),
+                  const Icon(Icons.closed_caption,
+                      color: Colors.white70, size: 18),
                   const SizedBox(width: 10),
                   const Icon(Icons.settings, color: Colors.white70, size: 18),
                   const SizedBox(width: 10),
                   InkWell(
                     onTap: widget.onToggleFullscreen,
-                    child: const Icon(Icons.fullscreen, color: Colors.white, size: 20),
+                    child: const Icon(Icons.fullscreen,
+                        color: Colors.white, size: 20),
                   ),
                 ],
               ),

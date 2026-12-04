@@ -66,21 +66,21 @@ class LmsPalette {
     }
     return LmsPalette(
       isDark: false,
-      bg: Color(0xFFF4F7FC),
-      surface: Color(0xFFFFFFFF),
-      surfaceAlt: Color(0xFFF8FAFC),
-      border: Color(0xFFE2E8F0),
-      text: Color(0xFF0F172A),
-      textMuted: Color(0xFF64748B),
+      bg: const Color(0xFFF4F7FC),
+      surface: const Color(0xFFFFFFFF),
+      surfaceAlt: const Color(0xFFF8FAFC),
+      border: const Color(0xFFE2E8F0),
+      text: const Color(0xFF0F172A),
+      textMuted: const Color(0xFF64748B),
       primary: Theme.of(context).colorScheme.primary,
-      primaryDeep: Color(0xFF1D4ED8),
-      accent: Color(0xFF0EA5E9),
-      success: Color(0xFF10B981),
-      warning: Color(0xFFF59E0B),
-      danger: Color(0xFFEF4444),
-      purple: Color(0xFF7C3AED),
-      xpGold: Color(0xFFF59E0B),
-      xpBg: Color(0xFFFEF3C7),
+      primaryDeep: const Color(0xFF1D4ED8),
+      accent: const Color(0xFF0EA5E9),
+      success: const Color(0xFF10B981),
+      warning: const Color(0xFFF59E0B),
+      danger: const Color(0xFFEF4444),
+      purple: const Color(0xFF7C3AED),
+      xpGold: const Color(0xFFF59E0B),
+      xpBg: const Color(0xFFFEF3C7),
     );
   }
 
@@ -106,14 +106,22 @@ class LmsPalette {
     switch (level.toLowerCase()) {
       case 'basic':
       case 'beginner':
-        return isDark ? const Color(0xFF064E3B).withValues(alpha: 0.45) : const Color(0xFFDCFCE7);
+        return isDark
+            ? const Color(0xFF064E3B).withValues(alpha: 0.45)
+            : const Color(0xFFDCFCE7);
       case 'medium':
       case 'intermediate':
-        return isDark ? const Color(0xFF78350F).withValues(alpha: 0.45) : const Color(0xFFFEF3C7);
+        return isDark
+            ? const Color(0xFF78350F).withValues(alpha: 0.45)
+            : const Color(0xFFFEF3C7);
       case 'hard':
-        return isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.45) : const Color(0xFFFEE2E2);
+        return isDark
+            ? const Color(0xFF7F1D1D).withValues(alpha: 0.45)
+            : const Color(0xFFFEE2E2);
       default:
-        return isDark ? const Color(0xFF4C1D95).withValues(alpha: 0.45) : const Color(0xFFF3E8FF);
+        return isDark
+            ? const Color(0xFF4C1D95).withValues(alpha: 0.45)
+            : const Color(0xFFF3E8FF);
     }
   }
 
@@ -138,7 +146,8 @@ class LmsPalette {
   static String resolveUrl(String? raw) {
     if (raw == null || raw.trim().isEmpty) return '';
     var clean = raw.trim();
-    final docMatch = RegExp(r'^/api/documents/([0-9a-fA-F-]{36})/download').firstMatch(clean);
+    final docMatch = RegExp(r'^/api/documents/([0-9a-fA-F-]{36})/download')
+        .firstMatch(clean);
     if (docMatch != null) {
       clean = '/api/lms/media/${docMatch.group(1)}';
     }
@@ -150,9 +159,13 @@ class LmsPalette {
     } else {
       abs = '${AppConfig.baseUrl}/$clean';
     }
-    if (abs.contains('/api/lms/media/') && cachedAuthToken != null && cachedAuthToken!.isNotEmpty) {
+    if (abs.contains('/api/lms/media/') &&
+        cachedAuthToken != null &&
+        cachedAuthToken!.isNotEmpty) {
       final sep = abs.contains('?') ? '&' : '?';
-      final sch = (cachedSchoolId != null && cachedSchoolId!.isNotEmpty) ? '&school_id=${Uri.encodeQueryComponent(cachedSchoolId!)}' : '';
+      final sch = (cachedSchoolId != null && cachedSchoolId!.isNotEmpty)
+          ? '&school_id=${Uri.encodeQueryComponent(cachedSchoolId!)}'
+          : '';
       return '$abs${sep}token=${Uri.encodeQueryComponent(cachedAuthToken!)}$sch';
     }
     return abs;

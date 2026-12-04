@@ -24,7 +24,8 @@ class OfferLetterPreviewDialog extends StatefulWidget {
   });
 
   @override
-  State<OfferLetterPreviewDialog> createState() => _OfferLetterPreviewDialogState();
+  State<OfferLetterPreviewDialog> createState() =>
+      _OfferLetterPreviewDialogState();
 }
 
 class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
@@ -37,7 +38,8 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/recruitment/offers/${widget.offer['id']}/pdf');
+      final uri = Uri.parse(
+          '${AppConfig.apiBaseUrl}/recruitment/offers/${widget.offer['id']}/pdf');
 
       final res = await http.get(
         uri,
@@ -47,25 +49,30 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
       );
 
       if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-        final safeName = widget.candidateName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+        final safeName =
+            widget.candidateName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
         final fileName = 'Offer_Letter_$safeName.pdf';
         downloadBytes(res.bodyBytes, fileName, mimeType: 'application/pdf');
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Offer letter PDF ($fileName) downloaded successfully!'),
+              content:
+                  Text('Offer letter PDF ($fileName) downloaded successfully!'),
               backgroundColor: const Color(0xFF10B981),
             ),
           );
         }
       } else {
-        throw Exception('Failed to generate offer letter PDF (status: ${res.statusCode})');
+        throw Exception(
+            'Failed to generate offer letter PDF (status: ${res.statusCode})');
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to download PDF: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Failed to download PDF: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     } finally {
@@ -76,12 +83,14 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
   Future<void> _sendOffer() async {
     setState(() => _isLoading = true);
     try {
-      await _apiService.post('/recruitment/offers/${widget.offer['id']}/send', {});
+      await _apiService
+          .post('/recruitment/offers/${widget.offer['id']}/send', {});
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Formal job offer letter successfully sent to ${widget.candidateEmail}!'),
+            content: Text(
+                'Formal job offer letter successfully sent to ${widget.candidateEmail}!'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -90,7 +99,9 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     } finally {
@@ -101,12 +112,14 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
   Future<void> _acceptOffer() async {
     setState(() => _isLoading = true);
     try {
-      await _apiService.post('/recruitment/offers/${widget.offer['id']}/accept', {});
+      await _apiService
+          .post('/recruitment/offers/${widget.offer['id']}/accept', {});
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Offer marked as Accepted! Candidate is ready to be Hired.'),
+            content: Text(
+                'Offer marked as Accepted! Candidate is ready to be Hired.'),
             backgroundColor: Color(0xFF10B981),
           ),
         );
@@ -115,7 +128,9 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     } finally {
@@ -133,12 +148,14 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Enter the reason provided by candidate for declining the offer:'),
+            const Text(
+                'Enter the reason provided by candidate for declining the offer:'),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
               decoration: const InputDecoration(
-                hintText: 'e.g. Accepted competing offer, relocation constraints...',
+                hintText:
+                    'e.g. Accepted competing offer, relocation constraints...',
                 border: OutlineInputBorder(),
               ),
               maxLines: 2,
@@ -146,11 +163,15 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.of(c).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            child: const Text('Confirm Decline', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
+            child: const Text('Confirm Decline',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -159,7 +180,8 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     if (confirmed == true) {
       setState(() => _isLoading = true);
       try {
-        await _apiService.post('/recruitment/offers/${widget.offer['id']}/reject', {
+        await _apiService
+            .post('/recruitment/offers/${widget.offer['id']}/reject', {
           'reason': reasonController.text.trim(),
         });
         if (mounted) {
@@ -175,7 +197,9 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: const Color(0xFFEF4444)),
+            SnackBar(
+                content: Text('Error: $e'),
+                backgroundColor: const Color(0xFFEF4444)),
           );
         }
       } finally {
@@ -188,36 +212,44 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     final off = widget.offer;
     final salary = double.tryParse(off['salary']?.toString() ?? '0') ?? 0.0;
     final annualCtc = salary * 12;
-    final formatter = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+    final formatter =
+        NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 
     final buffer = StringBuffer();
     buffer.writeln('====================================================');
     buffer.writeln('           EDUSHAMIIT ACADEMY OF EXCELLENCE         ');
     buffer.writeln('              LETTER OF EMPLOYMENT OFFER            ');
     buffer.writeln('====================================================\n');
-    buffer.writeln('Date: ${DateFormat('dd MMMM yyyy').format(DateTime.now())}');
-    buffer.writeln('Reference: ${widget.applicationReference ?? 'EDU-REC-2026'}\n');
+    buffer
+        .writeln('Date: ${DateFormat('dd MMMM yyyy').format(DateTime.now())}');
+    buffer.writeln(
+        'Reference: ${widget.applicationReference ?? 'EDU-REC-2026'}\n');
     buffer.writeln('To: ${widget.candidateName}');
     buffer.writeln('Email: ${widget.candidateEmail}\n');
     buffer.writeln('Dear ${widget.candidateName},\n');
-    buffer.writeln('We are pleased to offer you the position of ${off['job_title'] ?? 'Staff Member'} at EduSHAMIIT.');
+    buffer.writeln(
+        'We are pleased to offer you the position of ${off['job_title'] ?? 'Staff Member'} at EduSHAMIIT.');
     buffer.writeln('Terms of Employment:');
     buffer.writeln(' - Position: ${off['job_title'] ?? 'Staff Member'}');
-    buffer.writeln(' - Employment Type: ${off['employment_type'] ?? 'Full-time'}');
+    buffer.writeln(
+        ' - Employment Type: ${off['employment_type'] ?? 'Full-time'}');
     buffer.writeln(' - Monthly Gross: ${formatter.format(salary)}');
     buffer.writeln(' - Annual CTC: ${formatter.format(annualCtc)}');
     buffer.writeln(' - Expected Joining: ${off['joining_date']}');
-    buffer.writeln(' - Probation Duration: ${off['probation_period_months'] ?? 6} Months');
-    if (off['benefits'] != null) buffer.writeln(' - Benefits: ${off['benefits']}');
+    buffer.writeln(
+        ' - Probation Duration: ${off['probation_period_months'] ?? 6} Months');
+    if (off['benefits'] != null)
+      buffer.writeln(' - Benefits: ${off['benefits']}');
     if (off['terms'] != null) buffer.writeln(' - Terms: ${off['terms']}');
-    if (off['offer_expiry_date'] != null) buffer.writeln(' - Offer Validity: ${off['offer_expiry_date']}');
+    if (off['offer_expiry_date'] != null)
+      buffer.writeln(' - Offer Validity: ${off['offer_expiry_date']}');
     buffer.writeln('\nAuthorized Signatory');
     buffer.writeln('EduSHAMIIT Human Resources Directorate');
 
     Clipboard.setData(ClipboardData(text: buffer.toString()));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Offer letter text copied to clipboard!'),
+        content: const Text('Offer letter text copied to clipboard!'),
         backgroundColor: Theme.of(context).colorScheme.primary,
       ),
     );
@@ -230,7 +262,8 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     final status = off['status'] ?? 'Draft';
     final salary = double.tryParse(off['salary']?.toString() ?? '0') ?? 0.0;
     final annualCtc = salary * 12;
-    final formatter = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+    final formatter =
+        NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 
     Color statusColor;
     if (status == 'Accepted') {
@@ -261,7 +294,8 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                     color: statusColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.description_outlined, color: statusColor, size: 22),
+                  child: Icon(Icons.description_outlined,
+                      color: statusColor, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -270,25 +304,35 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                     children: [
                       const Text(
                         'Formal Employment Offer Letter',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       Text(
                         'Candidate: ${widget.candidateName} • ${widget.candidateEmail}',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? Colors.grey[400]
+                                : const Color(0xFF64748B)),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                    border:
+                        Border.all(color: statusColor.withValues(alpha: 0.3)),
                   ),
                   child: Text(
                     status.toUpperCase(),
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: statusColor),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -306,7 +350,9 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
                 ),
@@ -328,26 +374,36 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                                   height: 44,
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
-                                      colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
+                                      colors: [
+                                        Theme.of(context).colorScheme.primary,
+                                        const Color(0xFF7C3AED)
+                                      ],
                                     ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: const Center(
-                                    child: Icon(Icons.school_rounded, color: Colors.white, size: 24),
+                                    child: Icon(Icons.school_rounded,
+                                        color: Colors.white, size: 24),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 const Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'EduSHAMIIT ACADEMY',
-                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                                        style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.5),
                                       ),
                                       Text(
                                         'Human Resources & Faculty Development Directorate',
-                                        style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                        style: TextStyle(
+                                            fontSize: 10,
+                                            color: Color(0xFF64748B)),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ],
@@ -362,11 +418,20 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                             children: [
                               Text(
                                 'REF: ${widget.applicationReference ?? "EDU-REC-2026"}',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                               Text(
-                                DateFormat('dd MMMM yyyy').format(DateTime.now()),
-                                style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
+                                DateFormat('dd MMMM yyyy')
+                                    .format(DateTime.now()),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? Colors.grey[400]
+                                        : const Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -377,22 +442,38 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                       const SizedBox(height: 14),
 
                       // Addressee
-                      Text('To,', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : const Color(0xFF64748B))),
-                      Text(widget.candidateName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                      Text(widget.candidateEmail, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text('To,',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: isDark
+                                  ? Colors.grey[400]
+                                  : const Color(0xFF64748B))),
+                      Text(widget.candidateName,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 14)),
+                      Text(widget.candidateEmail,
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF64748B))),
                       const SizedBox(height: 16),
 
                       // Subject Line
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           'SUB: FORMAL APPOINTMENT OFFER - ${off['job_title'] ?? "POSITION"}',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -400,7 +481,8 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                       // Salutation & Intro
                       Text(
                         'Dear ${widget.candidateName},',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -413,42 +495,63 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          color:
+                              isDark ? const Color(0xFF1E293B) : Colors.white,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                          border: Border.all(
+                              color: Colors.grey.withValues(alpha: 0.2)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
                               'SUMMARY OF COMPENSATION & TERMS',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF64748B)),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B)),
                             ),
                             const SizedBox(height: 12),
                             Row(
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Monthly Compensation', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                      const Text('Monthly Compensation',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF64748B))),
                                       const SizedBox(height: 2),
                                       Text(
                                         formatter.format(salary),
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF10B981)),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                            color: Color(0xFF10B981)),
                                       ),
                                     ],
                                   ),
                                 ),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Annual CTC (Calculated)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                      const Text('Annual CTC (Calculated)',
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF64748B))),
                                       const SizedBox(height: 2),
                                       Text(
                                         formatter.format(annualCtc),
-                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.primary),
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
                                       ),
                                     ],
                                   ),
@@ -461,10 +564,14 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: Text('Expected Joining Date: ${off['joining_date']}', style: const TextStyle(fontSize: 12)),
+                                  child: Text(
+                                      'Expected Joining Date: ${off['joining_date']}',
+                                      style: const TextStyle(fontSize: 12)),
                                 ),
                                 Expanded(
-                                  child: Text('Probation Period: ${off['probation_period_months'] ?? 6} Months', style: const TextStyle(fontSize: 12)),
+                                  child: Text(
+                                      'Probation Period: ${off['probation_period_months'] ?? 6} Months',
+                                      style: const TextStyle(fontSize: 12)),
                                 ),
                               ],
                             ),
@@ -472,24 +579,38 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: Text('Employment Type: ${off['employment_type'] ?? "Full-time"}', style: const TextStyle(fontSize: 12)),
+                                  child: Text(
+                                      'Employment Type: ${off['employment_type'] ?? "Full-time"}',
+                                      style: const TextStyle(fontSize: 12)),
                                 ),
                                 if (off['offer_expiry_date'] != null)
                                   Expanded(
                                     child: Text(
                                       'Valid Until: ${off['offer_expiry_date']}',
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFEF4444)),
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFEF4444)),
                                     ),
                                   ),
                               ],
                             ),
-                            if (off['benefits'] != null && off['benefits'].toString().trim().isNotEmpty) ...[
+                            if (off['benefits'] != null &&
+                                off['benefits']
+                                    .toString()
+                                    .trim()
+                                    .isNotEmpty) ...[
                               const SizedBox(height: 10),
-                              Text('Covered Benefits: ${off['benefits']}', style: const TextStyle(fontSize: 12, color: Color(0xFF059669))),
+                              Text('Covered Benefits: ${off['benefits']}',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF059669))),
                             ],
-                            if (off['terms'] != null && off['terms'].toString().trim().isNotEmpty) ...[
+                            if (off['terms'] != null &&
+                                off['terms'].toString().trim().isNotEmpty) ...[
                               const SizedBox(height: 6),
-                              Text('Terms & Conditions: ${off['terms']}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                              Text('Terms & Conditions: ${off['terms']}',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF64748B))),
                             ],
                           ],
                         ),
@@ -503,23 +624,38 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Sincerely,', style: TextStyle(fontSize: 12)),
+                              const Text('Sincerely,',
+                                  style: TextStyle(fontSize: 12)),
                               const SizedBox(height: 8),
-                              const Text('Directorate of Human Resources', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                              Text('EduSHAMIIT ERP System', style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[400] : const Color(0xFF64748B))),
+                              const Text('Directorate of Human Resources',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12)),
+                              Text('EduSHAMIIT ERP System',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? Colors.grey[400]
+                                          : const Color(0xFF64748B))),
                             ],
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
                             decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+                              border: Border.all(
+                                  color: Colors.grey.withValues(alpha: 0.3)),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Column(
                               children: [
-                                Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 20),
+                                Icon(Icons.verified_rounded,
+                                    color: Color(0xFF10B981), size: 20),
                                 SizedBox(height: 2),
-                                Text('Digitally Certified', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                                Text('Digitally Certified',
+                                    style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold)),
                               ],
                             ),
                           ),
@@ -549,7 +685,8 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                     OutlinedButton.icon(
                       onPressed: _copyOfferText,
                       icon: const Icon(Icons.copy_rounded, size: 14),
-                      label: const Text('Copy Letter Text', style: TextStyle(fontSize: 12)),
+                      label: const Text('Copy Letter Text',
+                          style: TextStyle(fontSize: 12)),
                     ),
                     ElevatedButton.icon(
                       onPressed: _isDownloadingPdf ? null : _downloadPdf,
@@ -557,10 +694,12 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                           ? const SizedBox(
                               width: 14,
                               height: 14,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
                             )
                           : const Icon(Icons.picture_as_pdf_rounded, size: 14),
-                      label: const Text('Download PDF', style: TextStyle(fontSize: 12)),
+                      label: const Text('Download PDF',
+                          style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
@@ -576,7 +715,11 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                       ElevatedButton.icon(
                         onPressed: _isLoading ? null : _sendOffer,
                         icon: _isLoading
-                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2))
                             : const Icon(Icons.send_rounded, size: 14),
                         label: const Text('Send to Candidate via Email'),
                         style: ElevatedButton.styleFrom(
@@ -587,13 +730,20 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                     ] else if (status == 'Sent') ...[
                       OutlinedButton.icon(
                         onPressed: _isLoading ? null : _rejectOfferDialog,
-                        icon: const Icon(Icons.close_rounded, size: 14, color: Color(0xFFEF4444)),
-                        label: const Text('Mark Declined', style: TextStyle(color: Color(0xFFEF4444), fontSize: 12)),
+                        icon: const Icon(Icons.close_rounded,
+                            size: 14, color: Color(0xFFEF4444)),
+                        label: const Text('Mark Declined',
+                            style: TextStyle(
+                                color: Color(0xFFEF4444), fontSize: 12)),
                       ),
                       ElevatedButton.icon(
                         onPressed: _isLoading ? null : _acceptOffer,
                         icon: _isLoading
-                            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2))
                             : const Icon(Icons.check_rounded, size: 14),
                         label: const Text('Mark Candidate Accepted'),
                         style: ElevatedButton.styleFrom(
@@ -603,19 +753,25 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                       ),
                     ] else if (status == 'Accepted') ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFF10B981).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 16),
+                            Icon(Icons.check_circle_rounded,
+                                color: Color(0xFF10B981), size: 16),
                             SizedBox(width: 6),
                             Text(
                               'Offer Accepted by Candidate',
-                              style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 12),
+                              style: TextStyle(
+                                  color: Color(0xFF10B981),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12),
                             ),
                           ],
                         ),

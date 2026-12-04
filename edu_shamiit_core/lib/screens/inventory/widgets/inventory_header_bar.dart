@@ -42,7 +42,8 @@ class InventoryHeaderBar extends ConsumerWidget {
             color: isDark ? const Color(0xFF0F172A) : Colors.white,
             border: Border(
               bottom: BorderSide(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
               ),
             ),
           ),
@@ -54,10 +55,14 @@ class InventoryHeaderBar extends ConsumerWidget {
                   height: 40,
                   constraints: const BoxConstraints(maxWidth: 520),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: TextField(
@@ -76,12 +81,17 @@ class InventoryHeaderBar extends ConsumerWidget {
                       prefixIcon: Icon(
                         Icons.search,
                         size: 20,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                       ),
-                      hintText: 'Search items, suppliers, or purchase orders...',
+                      hintText:
+                          'Search items, suppliers, or purchase orders...',
                       hintStyle: TextStyle(
                         fontSize: 13,
-                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8),
                         fontFamily: 'Inter',
                       ),
                       border: InputBorder.none,
@@ -96,35 +106,46 @@ class InventoryHeaderBar extends ConsumerWidget {
               if (!isCompact) ...[
                 IconButton(
                   icon: const Icon(Icons.campaign_outlined, size: 22),
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No new inventory announcements')),
+                      const SnackBar(
+                          content: Text('No new inventory announcements')),
                     );
                   },
                   tooltip: 'Announcements',
                 ),
                 IconButton(
                   icon: const Icon(Icons.notifications_none_rounded, size: 22),
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('No unread inventory notifications')),
+                      const SnackBar(
+                          content: Text('No unread inventory notifications')),
                     );
                   },
                   tooltip: 'Notifications',
                 ),
                 IconButton(
                   icon: const Icon(Icons.help_outline_rounded, size: 22),
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   onPressed: () {
                     showDialog(
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: const Text('Inventory Management Help'),
-                        content: const Text('Use the tabs above to manage stock items, purchase orders, suppliers, and asset issuance for your institute.'),
+                        content: const Text(
+                            'Use the tabs above to manage stock items, purchase orders, suppliers, and asset issuance for your institute.'),
                         actions: [
-                          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                          TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: const Text('Close')),
                         ],
                       ),
                     );
@@ -142,9 +163,12 @@ class InventoryHeaderBar extends ConsumerWidget {
                     CircleAvatar(
                       radius: 17,
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      child: Text(
+                      child: const Text(
                         'A',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14),
                       ),
                     ),
                     if (!isCompact) ...[
@@ -158,7 +182,9 @@ class InventoryHeaderBar extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                              color: isDark
+                                  ? const Color(0xFFF1F5F9)
+                                  : const Color(0xFF1E293B),
                               fontFamily: 'Inter',
                             ),
                           ),
@@ -166,7 +192,9 @@ class InventoryHeaderBar extends ConsumerWidget {
                             'Greenwood High School',
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                               fontFamily: 'Inter',
                             ),
                           ),
@@ -199,7 +227,10 @@ class InventoryHeaderBar extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.3),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -223,7 +254,9 @@ class InventoryHeaderBar extends ConsumerWidget {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                        color: isDark
+                            ? const Color(0xFFF8FAFC)
+                            : const Color(0xFF0F172A),
                         fontFamily: 'Inter',
                         letterSpacing: -0.4,
                       ),
@@ -233,7 +266,9 @@ class InventoryHeaderBar extends ConsumerWidget {
                       'Manage stock, purchases, sales and inventory across the institute',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
                         fontFamily: 'Inter',
                       ),
                     ),
@@ -245,15 +280,22 @@ class InventoryHeaderBar extends ConsumerWidget {
               if (onBulkTransfer != null && ref.watch(isBulkAdminProvider)) ...[
                 OutlinedButton.icon(
                   onPressed: onBulkTransfer,
-                  icon: Icon(Icons.cloud_upload_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
+                  icon: Icon(Icons.cloud_upload_outlined,
+                      size: 17, color: Theme.of(context).colorScheme.primary),
                   label: Text(
                     'Bulk Upload / Templates',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Theme.of(context).colorScheme.primary),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    side: BorderSide(
+                        color: Theme.of(context).colorScheme.primary),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -326,9 +368,12 @@ class InventoryHeaderBar extends ConsumerWidget {
             value: 'new_po',
             child: Row(
               children: [
-                Icon(Icons.shopping_cart_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                SizedBox(width: 10),
-                Text('New Purchase Order', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                Icon(Icons.shopping_cart_outlined,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 10),
+                const Text('New Purchase Order',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -336,9 +381,12 @@ class InventoryHeaderBar extends ConsumerWidget {
             value: 'receive',
             child: Row(
               children: [
-                Icon(Icons.archive_outlined, size: 18, color: Color(0xFF10B981)),
+                Icon(Icons.archive_outlined,
+                    size: 18, color: Color(0xFF10B981)),
                 SizedBox(width: 10),
-                Text('Receive Direct Stock', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                Text('Receive Direct Stock',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -346,9 +394,12 @@ class InventoryHeaderBar extends ConsumerWidget {
             value: 'issue',
             child: Row(
               children: [
-                Icon(Icons.unarchive_outlined, size: 18, color: Color(0xFFF59E0B)),
+                Icon(Icons.unarchive_outlined,
+                    size: 18, color: Color(0xFFF59E0B)),
                 SizedBox(width: 10),
-                Text('Issue Stock to Dept', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                Text('Issue Stock to Dept',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -356,9 +407,12 @@ class InventoryHeaderBar extends ConsumerWidget {
             value: 'transfer',
             child: Row(
               children: [
-                Icon(Icons.swap_horiz_rounded, size: 18, color: Color(0xFF8B5CF6)),
+                Icon(Icons.swap_horiz_rounded,
+                    size: 18, color: Color(0xFF8B5CF6)),
                 SizedBox(width: 10),
-                Text('Inter-Store Transfer', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                Text('Inter-Store Transfer',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -368,7 +422,9 @@ class InventoryHeaderBar extends ConsumerWidget {
               children: [
                 Icon(Icons.tune_rounded, size: 18, color: Color(0xFFEF4444)),
                 SizedBox(width: 10),
-                Text('Stock Adjustment', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                Text('Stock Adjustment',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ],
             ),
           ),
@@ -380,7 +436,10 @@ class InventoryHeaderBar extends ConsumerWidget {
             borderRadius: BorderRadius.circular(8),
             boxShadow: [
               BoxShadow(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.25),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),

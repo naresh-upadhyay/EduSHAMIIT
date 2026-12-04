@@ -361,8 +361,9 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide:
-                        BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                    borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.5),
                   ),
                 ),
               ),
@@ -560,7 +561,8 @@ class _WhiteboardTemplatesDialogState
                       borderSide: BorderSide(color: borderColor)),
                   focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary)),
                 ),
               ),
               const SizedBox(height: 10),
@@ -619,13 +621,17 @@ class _WhiteboardTemplatesDialogState
                         color: cardBg,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: sel ? Theme.of(context).colorScheme.primary : borderColor,
+                          color: sel
+                              ? Theme.of(context).colorScheme.primary
+                              : borderColor,
                           width: sel ? 2.0 : 1.0,
                         ),
                         boxShadow: sel
                             ? [
                                 BoxShadow(
-                                    color: Theme.of(context).colorScheme.primary
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
                                         .withValues(alpha: 0.25),
                                     blurRadius: 8,
                                     spreadRadius: 1)
@@ -755,9 +761,10 @@ class _WhiteboardVersionHistoryDialogState
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
-          Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
-          SizedBox(width: 8),
-          Text('Version History & Checkpoints',
+          Icon(Icons.history_rounded,
+              color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          const Text('Version History & Checkpoints',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ],
       ),
@@ -1239,7 +1246,8 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+              color:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(Icons.share_rounded,
@@ -1471,7 +1479,9 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
           decoration: BoxDecoration(
-            color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
+            color: active
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -1850,7 +1860,9 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                                 decoration: BoxDecoration(
                                   color: (isTeacher
                                           ? const Color(0xFF10B981)
-                                          : Theme.of(context).colorScheme.primary)
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .primary)
                                       .withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
@@ -1972,11 +1984,16 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
             width: double.infinity,
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
                   .withValues(alpha: isDark ? 0.16 : 0.06),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.35)),
             ),
             child: Wrap(
               spacing: 6,
@@ -2043,7 +2060,8 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                               dense: true,
                               visualDensity: VisualDensity.compact,
                               value: selected,
-                              activeColor: Theme.of(context).colorScheme.primary,
+                              activeColor:
+                                  Theme.of(context).colorScheme.primary,
                               onChanged: (checked) {
                                 setState(() {
                                   if (checked == true) {
@@ -2072,7 +2090,9 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                                     decoration: BoxDecoration(
                                       color: (isTeacher
                                               ? const Color(0xFF10B981)
-                                              : Theme.of(context).colorScheme.primary)
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .primary)
                                           .withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
@@ -2242,11 +2262,16 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.25 : 0.1)
+                ? Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: isDark ? 0.25 : 0.1)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-                color: active ? Theme.of(context).colorScheme.primary : borderColor,
+                color: active
+                    ? Theme.of(context).colorScheme.primary
+                    : borderColor,
                 width: active ? 1.6 : 1),
           ),
           child: Column(
@@ -2256,7 +2281,9 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                 children: [
                   Icon(icon,
                       size: 14,
-                      color: active ? Theme.of(context).colorScheme.primary : textSecondary),
+                      color: active
+                          ? Theme.of(context).colorScheme.primary
+                          : textSecondary),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
@@ -2264,8 +2291,9 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                       style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,
-                          color:
-                              active ? Theme.of(context).colorScheme.primary : textPrimary),
+                          color: active
+                              ? Theme.of(context).colorScheme.primary
+                              : textPrimary),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -2330,9 +2358,10 @@ class _WhiteboardExportDialogState
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
-          Icon(Icons.download_rounded, color: Theme.of(context).colorScheme.primary),
-          SizedBox(width: 8),
-          Text('Export Whiteboard Notes',
+          Icon(Icons.download_rounded,
+              color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          const Text('Export Whiteboard Notes',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ],
       ),
@@ -2490,9 +2519,10 @@ class WhiteboardPermissionsDialog extends ConsumerWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
-          Icon(Icons.admin_panel_settings_outlined, color: Theme.of(context).colorScheme.primary),
-          SizedBox(width: 8),
-          Text('Classroom Whiteboard Permissions',
+          Icon(Icons.admin_panel_settings_outlined,
+              color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          const Text('Classroom Whiteboard Permissions',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ],
       ),

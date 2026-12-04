@@ -10,7 +10,8 @@ class HostelStaffFilterBar extends ConsumerStatefulWidget {
   const HostelStaffFilterBar({super.key});
 
   @override
-  ConsumerState<HostelStaffFilterBar> createState() => _HostelStaffFilterBarState();
+  ConsumerState<HostelStaffFilterBar> createState() =>
+      _HostelStaffFilterBarState();
 }
 
 class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
@@ -47,13 +48,18 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController(text: ref.read(hostelProvider).staffSearch);
-    HostelLookupHelper.instance.getLookupLabels('HOSTEL_STAFF_ROLE').then((labels) {
+    _searchController =
+        TextEditingController(text: ref.read(hostelProvider).staffSearch);
+    HostelLookupHelper.instance
+        .getLookupLabels('HOSTEL_STAFF_ROLE')
+        .then((labels) {
       if (mounted && labels.isNotEmpty) {
         setState(() => _dynamicRoles = ['All Roles', ...labels]);
       }
     }).catchError((_) {});
-    HostelLookupHelper.instance.getLookupLabels('HOSTEL_STAFF_STATUS').then((labels) {
+    HostelLookupHelper.instance
+        .getLookupLabels('HOSTEL_STAFF_STATUS')
+        .then((labels) {
       if (mounted && labels.isNotEmpty) {
         setState(() => _dynamicStatuses = ['All Status', ...labels]);
       }
@@ -73,13 +79,19 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Synchronize search controller if state is reset externally
-    if (_searchController.text != state.staffSearch && state.staffSearch.isEmpty) {
+    if (_searchController.text != state.staffSearch &&
+        state.staffSearch.isEmpty) {
       _searchController.text = '';
     }
 
-    final dynamicHostels = ['All Hostels', ...state.structureTree.map((b) => b.name)];
+    final dynamicHostels = [
+      'All Hostels',
+      ...state.structureTree.map((b) => b.name)
+    ];
     final hostels = dynamicHostels.length > 1 ? dynamicHostels : _hostels;
-    final currentHostelVal = hostels.contains(state.staffHostelFilter) ? state.staffHostelFilter : 'All Hostels';
+    final currentHostelVal = hostels.contains(state.staffHostelFilter)
+        ? state.staffHostelFilter
+        : 'All Hostels';
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -254,7 +266,8 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
                 )
               : null,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          contentPadding:
+              const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
           isDense: true,
         ),
         onChanged: (val) {
@@ -314,7 +327,8 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
     );
   }
 
-  Widget _buildDatePickerButton(BuildContext context, HostelState state, HostelNotifier notifier, bool isDark) {
+  Widget _buildDatePickerButton(BuildContext context, HostelState state,
+      HostelNotifier notifier, bool isDark) {
     final hasDate = state.staffJoinedDateFilter != null;
     final dateText = hasDate
         ? '${state.staffJoinedDateFilter!.day}/${state.staffJoinedDateFilter!.month}/${state.staffJoinedDateFilter!.year}'
@@ -351,7 +365,11 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
             Icon(
               Icons.calendar_today_outlined,
               size: 15,
-              color: hasDate ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
+              color: hasDate
+                  ? Theme.of(context).colorScheme.primary
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 6),
             Text(
@@ -368,13 +386,15 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
             if (hasDate)
               InkWell(
                 onTap: () => notifier.setStaffJoinedDateFilter(null),
-                child: Icon(Icons.close, size: 14, color: Theme.of(context).colorScheme.primary),
+                child: Icon(Icons.close,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
               )
             else
               Icon(
                 Icons.keyboard_arrow_down_rounded,
                 size: 16,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
           ],
         ),
@@ -382,7 +402,8 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
     );
   }
 
-  Widget _buildMoreFiltersButton(BuildContext context, HostelState state, HostelNotifier notifier, bool isDark) {
+  Widget _buildMoreFiltersButton(BuildContext context, HostelState state,
+      HostelNotifier notifier, bool isDark) {
     return InkWell(
       onTap: () => _openMoreFiltersDialog(context, state, notifier, isDark),
       borderRadius: BorderRadius.circular(8),
@@ -419,7 +440,8 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
     );
   }
 
-  void _openMoreFiltersDialog(BuildContext context, HostelState state, HostelNotifier notifier, bool isDark) {
+  void _openMoreFiltersDialog(BuildContext context, HostelState state,
+      HostelNotifier notifier, bool isDark) {
     showDialog(
       context: context,
       builder: (ctx) {
@@ -429,9 +451,12 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
             return AlertDialog(
               title: Row(
                 children: [
-                  Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
-                  SizedBox(width: 8),
-                  Text('More Staff Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Icon(Icons.tune_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 20),
+                  const SizedBox(width: 8),
+                  const Text('More Staff Filters',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 ],
               ),
               content: SizedBox(
@@ -440,40 +465,65 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('Filter by Shift Timings', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const Text('Filter by Shift Timings',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: shift,
                       isDense: true,
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 'All Shifts', child: Text('All Shifts')),
-                        DropdownMenuItem(value: '6:00 AM - 10:00 PM', child: Text('General (6:00 AM - 10:00 PM)')),
-                        DropdownMenuItem(value: '6:00 AM - 2:00 PM', child: Text('Morning Shift (6:00 AM - 2:00 PM)')),
-                        DropdownMenuItem(value: '2:00 PM - 10:00 PM', child: Text('Evening Shift (2:00 PM - 10:00 PM)')),
-                        DropdownMenuItem(value: '10:00 PM - 6:00 AM', child: Text('Night Shift (10:00 PM - 6:00 AM)')),
+                        DropdownMenuItem(
+                            value: 'All Shifts', child: Text('All Shifts')),
+                        DropdownMenuItem(
+                            value: '6:00 AM - 10:00 PM',
+                            child: Text('General (6:00 AM - 10:00 PM)')),
+                        DropdownMenuItem(
+                            value: '6:00 AM - 2:00 PM',
+                            child: Text('Morning Shift (6:00 AM - 2:00 PM)')),
+                        DropdownMenuItem(
+                            value: '2:00 PM - 10:00 PM',
+                            child: Text('Evening Shift (2:00 PM - 10:00 PM)')),
+                        DropdownMenuItem(
+                            value: '10:00 PM - 6:00 AM',
+                            child: Text('Night Shift (10:00 PM - 6:00 AM)')),
                       ],
                       onChanged: (val) {
                         if (val != null) setModalState(() => shift = val);
                       },
                     ),
                     const SizedBox(height: 16),
-                    const Text('Quick Role Filters', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const Text('Quick Role Filters',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: ['Warden', 'Caretaker', 'Security', 'Housekeeping', 'Maintenance'].map((r) {
+                      children: [
+                        'Warden',
+                        'Caretaker',
+                        'Security',
+                        'Housekeeping',
+                        'Maintenance'
+                      ].map((r) {
                         final isSelected = state.staffRoleFilter == r;
                         return ChoiceChip(
-                          label: Text(r, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : null)),
+                          label: Text(r,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: isSelected ? Colors.white : null)),
                           selected: isSelected,
                           selectedColor: Theme.of(context).colorScheme.primary,
                           onSelected: (selected) {
-                            notifier.setStaffRoleFilter(selected ? r : 'All Roles');
+                            notifier
+                                .setStaffRoleFilter(selected ? r : 'All Roles');
                             Navigator.of(ctx).pop();
                           },
                         );
@@ -496,14 +546,16 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
                   child: const Text('Reset All'),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary),
                   onPressed: () {
                     if (shift != 'All Shifts') {
                       notifier.setStaffSearch(shift);
                     }
                     Navigator.of(ctx).pop();
                   },
-                  child: const Text('Apply Filters', style: TextStyle(color: Colors.white)),
+                  child: const Text('Apply Filters',
+                      style: TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -580,8 +632,10 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
             );
           }
         } else if (val == 'export_csv') {
-          final url = '/api/hostel/staff/export?academic_year=${Uri.encodeComponent(state.selectedAcademicYear)}';
-          final filename = 'hostel_staff_all_${DateTime.now().millisecondsSinceEpoch}.csv';
+          final url =
+              '/api/hostel/staff/export?academic_year=${Uri.encodeComponent(state.selectedAcademicYear)}';
+          final filename =
+              'hostel_staff_all_${DateTime.now().millisecondsSinceEpoch}.csv';
           await getDownloadHelper().downloadFile(url, filename);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -615,9 +669,10 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
           value: 'refresh',
           child: Row(
             children: [
-              Icon(Icons.refresh, size: 16, color: Theme.of(context).colorScheme.primary),
-              SizedBox(width: 8),
-              Text('Refresh Staff Data', style: TextStyle(fontSize: 13)),
+              Icon(Icons.refresh,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              const Text('Refresh Staff Data', style: TextStyle(fontSize: 13)),
             ],
           ),
         ),
@@ -635,7 +690,8 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
           value: 'reset_filters',
           child: Row(
             children: [
-              Icon(Icons.filter_alt_off_outlined, size: 16, color: Color(0xFF64748B)),
+              Icon(Icons.filter_alt_off_outlined,
+                  size: 16, color: Color(0xFF64748B)),
               SizedBox(width: 8),
               Text('Reset All Filters', style: TextStyle(fontSize: 13)),
             ],

@@ -575,60 +575,71 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final now = DateTime.now();
     final dateStr = 'Today, ${now.day} ${_getMonthName(now.month)} ${now.year}';
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.inter(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary,
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 200, maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                desc,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: _textSecondary,
+                const SizedBox(height: 4),
+                Text(
+                  desc,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: _textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.calendar_today_rounded,
-                  size: 14, color: _textSecondary),
-              const SizedBox(width: 8),
-              Text(
-                dateStr,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: _textPrimary,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.calendar_today_rounded,
+                    size: 14, color: _textSecondary),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    dateStr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _textPrimary,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.keyboard_arrow_down_rounded,
-                  size: 16, color: _textSecondary),
-            ],
+                const SizedBox(width: 4),
+                Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 16, color: _textSecondary),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -649,23 +660,25 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
         final isDesktop = availableWidth >= 1100;
+        final double hPad = availableWidth < 700 ? 12 : 24;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Dynamic Header Row
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+              padding: EdgeInsets.fromLTRB(
+                  hPad, availableWidth < 700 ? 14 : 24, hPad, 0),
               child: _buildHeader(),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: availableWidth < 700 ? 14 : 20),
 
             // Floating custom TabBar Card
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: EdgeInsets.symmetric(horizontal: hPad),
               child: _buildTabBar(),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // Tab content switcher
             Expanded(
@@ -788,8 +801,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final inactivePct =
         totalDrivers > 0 ? (inactiveCount / totalDrivers * 100) : 0.0;
 
+    final double hPad = availableWidth < 700 ? 12 : 24;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -890,18 +904,19 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         int columns = 5;
-        if (width < 640) {
+        if (width < 340) {
           columns = 1;
-        } else if (width < 960) {
+        } else if (width < 720) {
           columns = 2;
-        } else if (width < 1300) {
+        } else if (width < 1100) {
           columns = 3;
         }
+        const spacing = 10.0;
         final cardWidth =
-            ((width - ((columns - 1) * 12)) / columns).floorToDouble();
+            ((width - ((columns - 1) * spacing)) / columns).floorToDouble();
         return Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: spacing,
+          runSpacing: spacing,
           children: cards
               .map((card) => SizedBox(width: cardWidth, child: card))
               .toList(),
@@ -914,69 +929,81 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   Widget _buildKpiCard(
       String title, String value, String subtitle, Color color, IconData icon,
       [Color? valueColor, double? width]) {
-    return Container(
-      width: width,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 22),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final isCompact = c.maxWidth < 200;
+        return Container(
+          width: width,
+          padding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 10 : 14, vertical: isCompact ? 10 : 12),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _border),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: _textSecondary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          child: Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(isCompact ? 7 : 10),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                child: Icon(icon, color: color, size: isCompact ? 18 : 22),
+              ),
+              SizedBox(width: isCompact ? 8 : 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      value,
+                      title,
                       style: GoogleFonts.inter(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: _textPrimary),
+                          fontSize: isCompact ? 11 : 12,
+                          fontWeight: FontWeight.w600,
+                          color: _textSecondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        subtitle,
-                        style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: valueColor ?? _textSecondary),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: isCompact ? 15 : 18,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: isCompact ? 9.5 : 10,
+                                fontWeight: FontWeight.bold,
+                                color: valueColor ?? _textSecondary),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1243,9 +1270,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  SizedBox(width: 130, child: statusFilter),
-                  SizedBox(width: 140, child: categoryFilter),
-                  SizedBox(width: 150, child: assignmentFilter),
+                  SizedBox(width: w < 320 ? w : 130, child: statusFilter),
+                  SizedBox(width: w < 320 ? w : 136, child: categoryFilter),
+                  SizedBox(width: w < 320 ? w : 144, child: assignmentFilter),
                   resetButton,
                   refreshButton,
                   addDriverBtn,
@@ -1586,7 +1613,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           Row(
             children: [
               CircleAvatar(
-                radius: 28,
+                radius: 24,
                 backgroundColor: _accent.withValues(alpha: 0.1),
                 backgroundImage: dev['photo_url'] != null
                     ? NetworkImage(dev['photo_url'])
@@ -1596,38 +1623,41 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                         style: GoogleFonts.inter(
                             color: _accent,
                             fontWeight: FontWeight.bold,
-                            fontSize: 22))
+                            fontSize: 20))
                     : null,
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(dev['name'] ?? 'Driver',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                            fontSize: 16,
+                            fontSize: 15,
                             fontWeight: FontWeight.bold,
                             color: _textPrimary)),
                     const SizedBox(height: 2),
                     Text(dev['driver_code'] ?? 'Code',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                             fontSize: 12, color: _textSecondary)),
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                     color: statusBg, borderRadius: BorderRadius.circular(20)),
                 child: Text(status,
                     style: GoogleFonts.inter(
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.bold,
                         color: statusColor)),
               ),
-              const SizedBox(width: 8),
               IconButton(
                 icon: Icon(Icons.close, size: 20, color: _textSecondary),
                 onPressed: () => setState(() => _selectedDriver = null),
@@ -1844,8 +1874,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       }
       if (_docStatusFilter != 'All') {
         final status = doc['status'] ?? 'Valid';
-        if (status.toString().toLowerCase() != _docStatusFilter.toLowerCase())
+        if (status.toString().toLowerCase() != _docStatusFilter.toLowerCase()) {
           return false;
+        }
       }
       return true;
     }).toList();
@@ -1884,8 +1915,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     final bool isDesktop = availableWidth > 1100;
 
+    final double hPad = availableWidth < 700 ? 12 : 24;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2816,8 +2848,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     final bool isDesktop = availableWidth > 1100;
 
+    final double hPad = availableWidth < 700 ? 12 : 24;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2947,7 +2980,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   Widget _buildScoreDistributionCard(
       int exc, int gd, int avg, int pr, int total) {
     return Container(
-      height: 240,
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
         color: _cardBg,
         borderRadius: BorderRadius.circular(12),
@@ -2956,88 +2989,85 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text('Performance Score Distribution',
               style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: _textPrimary)),
-          const SizedBox(height: 20),
-          Expanded(
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 90,
-                  height: 90,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      PieChart(
-                        PieChartData(
-                          sectionsSpace: 1,
-                          centerSpaceRadius: 28,
-                          startDegreeOffset: 270,
-                          sections: [
-                            PieChartSectionData(
-                                color: _green,
-                                value: exc.toDouble(),
-                                radius: 8,
-                                showTitle: false),
-                            PieChartSectionData(
-                                color: _blue,
-                                value: gd.toDouble(),
-                                radius: 8,
-                                showTitle: false),
-                            PieChartSectionData(
-                                color: _orange,
-                                value: avg.toDouble(),
-                                radius: 8,
-                                showTitle: false),
-                            PieChartSectionData(
-                                color: _red,
-                                value: pr.toDouble(),
-                                radius: 8,
-                                showTitle: false),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('$total',
-                              style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: _textPrimary)),
-                          Text('Drivers',
-                              style: GoogleFonts.inter(
-                                  fontSize: 9, color: _textSecondary)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              SizedBox(
+                width: 90,
+                height: 90,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        sectionsSpace: 1,
+                        centerSpaceRadius: 28,
+                        startDegreeOffset: 270,
+                        sections: [
+                          PieChartSectionData(
+                              color: _green,
+                              value: exc.toDouble(),
+                              radius: 8,
+                              showTitle: false),
+                          PieChartSectionData(
+                              color: _blue,
+                              value: gd.toDouble(),
+                              radius: 8,
+                              showTitle: false),
+                          PieChartSectionData(
+                              color: _orange,
+                              value: avg.toDouble(),
+                              radius: 8,
+                              showTitle: false),
+                          PieChartSectionData(
+                              color: _red,
+                              value: pr.toDouble(),
+                              radius: 8,
+                              showTitle: false),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('$total',
+                            style: GoogleFonts.inter(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
+                        Text('Drivers',
+                            style: GoogleFonts.inter(
+                                fontSize: 9, color: _textSecondary)),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildDocSummaryLegendRow(
-                          'Excellent (4.5 - 5.0)', '$exc', _green),
-                      const SizedBox(height: 6),
-                      _buildDocSummaryLegendRow(
-                          'Good (3.5 - 4.4)', '$gd', _blue),
-                      const SizedBox(height: 6),
-                      _buildDocSummaryLegendRow(
-                          'Average (2.5 - 3.4)', '$avg', _orange),
-                      const SizedBox(height: 6),
-                      _buildDocSummaryLegendRow(
-                          'Poor (Below 2.5)', '$pr', _red),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _buildDocSummaryLegendRow(
+                        'Excellent (4.5 - 5.0)', '$exc', _green),
+                    const SizedBox(height: 6),
+                    _buildDocSummaryLegendRow('Good (3.5 - 4.4)', '$gd', _blue),
+                    const SizedBox(height: 6),
+                    _buildDocSummaryLegendRow(
+                        'Average (2.5 - 3.4)', '$avg', _orange),
+                    const SizedBox(height: 6),
+                    _buildDocSummaryLegendRow('Poor (Below 2.5)', '$pr', _red),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -3046,7 +3076,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   Widget _buildTrendLineCard() {
     return Container(
-      height: 240,
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
         color: _cardBg,
         borderRadius: BorderRadius.circular(12),
@@ -3055,15 +3085,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Performance Trend',
-                  style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: _textPrimary)),
+              Expanded(
+                child: Text('Performance Trend',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 decoration: BoxDecoration(
@@ -3075,8 +3111,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          Expanded(
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 150,
             child: _driverPerformance.isEmpty
                 ? Center(
                     child: Text(
@@ -3165,7 +3202,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   Widget _buildFactorsProgressCard() {
     return Container(
-      height: 240,
+      constraints: const BoxConstraints(minHeight: 220),
       decoration: BoxDecoration(
         color: _cardBg,
         borderRadius: BorderRadius.circular(12),
@@ -3174,25 +3211,23 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text('Top Performance Factors',
               style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: _textPrimary)),
-          const SizedBox(height: 16),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildFactorRow('Timely Reporting', 4.6),
-                _buildFactorRow('Safety Compliance', 4.5),
-                _buildFactorRow('Route Adherence', 4.2),
-                _buildFactorRow('Vehicle Care', 4.1),
-                _buildFactorRow('Student Feedback', 4.0),
-              ],
-            ),
-          ),
+          const SizedBox(height: 14),
+          _buildFactorRow('Timely Reporting', 4.6),
+          const SizedBox(height: 8),
+          _buildFactorRow('Safety Compliance', 4.5),
+          const SizedBox(height: 8),
+          _buildFactorRow('Route Adherence', 4.2),
+          const SizedBox(height: 8),
+          _buildFactorRow('Vehicle Care', 4.1),
+          const SizedBox(height: 8),
+          _buildFactorRow('Student Feedback', 4.0),
         ],
       ),
     );
@@ -3206,8 +3241,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(factor,
-                style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+            Expanded(
+              child: Text(factor,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+            ),
+            const SizedBox(width: 8),
             Text('$score',
                 style: GoogleFonts.inter(
                     fontSize: 11, fontWeight: FontWeight.bold, color: _accent)),
@@ -3591,12 +3631,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 return DataRow(
                   selected: isSelected,
                   color: WidgetStateProperty.resolveWith((states) {
-                    if (states.contains(WidgetState.selected))
+                    if (states.contains(WidgetState.selected)) {
                       return _accent.withValues(alpha: 0.04);
-                    if (states.contains(WidgetState.hovered))
+                    }
+                    if (states.contains(WidgetState.hovered)) {
                       return _isDark
                           ? const Color(0xFF334155)
                           : const Color(0xFFF8FAFC);
+                    }
                     return null;
                   }),
                   onSelectChanged: (val) {
@@ -4089,8 +4131,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     final bool isDesktop = availableWidth > 1100;
 
+    final double hPad = availableWidth < 700 ? 12 : 24;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4187,7 +4230,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   color: _textPrimary)),
           const SizedBox(height: 12),
           SizedBox(
-            height: 160,
+            height: 215,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
@@ -4245,75 +4288,107 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     }
 
     return Container(
-      width: 320,
+      width: 280,
       decoration: BoxDecoration(
         color: _cardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _border),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                    color: typeBg, borderRadius: BorderRadius.circular(6)),
-                child: Text(type,
-                    style: GoogleFonts.inter(
-                        color: typeColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold)),
-              ),
-              Row(
-                children: [
-                  Icon(Icons.people_outline, size: 14, color: _textSecondary),
-                  const SizedBox(width: 4),
-                  Text('$registeredCount Registered',
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: typeBg, borderRadius: BorderRadius.circular(6)),
+                  child: Text(type,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                          fontSize: 11, color: _textSecondary)),
-                ],
+                          color: typeColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.people_outline, size: 14, color: _textSecondary),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text('$registeredCount Registered',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                              fontSize: 11, color: _textSecondary)),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(program,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                   color: _textPrimary)),
           const SizedBox(height: 4),
           Text(provider,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
           const Spacer(),
           const Divider(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.calendar_today_outlined,
-                      size: 12, color: _textSecondary),
-                  const SizedBox(width: 4),
-                  Text(date,
-                      style:
-                          GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
-                ],
-              ),
-              Row(
-                children: [
-                  Icon(Icons.access_time_outlined,
-                      size: 12, color: _textSecondary),
-                  const SizedBox(width: 4),
-                  Text(timeSlot,
-                      style:
-                          GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
-                ],
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.calendar_today_outlined,
+                        size: 12, color: _textSecondary),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(date,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                              fontSize: 11, color: _textPrimary)),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.access_time_outlined,
+                        size: 12, color: _textSecondary),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(timeSlot,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                              fontSize: 11, color: _textPrimary)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -5248,8 +5323,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ??
-                            '',
+                        "school_id": widget.schoolId ?? '',
                         "driver_id": selectedDriverId,
                         "training_program": programController.text,
                         "training_type": type,
@@ -5388,8 +5462,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     final bool isDesktop = availableWidth > 1100;
 
+    final double hPad = availableWidth < 700 ? 12 : 24;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -6484,8 +6559,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       }
 
                       final data = {
-                        "school_id": widget.schoolId ??
-                            '',
+                        "school_id": widget.schoolId ?? '',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
                         "violation_type": type,
@@ -6596,61 +6670,74 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     Function(int) onPageSizeChanged,
   ) {
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            'Showing ${startIndex + 1} to ${startIndex + paginatedLength > totalCount ? totalCount : startIndex + paginatedLength} of $totalCount records',
-            style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-          ),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                    border: Border.all(color: _border),
-                    borderRadius: BorderRadius.circular(6)),
-                child: DropdownButtonHideUnderline(
-                  child: AppSearchableDropdown<int>.fromMenuItems(
-                    value: pageSize,
-                    dropdownColor: _cardBg,
-                    style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                    items: [5, 10, 20, 50].map((size) {
-                      return DropdownMenuItem<int>(
-                        value: size,
-                        child: Text('$size / page',
-                            style: GoogleFonts.inter(
-                                fontSize: 12, color: _textPrimary)),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) onPageSizeChanged(val);
-                    },
+      padding: const EdgeInsets.all(14),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            Text(
+              totalCount == 0
+                  ? 'Showing 0 records'
+                  : 'Showing ${startIndex + 1} to ${startIndex + paginatedLength > totalCount ? totalCount : startIndex + paginatedLength} of $totalCount records',
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+            ),
+            Wrap(
+              spacing: 4,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                      border: Border.all(color: _border),
+                      borderRadius: BorderRadius.circular(6)),
+                  child: DropdownButtonHideUnderline(
+                    child: AppSearchableDropdown<int>.fromMenuItems(
+                      value: pageSize,
+                      dropdownColor: _cardBg,
+                      style:
+                          GoogleFonts.inter(fontSize: 12, color: _textPrimary),
+                      items: [5, 10, 20, 50].map((size) {
+                        return DropdownMenuItem<int>(
+                          value: size,
+                          child: Text('$size / page',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12, color: _textPrimary)),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) onPageSizeChanged(val);
+                      },
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              IconButton(
-                icon: const Icon(Icons.chevron_left, size: 20),
-                onPressed: currentPage > 1
-                    ? () => onPageChanged(currentPage - 1)
-                    : null,
-              ),
-              const SizedBox(width: 8),
-              Text('$currentPage',
-                  style: GoogleFonts.inter(
-                      fontSize: 13, fontWeight: FontWeight.bold)),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(Icons.chevron_right, size: 20),
-                onPressed: startIndex + paginatedLength < totalCount
-                    ? () => onPageChanged(currentPage + 1)
-                    : null,
-              ),
-            ],
-          ),
-        ],
+                IconButton(
+                  icon: const Icon(Icons.chevron_left, size: 20),
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(6),
+                  onPressed: currentPage > 1
+                      ? () => onPageChanged(currentPage - 1)
+                      : null,
+                ),
+                Text('$currentPage',
+                    style: GoogleFonts.inter(
+                        fontSize: 13, fontWeight: FontWeight.bold)),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(6),
+                  onPressed: startIndex + paginatedLength < totalCount
+                      ? () => onPageChanged(currentPage + 1)
+                      : null,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -7167,8 +7254,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ??
-                            '',
+                        "school_id": widget.schoolId ?? '',
                         "driver_id": selectedDriverId,
                         "document_type": docType,
                         "document_no": docNoController.text,
@@ -7475,8 +7561,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ??
-                            '',
+                        "school_id": widget.schoolId ?? '',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
                         "attendance_score":
@@ -7982,8 +8067,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ??
-                            '',
+                        "school_id": widget.schoolId ?? '',
                         "driver_code": codeController.text,
                         "name": nameController.text,
                         "phone": phoneController.text,

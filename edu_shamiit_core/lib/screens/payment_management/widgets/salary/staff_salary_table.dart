@@ -20,7 +20,8 @@ class StaffSalaryTable extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (state.subTab == 4) {
-      return _buildSalaryStructuresCatalog(context, ref, state, notifier, isDark);
+      return _buildSalaryStructuresCatalog(
+          context, ref, state, notifier, isDark);
     }
     if (state.subTab == 5) {
       return _buildPayslipsMasterTable(context, ref, state, notifier, isDark);
@@ -30,7 +31,8 @@ class StaffSalaryTable extends ConsumerWidget {
     }
 
     final staff = state.staffRoster;
-    final allSelected = staff.isNotEmpty && state.selectedStaffIds.length == staff.length;
+    final allSelected =
+        staff.isNotEmpty && state.selectedStaffIds.length == staff.length;
 
     return Container(
       decoration: BoxDecoration(
@@ -63,14 +65,20 @@ class StaffSalaryTable extends ConsumerWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.badge_outlined, size: 48, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                            Icon(Icons.badge_outlined,
+                                size: 48,
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8)),
                             const SizedBox(height: 12),
                             Text(
                               'No staff salary records found',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                           ],
@@ -92,44 +100,78 @@ class StaffSalaryTable extends ConsumerWidget {
                               horizontalMargin: 16,
                               columnSpacing: 22,
                               headingRowColor: WidgetStateProperty.all(
-                                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                               ),
                               columns: [
                                 DataColumn(
                                   label: Checkbox(
                                     value: allSelected,
-                                    onChanged: (v) => notifier.toggleSelectAll(v ?? false),
+                                    onChanged: (v) =>
+                                        notifier.toggleSelectAll(v ?? false),
                                   ),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeader('STAFF MEMBER', 'name', state, () => notifier.toggleSort('name')),
+                                  label: _buildSortableHeader(
+                                      'STAFF MEMBER',
+                                      'name',
+                                      state,
+                                      () => notifier.toggleSort('name')),
                                 ),
-                                const DataColumn(label: Text('DEPARTMENT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('DEPARTMENT',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                                 DataColumn(
-                                  label: _buildSortableHeader('GROSS SALARY', 'gross', state, () => notifier.toggleSort('gross')),
+                                  label: _buildSortableHeader(
+                                      'GROSS SALARY',
+                                      'gross',
+                                      state,
+                                      () => notifier.toggleSort('gross')),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeader('DEDUCTIONS', 'deductions', state, () => notifier.toggleSort('deductions')),
+                                  label: _buildSortableHeader(
+                                      'DEDUCTIONS',
+                                      'deductions',
+                                      state,
+                                      () => notifier.toggleSort('deductions')),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeader('NET PAY', 'net', state, () => notifier.toggleSort('net')),
+                                  label: _buildSortableHeader('NET PAY', 'net',
+                                      state, () => notifier.toggleSort('net')),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeader('STATUS', 'status', state, () => notifier.toggleSort('status')),
+                                  label: _buildSortableHeader(
+                                      'STATUS',
+                                      'status',
+                                      state,
+                                      () => notifier.toggleSort('status')),
                                 ),
-                                const DataColumn(label: Text('ACTIONS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('ACTIONS',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                               ],
                               rows: staff.map((s) {
-                                final isRowSelected = state.selectedStaffIds.contains(s.staffId);
+                                final isRowSelected =
+                                    state.selectedStaffIds.contains(s.staffId);
                                 final isDrawerActive = state.isDrawerOpen &&
                                     state.selectedStaffDetail != null &&
-                                    (state.selectedStaffDetail!['profile']?['id'] == s.staffId);
+                                    (state.selectedStaffDetail!['profile']
+                                            ?['id'] ==
+                                        s.staffId);
 
                                 return DataRow(
                                   selected: isRowSelected,
-                                  color: WidgetStateProperty.resolveWith<Color?>((states) {
+                                  color:
+                                      WidgetStateProperty.resolveWith<Color?>(
+                                          (states) {
                                     if (isDrawerActive) {
-                                      return const Color(0xFF16A34A).withValues(alpha: 0.12);
+                                      return const Color(0xFF16A34A)
+                                          .withValues(alpha: 0.12);
                                     }
                                     return null;
                                   }),
@@ -137,41 +179,59 @@ class StaffSalaryTable extends ConsumerWidget {
                                     DataCell(
                                       Checkbox(
                                         value: isRowSelected,
-                                        onChanged: (_) => notifier.toggleStaffSelection(s.staffId),
+                                        onChanged: (_) => notifier
+                                            .toggleStaffSelection(s.staffId),
                                       ),
                                     ),
                                     DataCell(
                                       InkWell(
-                                        onTap: () => notifier.openStaffDrawer(s.staffId),
+                                        onTap: () =>
+                                            notifier.openStaffDrawer(s.staffId),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             CircleAvatar(
                                               radius: 16,
-                                              backgroundColor: const Color(0xFF16A34A),
+                                              backgroundColor:
+                                                  const Color(0xFF16A34A),
                                               child: Text(
-                                                s.staffName.isNotEmpty ? s.staffName[0].toUpperCase() : 'S',
-                                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                                s.staffName.isNotEmpty
+                                                    ? s.staffName[0]
+                                                        .toUpperCase()
+                                                    : 'S',
+                                                style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 12),
                                               ),
                                             ),
                                             const SizedBox(width: 10),
                                             Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
                                               children: [
                                                 Text(
                                                   s.staffName,
                                                   style: TextStyle(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w700,
-                                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                            0xFF0F172A),
                                                   ),
                                                 ),
                                                 Text(
                                                   '${s.designation} | ${s.employeeId}',
                                                   style: TextStyle(
                                                     fontSize: 11,
-                                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                                    color: isDark
+                                                        ? const Color(
+                                                            0xFF94A3B8)
+                                                        : const Color(
+                                                            0xFF64748B),
                                                   ),
                                                 ),
                                               ],
@@ -182,24 +242,41 @@ class StaffSalaryTable extends ConsumerWidget {
                                     ),
                                     DataCell(
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                                          borderRadius: BorderRadius.circular(6),
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFF1F5F9),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
                                         ),
-                                        child: Text(s.department, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                        child: Text(s.department,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600)),
                                       ),
                                     ),
                                     DataCell(
-                                      Text(s.grossSalaryFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                                      Text(s.grossSalaryFormatted,
+                                          style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700)),
                                     ),
                                     DataCell(
-                                      Text('- ${s.totalDeductionsFormatted}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+                                      Text('- ${s.totalDeductionsFormatted}',
+                                          style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFFDC2626))),
                                     ),
                                     DataCell(
                                       Text(
                                         s.netSalaryFormatted,
-                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF16A34A)),
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF16A34A)),
                                       ),
                                     ),
                                     DataCell(
@@ -207,7 +284,8 @@ class StaffSalaryTable extends ConsumerWidget {
                                         onTap: () {
                                           showDialog(
                                             context: context,
-                                            builder: (ctx) => ChangeStaffPayoutStatusDialog(
+                                            builder: (ctx) =>
+                                                ChangeStaffPayoutStatusDialog(
                                               staffId: s.staffId,
                                               staffName: s.staffName,
                                               currentStatus: s.status,
@@ -218,7 +296,8 @@ class StaffSalaryTable extends ConsumerWidget {
                                         },
                                         borderRadius: BorderRadius.circular(12),
                                         child: Tooltip(
-                                          message: 'Click to Change Status & Approvals',
+                                          message:
+                                              'Click to Change Status & Approvals',
                                           child: _buildStatusBadge(s.status),
                                         ),
                                       ),
@@ -228,47 +307,75 @@ class StaffSalaryTable extends ConsumerWidget {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
-                                            icon: Icon(Icons.remove_red_eye_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                                            icon: Icon(
+                                                Icons.remove_red_eye_outlined,
+                                                size: 18,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
                                             tooltip: 'View 360 Salary Drawer',
-                                            onPressed: () => notifier.openStaffDrawer(s.staffId),
+                                            onPressed: () => notifier
+                                                .openStaffDrawer(s.staffId),
                                           ),
                                           if (s.status == 'Paid')
                                             IconButton(
-                                              icon: const Icon(Icons.receipt_long_rounded, size: 18, color: Color(0xFF16A34A)),
+                                              icon: const Icon(
+                                                  Icons.receipt_long_rounded,
+                                                  size: 18,
+                                                  color: Color(0xFF16A34A)),
                                               tooltip: 'View & Print Payslip',
                                               onPressed: () {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => StaffPayslipDialog(
+                                                  builder: (ctx) =>
+                                                      StaffPayslipDialog(
                                                     payslip: {
                                                       'staff_name': s.staffName,
-                                                      'employee_id': s.employeeId,
-                                                      'designation': s.designation,
-                                                      'department': s.department,
+                                                      'employee_id':
+                                                          s.employeeId,
+                                                      'designation':
+                                                          s.designation,
+                                                      'department':
+                                                          s.department,
                                                       'role': s.role,
-                                                      'payslip_number': s.payslipNumber ?? 'PS--',
-                                                      'month_str': state.selectedMonthStr,
+                                                      'payslip_number':
+                                                          s.payslipNumber ??
+                                                              'PS--',
+                                                      'month_str': state
+                                                          .selectedMonthStr,
                                                       'basic_pay': s.basicPay,
                                                       'hra': s.hra,
                                                       'da': s.da,
                                                       'ta': s.ta,
-                                                      'special_allowance': s.specialAllowance,
-                                                      'medical_allowance': s.medicalAllowance,
+                                                      'special_allowance':
+                                                          s.specialAllowance,
+                                                      'medical_allowance':
+                                                          s.medicalAllowance,
                                                       'bonus': s.bonus,
-                                                      'gross_earnings': s.grossSalary,
-                                                      'pf_deduction': s.pfDeduction,
+                                                      'gross_earnings':
+                                                          s.grossSalary,
+                                                      'pf_deduction':
+                                                          s.pfDeduction,
                                                       'tds': s.tds,
-                                                      'professional_tax': s.professionalTax,
-                                                      'insurance_deduction': s.insuranceDeduction,
-                                                      'advance_deduction': s.activeAdvanceDeduction,
+                                                      'professional_tax':
+                                                          s.professionalTax,
+                                                      'insurance_deduction':
+                                                          s.insuranceDeduction,
+                                                      'advance_deduction': s
+                                                          .activeAdvanceDeduction,
                                                       'other_deductions': 0.0,
-                                                      'total_deductions': s.totalDeductions,
+                                                      'total_deductions':
+                                                          s.totalDeductions,
                                                       'net_pay': s.actualNetPay,
-                                                      'payment_mode': s.paymentMode,
-                                                      'transaction_reference': s.transactionReference,
-                                                      'payment_date': s.paymentDate,
+                                                      'payment_mode':
+                                                          s.paymentMode,
+                                                      'transaction_reference': s
+                                                          .transactionReference,
+                                                      'payment_date':
+                                                          s.paymentDate,
                                                       'bank_name': s.bankName,
-                                                      'account_number': s.accountNumber,
+                                                      'account_number':
+                                                          s.accountNumber,
                                                       'ifsc_code': s.ifscCode,
                                                       'pan_number': s.panNumber,
                                                       'status': s.status,
@@ -279,75 +386,134 @@ class StaffSalaryTable extends ConsumerWidget {
                                             )
                                           else
                                             IconButton(
-                                              icon: const Icon(Icons.payments_outlined, size: 18, color: Color(0xFF16A34A)),
+                                              icon: const Icon(
+                                                  Icons.payments_outlined,
+                                                  size: 18,
+                                                  color: Color(0xFF16A34A)),
                                               tooltip: 'Send Money / Disburse',
                                               onPressed: () {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => ProcessStaffPayoutDialog(preselectedStaffId: s.staffId),
+                                                  builder: (ctx) =>
+                                                      ProcessStaffPayoutDialog(
+                                                          preselectedStaffId:
+                                                              s.staffId),
                                                 );
                                               },
                                             ),
                                           PopupMenuButton<String>(
-                                            icon: Icon(Icons.more_vert_rounded, size: 18, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                            icon: Icon(Icons.more_vert_rounded,
+                                                size: 18,
+                                                color: isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B)),
                                             itemBuilder: (ctx) => [
-                                              const PopupMenuItem(value: 'status', child: Text('Change Status & Approvals', style: TextStyle(fontSize: 12))),
-                                              const PopupMenuItem(value: 'payout', child: Text('Send Money / Disburse', style: TextStyle(fontSize: 12))),
+                                              const PopupMenuItem(
+                                                  value: 'status',
+                                                  child: Text(
+                                                      'Change Status & Approvals',
+                                                      style: TextStyle(
+                                                          fontSize: 12))),
+                                              const PopupMenuItem(
+                                                  value: 'payout',
+                                                  child: Text(
+                                                      'Send Money / Disburse',
+                                                      style: TextStyle(
+                                                          fontSize: 12))),
                                               if (s.status == 'Paid')
-                                                const PopupMenuItem(value: 'payslip', child: Text('View / Print Payslip', style: TextStyle(fontSize: 12))),
-                                              const PopupMenuItem(value: 'structure', child: Text('Edit Salary Structure', style: TextStyle(fontSize: 12))),
-                                              const PopupMenuItem(value: 'advance', child: Text('Request Salary Advance', style: TextStyle(fontSize: 12))),
+                                                const PopupMenuItem(
+                                                    value: 'payslip',
+                                                    child: Text(
+                                                        'View / Print Payslip',
+                                                        style: TextStyle(
+                                                            fontSize: 12))),
+                                              const PopupMenuItem(
+                                                  value: 'structure',
+                                                  child: Text(
+                                                      'Edit Salary Structure',
+                                                      style: TextStyle(
+                                                          fontSize: 12))),
+                                              const PopupMenuItem(
+                                                  value: 'advance',
+                                                  child: Text(
+                                                      'Request Salary Advance',
+                                                      style: TextStyle(
+                                                          fontSize: 12))),
                                             ],
                                             onSelected: (val) {
                                               if (val == 'status') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => ChangeStaffPayoutStatusDialog(
+                                                  builder: (ctx) =>
+                                                      ChangeStaffPayoutStatusDialog(
                                                     staffId: s.staffId,
                                                     staffName: s.staffName,
                                                     currentStatus: s.status,
                                                     payoutId: s.payoutId,
-                                                    currentPaymentMode: s.paymentMode,
+                                                    currentPaymentMode:
+                                                        s.paymentMode,
                                                   ),
                                                 );
                                               } else if (val == 'payout') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => ProcessStaffPayoutDialog(preselectedStaffId: s.staffId),
+                                                  builder: (ctx) =>
+                                                      ProcessStaffPayoutDialog(
+                                                          preselectedStaffId:
+                                                              s.staffId),
                                                 );
                                               } else if (val == 'payslip') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => StaffPayslipDialog(
+                                                  builder: (ctx) =>
+                                                      StaffPayslipDialog(
                                                     payslip: {
                                                       'staff_name': s.staffName,
-                                                      'employee_id': s.employeeId,
-                                                      'designation': s.designation,
-                                                      'department': s.department,
+                                                      'employee_id':
+                                                          s.employeeId,
+                                                      'designation':
+                                                          s.designation,
+                                                      'department':
+                                                          s.department,
                                                       'role': s.role,
-                                                      'payslip_number': s.payslipNumber ?? 'PS--',
-                                                      'month_str': state.selectedMonthStr,
+                                                      'payslip_number':
+                                                          s.payslipNumber ??
+                                                              'PS--',
+                                                      'month_str': state
+                                                          .selectedMonthStr,
                                                       'basic_pay': s.basicPay,
                                                       'hra': s.hra,
                                                       'da': s.da,
                                                       'ta': s.ta,
-                                                      'special_allowance': s.specialAllowance,
-                                                      'medical_allowance': s.medicalAllowance,
+                                                      'special_allowance':
+                                                          s.specialAllowance,
+                                                      'medical_allowance':
+                                                          s.medicalAllowance,
                                                       'bonus': s.bonus,
-                                                      'gross_earnings': s.grossSalary,
-                                                      'pf_deduction': s.pfDeduction,
+                                                      'gross_earnings':
+                                                          s.grossSalary,
+                                                      'pf_deduction':
+                                                          s.pfDeduction,
                                                       'tds': s.tds,
-                                                      'professional_tax': s.professionalTax,
-                                                      'insurance_deduction': s.insuranceDeduction,
-                                                      'advance_deduction': s.activeAdvanceDeduction,
+                                                      'professional_tax':
+                                                          s.professionalTax,
+                                                      'insurance_deduction':
+                                                          s.insuranceDeduction,
+                                                      'advance_deduction': s
+                                                          .activeAdvanceDeduction,
                                                       'other_deductions': 0.0,
-                                                      'total_deductions': s.totalDeductions,
+                                                      'total_deductions':
+                                                          s.totalDeductions,
                                                       'net_pay': s.actualNetPay,
-                                                      'payment_mode': s.paymentMode,
-                                                      'transaction_reference': s.transactionReference,
-                                                      'payment_date': s.paymentDate,
+                                                      'payment_mode':
+                                                          s.paymentMode,
+                                                      'transaction_reference': s
+                                                          .transactionReference,
+                                                      'payment_date':
+                                                          s.paymentDate,
                                                       'bank_name': s.bankName,
-                                                      'account_number': s.accountNumber,
+                                                      'account_number':
+                                                          s.accountNumber,
                                                       'ifsc_code': s.ifscCode,
                                                       'pan_number': s.panNumber,
                                                       'status': s.status,
@@ -357,8 +523,10 @@ class StaffSalaryTable extends ConsumerWidget {
                                               } else if (val == 'structure') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => EditStaffSalaryStructureDialog(
-                                                    initialStructure: s.toStructureItem(),
+                                                  builder: (ctx) =>
+                                                      EditStaffSalaryStructureDialog(
+                                                    initialStructure:
+                                                        s.toStructureItem(),
                                                     staffId: s.staffId,
                                                     staffName: s.staffName,
                                                     currentBasic: s.basicPay,
@@ -368,7 +536,8 @@ class StaffSalaryTable extends ConsumerWidget {
                                               } else if (val == 'advance') {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (ctx) => RequestSalaryAdvanceDialog(
+                                                  builder: (ctx) =>
+                                                      RequestSalaryAdvanceDialog(
                                                     staffId: s.staffId,
                                                     staffName: s.staffName,
                                                   ),
@@ -395,7 +564,8 @@ class StaffSalaryTable extends ConsumerWidget {
     );
   }
 
-  Widget _buildSortableHeader(String label, String columnKey, StaffSalaryState state, VoidCallback onTap) {
+  Widget _buildSortableHeader(String label, String columnKey,
+      StaffSalaryState state, VoidCallback onTap) {
     final isSorted = state.sortColumn == columnKey;
     return InkWell(
       onTap: onTap,
@@ -408,17 +578,21 @@ class StaffSalaryTable extends ConsumerWidget {
             Flexible(
               child: Text(
                 label,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 4),
             Icon(
               isSorted
-                  ? (state.sortAscending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (state.sortAscending
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 14,
-              color: isSorted ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+              color:
+                  isSorted ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
             ),
           ],
         ),
@@ -426,12 +600,15 @@ class StaffSalaryTable extends ConsumerWidget {
     );
   }
 
-  Widget _buildMultiSelectionBar(BuildContext context, StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildMultiSelectionBar(BuildContext context, StaffSalaryState state,
+      StaffSalaryNotifier notifier, bool isDark) {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFECFDF5),
+        color: isDark
+            ? const Color(0xFF064E3B).withValues(alpha: 0.3)
+            : const Color(0xFFECFDF5),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFF10B981), width: 1.2),
       ),
@@ -439,7 +616,8 @@ class StaffSalaryTable extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
+            const Icon(Icons.check_circle_rounded,
+                color: Color(0xFF10B981), size: 18),
             const SizedBox(width: 8),
             Text(
               '${state.selectedStaffIds.length} staff member${state.selectedStaffIds.length > 1 ? "s" : ""} selected',
@@ -455,20 +633,27 @@ class StaffSalaryTable extends ConsumerWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF16A34A),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
               icon: const Icon(Icons.payments_outlined, size: 16),
-              label: const Text('Disburse Selected', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              label: const Text('Disburse Selected',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               onPressed: () async {
                 final confirm = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: const Text('Disburse Salaries'),
-                    content: Text('Disburse salaries and generate payslips for ${state.selectedStaffIds.length} selected staff members for ${state.selectedMonthStr}?'),
+                    content: Text(
+                        'Disburse salaries and generate payslips for ${state.selectedStaffIds.length} selected staff members for ${state.selectedMonthStr}?'),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel')),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            foregroundColor: Colors.white),
                         onPressed: () => Navigator.pop(ctx, true),
                         child: const Text('Confirm Disburse'),
                       ),
@@ -479,7 +664,9 @@ class StaffSalaryTable extends ConsumerWidget {
                   final ok = await notifier.executeBulkAction('disburse');
                   if (context.mounted && ok) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Salaries disbursed successfully for selected staff')),
+                      const SnackBar(
+                          content: Text(
+                              'Salaries disbursed successfully for selected staff')),
                     );
                   }
                 }
@@ -488,14 +675,18 @@ class StaffSalaryTable extends ConsumerWidget {
             const SizedBox(width: 8),
             // Approve Payouts
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.primary),
               icon: const Icon(Icons.check_circle_outline, size: 16),
-              label: const Text('Approve Payouts', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              label: const Text('Approve Payouts',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               onPressed: () async {
                 final ok = await notifier.executeBulkAction('approve');
                 if (context.mounted && ok) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Payouts approved for selected staff members')),
+                    const SnackBar(
+                        content: Text(
+                            'Payouts approved for selected staff members')),
                   );
                 }
               },
@@ -503,19 +694,26 @@ class StaffSalaryTable extends ConsumerWidget {
             const SizedBox(width: 8),
             // Put On Hold
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+              style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFDC2626)),
               icon: const Icon(Icons.pause_circle_outline, size: 16),
-              label: const Text('Put On Hold', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              label: const Text('Put On Hold',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               onPressed: () async {
                 final confirm = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: const Text('Put Salaries On Hold'),
-                    content: Text('Put payroll on hold for ${state.selectedStaffIds.length} selected staff members?'),
+                    content: Text(
+                        'Put payroll on hold for ${state.selectedStaffIds.length} selected staff members?'),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel')),
                       ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFDC2626),
+                            foregroundColor: Colors.white),
                         onPressed: () => Navigator.pop(ctx, true),
                         child: const Text('Put On Hold'),
                       ),
@@ -540,21 +738,27 @@ class StaffSalaryTable extends ConsumerWidget {
     );
   }
 
-  Widget _buildPaginationFooter(StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildPaginationFooter(
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
         border: Border(
-          top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          top: BorderSide(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
       ),
       child: LayoutBuilder(
         builder: (ctx, constraints) {
           final isNarrow = constraints.maxWidth < 650;
-          final startItem = state.totalItems == 0 ? 0 : (state.currentPage - 1) * state.pageSize + 1;
-          final endItem = (state.currentPage * state.pageSize).clamp(0, state.totalItems);
+          final startItem = state.totalItems == 0
+              ? 0
+              : (state.currentPage - 1) * state.pageSize + 1;
+          final endItem =
+              (state.currentPage * state.pageSize).clamp(0, state.totalItems);
 
           final pageSizeDropdown = Row(
             mainAxisSize: MainAxisSize.min,
@@ -563,7 +767,9 @@ class StaffSalaryTable extends ConsumerWidget {
                 'Rows per page:',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ),
               const SizedBox(width: 8),
@@ -576,7 +782,9 @@ class StaffSalaryTable extends ConsumerWidget {
                   fontWeight: FontWeight.w600,
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
-                items: const [10, 25, 50, 100].map((s) => DropdownMenuItem(value: s, child: Text('$s'))).toList(),
+                items: const [10, 25, 50, 100]
+                    .map((s) => DropdownMenuItem(value: s, child: Text('$s')))
+                    .toList(),
                 onChanged: (val) {
                   if (val != null) notifier.setPageSize(val);
                 },
@@ -599,23 +807,31 @@ class StaffSalaryTable extends ConsumerWidget {
               IconButton(
                 icon: const Icon(Icons.first_page_rounded, size: 20),
                 tooltip: 'First Page',
-                onPressed: state.currentPage > 1 ? () => notifier.setPage(1) : null,
+                onPressed:
+                    state.currentPage > 1 ? () => notifier.setPage(1) : null,
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_left_rounded, size: 20),
                 tooltip: 'Previous Page',
-                onPressed: state.currentPage > 1 ? () => notifier.setPage(state.currentPage - 1) : null,
+                onPressed: state.currentPage > 1
+                    ? () => notifier.setPage(state.currentPage - 1)
+                    : null,
               ),
-              ..._buildPageNumbers(state.currentPage, state.totalPages, (p) => notifier.setPage(p), isDark),
+              ..._buildPageNumbers(state.currentPage, state.totalPages,
+                  (p) => notifier.setPage(p), isDark),
               IconButton(
                 icon: const Icon(Icons.chevron_right_rounded, size: 20),
                 tooltip: 'Next Page',
-                onPressed: state.currentPage < state.totalPages ? () => notifier.setPage(state.currentPage + 1) : null,
+                onPressed: state.currentPage < state.totalPages
+                    ? () => notifier.setPage(state.currentPage + 1)
+                    : null,
               ),
               IconButton(
                 icon: const Icon(Icons.last_page_rounded, size: 20),
                 tooltip: 'Last Page',
-                onPressed: state.currentPage < state.totalPages ? () => notifier.setPage(state.totalPages) : null,
+                onPressed: state.currentPage < state.totalPages
+                    ? () => notifier.setPage(state.totalPages)
+                    : null,
               ),
             ],
           );
@@ -657,13 +873,20 @@ class StaffSalaryTable extends ConsumerWidget {
     );
   }
 
-  List<Widget> _buildPageNumbers(int current, int total, Function(int) onSelect, bool isDark) {
+  List<Widget> _buildPageNumbers(
+      int current, int total, Function(int) onSelect, bool isDark) {
     if (total <= 1) {
       return [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: const Color(0xFF16A34A), borderRadius: BorderRadius.circular(6)),
-          child: const Text('1', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+          decoration: BoxDecoration(
+              color: const Color(0xFF16A34A),
+              borderRadius: BorderRadius.circular(6)),
+          child: const Text('1',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold)),
         )
       ];
     }
@@ -678,7 +901,10 @@ class StaffSalaryTable extends ConsumerWidget {
         borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-          child: Text('1', style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black87)),
+          child: Text('1',
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark ? Colors.white70 : Colors.black87)),
         ),
       ));
       if (start > 2) {
@@ -707,7 +933,9 @@ class StaffSalaryTable extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : Colors.black87),
               ),
             ),
           ),
@@ -727,7 +955,10 @@ class StaffSalaryTable extends ConsumerWidget {
         borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-          child: Text('$total', style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black87)),
+          child: Text('$total',
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark ? Colors.white70 : Colors.black87)),
         ),
       ));
     }
@@ -763,13 +994,19 @@ class StaffSalaryTable extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
+          Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
           const SizedBox(width: 4),
-          Text(status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+          Text(status,
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
         ],
       ),
     );
@@ -805,10 +1042,13 @@ class StaffSalaryTable extends ConsumerWidget {
             const SizedBox(width: 4),
             Icon(
               isSorted
-                  ? (currentSortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                  ? (currentSortAsc
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 14,
-              color: isSorted ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
+              color:
+                  isSorted ? const Color(0xFF16A34A) : const Color(0xFF94A3B8),
             ),
           ],
         ),
@@ -816,7 +1056,8 @@ class StaffSalaryTable extends ConsumerWidget {
     );
   }
 
-  Widget _buildSalaryStructuresCatalog(BuildContext context, WidgetRef ref, StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildSalaryStructuresCatalog(BuildContext context, WidgetRef ref,
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     final structures = state.salaryStructures;
     final total = state.structuresTotal;
     final page = state.structuresPage;
@@ -829,7 +1070,9 @@ class StaffSalaryTable extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0), width: 1.2),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -845,14 +1088,23 @@ class StaffSalaryTable extends ConsumerWidget {
                     color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF8B5CF6), size: 20),
+                  child: const Icon(Icons.account_balance_wallet_rounded,
+                      color: Color(0xFF8B5CF6), size: 20),
                 ),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Salary Structures Catalog', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                    Text('$total Configured Structures in Database', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    Text('Salary Structures Catalog',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
+                    Text('$total Configured Structures in Database',
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF64748B))),
                   ],
                 ),
                 const Spacer(),
@@ -878,7 +1130,11 @@ class StaffSalaryTable extends ConsumerWidget {
                 ? const Center(child: CircularProgressIndicator())
                 : structures.isEmpty
                     ? Center(
-                        child: Text('No salary structures found', style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        child: Text('No salary structures found',
+                            style: TextStyle(
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                       )
                     : SingleChildScrollView(
                         scrollDirection: Axis.vertical,
@@ -893,33 +1149,76 @@ class StaffSalaryTable extends ConsumerWidget {
                               horizontalMargin: 16,
                               columnSpacing: 18,
                               headingRowColor: WidgetStateProperty.all(
-                                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                               ),
                               columns: [
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('STAFF MEMBER', 'name', state.structuresSortColumn, state.structuresSortAscending),
-                                  onSort: (_, __) => notifier.toggleStructuresSort('name'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'STAFF MEMBER',
+                                      'name',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.toggleStructuresSort('name'),
                                 ),
-                                const DataColumn(label: Text('DEPARTMENT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('DEPARTMENT',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('BASIC PAY', 'basic', state.structuresSortColumn, state.structuresSortAscending),
-                                  onSort: (_, __) => notifier.toggleStructuresSort('basic'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'BASIC PAY',
+                                      'basic',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.toggleStructuresSort('basic'),
                                 ),
-                                const DataColumn(label: Text('ALLOWANCES', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('ALLOWANCES',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('GROSS SALARY', 'gross', state.structuresSortColumn, state.structuresSortAscending),
-                                  onSort: (_, __) => notifier.toggleStructuresSort('gross'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'GROSS SALARY',
+                                      'gross',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.toggleStructuresSort('gross'),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('DEDUCTIONS', 'deductions', state.structuresSortColumn, state.structuresSortAscending),
-                                  onSort: (_, __) => notifier.toggleStructuresSort('deductions'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'DEDUCTIONS',
+                                      'deductions',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) => notifier
+                                      .toggleStructuresSort('deductions'),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('NET SALARY', 'net', state.structuresSortColumn, state.structuresSortAscending),
-                                  onSort: (_, __) => notifier.toggleStructuresSort('net'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'NET SALARY',
+                                      'net',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.toggleStructuresSort('net'),
                                 ),
-                                const DataColumn(label: Text('BANK / DISBURSAL', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('ACTIONS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('BANK / DISBURSAL',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('ACTIONS',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                               ],
                               rows: structures.map((s) {
                                 return DataRow(
@@ -930,19 +1229,43 @@ class StaffSalaryTable extends ConsumerWidget {
                                         children: [
                                           CircleAvatar(
                                             radius: 16,
-                                            backgroundColor: const Color(0xFF8B5CF6),
+                                            backgroundColor:
+                                                const Color(0xFF8B5CF6),
                                             child: Text(
-                                              s.staffName.isNotEmpty ? s.staffName[0].toUpperCase() : 'S',
-                                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                              s.staffName.isNotEmpty
+                                                  ? s.staffName[0].toUpperCase()
+                                                  : 'S',
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12),
                                             ),
                                           ),
                                           const SizedBox(width: 10),
                                           Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
-                                              Text(s.staffName, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                                              Text('${s.designation} | ${s.employeeId}', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                              Text(s.staffName,
+                                                  style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: isDark
+                                                          ? Colors.white
+                                                          : const Color(
+                                                              0xFF0F172A))),
+                                              Text(
+                                                  '${s.designation} | ${s.employeeId}',
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF94A3B8)
+                                                          : const Color(
+                                                              0xFF64748B))),
                                             ],
                                           ),
                                         ],
@@ -950,39 +1273,89 @@ class StaffSalaryTable extends ConsumerWidget {
                                     ),
                                     DataCell(
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
-                                        child: Text(s.department, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                            color: isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFF1F5F9),
+                                            borderRadius:
+                                                BorderRadius.circular(6)),
+                                        child: Text(s.department,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600)),
                                       ),
                                     ),
-                                    DataCell(Text('₹ ${NumberFormat('#,##,###').format(s.basicPay.toInt())}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                                    DataCell(Text(
+                                        '₹ ${NumberFormat('#,##,###').format(s.basicPay.toInt())}',
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600))),
                                     DataCell(
                                       Tooltip(
-                                        message: 'HRA: ₹${s.hra.toInt()} | DA: ₹${s.da.toInt()} | TA: ₹${s.ta.toInt()}',
-                                        child: Text('+ ₹ ${NumberFormat('#,##,###').format((s.hra + s.da + s.ta + s.specialAllowance + s.medicalAllowance).toInt())}', style: const TextStyle(fontSize: 12, color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+                                        message:
+                                            'HRA: ₹${s.hra.toInt()} | DA: ₹${s.da.toInt()} | TA: ₹${s.ta.toInt()}',
+                                        child: Text(
+                                            '+ ₹ ${NumberFormat('#,##,###').format((s.hra + s.da + s.ta + s.specialAllowance + s.medicalAllowance).toInt())}',
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF16A34A),
+                                                fontWeight: FontWeight.w600)),
                                       ),
                                     ),
-                                    DataCell(Text(s.grossFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                                    DataCell(Text('- ₹ ${NumberFormat('#,##,###').format(s.totalDeductions.toInt())}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)))),
-                                    DataCell(Text(s.netFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF16A34A)))),
+                                    DataCell(Text(s.grossFormatted,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700))),
+                                    DataCell(Text(
+                                        '- ₹ ${NumberFormat('#,##,###').format(s.totalDeductions.toInt())}',
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFFDC2626)))),
+                                    DataCell(Text(s.netFormatted,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF16A34A)))),
                                     DataCell(
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
-                                          Text(s.bankName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                          Text(s.accountNumber.isNotEmpty ? s.accountNumber : 'No A/C configured', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                          Text(s.bankName,
+                                              style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600)),
+                                          Text(
+                                              s.accountNumber.isNotEmpty
+                                                  ? s.accountNumber
+                                                  : 'No A/C configured',
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : const Color(
+                                                          0xFF64748B))),
                                         ],
                                       ),
                                     ),
                                     DataCell(
                                       IconButton(
-                                        icon: Icon(Icons.edit_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                                        icon: Icon(Icons.edit_outlined,
+                                            size: 18,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
                                         tooltip: 'Edit Base Pay & Allowances',
                                         onPressed: () {
                                           showDialog(
                                             context: context,
-                                            builder: (c) => EditStaffSalaryStructureDialog(
+                                            builder: (c) =>
+                                                EditStaffSalaryStructureDialog(
                                               initialStructure: s,
                                               staffId: s.staffId,
                                               staffName: s.staffName,
@@ -1012,31 +1385,53 @@ class StaffSalaryTable extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text('Rows per page:', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Rows per page:',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                     const SizedBox(width: 8),
                     AppSearchableDropdown<int>.fromMenuItems(
                       value: pageSize,
                       underline: const SizedBox(),
-                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      items: [10, 25, 50].map((s) => DropdownMenuItem(value: s, child: Text('$s', style: const TextStyle(fontSize: 12)))).toList(),
+                      dropdownColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      items: [10, 25, 50]
+                          .map((s) => DropdownMenuItem(
+                              value: s,
+                              child: Text('$s',
+                                  style: const TextStyle(fontSize: 12))))
+                          .toList(),
                       onChanged: (v) {
                         if (v != null) notifier.setStructuresPageSize(v);
                       },
                     ),
                     const SizedBox(width: 16),
-                    Text('Showing $startItem-$endItem of $total structures', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Showing $startItem-$endItem of $total structures',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                   ],
                 ),
                 Row(
                   children: [
                     IconButton(
                       icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: page > 1 ? () => notifier.setStructuresPage(page - 1) : null,
+                      onPressed: page > 1
+                          ? () => notifier.setStructuresPage(page - 1)
+                          : null,
                     ),
-                    Text('$page / $totalPages', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text('$page / $totalPages',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: page < totalPages ? () => notifier.setStructuresPage(page + 1) : null,
+                      onPressed: page < totalPages
+                          ? () => notifier.setStructuresPage(page + 1)
+                          : null,
                     ),
                   ],
                 ),
@@ -1048,7 +1443,8 @@ class StaffSalaryTable extends ConsumerWidget {
     );
   }
 
-  Widget _buildPayslipsMasterTable(BuildContext context, WidgetRef ref, StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildPayslipsMasterTable(BuildContext context, WidgetRef ref,
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     final payslips = state.payslipsList;
     final total = state.payslipsTotal;
     final page = state.payslipsPage;
@@ -1061,7 +1457,9 @@ class StaffSalaryTable extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0), width: 1.2),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1077,14 +1475,24 @@ class StaffSalaryTable extends ConsumerWidget {
                     color: const Color(0xFF16A34A).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.receipt_rounded, color: Color(0xFF16A34A), size: 20),
+                  child: const Icon(Icons.receipt_rounded,
+                      color: Color(0xFF16A34A), size: 20),
                 ),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Monthly Payslips Registry', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                    Text('$total Generated Payslips (${state.selectedMonthStr})', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    Text('Monthly Payslips Registry',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
+                    Text(
+                        '$total Generated Payslips (${state.selectedMonthStr})',
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF64748B))),
                   ],
                 ),
                 const Spacer(),
@@ -1092,15 +1500,23 @@ class StaffSalaryTable extends ConsumerWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.download_rounded, size: 18),
-                  label: const Text('Export Bank File (CSV)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  label: const Text('Export Bank File (CSV)',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   onPressed: () {
                     notifier.exportBankDisbursalFile();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Downloading Bank Disbursal File...'), backgroundColor: Theme.of(context).colorScheme.primary),
+                      SnackBar(
+                          content:
+                              const Text('Downloading Bank Disbursal File...'),
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary),
                     );
                   },
                 ),
@@ -1118,7 +1534,8 @@ class StaffSalaryTable extends ConsumerWidget {
             LinearProgressIndicator(
               minHeight: 2.5,
               backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                  Theme.of(context).colorScheme.primary),
             ),
 
           // Table
@@ -1127,7 +1544,12 @@ class StaffSalaryTable extends ConsumerWidget {
                 ? const Center(child: CircularProgressIndicator())
                 : payslips.isEmpty
                     ? Center(
-                        child: Text('No payslips generated for ${state.selectedMonthStr}', style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        child: Text(
+                            'No payslips generated for ${state.selectedMonthStr}',
+                            style: TextStyle(
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                       )
                     : SingleChildScrollView(
                         scrollDirection: Axis.vertical,
@@ -1142,43 +1564,103 @@ class StaffSalaryTable extends ConsumerWidget {
                               horizontalMargin: 16,
                               columnSpacing: 18,
                               headingRowColor: WidgetStateProperty.all(
-                                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                               ),
                               columns: [
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('PAYSLIP #', 'payslip_number', state.payslipsSortColumn, state.payslipsSortAscending),
-                                  onSort: (_, __) => notifier.togglePayslipsSort('payslip_number'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'PAYSLIP #',
+                                      'payslip_number',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) => notifier
+                                      .togglePayslipsSort('payslip_number'),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('STAFF MEMBER', 'name', state.payslipsSortColumn, state.payslipsSortAscending),
-                                  onSort: (_, __) => notifier.togglePayslipsSort('name'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'STAFF MEMBER',
+                                      'name',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.togglePayslipsSort('name'),
                                 ),
-                                const DataColumn(label: Text('DEPARTMENT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('PERIOD', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('DEPARTMENT',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('PERIOD',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('GROSS', 'gross', state.payslipsSortColumn, state.payslipsSortAscending),
-                                  onSort: (_, __) => notifier.togglePayslipsSort('gross'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'GROSS',
+                                      'gross',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.togglePayslipsSort('gross'),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('DEDUCTIONS', 'deductions', state.payslipsSortColumn, state.payslipsSortAscending),
-                                  onSort: (_, __) => notifier.togglePayslipsSort('deductions'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'DEDUCTIONS',
+                                      'deductions',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.togglePayslipsSort('deductions'),
                                 ),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('NET PAY', 'net', state.payslipsSortColumn, state.payslipsSortAscending),
-                                  onSort: (_, __) => notifier.togglePayslipsSort('net'),
+                                  label: _buildSortableHeaderGeneric(
+                                      'NET PAY',
+                                      'net',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.togglePayslipsSort('net'),
                                 ),
-                                const DataColumn(label: Text('MODE', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('STATUS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('ACTIONS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('MODE',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('STATUS',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('ACTIONS',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                               ],
                               rows: payslips.map((p) {
                                 return DataRow(
                                   cells: [
                                     DataCell(
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-                                        child: Text(p.payslipNumber, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Theme.of(context).colorScheme.primary)),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withValues(alpha: 0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(6)),
+                                        child: Text(p.payslipNumber,
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary)),
                                       ),
                                     ),
                                     DataCell(
@@ -1187,19 +1669,42 @@ class StaffSalaryTable extends ConsumerWidget {
                                         children: [
                                           CircleAvatar(
                                             radius: 16,
-                                            backgroundColor: const Color(0xFF16A34A),
+                                            backgroundColor:
+                                                const Color(0xFF16A34A),
                                             child: Text(
-                                              p.staffName.isNotEmpty ? p.staffName[0].toUpperCase() : 'S',
-                                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                              p.staffName.isNotEmpty
+                                                  ? p.staffName[0].toUpperCase()
+                                                  : 'S',
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12),
                                             ),
                                           ),
                                           const SizedBox(width: 10),
                                           Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
-                                              Text(p.staffName, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                                              Text(p.employeeId, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                              Text(p.staffName,
+                                                  style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: isDark
+                                                          ? Colors.white
+                                                          : const Color(
+                                                              0xFF0F172A))),
+                                              Text(p.employeeId,
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF94A3B8)
+                                                          : const Color(
+                                                              0xFF64748B))),
                                             ],
                                           ),
                                         ],
@@ -1207,56 +1712,105 @@ class StaffSalaryTable extends ConsumerWidget {
                                     ),
                                     DataCell(
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
-                                        child: Text(p.department, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                            color: isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFF1F5F9),
+                                            borderRadius:
+                                                BorderRadius.circular(6)),
+                                        child: Text(p.department,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600)),
                                       ),
                                     ),
-                                    DataCell(Text(p.monthStr, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                                    DataCell(Text(p.grossFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                                    DataCell(Text('- ₹ ${NumberFormat('#,##,###').format(p.totalDeductions.toInt())}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)))),
-                                    DataCell(Text(p.netFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF16A34A)))),
-                                    DataCell(Text(p.paymentMode, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-                                    DataCell(_buildStatusBadge(p.paymentStatus)),
+                                    DataCell(Text(p.monthStr,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600))),
+                                    DataCell(Text(p.grossFormatted,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700))),
+                                    DataCell(Text(
+                                        '- ₹ ${NumberFormat('#,##,###').format(p.totalDeductions.toInt())}',
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFFDC2626)))),
+                                    DataCell(Text(p.netFormatted,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF16A34A)))),
+                                    DataCell(Text(p.paymentMode,
+                                        style: const TextStyle(fontSize: 11),
+                                        overflow: TextOverflow.ellipsis)),
+                                    DataCell(
+                                        _buildStatusBadge(p.paymentStatus)),
                                     DataCell(
                                       IconButton(
-                                        icon: Icon(Icons.print_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                                        icon: Icon(Icons.print_rounded,
+                                            size: 18,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
                                         tooltip: 'View & Print Payslip',
                                         onPressed: () {
                                           showDialog(
                                             context: context,
                                             builder: (c) => StaffPayslipDialog(
-                                              payslip: p.rawJson.isNotEmpty ? p.rawJson : {
-                                                'staff_name': p.staffName,
-                                                'employee_id': p.employeeId,
-                                                'designation': p.designation,
-                                                'department': p.department,
-                                                'role': p.role,
-                                                'payslip_number': p.payslipNumber,
-                                                'month_str': p.monthStr,
-                                                'basic_pay': p.basicPay,
-                                                'hra': p.hra,
-                                                'da': p.da,
-                                                'ta': p.ta,
-                                                'special_allowance': p.specialAllowance,
-                                                'medical_allowance': p.medicalAllowance,
-                                                'bonus': p.bonus,
-                                                'gross_earnings': p.grossEarnings,
-                                                'pf_deduction': p.pfDeduction,
-                                                'tds': p.tds,
-                                                'professional_tax': p.professionalTax,
-                                                'insurance_deduction': p.insuranceDeduction,
-                                                'advance_deduction': p.advanceDeduction,
-                                                'other_deductions': p.otherDeductions,
-                                                'total_deductions': p.totalDeductions,
-                                                'net_pay': p.netPay,
-                                                'payment_mode': p.paymentMode,
-                                                'transaction_reference': p.transactionReference,
-                                                'bank_name': p.bankName,
-                                                'account_number': p.accountNumber,
-                                                'ifsc_code': p.ifscCode,
-                                                'pan_number': p.panNumber,
-                                              },
+                                              payslip: p.rawJson.isNotEmpty
+                                                  ? p.rawJson
+                                                  : {
+                                                      'staff_name': p.staffName,
+                                                      'employee_id':
+                                                          p.employeeId,
+                                                      'designation':
+                                                          p.designation,
+                                                      'department':
+                                                          p.department,
+                                                      'role': p.role,
+                                                      'payslip_number':
+                                                          p.payslipNumber,
+                                                      'month_str': p.monthStr,
+                                                      'basic_pay': p.basicPay,
+                                                      'hra': p.hra,
+                                                      'da': p.da,
+                                                      'ta': p.ta,
+                                                      'special_allowance':
+                                                          p.specialAllowance,
+                                                      'medical_allowance':
+                                                          p.medicalAllowance,
+                                                      'bonus': p.bonus,
+                                                      'gross_earnings':
+                                                          p.grossEarnings,
+                                                      'pf_deduction':
+                                                          p.pfDeduction,
+                                                      'tds': p.tds,
+                                                      'professional_tax':
+                                                          p.professionalTax,
+                                                      'insurance_deduction':
+                                                          p.insuranceDeduction,
+                                                      'advance_deduction':
+                                                          p.advanceDeduction,
+                                                      'other_deductions':
+                                                          p.otherDeductions,
+                                                      'total_deductions':
+                                                          p.totalDeductions,
+                                                      'net_pay': p.netPay,
+                                                      'payment_mode':
+                                                          p.paymentMode,
+                                                      'transaction_reference': p
+                                                          .transactionReference,
+                                                      'bank_name': p.bankName,
+                                                      'account_number':
+                                                          p.accountNumber,
+                                                      'ifsc_code': p.ifscCode,
+                                                      'pan_number': p.panNumber,
+                                                    },
                                             ),
                                           );
                                         },
@@ -1281,31 +1835,53 @@ class StaffSalaryTable extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text('Rows per page:', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Rows per page:',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                     const SizedBox(width: 8),
                     AppSearchableDropdown<int>.fromMenuItems(
                       value: pageSize,
                       underline: const SizedBox(),
-                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      items: [10, 25, 50].map((s) => DropdownMenuItem(value: s, child: Text('$s', style: const TextStyle(fontSize: 12)))).toList(),
+                      dropdownColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      items: [10, 25, 50]
+                          .map((s) => DropdownMenuItem(
+                              value: s,
+                              child: Text('$s',
+                                  style: const TextStyle(fontSize: 12))))
+                          .toList(),
                       onChanged: (v) {
                         if (v != null) notifier.setPayslipsPageSize(v);
                       },
                     ),
                     const SizedBox(width: 16),
-                    Text('Showing $startItem-$endItem of $total payslips', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Showing $startItem-$endItem of $total payslips',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                   ],
                 ),
                 Row(
                   children: [
                     IconButton(
                       icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: page > 1 ? () => notifier.setPayslipsPage(page - 1) : null,
+                      onPressed: page > 1
+                          ? () => notifier.setPayslipsPage(page - 1)
+                          : null,
                     ),
-                    Text('$page / $totalPages', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text('$page / $totalPages',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: page < totalPages ? () => notifier.setPayslipsPage(page + 1) : null,
+                      onPressed: page < totalPages
+                          ? () => notifier.setPayslipsPage(page + 1)
+                          : null,
                     ),
                   ],
                 ),
@@ -1317,7 +1893,8 @@ class StaffSalaryTable extends ConsumerWidget {
     );
   }
 
-  Widget _buildAdvancesMasterTable(BuildContext context, WidgetRef ref, StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
+  Widget _buildAdvancesMasterTable(BuildContext context, WidgetRef ref,
+      StaffSalaryState state, StaffSalaryNotifier notifier, bool isDark) {
     final advances = state.advancesList;
     final total = state.advancesTotal;
     final page = state.advancesPage;
@@ -1330,7 +1907,9 @@ class StaffSalaryTable extends ConsumerWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0), width: 1.2),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1346,14 +1925,23 @@ class StaffSalaryTable extends ConsumerWidget {
                     color: const Color(0xFF059669).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.request_quote_rounded, color: Color(0xFF059669), size: 20),
+                  child: const Icon(Icons.request_quote_rounded,
+                      color: Color(0xFF059669), size: 20),
                 ),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Salary Advances & Recovery Ledger', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                    Text('$total Active Advance Requests', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    Text('Salary Advances & Recovery Ledger',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
+                    Text('$total Active Advance Requests',
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF64748B))),
                   ],
                 ),
                 const Spacer(),
@@ -1379,7 +1967,11 @@ class StaffSalaryTable extends ConsumerWidget {
                 ? const Center(child: CircularProgressIndicator())
                 : advances.isEmpty
                     ? Center(
-                        child: Text('No salary advance records found', style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                        child: Text('No salary advance records found',
+                            style: TextStyle(
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B))),
                       )
                     : SingleChildScrollView(
                         scrollDirection: Axis.vertical,
@@ -1397,25 +1989,73 @@ class StaffSalaryTable extends ConsumerWidget {
                               horizontalMargin: 16,
                               columnSpacing: 18,
                               headingRowColor: WidgetStateProperty.all(
-                                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                isDark
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFFF8FAFC),
                               ),
                               columns: [
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('STAFF MEMBER', 'name', state.advancesSortColumn, state.advancesSortAscending, () => notifier.toggleAdvancesSort('name')),
+                                  label: _buildSortableHeaderGeneric(
+                                      'STAFF MEMBER',
+                                      'name',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () =>
+                                          notifier.toggleAdvancesSort('name')),
                                 ),
-                                const DataColumn(label: Text('DEPARTMENT', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('PURPOSE', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('DEPARTMENT',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('PURPOSE',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('ADVANCE AMOUNT', 'amount', state.advancesSortColumn, state.advancesSortAscending, () => notifier.toggleAdvancesSort('amount')),
+                                  label: _buildSortableHeaderGeneric(
+                                      'ADVANCE AMOUNT',
+                                      'amount',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier
+                                          .toggleAdvancesSort('amount')),
                                 ),
-                                const DataColumn(label: Text('REPAID', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('OUTSTANDING', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('REPAYMENT PROGRESS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
-                                const DataColumn(label: Text('MONTHLY EMI', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('REPAID',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('OUTSTANDING',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('REPAYMENT PROGRESS',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('MONTHLY EMI',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                                 DataColumn(
-                                  label: _buildSortableHeaderGeneric('STATUS', 'status', state.advancesSortColumn, state.advancesSortAscending, () => notifier.toggleAdvancesSort('status')),
+                                  label: _buildSortableHeaderGeneric(
+                                      'STATUS',
+                                      'status',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier
+                                          .toggleAdvancesSort('status')),
                                 ),
-                                const DataColumn(label: Text('ACTIONS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12))),
+                                const DataColumn(
+                                    label: Text('ACTIONS',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12))),
                               ],
                               rows: advances.map((a) {
                                 return DataRow(
@@ -1426,19 +2066,42 @@ class StaffSalaryTable extends ConsumerWidget {
                                         children: [
                                           CircleAvatar(
                                             radius: 16,
-                                            backgroundColor: const Color(0xFF059669),
+                                            backgroundColor:
+                                                const Color(0xFF059669),
                                             child: Text(
-                                              a.staffName.isNotEmpty ? a.staffName[0].toUpperCase() : 'S',
-                                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                              a.staffName.isNotEmpty
+                                                  ? a.staffName[0].toUpperCase()
+                                                  : 'S',
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12),
                                             ),
                                           ),
                                           const SizedBox(width: 10),
                                           Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
-                                              Text(a.staffName, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                                              Text(a.employeeId, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                              Text(a.staffName,
+                                                  style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: isDark
+                                                          ? Colors.white
+                                                          : const Color(
+                                                              0xFF0F172A))),
+                                              Text(a.employeeId,
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFF94A3B8)
+                                                          : const Color(
+                                                              0xFF64748B))),
                                             ],
                                           ),
                                         ],
@@ -1446,72 +2109,149 @@ class StaffSalaryTable extends ConsumerWidget {
                                     ),
                                     DataCell(
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
-                                        child: Text(a.department, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                            color: isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFF1F5F9),
+                                            borderRadius:
+                                                BorderRadius.circular(6)),
+                                        child: Text(a.department,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600)),
                                       ),
                                     ),
-                                    DataCell(Text(a.purposeType, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                                    DataCell(Text(a.amountFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                                    DataCell(Text(a.amountRepaidFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)))),
-                                    DataCell(Text(a.outstandingBalanceFormatted, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)))),
+                                    DataCell(Text(a.purposeType,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600))),
+                                    DataCell(Text(a.amountFormatted,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700))),
+                                    DataCell(Text(a.amountRepaidFormatted,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF16A34A)))),
+                                    DataCell(Text(a.outstandingBalanceFormatted,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFFDC2626)))),
                                     DataCell(
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
                                           SizedBox(
                                             width: 100,
                                             child: LinearProgressIndicator(
-                                              value: (a.progressPct / 100.0).clamp(0.0, 1.0),
-                                              backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                              color: a.progressPct >= 100 ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
+                                              value: (a.progressPct / 100.0)
+                                                  .clamp(0.0, 1.0),
+                                              backgroundColor: isDark
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFE2E8F0),
+                                              color: a.progressPct >= 100
+                                                  ? const Color(0xFF16A34A)
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
                                               minHeight: 6,
-                                              borderRadius: BorderRadius.circular(3),
+                                              borderRadius:
+                                                  BorderRadius.circular(3),
                                             ),
                                           ),
                                           const SizedBox(height: 3),
-                                          Text('${a.progressPct.toStringAsFixed(0)}% recovered', style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                          Text(
+                                              '${a.progressPct.toStringAsFixed(0)}% recovered',
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : const Color(
+                                                          0xFF64748B))),
                                         ],
                                       ),
                                     ),
-                                    DataCell(Text('₹ ${NumberFormat('#,##,###').format(a.monthlyDeduction.toInt())} (${a.repaymentMonths} mo)', style: const TextStyle(fontSize: 12))),
+                                    DataCell(Text(
+                                        '₹ ${NumberFormat('#,##,###').format(a.monthlyDeduction.toInt())} (${a.repaymentMonths} mo)',
+                                        style: const TextStyle(fontSize: 12))),
                                     DataCell(_buildStatusBadge(a.status)),
                                     DataCell(
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          if (a.status == 'Approved' && a.outstandingBalance > 0)
+                                          if (a.status == 'Approved' &&
+                                              a.outstandingBalance > 0)
                                             TextButton.icon(
                                               style: TextButton.styleFrom(
-                                                foregroundColor: Theme.of(context).colorScheme.primary,
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                visualDensity: VisualDensity.compact,
+                                                foregroundColor:
+                                                    Theme.of(context)
+                                                        .colorScheme
+                                                        .primary,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 4),
+                                                visualDensity:
+                                                    VisualDensity.compact,
                                               ),
-                                              icon: const Icon(Icons.price_check_rounded, size: 16),
-                                              label: const Text('Settle', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                              icon: const Icon(
+                                                  Icons.price_check_rounded,
+                                                  size: 16),
+                                              label: const Text('Settle',
+                                                  style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w600)),
                                               onPressed: () {
                                                 showDialog(
                                                   context: context,
-                                                  builder: (c) => SettleStaffAdvanceDialog(advance: a),
+                                                  builder: (c) =>
+                                                      SettleStaffAdvanceDialog(
+                                                          advance: a),
                                                 );
                                               },
                                             ),
                                           PopupMenuButton<String>(
-                                            icon: const Icon(Icons.more_vert_rounded, size: 18),
+                                            icon: const Icon(
+                                                Icons.more_vert_rounded,
+                                                size: 18),
                                             itemBuilder: (ctx) => [
                                               if (a.status != 'Approved')
-                                                const PopupMenuItem(value: 'Approved', child: Text('Approve Advance')),
+                                                const PopupMenuItem(
+                                                    value: 'Approved',
+                                                    child: Text(
+                                                        'Approve Advance')),
                                               if (a.status != 'Rejected')
-                                                const PopupMenuItem(value: 'Rejected', child: Text('Reject Advance')),
+                                                const PopupMenuItem(
+                                                    value: 'Rejected',
+                                                    child:
+                                                        Text('Reject Advance')),
                                               if (a.status != 'Settled')
-                                                const PopupMenuItem(value: 'Settled', child: Text('Mark as Settled')),
+                                                const PopupMenuItem(
+                                                    value: 'Settled',
+                                                    child: Text(
+                                                        'Mark as Settled')),
                                             ],
                                             onSelected: (newStatus) async {
-                                              final ok = await notifier.updateAdvanceStatus(a.id, newStatus);
+                                              final ok = await notifier
+                                                  .updateAdvanceStatus(
+                                                      a.id, newStatus);
                                               if (ok && context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(content: Text('Advance marked as $newStatus'), backgroundColor: const Color(0xFF16A34A)),
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                      content: Text(
+                                                          'Advance marked as $newStatus'),
+                                                      backgroundColor:
+                                                          const Color(
+                                                              0xFF16A34A)),
                                                 );
                                               }
                                             },
@@ -1538,31 +2278,53 @@ class StaffSalaryTable extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text('Rows per page:', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Rows per page:',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                     const SizedBox(width: 8),
                     AppSearchableDropdown<int>.fromMenuItems(
                       value: pageSize,
                       underline: const SizedBox(),
-                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      items: [10, 25, 50].map((s) => DropdownMenuItem(value: s, child: Text('$s', style: const TextStyle(fontSize: 12)))).toList(),
+                      dropdownColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      items: [10, 25, 50]
+                          .map((s) => DropdownMenuItem(
+                              value: s,
+                              child: Text('$s',
+                                  style: const TextStyle(fontSize: 12))))
+                          .toList(),
                       onChanged: (v) {
                         if (v != null) notifier.setAdvancesPageSize(v);
                       },
                     ),
                     const SizedBox(width: 16),
-                    Text('Showing $startItem-$endItem of $total advances', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Showing $startItem-$endItem of $total advances',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                   ],
                 ),
                 Row(
                   children: [
                     IconButton(
                       icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: page > 1 ? () => notifier.setAdvancesPage(page - 1) : null,
+                      onPressed: page > 1
+                          ? () => notifier.setAdvancesPage(page - 1)
+                          : null,
                     ),
-                    Text('$page / $totalPages', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text('$page / $totalPages',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: page < totalPages ? () => notifier.setAdvancesPage(page + 1) : null,
+                      onPressed: page < totalPages
+                          ? () => notifier.setAdvancesPage(page + 1)
+                          : null,
                     ),
                   ],
                 ),

@@ -68,20 +68,25 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
 
     // Filter sprints
     final filtered = sprints.where((s) {
-      if (_statusFilter != 'All' && s.status.toUpperCase() != _statusFilter.toUpperCase()) {
+      if (_statusFilter != 'All' &&
+          s.status.toUpperCase() != _statusFilter.toUpperCase()) {
         return false;
       }
       if (_boardFilter != 'All Boards') {
-        final resolvedBoardId = WorkFilterHelper.resolveBoardId(_boardFilter)?.toLowerCase();
+        final resolvedBoardId =
+            WorkFilterHelper.resolveBoardId(_boardFilter)?.toLowerCase();
         final sBoardName = (s.boardName ?? '').trim().toLowerCase();
         final sBoardId = (s.boardId ?? '').trim().toLowerCase();
         final bf = _boardFilter.trim().toLowerCase();
-        if (sBoardId != resolvedBoardId && !sBoardName.contains(bf) && sBoardName != bf) {
+        if (sBoardId != resolvedBoardId &&
+            !sBoardName.contains(bf) &&
+            sBoardName != bf) {
           return false;
         }
       }
       if (_teamFilter != 'All') {
-        if (s.teamName.trim().toLowerCase() != _teamFilter.trim().toLowerCase()) {
+        if (s.teamName.trim().toLowerCase() !=
+            _teamFilter.trim().toLowerCase()) {
           return false;
         }
       }
@@ -124,10 +129,17 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     });
 
     final totalCount = sprints.length;
-    final activeCount = sprints.where((s) => s.status.toUpperCase() == 'ACTIVE').length;
-    final plannedCount = sprints.where((s) => s.status.toUpperCase() == 'PLANNED').length;
-    final completedCount = sprints.where((s) => s.status.toUpperCase() == 'COMPLETED' || s.status.toUpperCase() == 'CLOSED').length;
-    final totalCapacity = sprints.fold<double>(0.0, (sum, s) => sum + s.capacityHours);
+    final activeCount =
+        sprints.where((s) => s.status.toUpperCase() == 'ACTIVE').length;
+    final plannedCount =
+        sprints.where((s) => s.status.toUpperCase() == 'PLANNED').length;
+    final completedCount = sprints
+        .where((s) =>
+            s.status.toUpperCase() == 'COMPLETED' ||
+            s.status.toUpperCase() == 'CLOSED')
+        .length;
+    final totalCapacity =
+        sprints.fold<double>(0.0, (sum, s) => sum + s.capacityHours);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -146,7 +158,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           const SizedBox(height: 18),
 
           // 2. Toolbar & Search
-          _buildToolbar(context, isDark, filtered.length, totalCount, teamsList),
+          _buildToolbar(
+              context, isDark, filtered.length, totalCount, teamsList),
           const SizedBox(height: 14),
 
           // 3. Grid Table
@@ -217,19 +230,28 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
 
         if (width < 550) {
           return Column(
-            children: cards.map((c) => Padding(padding: const EdgeInsets.only(bottom: 10), child: c)).toList(),
+            children: cards
+                .map((c) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10), child: c))
+                .toList(),
           );
         } else if (width < 1000) {
           final itemWidth = (width - 12) / 2;
           return Wrap(
             spacing: 12,
             runSpacing: 12,
-            children: cards.map((c) => SizedBox(width: itemWidth, child: c)).toList(),
+            children:
+                cards.map((c) => SizedBox(width: itemWidth, child: c)).toList(),
           );
         }
 
         return Row(
-          children: cards.map((c) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: c))).toList(),
+          children: cards
+              .map((c) => Expanded(
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: c)))
+              .toList(),
         );
       },
     );
@@ -244,7 +266,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     required bool isDark,
   }) {
     final bgColor = isDark ? const Color(0xFF13182C) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -293,7 +316,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -304,10 +329,14 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     );
   }
 
-  Widget _buildToolbar(BuildContext context, bool isDark, int filteredCount, int totalCount, List<String> teamsList) {
+  Widget _buildToolbar(BuildContext context, bool isDark, int filteredCount,
+      int totalCount, List<String> teamsList) {
     final bgColor = isDark ? const Color(0xFF13182C) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
-    final hasAnyFilters = _searchQuery.isNotEmpty || _statusFilter != 'All' || _extraFiltersCount > 0;
+    final borderColor =
+        isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    final hasAnyFilters = _searchQuery.isNotEmpty ||
+        _statusFilter != 'All' ||
+        _extraFiltersCount > 0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -317,24 +346,43 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           height: 38,
           child: TextField(
             onChanged: (v) => setState(() => _searchQuery = v),
-            style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            style: TextStyle(
+                fontSize: 12.5,
+                color: isDark ? Colors.white : const Color(0xFF0F172A)),
             decoration: InputDecoration(
               hintText: 'Search sprints by name, goal, team...',
-              hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-              prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Color(0xFF3B82F6)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+              hintStyle: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8)),
+              prefixIcon: const Icon(Icons.search_rounded,
+                  size: 17, color: Color(0xFF3B82F6)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
               filled: true,
-              fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
+              fillColor:
+                  isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderColor)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: borderColor)),
+              focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide:
+                      BorderSide(color: Theme.of(context).colorScheme.primary)),
             ),
           ),
         );
 
         final statusDropdown = WorkSearchableDropdown(
           label: 'Status',
-          value: _statusFilter == 'All' ? 'All' : _statusFilter.substring(0, 1).toUpperCase() + _statusFilter.substring(1).toLowerCase(),
+          value: _statusFilter == 'All'
+              ? 'All'
+              : _statusFilter.substring(0, 1).toUpperCase() +
+                  _statusFilter.substring(1).toLowerCase(),
           items: const ['All', 'Active', 'Completed', 'Planned'],
           icon: Icons.filter_list_rounded,
           compact: true,
@@ -345,7 +393,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           },
           onChanged: (v) {
             setState(() {
-              _statusFilter = v.toUpperCase() == 'ALL' ? 'All' : v.toUpperCase();
+              _statusFilter =
+                  v.toUpperCase() == 'ALL' ? 'All' : v.toUpperCase();
             });
           },
         );
@@ -359,10 +408,14 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             decoration: BoxDecoration(
               color: _isMoreFiltersOpen || _extraFiltersCount > 0
                   ? Theme.of(context).colorScheme.primary
-                  : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                  : (isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Theme.of(context).colorScheme.primary : borderColor,
+                color: _isMoreFiltersOpen || _extraFiltersCount > 0
+                    ? Theme.of(context).colorScheme.primary
+                    : borderColor,
               ),
             ),
             child: Row(
@@ -371,7 +424,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                 Icon(
                   Icons.tune_rounded,
                   size: 16,
-                  color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                  color: _isMoreFiltersOpen || _extraFiltersCount > 0
+                      ? Colors.white
+                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -379,25 +434,37 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Colors.white : (isDark ? Colors.white : const Color(0xFF334155)),
+                    color: _isMoreFiltersOpen || _extraFiltersCount > 0
+                        ? Colors.white
+                        : (isDark ? Colors.white : const Color(0xFF334155)),
                   ),
                 ),
                 if (_extraFiltersCount > 0) ...[
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10)),
                     child: Text(
                       '$_extraFiltersCount',
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 ],
                 const SizedBox(width: 4),
                 Icon(
-                  _isMoreFiltersOpen ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                  _isMoreFiltersOpen
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
                   size: 16,
-                  color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Colors.white : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                  color: _isMoreFiltersOpen || _extraFiltersCount > 0
+                      ? Colors.white
+                      : (isDark ? Colors.white60 : const Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -410,8 +477,12 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           padding: const EdgeInsets.all(8),
           constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           onPressed: () {
-            ref.read(workBoardsProvider.notifier).loadBoards(forceRefresh: true);
-            ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
+            ref
+                .read(workBoardsProvider.notifier)
+                .loadBoards(forceRefresh: true);
+            ref
+                .read(allSprintsProvider.notifier)
+                .loadSprints(forceRefresh: true);
           },
           color: const Color(0xFF64748B),
         );
@@ -423,20 +494,32 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
               builder: (ctx) => const CreateSprintDialog(),
             );
             if (res == true && mounted) {
-              await ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
-              ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
-              ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-              ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
-              ref.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
+              await ref
+                  .read(allSprintsProvider.notifier)
+                  .loadSprints(forceRefresh: true);
+              ref
+                  .read(workSprintDashboardProvider.notifier)
+                  .loadSprintDashboard(forceRefresh: true);
+              ref
+                  .read(workBacklogProvider.notifier)
+                  .loadBacklog(forceRefresh: true);
+              ref
+                  .read(workBoardProvider.notifier)
+                  .loadBoard(forceRefresh: true);
+              ref
+                  .read(workListProvider.notifier)
+                  .loadPagedItems(forceRefresh: true);
             }
           },
           icon: const Icon(Icons.add_rounded, size: 16),
-          label: const Text('Create Sprint', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          label: const Text('Create Sprint',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
         );
 
@@ -510,8 +593,13 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                     if (hasAnyFilters)
                       TextButton.icon(
                         onPressed: _clearAllFilters,
-                        icon: const Icon(Icons.filter_alt_off_rounded, size: 14, color: Color(0xFFEF4444)),
-                        label: const Text('Clear all', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                        icon: const Icon(Icons.filter_alt_off_rounded,
+                            size: 14, color: Color(0xFFEF4444)),
+                        label: const Text('Clear all',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFEF4444))),
                       ),
                   ],
                 ),
@@ -529,7 +617,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
         const double minTableWidth = 1180.0;
         final tableContent = ConstrainedBox(
           constraints: BoxConstraints(
-            minWidth: constraints.maxWidth > minTableWidth ? constraints.maxWidth : minTableWidth,
+            minWidth: constraints.maxWidth > minTableWidth
+                ? constraints.maxWidth
+                : minTableWidth,
           ),
           child: _buildSprintsTableContainer(sprints, isDark),
         );
@@ -545,9 +635,11 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     );
   }
 
-  Widget _buildSprintsTableContainer(List<WorkSprintModel> sprints, bool isDark) {
+  Widget _buildSprintsTableContainer(
+      List<WorkSprintModel> sprints, bool isDark) {
     final bgColor = isDark ? const Color(0xFF13182C) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    final borderColor =
+        isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
     final headerBg = isDark ? const Color(0xFF0E1326) : const Color(0xFFF8FAFC);
 
     return Container(
@@ -570,22 +662,30 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: headerBg,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(9)),
               border: Border(bottom: BorderSide(color: borderColor)),
             ),
             child: Row(
               children: [
-                _buildSortHeader('SPRINT', 'sprintNumber', flex: 3, isDark: isDark),
+                _buildSortHeader('SPRINT', 'sprintNumber',
+                    flex: 3, isDark: isDark),
                 _buildSortHeader('STATUS', 'status', flex: 2, isDark: isDark),
-                _buildSortHeader('TIMELINE', 'startDate', flex: 3, isDark: isDark),
-                _buildSortHeader('PROGRESS & WORK ITEMS', 'totalItems', flex: 3, isDark: isDark),
-                _buildSortHeader('CAPACITY', 'capacity', flex: 2, isDark: isDark),
+                _buildSortHeader('TIMELINE', 'startDate',
+                    flex: 3, isDark: isDark),
+                _buildSortHeader('PROGRESS & WORK ITEMS', 'totalItems',
+                    flex: 3, isDark: isDark),
+                _buildSortHeader('CAPACITY', 'capacity',
+                    flex: 2, isDark: isDark),
                 _buildSortHeader('TEAM', 'name', flex: 3, isDark: isDark),
                 const Expanded(
                   flex: 3,
                   child: Text(
                     'GOAL / OBJECTIVES',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -595,7 +695,10 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                   child: Text(
                     'ACTIONS',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF64748B)),
                   ),
                 ),
               ],
@@ -618,7 +721,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     );
   }
 
-  Widget _buildSortHeader(String title, String columnKey, {required int flex, required bool isDark}) {
+  Widget _buildSortHeader(String title, String columnKey,
+      {required int flex, required bool isDark}) {
     final isSelected = _sortColumn == columnKey;
     return Expanded(
       flex: flex,
@@ -644,14 +748,18 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : const Color(0xFF64748B),
                 ),
               ),
             ),
             if (isSelected) ...[
               const SizedBox(width: 3),
               Icon(
-                _sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                _sortAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded,
                 size: 13,
                 color: Theme.of(context).colorScheme.primary,
               ),
@@ -681,9 +789,12 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
       statusBg = const Color(0xFF8B5CF6).withValues(alpha: 0.12);
     }
 
-    final datesText = sprint.startDateFmt.isNotEmpty && sprint.endDateFmt.isNotEmpty
-        ? '${sprint.startDateFmt} – ${sprint.endDateFmt}'
-        : (sprint.startDate != null && sprint.endDate != null ? '${sprint.startDate} – ${sprint.endDate}' : 'Flexible Dates');
+    final datesText =
+        sprint.startDateFmt.isNotEmpty && sprint.endDateFmt.isNotEmpty
+            ? '${sprint.startDateFmt} – ${sprint.endDateFmt}'
+            : (sprint.startDate != null && sprint.endDate != null
+                ? '${sprint.startDate} – ${sprint.endDate}'
+                : 'Flexible Dates');
 
     final progressPct = sprint.progressPercentage;
 
@@ -696,7 +807,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           widget.onSelectSprint(sprint.id);
         }
       },
-      hoverColor: isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF8FAFC),
+      hoverColor: isDark
+          ? Colors.white.withValues(alpha: 0.03)
+          : const Color(0xFFF8FAFC),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
@@ -710,7 +823,11 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                     width: 3.5,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: isActive ? const Color(0xFF10B981) : (isPlanned ? const Color(0xFF3B82F6) : const Color(0xFF8B5CF6)),
+                      color: isActive
+                          ? const Color(0xFF10B981)
+                          : (isPlanned
+                              ? const Color(0xFF3B82F6)
+                              : const Color(0xFF8B5CF6)),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -724,7 +841,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -732,7 +850,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                           'Iteration #${sprint.sprintNumber}',
                           style: TextStyle(
                             fontSize: 11,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -748,7 +868,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: statusBg,
                     borderRadius: BorderRadius.circular(6),
@@ -759,7 +880,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                            color: statusColor, shape: BoxShape.circle),
                       ),
                       const SizedBox(width: 5),
                       Flexible(
@@ -791,21 +913,30 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                      color: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       '${sprint.computedDurationDays} ${sprint.computedDurationDays == 1 ? "day" : "days"}',
-                      style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ),
                 ],
@@ -827,7 +958,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white70 : const Color(0xFF334155),
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF334155),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -838,7 +971,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: progressPct >= 100 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                          color: progressPct >= 100
+                              ? const Color(0xFF10B981)
+                              : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ],
@@ -847,11 +982,18 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
-                      value: sprint.totalItems > 0 ? (sprint.completedItems / sprint.totalItems).clamp(0.0, 1.0) : 0.0,
+                      value: sprint.totalItems > 0
+                          ? (sprint.completedItems / sprint.totalItems)
+                              .clamp(0.0, 1.0)
+                          : 0.0,
                       minHeight: 5,
-                      backgroundColor: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                      backgroundColor: isDark
+                          ? const Color(0xFF1F293D)
+                          : const Color(0xFFE2E8F0),
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        progressPct >= 100 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                        progressPct >= 100
+                            ? const Color(0xFF10B981)
+                            : Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
@@ -881,7 +1023,9 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                 sprint.teamName.isNotEmpty ? sprint.teamName : 'All Teams',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -895,8 +1039,14 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                 sprint.goal.isNotEmpty ? sprint.goal : 'No sprint goal set.',
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: sprint.goal.isNotEmpty ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)) : Colors.grey,
-                  fontStyle: sprint.goal.isNotEmpty ? FontStyle.normal : FontStyle.italic,
+                  color: sprint.goal.isNotEmpty
+                      ? (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))
+                      : Colors.grey,
+                  fontStyle: sprint.goal.isNotEmpty
+                      ? FontStyle.normal
+                      : FontStyle.italic,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -913,129 +1063,170 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                  // Start Sprint (if Planned)
-                  if (isPlanned)
+                    // Start Sprint (if Planned)
+                    if (isPlanned)
+                      IconButton(
+                        tooltip: 'Start Sprint',
+                        padding: const EdgeInsets.all(5),
+                        constraints:
+                            const BoxConstraints(minWidth: 32, minHeight: 32),
+                        splashRadius: 18,
+                        icon: const Icon(Icons.play_arrow_rounded,
+                            size: 18, color: Color(0xFF10B981)),
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text('Start ${sprint.name}?'),
+                              content: Text(
+                                  'This will set ${sprint.name} as ACTIVE and initiate the sprint burndown tracking.'),
+                              actions: [
+                                TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: const Text('Cancel')),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF10B981)),
+                                  onPressed: () => Navigator.of(ctx).pop(true),
+                                  child: const Text('Start Sprint',
+                                      style: TextStyle(color: Colors.white)),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            await ref
+                                .read(allSprintsProvider.notifier)
+                                .startSprint(sprint.id);
+                          }
+                        },
+                      ),
+
+                    // Complete Sprint (if Active)
+                    if (isActive)
+                      IconButton(
+                        tooltip: 'Complete Sprint',
+                        padding: const EdgeInsets.all(5),
+                        constraints:
+                            const BoxConstraints(minWidth: 32, minHeight: 32),
+                        splashRadius: 18,
+                        icon: const Icon(Icons.check_circle_outline_rounded,
+                            size: 18, color: Color(0xFF8B5CF6)),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => CompleteSprintDialog(
+                              sprintId: sprint.id,
+                              sprintName: sprint.name,
+                              completedCount: sprint.completedItems,
+                              incompleteCount:
+                                  (sprint.totalItems - sprint.completedItems)
+                                      .clamp(0, 9999),
+                            ),
+                          );
+                        },
+                      ),
+
+                    // View / Open Sprint
                     IconButton(
-                      tooltip: 'Start Sprint',
+                      tooltip: 'Open in Sprint Board',
                       padding: const EdgeInsets.all(5),
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
                       splashRadius: 18,
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18, color: Color(0xFF10B981)),
-                      onPressed: () async {
-                        final ok = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text('Start ${sprint.name}?'),
-                            content: Text('This will set ${sprint.name} as ACTIVE and initiate the sprint burndown tracking.'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
-                                onPressed: () => Navigator.of(ctx).pop(true),
-                                child: const Text('Start Sprint', style: TextStyle(color: Colors.white)),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (ok == true) {
-                          await ref.read(allSprintsProvider.notifier).startSprint(sprint.id);
+                      icon: Icon(Icons.open_in_new_rounded,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary),
+                      onPressed: () {
+                        ref
+                            .read(allSprintsProvider.notifier)
+                            .selectSprint(sprint.id);
+                        if (widget.onOpenInBoard != null) {
+                          widget.onOpenInBoard!(sprint.id);
+                        } else {
+                          widget.onSelectSprint(sprint.id);
                         }
                       },
                     ),
 
-                  // Complete Sprint (if Active)
-                  if (isActive)
+                    // Edit Sprint
                     IconButton(
-                      tooltip: 'Complete Sprint',
+                      tooltip: 'Edit Sprint Details',
                       padding: const EdgeInsets.all(5),
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
                       splashRadius: 18,
-                      icon: const Icon(Icons.check_circle_outline_rounded, size: 18, color: Color(0xFF8B5CF6)),
-                      onPressed: () {
-                        showDialog(
+                      icon: const Icon(Icons.edit_outlined,
+                          size: 16, color: Color(0xFF64748B)),
+                      onPressed: () async {
+                        final res = await showDialog<bool>(
                           context: context,
-                          builder: (ctx) => CompleteSprintDialog(
-                            sprintId: sprint.id,
-                            sprintName: sprint.name,
-                            completedCount: sprint.completedItems,
-                            incompleteCount: (sprint.totalItems - sprint.completedItems).clamp(0, 9999),
-                          ),
+                          builder: (ctx) => EditSprintDialog(sprint: sprint),
                         );
+                        if (res == true && mounted) {
+                          await ref
+                              .read(allSprintsProvider.notifier)
+                              .loadSprints(forceRefresh: true);
+                          ref
+                              .read(workSprintDashboardProvider.notifier)
+                              .loadSprintDashboard(
+                                  sprintId: sprint.id, forceRefresh: true);
+                          ref
+                              .read(workBacklogProvider.notifier)
+                              .loadBacklog(forceRefresh: true);
+                          ref
+                              .read(workBoardProvider.notifier)
+                              .loadBoard(forceRefresh: true);
+                          ref
+                              .read(workListProvider.notifier)
+                              .loadPagedItems(forceRefresh: true);
+                        }
                       },
                     ),
 
-                  // View / Open Sprint
-                  IconButton(
-                    tooltip: 'Open in Sprint Board',
-                    padding: const EdgeInsets.all(5),
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    splashRadius: 18,
-                    icon: Icon(Icons.open_in_new_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-                    onPressed: () {
-                      ref.read(allSprintsProvider.notifier).selectSprint(sprint.id);
-                      if (widget.onOpenInBoard != null) {
-                        widget.onOpenInBoard!(sprint.id);
-                      } else {
-                        widget.onSelectSprint(sprint.id);
-                      }
-                    },
-                  ),
-
-                  // Edit Sprint
-                  IconButton(
-                    tooltip: 'Edit Sprint Details',
-                    padding: const EdgeInsets.all(5),
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    splashRadius: 18,
-                    icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF64748B)),
-                    onPressed: () async {
-                      final res = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => EditSprintDialog(sprint: sprint),
-                      );
-                      if (res == true && mounted) {
-                        await ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
-                        ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(sprintId: sprint.id, forceRefresh: true);
-                        ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-                        ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
-                        ref.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
-                      }
-                    },
-                  ),
-
-                  // Delete Sprint
-                  IconButton(
-                    tooltip: 'Delete / Archive Sprint',
-                    padding: const EdgeInsets.all(5),
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    splashRadius: 18,
-                    icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
-                    onPressed: () async {
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: Text('Delete ${sprint.name}?'),
-                          content: const Text('Are you sure you want to delete this sprint? Any assigned work items will be safely returned to the product backlog.'),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-                              onPressed: () => Navigator.of(ctx).pop(true),
-                              child: const Text('Delete Sprint', style: TextStyle(color: Colors.white)),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirmed == true) {
-                        await ref.read(allSprintsProvider.notifier).deleteSprint(sprint.id);
-                      }
-                    },
-                  ),
-                ],
+                    // Delete Sprint
+                    IconButton(
+                      tooltip: 'Delete / Archive Sprint',
+                      padding: const EdgeInsets.all(5),
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
+                      splashRadius: 18,
+                      icon: const Icon(Icons.delete_outline_rounded,
+                          size: 16, color: Color(0xFFEF4444)),
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text('Delete ${sprint.name}?'),
+                            content: const Text(
+                                'Are you sure you want to delete this sprint? Any assigned work items will be safely returned to the product backlog.'),
+                            actions: [
+                              TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(false),
+                                  child: const Text('Cancel')),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEF4444)),
+                                onPressed: () => Navigator.of(ctx).pop(true),
+                                child: const Text('Delete Sprint',
+                                    style: TextStyle(color: Colors.white)),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          await ref
+                              .read(allSprintsProvider.notifier)
+                              .deleteSprint(sprint.id);
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );
@@ -1045,7 +1236,8 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     return Container(
       padding: const EdgeInsets.all(40),
       alignment: Alignment.center,
-      child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+      child: CircularProgressIndicator(
+          color: Theme.of(context).colorScheme.primary),
     );
   }
 
@@ -1059,7 +1251,10 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
       ),
       child: Column(
         children: [
-          Icon(Icons.calendar_today_outlined, size: 48, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          Icon(Icons.calendar_today_outlined,
+              size: 48,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
           const SizedBox(height: 12),
           Text(
             'No Sprints Found',
@@ -1071,8 +1266,13 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           ),
           const SizedBox(height: 6),
           Text(
-            _searchQuery.isNotEmpty ? 'No sprints match the current filter or search criteria.' : 'Get started by creating your first team sprint iteration.',
-            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            _searchQuery.isNotEmpty
+                ? 'No sprints match the current filter or search criteria.'
+                : 'Get started by creating your first team sprint iteration.',
+            style: TextStyle(
+                fontSize: 12,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
@@ -1082,16 +1282,28 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                 builder: (ctx) => const CreateSprintDialog(),
               );
               if (res == true && mounted) {
-                await ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
-                ref.read(workSprintDashboardProvider.notifier).loadSprintDashboard(forceRefresh: true);
-                ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
-                ref.read(workBoardProvider.notifier).loadBoard(forceRefresh: true);
-                ref.read(workListProvider.notifier).loadPagedItems(forceRefresh: true);
+                await ref
+                    .read(allSprintsProvider.notifier)
+                    .loadSprints(forceRefresh: true);
+                ref
+                    .read(workSprintDashboardProvider.notifier)
+                    .loadSprintDashboard(forceRefresh: true);
+                ref
+                    .read(workBacklogProvider.notifier)
+                    .loadBacklog(forceRefresh: true);
+                ref
+                    .read(workBoardProvider.notifier)
+                    .loadBoard(forceRefresh: true);
+                ref
+                    .read(workListProvider.notifier)
+                    .loadPagedItems(forceRefresh: true);
               }
             },
             icon: const Icon(Icons.add_rounded, size: 16),
             label: const Text('Create New Sprint'),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white),
           ),
         ],
       ),

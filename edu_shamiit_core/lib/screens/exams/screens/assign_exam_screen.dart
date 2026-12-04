@@ -318,22 +318,23 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+                borderSide:
+                    BorderSide(color: Theme.of(context).colorScheme.primary),
               ),
             ),
           ),
           const SizedBox(height: 14),
           if (_isFetchingStudents)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: SizedBox(
                   height: 24,
                   width: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    valueColor:
-                        AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                        Theme.of(context).colorScheme.primary),
                   ),
                 ),
               ),
@@ -726,7 +727,8 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
         child: _isLoading
             ? Center(
                 child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                      Theme.of(context).colorScheme.primary),
                 ),
               )
             : Stack(
@@ -820,18 +822,22 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                                 _fetchStudentsForSelectedClasses();
                                               }
                                             },
-                                            selectedColor:
-                                                Theme.of(context).colorScheme.primary
-                                                    .withValues(alpha: 0.18),
-                                            checkmarkColor:
-                                                Theme.of(context).colorScheme.primary,
+                                            selectedColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withValues(alpha: 0.18),
+                                            checkmarkColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                             backgroundColor: Colors.white,
                                             shape: RoundedRectangleBorder(
                                               borderRadius:
                                                   BorderRadius.circular(10),
                                               side: BorderSide(
                                                 color: isSelected
-                                                    ? Theme.of(context).colorScheme.primary
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
                                                     : const Color(0xFFCBD5E1),
                                               ),
                                             ),
@@ -851,7 +857,8 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 18),
-                                    AppSearchableDropdownFormField<String>.fromMenuItems(
+                                    AppSearchableDropdownFormField<
+                                        String>.fromMenuItems(
                                       initialValue: _selectedBatch,
                                       decoration: const InputDecoration(
                                         labelText: 'Batch / Scope',
@@ -929,7 +936,8 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                             color: Color(0xFF64748B)),
                                       ),
                                       value: _requirePassword,
-                                      activeThumbColor: Theme.of(context).colorScheme.primary,
+                                      activeThumbColor:
+                                          Theme.of(context).colorScheme.primary,
                                       onChanged: (v) =>
                                           setState(() => _requirePassword = v),
                                     ),
@@ -1063,7 +1071,8 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                       ),
                                       value: 'Immediate',
                                       groupValue: _visibilityMode,
-                                      activeColor: Theme.of(context).colorScheme.primary,
+                                      activeColor:
+                                          Theme.of(context).colorScheme.primary,
                                       onChanged: (v) =>
                                           setState(() => _visibilityMode = v!),
                                     ),
@@ -1086,7 +1095,8 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                       ),
                                       value: 'Scheduled',
                                       groupValue: _visibilityMode,
-                                      activeColor: Theme.of(context).colorScheme.primary,
+                                      activeColor:
+                                          Theme.of(context).colorScheme.primary,
                                       onChanged: (v) =>
                                           setState(() => _visibilityMode = v!),
                                     ),
@@ -1151,7 +1161,8 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                           child: ElevatedButton(
                             onPressed: _confirmAssignment,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
@@ -1174,9 +1185,9 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                       color: Colors.black.withValues(alpha: 0.4),
                       child: Center(
                         child: Card(
-                          margin: EdgeInsets.symmetric(horizontal: 40),
+                          margin: const EdgeInsets.symmetric(horizontal: 40),
                           child: Padding(
-                            padding: EdgeInsets.symmetric(
+                            padding: const EdgeInsets.symmetric(
                                 horizontal: 24, vertical: 20),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -1185,8 +1196,8 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                   valueColor: AlwaysStoppedAnimation<Color>(
                                       Theme.of(context).colorScheme.primary),
                                 ),
-                                SizedBox(width: 20),
-                                Text(
+                                const SizedBox(width: 20),
+                                const Text(
                                   'Scheduling and releasing...',
                                   style: TextStyle(fontWeight: FontWeight.bold),
                                 ),
@@ -1233,14 +1244,18 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary],
+          colors: [
+            Theme.of(context).colorScheme.primary,
+            Theme.of(context).colorScheme.primary
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),

@@ -37,6 +37,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       });
     }
   }
+
   List<dynamic> _modules = [];
   List<dynamic> _schools = [];
   bool _isLoading = true;
@@ -73,7 +74,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   String _schoolSearchQuery = '';
 
   // Tab 3: Assign Modules flow variables
-  int _assignStep = 1; // 1: Select Institution, 2: Select Modules, 3: Review & Confirm
+  int _assignStep =
+      1; // 1: Select Institution, 2: Select Modules, 3: Review & Confirm
   String? _selectedSchoolId;
   final Set<String> _assignTabCheckedModuleIds = {};
   final Set<String> _assignTabOriginalModuleIds = {};
@@ -87,17 +89,48 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   String _requestsStatusFilter = 'All'; // All, Pending, Approved, Rejected
   String _requestsInstitutionFilter = 'All';
   String _requestsModuleFilter = 'All';
-  final TextEditingController _requestsSearchController = TextEditingController();
+  final TextEditingController _requestsSearchController =
+      TextEditingController();
 
   // Master categories list (derived or static fallback)
   final List<Map<String, dynamic>> _predefinedCategories = [
-    {'name': 'Core', 'desc': 'Core infrastructure and identity management services.', 'status': 'Active'},
-    {'name': 'Academics', 'desc': 'Track student coursework, examinations, timetables, and grading.', 'status': 'Active'},
-    {'name': 'Finance', 'desc': 'Tuition tracking, payments, invoices, ledgers, and staff payroll.', 'status': 'Active'},
-    {'name': 'Transport', 'desc': 'Manage school buses, stops, student routes, and GPS telemetry.', 'status': 'Active'},
-    {'name': 'Hostel', 'desc': 'Student boarding, room allocations, wardens, and logs.', 'status': 'Active'},
-    {'name': 'Resources', 'desc': 'Library catalogs, book borrowing registry, and resources.', 'status': 'Active'},
-    {'name': 'HR', 'desc': 'Staff recruitment, salary ledgering, leaves, and attendance.', 'status': 'Active'},
+    {
+      'name': 'Core',
+      'desc': 'Core infrastructure and identity management services.',
+      'status': 'Active'
+    },
+    {
+      'name': 'Academics',
+      'desc':
+          'Track student coursework, examinations, timetables, and grading.',
+      'status': 'Active'
+    },
+    {
+      'name': 'Finance',
+      'desc':
+          'Tuition tracking, payments, invoices, ledgers, and staff payroll.',
+      'status': 'Active'
+    },
+    {
+      'name': 'Transport',
+      'desc': 'Manage school buses, stops, student routes, and GPS telemetry.',
+      'status': 'Active'
+    },
+    {
+      'name': 'Hostel',
+      'desc': 'Student boarding, room allocations, wardens, and logs.',
+      'status': 'Active'
+    },
+    {
+      'name': 'Resources',
+      'desc': 'Library catalogs, book borrowing registry, and resources.',
+      'status': 'Active'
+    },
+    {
+      'name': 'HR',
+      'desc': 'Staff recruitment, salary ledgering, leaves, and attendance.',
+      'status': 'Active'
+    },
   ];
   late List<Map<String, dynamic>> _categoriesList;
 
@@ -133,16 +166,23 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
   void _showCategoryFormDialog({Map<String, dynamic>? category}) {
     final isEdit = category != null;
-    final nameController = TextEditingController(text: isEdit ? category['name'] : '');
-    final descController = TextEditingController(text: isEdit ? (category['desc'] ?? category['description'] ?? '') : '');
+    final nameController =
+        TextEditingController(text: isEdit ? category['name'] : '');
+    final descController = TextEditingController(
+        text:
+            isEdit ? (category['desc'] ?? category['description'] ?? '') : '');
     String status = isEdit ? category['status'] : 'Active';
 
     showDialog(
       context: context,
       builder: (context) {
-        final textPrimary = Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
+        final textPrimary = Theme.of(context).brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black;
         return AlertDialog(
-          title: Text(isEdit ? 'Edit Category' : 'Create Category', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: textPrimary)),
+          title: Text(isEdit ? 'Edit Category' : 'Create Category',
+              style: GoogleFonts.outfit(
+                  fontWeight: FontWeight.bold, color: textPrimary)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -150,13 +190,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: nameController,
-                  decoration: const InputDecoration(labelText: 'Category Name', hintText: 'e.g. Academics'),
+                  decoration: const InputDecoration(
+                      labelText: 'Category Name', hintText: 'e.g. Academics'),
                   enabled: !isEdit,
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: descController,
-                  decoration: const InputDecoration(labelText: 'Description', hintText: 'Describe this category'),
+                  decoration: const InputDecoration(
+                      labelText: 'Description',
+                      hintText: 'Describe this category'),
                   maxLines: 3,
                 ),
                 const SizedBox(height: 12),
@@ -177,10 +220,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('Cancel'),
+              child: const Text('Cancel'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white),
               onPressed: () {
                 final name = nameController.text.trim();
                 final desc = descController.text.trim();
@@ -188,7 +233,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   _showSnackBar('Category name is required', isError: true);
                   return;
                 }
-                
+
                 Future<void> saveProcess() async {
                   try {
                     if (isEdit) {
@@ -203,7 +248,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         _showSnackBar('Category updated successfully');
                         _fetchData();
                       } else {
-                        _showSnackBar(res['detail'] ?? 'Failed to update category', isError: true);
+                        _showSnackBar(
+                            res['detail'] ?? 'Failed to update category',
+                            isError: true);
                       }
                     } else {
                       final res = await ApiService().post(
@@ -218,13 +265,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         _showSnackBar('Category created successfully');
                         _fetchData();
                       } else {
-                        _showSnackBar(res['detail'] ?? 'Failed to create category', isError: true);
+                        _showSnackBar(
+                            res['detail'] ?? 'Failed to create category',
+                            isError: true);
                       }
                     }
                   } catch (e) {
                     _showSnackBar('Error saving category: $e', isError: true);
                   }
                 }
+
                 saveProcess();
                 Navigator.pop(context);
               },
@@ -248,20 +298,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       builder: (context) {
         final theme = Theme.of(context);
         final isDark = theme.brightness == Brightness.dark;
-        
+
         final cardColor = isDark ? const Color(0xFF1E2540) : Colors.white;
         final textPrimary = isDark ? Colors.white : Colors.black87;
         final textSecondary = isDark ? Colors.white70 : Colors.black54;
-        
+
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           child: Container(
             width: 450,
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF13182C) : Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.3),
@@ -276,7 +328,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               children: [
                 // Premium Header Banner
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEF4444).withValues(alpha: 0.08),
                     borderRadius: const BorderRadius.only(
@@ -284,7 +337,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       topRight: Radius.circular(16),
                     ),
                     border: Border(
-                      bottom: BorderSide(color: const Color(0xFFEF4444).withValues(alpha: 0.15)),
+                      bottom: BorderSide(
+                          color:
+                              const Color(0xFFEF4444).withValues(alpha: 0.15)),
                     ),
                   ),
                   child: Row(
@@ -292,10 +347,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFFEF4444).withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 20),
+                        child: const Icon(Icons.warning_amber_rounded,
+                            color: Color(0xFFEF4444), size: 20),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -311,7 +368,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     ],
                   ),
                 ),
-                
+
                 // Content
                 Padding(
                   padding: const EdgeInsets.all(20),
@@ -327,40 +384,54 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      
+
                       // Dependent Modules list styled as high-fidelity cards
                       Container(
                         constraints: const BoxConstraints(maxHeight: 180),
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.02)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: ListView.separated(
                           shrinkWrap: true,
                           padding: const EdgeInsets.all(8),
                           itemCount: dependentModules.length,
-                          separatorBuilder: (context, index) => const SizedBox(height: 6),
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 6),
                           itemBuilder: (context, index) {
                             final module = dependentModules[index];
                             final name = module['name'] ?? 'Unknown Module';
                             final description = module['description'] ?? '';
                             final moduleIcon = module['icon'] ?? 'extension';
-                            
+
                             return Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
                                 color: cardColor,
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9)),
+                                border: Border.all(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.04)
+                                        : const Color(0xFFF1F5F9)),
                               ),
                               child: Row(
                                 children: [
-                                  Icon(_getModuleIcon(moduleIcon), size: 16, color: Theme.of(context).colorScheme.primary),
+                                  Icon(_getModuleIcon(moduleIcon),
+                                      size: 16,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           name,
@@ -391,7 +462,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                           },
                         ),
                       ),
-                      
+
                       const SizedBox(height: 16),
                       Text(
                         instruction,
@@ -404,18 +475,24 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     ],
                   ),
                 ),
-                
+
                 // Actions Footer
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.02)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: const BorderRadius.only(
                       bottomLeft: Radius.circular(16),
                       bottomRight: Radius.circular(16),
                     ),
                     border: Border(
-                      top: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                      top: BorderSide(
+                          color: isDark
+                              ? Colors.white10
+                              : const Color(0xFFE2E8F0)),
                     ),
                   ),
                   child: Row(
@@ -423,16 +500,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     children: [
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                           elevation: 0,
                         ),
                         onPressed: () => Navigator.pop(context),
                         child: Text(
                           'Acknowledge',
-                          style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 12),
+                          style: GoogleFonts.dmSans(
+                              fontWeight: FontWeight.bold, fontSize: 12),
                         ),
                       ),
                     ],
@@ -448,15 +529,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
   void _deleteCategory(Map<String, dynamic> category) {
     final catName = category['name'];
-    final dependentModules = _modules.where((m) => m['category'] == catName).toList();
+    final dependentModules =
+        _modules.where((m) => m['category'] == catName).toList();
 
     if (dependentModules.isNotEmpty) {
       _showDependencyWarningDialog(
         title: 'Cannot Delete Category',
-        subtitle: 'The category "$catName" cannot be deleted because it contains the following active module(s):',
+        subtitle:
+            'The category "$catName" cannot be deleted because it contains the following active module(s):',
         categoryName: catName,
         dependentModules: dependentModules,
-        instruction: 'Please reassign these modules to another category or delete them before deleting this category.',
+        instruction:
+            'Please reassign these modules to another category or delete them before deleting this category.',
       );
       return;
     }
@@ -465,29 +549,37 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text('Delete Category', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
-          content: Text('Are you sure you want to delete the category "${category['name']}"?'),
+          title: Text('Delete Category',
+              style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+          content: Text(
+              'Are you sure you want to delete the category "${category['name']}"?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444),
+                  foregroundColor: Colors.white),
               onPressed: () {
                 Future<void> deleteProcess() async {
                   try {
-                    final res = await ApiService().delete('/admin/schools/modules/categories/${category['name']}');
+                    final res = await ApiService().delete(
+                        '/admin/schools/modules/categories/${category['name']}');
                     if (res['success'] == true) {
                       _showSnackBar('Category deleted successfully');
                       _fetchData();
                     } else {
-                      _showSnackBar(res['detail'] ?? 'Failed to delete category', isError: true);
+                      _showSnackBar(
+                          res['detail'] ?? 'Failed to delete category',
+                          isError: true);
                     }
                   } catch (e) {
                     _showSnackBar('Error deleting category: $e', isError: true);
                   }
                 }
+
                 deleteProcess();
                 Navigator.pop(context);
               },
@@ -504,16 +596,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       _isLoading = true;
     });
     try {
-      final schoolsRes = await ApiService().get('/admin/schools', useCache: false);
-      final modulesRes = await ApiService().get('/admin/schools/modules/all', useCache: false);
-      final requestsRes = await ApiService().get('/admin/schools/modules/requests', useCache: false);
-      final categoriesRes = await ApiService().get('/admin/schools/modules/categories', useCache: false);
+      final schoolsRes =
+          await ApiService().get('/admin/schools', useCache: false);
+      final modulesRes =
+          await ApiService().get('/admin/schools/modules/all', useCache: false);
+      final requestsRes = await ApiService()
+          .get('/admin/schools/modules/requests', useCache: false);
+      final categoriesRes = await ApiService()
+          .get('/admin/schools/modules/categories', useCache: false);
 
       if (schoolsRes['success'] == true && modulesRes['success'] == true) {
         setState(() {
           _schools = schoolsRes['data']['schools'] as List<dynamic>? ?? [];
           _modules = modulesRes['data'] as List<dynamic>? ?? [];
-          
+
           if (requestsRes['success'] == true) {
             _requests = requestsRes['data'] as List<dynamic>? ?? [];
             if (_requests.isNotEmpty && _selectedRequest == null) {
@@ -521,16 +617,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             }
           }
 
-          if (categoriesRes['success'] == true && categoriesRes['data'] != null && (categoriesRes['data'] as List).isNotEmpty) {
+          if (categoriesRes['success'] == true &&
+              categoriesRes['data'] != null &&
+              (categoriesRes['data'] as List).isNotEmpty) {
             _categoriesList = List<Map<String, dynamic>>.from(
-              (categoriesRes['data'] as List).map((c) {
-                final map = Map<String, dynamic>.from(c);
-                map['desc'] = map['description'] ?? map['desc'] ?? '';
-                return map;
-              })
-            );
+                (categoriesRes['data'] as List).map((c) {
+              final map = Map<String, dynamic>.from(c);
+              map['desc'] = map['description'] ?? map['desc'] ?? '';
+              return map;
+            }));
           } else {
-            _categoriesList = List<Map<String, dynamic>>.from(_predefinedCategories);
+            _categoriesList =
+                List<Map<String, dynamic>>.from(_predefinedCategories);
           }
 
           // Initialize defaults for right sidebar selections
@@ -562,7 +660,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       _selectedSchoolId = schoolId;
       _assignTabCheckedModuleIds.clear();
       _assignTabOriginalModuleIds.clear();
-      final school = _schools.firstWhere((s) => s['id'] == schoolId, orElse: () => null);
+      final school =
+          _schools.firstWhere((s) => s['id'] == schoolId, orElse: () => null);
       if (school != null) {
         final toggles = school['module_toggles'] as Map<String, dynamic>? ?? {};
         toggles.forEach((key, val) {
@@ -580,7 +679,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       _isLoading = true;
     });
     try {
-      final res = await ApiService().put('/admin/schools/modules/requests/$requestId', {
+      final res =
+          await ApiService().put('/admin/schools/modules/requests/$requestId', {
         'status': status,
       });
       if (res['success'] == true) {
@@ -617,9 +717,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       SnackBar(
         content: Text(
           message,
-          style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+          style: GoogleFonts.dmSans(
+              fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
         ),
-        backgroundColor: isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+        backgroundColor:
+            isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
@@ -644,7 +746,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         _isLoading = false;
       });
       final errStr = e.toString();
-      if (errStr.contains('Cannot deactivate') || errStr.contains('Cannot delete')) {
+      if (errStr.contains('Cannot deactivate') ||
+          errStr.contains('Cannot delete')) {
         _showConstraintWarningDialog(errStr);
       } else {
         _showSnackBar('Failed to save module: $e', isError: true);
@@ -668,7 +771,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         _isLoading = false;
       });
       final errStr = e.toString();
-      if (errStr.contains('Cannot deactivate') || errStr.contains('Cannot delete')) {
+      if (errStr.contains('Cannot deactivate') ||
+          errStr.contains('Cannot delete')) {
         _showConstraintWarningDialog(errStr);
       } else {
         _showSnackBar('Failed to delete module: $e', isError: true);
@@ -688,7 +792,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     try {
       for (var school in _schools) {
         final schoolId = school['id'];
-        final toggles = Map<String, dynamic>.from(school['module_toggles'] ?? {});
+        final toggles =
+            Map<String, dynamic>.from(school['module_toggles'] ?? {});
         final isCurrentlyAssigned = toggles[moduleId] == true;
         final shouldBeAssigned = _assignedSchoolIds.contains(schoolId);
 
@@ -702,7 +807,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         }
       }
 
-      _showSnackBar('Successfully updated module assignments for $updatedCount institutions.');
+      _showSnackBar(
+          'Successfully updated module assignments for $updatedCount institutions.');
     } catch (e) {
       _showSnackBar('Failed to update assignments: $e', isError: true);
     } finally {
@@ -730,7 +836,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         final isDark = theme.brightness == Brightness.dark;
 
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           backgroundColor: theme.scaffoldBackgroundColor,
           child: Container(
             width: 480,
@@ -784,7 +891,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       style: GoogleFonts.dmSans(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                        color:
+                            isDark ? Colors.white38 : const Color(0xFF94A3B8),
                         letterSpacing: 1.0,
                       ),
                     ),
@@ -797,7 +905,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       color: isDark ? Colors.white10 : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFF1F5F9),
                       ),
                     ),
                     child: Wrap(
@@ -805,12 +914,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       runSpacing: 8,
                       children: schoolsText.split(',').map((school) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.08),
+                            color:
+                                const Color(0xFFEF4444).withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.15),
+                              color: const Color(0xFFEF4444)
+                                  .withValues(alpha: 0.15),
                             ),
                           ),
                           child: Row(
@@ -844,16 +956,21 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
                           side: BorderSide(
-                            color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                            color: isDark
+                                ? Colors.white24
+                                : const Color(0xFFCBD5E1),
                           ),
                         ),
                         onPressed: () => Navigator.pop(context),
                         child: Text(
                           'Dismiss',
                           style: GoogleFonts.dmSans(
-                            color: isDark ? Colors.white70 : const Color(0xFF475569),
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF475569),
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
@@ -873,19 +990,30 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   void _showEditModuleDialog([Map<String, dynamic>? module]) {
     final isNew = module == null;
     final idController = TextEditingController(text: isNew ? '' : module['id']);
-    final nameController = TextEditingController(text: isNew ? '' : module['name']);
-    final descController = TextEditingController(text: isNew ? '' : module['description'] ?? '');
-    final iconController = TextEditingController(text: isNew ? 'extension' : module['icon'] ?? 'extension');
-    final versionController = TextEditingController(text: isNew ? 'v1.0.0' : module['version'] ?? 'v1.0.0');
-    final devController = TextEditingController(text: isNew ? 'School ERP Team' : module['developed_by'] ?? 'School ERP Team');
-    
+    final nameController =
+        TextEditingController(text: isNew ? '' : module['name']);
+    final descController =
+        TextEditingController(text: isNew ? '' : module['description'] ?? '');
+    final iconController = TextEditingController(
+        text: isNew ? 'extension' : module['icon'] ?? 'extension');
+    final versionController = TextEditingController(
+        text: isNew ? 'v1.0.0' : module['version'] ?? 'v1.0.0');
+    final devController = TextEditingController(
+        text: isNew
+            ? 'School ERP Team'
+            : module['developed_by'] ?? 'School ERP Team');
+
     String selectedCategory = isNew ? 'Core' : module['category'] ?? 'Core';
     String selectedType = isNew ? 'Feature' : module['type'] ?? 'Feature';
 
-    List<dynamic> screensList = isNew ? [] : (module['screens'] as List<dynamic>? ?? []);
-    List<dynamic> endpointsList = isNew ? [] : (module['endpoints'] as List<dynamic>? ?? []);
-    final screensController = TextEditingController(text: screensList.join(', '));
-    final endpointsController = TextEditingController(text: endpointsList.join(', '));
+    List<dynamic> screensList =
+        isNew ? [] : (module['screens'] as List<dynamic>? ?? []);
+    List<dynamic> endpointsList =
+        isNew ? [] : (module['endpoints'] as List<dynamic>? ?? []);
+    final screensController =
+        TextEditingController(text: screensList.join(', '));
+    final endpointsController =
+        TextEditingController(text: endpointsList.join(', '));
 
     showDialog(
       context: context,
@@ -896,7 +1024,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           builder: (context, setStateBuilder) {
             return AlertDialog(
               backgroundColor: theme.scaffoldBackgroundColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               title: Text(
                 isNew ? 'Create Master Module' : 'Edit Master Module',
                 style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
@@ -915,7 +1044,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Module ID / Key',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -925,7 +1055,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Module Name',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -936,7 +1067,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Description',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -944,13 +1076,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         initialValue: selectedCategory,
                         style: TextStyle(
                           fontSize: 13,
-                          color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Colors.black87,
                         ),
                         dropdownColor: theme.cardColor,
                         decoration: const InputDecoration(
                           labelText: 'Category',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         ),
                         items: _categoriesList.map((c) {
                           return DropdownMenuItem<String>(
@@ -969,13 +1104,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         initialValue: selectedType,
                         style: TextStyle(
                           fontSize: 13,
-                          color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Colors.black87,
                         ),
                         dropdownColor: theme.cardColor,
                         decoration: const InputDecoration(
                           labelText: 'Type',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         ),
                         items: ['System', 'Feature'].map((t) {
                           return DropdownMenuItem<String>(
@@ -992,11 +1130,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: versionController,
-                        style: TextStyle(fontSize: 13),
+                        style: const TextStyle(fontSize: 13),
                         decoration: const InputDecoration(
                           labelText: 'Version',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -1006,7 +1145,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Developer Name',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -1016,7 +1156,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Material Icon Name',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -1027,7 +1168,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Controlled Screens (comma separated)',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -1038,7 +1180,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Controlled Endpoints (comma separated)',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -1073,8 +1216,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       'type': selectedType,
                       'version': versionController.text.trim(),
                       'developed_by': devController.text.trim(),
-                      'screens': screensController.text.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
-                      'endpoints': endpointsController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
+                      'screens': screensController.text
+                          .split(',')
+                          .map((s) => s.trim())
+                          .where((s) => s.isNotEmpty)
+                          .toList(),
+                      'endpoints': endpointsController.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList(),
                     };
 
                     Navigator.pop(context);
@@ -1095,7 +1246,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final scaffoldBg = isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC);
+    final scaffoldBg =
+        isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC);
     final cardBg = isDark ? const Color(0xFF13182C) : Colors.white;
     final borderColor = isDark ? Colors.white10 : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : Colors.black87;
@@ -1117,12 +1269,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         final q = _searchQuery.toLowerCase();
         if (!name.contains(q) && !desc.contains(q)) return false;
       }
-      if (_selectedCategoryFilter != 'All' && m['category'] != _selectedCategoryFilter) return false;
+      if (_selectedCategoryFilter != 'All' &&
+          m['category'] != _selectedCategoryFilter) return false;
       if (_selectedStatusFilter != 'All') {
         final isEnabled = _selectedStatusFilter == 'Active';
         if (m['is_enabled'] != isEnabled) return false;
       }
-      if (_selectedTypeFilter != 'All' && m['type'] != _selectedTypeFilter) return false;
+      if (_selectedTypeFilter != 'All' && m['type'] != _selectedTypeFilter)
+        return false;
       return true;
     }).toList();
 
@@ -1138,26 +1292,49 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Header Row
-                    _buildHeader(isDark, textPrimary, textSecondary, accentColor),
+                    _buildHeader(
+                        isDark, textPrimary, textSecondary, accentColor),
                     const SizedBox(height: 24),
 
                     // Navigation Tabs
-                    _buildNavigationTabs(isDark, textPrimary, textSecondary, borderColor),
+                    _buildNavigationTabs(
+                        isDark, textPrimary, textSecondary, borderColor),
                     const SizedBox(height: 20),
 
                     // Render content based on active tab
                     if (_activeTab == 'All Modules') ...[
-                      _buildMetricsRow(isDark, cardBg, borderColor, textPrimary, textSecondary, totalModules, activeModules, disabledModules, totalSchools),
+                      _buildMetricsRow(
+                          isDark,
+                          cardBg,
+                          borderColor,
+                          textPrimary,
+                          textSecondary,
+                          totalModules,
+                          activeModules,
+                          disabledModules,
+                          totalSchools),
                       const SizedBox(height: 24),
-                      _buildSplitViewLayout(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor, filteredModules),
+                      _buildSplitViewLayout(
+                          isDark,
+                          cardBg,
+                          borderColor,
+                          textPrimary,
+                          textSecondary,
+                          textMuted,
+                          accentColor,
+                          filteredModules),
                     ] else if (_activeTab == 'Module Categories') ...[
-                      _buildCategoriesMetricsRow(isDark, cardBg, borderColor, textPrimary, textSecondary),
+                      _buildCategoriesMetricsRow(isDark, cardBg, borderColor,
+                          textPrimary, textSecondary),
                       const SizedBox(height: 24),
-                      _buildCategoriesSplitView(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                      _buildCategoriesSplitView(isDark, cardBg, borderColor,
+                          textPrimary, textSecondary, textMuted, accentColor),
                     ] else if (_activeTab == 'Assign Modules') ...[
-                      _buildAssignModulesView(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                      _buildAssignModulesView(isDark, cardBg, borderColor,
+                          textPrimary, textSecondary, textMuted, accentColor),
                     ] else if (_activeTab == 'Module Requests') ...[
-                      _buildModuleRequestsView(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                      _buildModuleRequestsView(isDark, cardBg, borderColor,
+                          textPrimary, textSecondary, textMuted, accentColor),
                     ],
                   ],
                 ),
@@ -1166,7 +1343,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildHeader(bool isDark, Color textPrimary, Color textSecondary, Color accentColor) {
+  Widget _buildHeader(
+      bool isDark, Color textPrimary, Color textSecondary, Color accentColor) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1197,16 +1375,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               _showEditModuleDialog();
             }
           },
-          icon: Icon(Icons.add, size: 16, color: Colors.white),
+          icon: const Icon(Icons.add, size: 16, color: Colors.white),
           label: Text(
-            _activeTab == 'Module Categories' ? 'Create New Category' : 'Create New Module',
-            style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 12),
+            _activeTab == 'Module Categories'
+                ? 'Create New Category'
+                : 'Create New Module',
+            style:
+                GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 12),
           ),
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             elevation: 0,
           ),
         ),
@@ -1214,7 +1396,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildNavigationTabs(bool isDark, Color textPrimary, Color textSecondary, Color borderColor) {
+  Widget _buildNavigationTabs(
+      bool isDark, Color textPrimary, Color textSecondary, Color borderColor) {
     final tabs = [
       {'name': 'All Modules', 'icon': Icons.dashboard_outlined},
       {'name': 'Module Categories', 'icon': Icons.category_outlined},
@@ -1245,14 +1428,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 onTap: () => _switchTab(index),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08)
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: isDark ? 0.15 : 0.08)
                         : Colors.transparent,
                     border: Border(
                       bottom: BorderSide(
-                        color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.transparent,
                         width: 2.5,
                       ),
                     ),
@@ -1263,15 +1452,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       Icon(
                         icon,
                         size: 16,
-                        color: isSelected ? Theme.of(context).colorScheme.primary : textSecondary,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : textSecondary,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         tabName,
                         style: GoogleFonts.inter(
-                          color: isSelected ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary) : textSecondary,
+                          color: isSelected
+                              ? (isDark
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.primary)
+                              : textSecondary,
                           fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -1285,16 +1481,65 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildMetricsRow(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, int total, int active, int disabled, int schools) {
+  Widget _buildMetricsRow(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      int total,
+      int active,
+      int disabled,
+      int schools) {
     return Row(
       children: [
-        Expanded(child: _buildMetricCard('Total Modules', '$total', 'All system modules', Icons.dashboard_outlined, const Color(0xFF3B82F6), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Total Modules',
+                '$total',
+                'All system modules',
+                Icons.dashboard_outlined,
+                const Color(0xFF3B82F6),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
         const SizedBox(width: 16),
-        Expanded(child: _buildMetricCard('Active Modules', '$active', 'Enabled and in use', Icons.check_circle_outline, const Color(0xFF10B981), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Active Modules',
+                '$active',
+                'Enabled and in use',
+                Icons.check_circle_outline,
+                const Color(0xFF10B981),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
         const SizedBox(width: 16),
-        Expanded(child: _buildMetricCard('Disabled Modules', '$disabled', 'Currently disabled', Icons.pause_circle_outline, const Color(0xFFF59E0B), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Disabled Modules',
+                '$disabled',
+                'Currently disabled',
+                Icons.pause_circle_outline,
+                const Color(0xFFF59E0B),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
         const SizedBox(width: 16),
-        Expanded(child: _buildMetricCard('Assigned Institutions', '$schools', 'Have module access', Icons.school_outlined, const Color(0xFF8B5CF6), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Assigned Institutions',
+                '$schools',
+                'Have module access',
+                Icons.school_outlined,
+                const Color(0xFF8B5CF6),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
       ],
     );
   }
@@ -1312,7 +1557,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     VoidCallback? onTap,
     bool isSelected = false,
   }) {
-    final border = isSelected ? Border.all(color: color, width: 2) : Border.all(color: borderColor);
+    final border = isSelected
+        ? Border.all(color: color, width: 2)
+        : Border.all(color: borderColor);
     final bg = isSelected ? color.withValues(alpha: 0.08) : cardBg;
 
     Widget card = Container(
@@ -1328,11 +1575,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.dmSans(color: isSelected ? color : textSecondary, fontSize: 12, fontWeight: FontWeight.bold)),
+                Text(title,
+                    style: GoogleFonts.dmSans(
+                        color: isSelected ? color : textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                Text(value, style: GoogleFonts.outfit(color: textPrimary, fontSize: 24, fontWeight: FontWeight.bold)),
+                Text(value,
+                    style: GoogleFonts.outfit(
+                        color: textPrimary,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text(desc, style: GoogleFonts.dmSans(color: textSecondary.withValues(alpha: 0.7), fontSize: 11)),
+                Text(desc,
+                    style: GoogleFonts.dmSans(
+                        color: textSecondary.withValues(alpha: 0.7),
+                        fontSize: 11)),
               ],
             ),
           ),
@@ -1359,7 +1617,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     return card;
   }
 
-  Widget _buildSplitViewLayout(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor, List<dynamic> filtered) {
+  Widget _buildSplitViewLayout(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor,
+      List<dynamic> filtered) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isLargeScreen = constraints.maxWidth > 1150;
@@ -1369,21 +1635,32 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             children: [
               Expanded(
                 flex: 3,
-                child: _buildLeftTableColumn(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor, filtered),
+                child: _buildLeftTableColumn(
+                    isDark,
+                    cardBg,
+                    borderColor,
+                    textPrimary,
+                    textSecondary,
+                    textMuted,
+                    accentColor,
+                    filtered),
               ),
               const SizedBox(width: 24),
               SizedBox(
                 width: 340,
-                child: _buildRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                child: _buildRightSidebar(isDark, cardBg, borderColor,
+                    textPrimary, textSecondary, textMuted, accentColor),
               ),
             ],
           );
         } else {
           return Column(
             children: [
-              _buildLeftTableColumn(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor, filtered),
+              _buildLeftTableColumn(isDark, cardBg, borderColor, textPrimary,
+                  textSecondary, textMuted, accentColor, filtered),
               const SizedBox(height: 24),
-              _buildRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+              _buildRightSidebar(isDark, cardBg, borderColor, textPrimary,
+                  textSecondary, textMuted, accentColor),
             ],
           );
         }
@@ -1391,14 +1668,26 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildLeftTableColumn(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor, List<dynamic> filtered) {
+  Widget _buildLeftTableColumn(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor,
+      List<dynamic> filtered) {
     final totalFiltered = filtered.length;
     final maxPage = (totalFiltered / _pageSize).ceil();
-    final displayPage = _currentPage > maxPage ? (maxPage > 0 ? maxPage : 1) : _currentPage;
+    final displayPage =
+        _currentPage > maxPage ? (maxPage > 0 ? maxPage : 1) : _currentPage;
     final startIndex = (displayPage - 1) * _pageSize;
-    final endIndex = startIndex + _pageSize > totalFiltered ? totalFiltered : startIndex + _pageSize;
-    
-    final paginated = filtered.isEmpty ? <dynamic>[] : filtered.sublist(startIndex, endIndex);
+    final endIndex = startIndex + _pageSize > totalFiltered
+        ? totalFiltered
+        : startIndex + _pageSize;
+
+    final paginated =
+        filtered.isEmpty ? <dynamic>[] : filtered.sublist(startIndex, endIndex);
 
     return Container(
       decoration: BoxDecoration(
@@ -1410,13 +1699,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Filter toolbar
-          _buildFilterToolbar(isDark, cardBg, borderColor, textPrimary, textSecondary),
+          _buildFilterToolbar(
+              isDark, cardBg, borderColor, textPrimary, textSecondary),
           const Divider(height: 1, color: Colors.white10),
           LayoutBuilder(
             builder: (context, constraints) {
               final double containerWidth = constraints.maxWidth - 32;
               const double baseWidth = 930.0;
-              final double scale = containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
+              final double scale =
+                  containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
 
               final double col1 = 300.0 * scale;
               final double col2 = 120.0 * scale;
@@ -1434,12 +1725,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     horizontalMargin: 16,
                     columnSpacing: 20,
                     columns: [
-                      _buildTableHeaderColumn('Module Name', textSecondary, width: col1),
-                      _buildTableHeaderColumn('Category', textSecondary, width: col2),
-                      _buildTableHeaderColumn('Type', textSecondary, width: col3),
-                      _buildTableHeaderColumn('Status', textSecondary, width: col4),
-                      _buildTableHeaderColumn('Assigned Inst.', textSecondary, width: col5),
-                      _buildTableHeaderColumn('Actions', textSecondary, width: col6),
+                      _buildTableHeaderColumn('Module Name', textSecondary,
+                          width: col1),
+                      _buildTableHeaderColumn('Category', textSecondary,
+                          width: col2),
+                      _buildTableHeaderColumn('Type', textSecondary,
+                          width: col3),
+                      _buildTableHeaderColumn('Status', textSecondary,
+                          width: col4),
+                      _buildTableHeaderColumn('Assigned Inst.', textSecondary,
+                          width: col5),
+                      _buildTableHeaderColumn('Actions', textSecondary,
+                          width: col6),
                     ],
                     rows: paginated.map((module) {
                       final isSelected = _selectedModule?['id'] == module['id'];
@@ -1449,10 +1746,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       final category = module['category'] ?? 'Core';
                       final type = module['type'] ?? 'Feature';
                       final isEnabled = module['is_enabled'] ?? true;
-                      
+
                       // Calculate assigned schools
                       final assignedCount = _schools.where((s) {
-                        final toggles = s['module_toggles'] as Map<String, dynamic>? ?? {};
+                        final toggles =
+                            s['module_toggles'] as Map<String, dynamic>? ?? {};
                         return toggles[id] == true;
                       }).length;
 
@@ -1472,17 +1770,23 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         Text(
                                           name,
-                                          style: GoogleFonts.dmSans(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                                          style: GoogleFonts.dmSans(
+                                              color: textPrimary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         Text(
                                           desc,
-                                          style: GoogleFonts.dmSans(color: textMuted, fontSize: 11),
+                                          style: GoogleFonts.dmSans(
+                                              color: textMuted, fontSize: 11),
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ],
@@ -1498,15 +1802,21 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: catColor.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: catColor.withValues(alpha: 0.24)),
+                                    border: Border.all(
+                                        color:
+                                            catColor.withValues(alpha: 0.24)),
                                   ),
                                   child: Text(
                                     category,
-                                    style: GoogleFonts.dmSans(color: catColor, fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: GoogleFonts.dmSans(
+                                        color: catColor,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -1518,7 +1828,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col3,
                               child: Text(
                                 type,
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary, fontSize: 12),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1532,7 +1843,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                     width: 6,
                                     height: 6,
                                     decoration: BoxDecoration(
-                                      color: isEnabled ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                      color: isEnabled
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFFEF4444),
                                       shape: BoxShape.circle,
                                     ),
                                   ),
@@ -1540,7 +1853,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   Text(
                                     isEnabled ? 'Active' : 'Disabled',
                                     style: GoogleFonts.dmSans(
-                                      color: isEnabled ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                      color: isEnabled
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFFEF4444),
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -1550,8 +1865,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                     scale: 0.75,
                                     child: Switch(
                                       value: isEnabled,
-                                      activeThumbColor: Theme.of(context).colorScheme.primary,
-                                      onChanged: (val) => _saveModule(id, {'is_enabled': val}),
+                                      activeThumbColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      onChanged: (val) =>
+                                          _saveModule(id, {'is_enabled': val}),
                                     ),
                                   ),
                                 ],
@@ -1563,7 +1880,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col5,
                               child: Text(
                                 '$assignedCount / ${_schools.length}',
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12, fontWeight: FontWeight.w600),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600),
                               ),
                             ),
                           ),
@@ -1575,7 +1895,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   IconButton(
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.remove_red_eye_outlined, size: 16),
+                                    icon: const Icon(
+                                        Icons.remove_red_eye_outlined,
+                                        size: 16),
                                     color: accentColor,
                                     onPressed: () => _selectModule(module),
                                   ),
@@ -1583,15 +1905,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   IconButton(
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.edit_outlined, size: 16),
+                                    icon: const Icon(Icons.edit_outlined,
+                                        size: 16),
                                     color: const Color(0xFF10B981),
-                                    onPressed: () => _showEditModuleDialog(module),
+                                    onPressed: () =>
+                                        _showEditModuleDialog(module),
                                   ),
                                   const SizedBox(width: 12),
                                   IconButton(
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.delete_outline, size: 16),
+                                    icon: const Icon(Icons.delete_outline,
+                                        size: 16),
                                     color: const Color(0xFFEF4444),
                                     onPressed: () => _deleteModule(id),
                                   ),
@@ -1630,11 +1955,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     ...List.generate(maxPage, (index) {
                       final pageNum = index + 1;
                       final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 && (pageNum - displayPage).abs() > 2 && pageNum != 1 && pageNum != maxPage) {
+                      if (maxPage > 5 &&
+                          (pageNum - displayPage).abs() > 2 &&
+                          pageNum != 1 &&
+                          pageNum != maxPage) {
                         if (pageNum == 2 || pageNum == maxPage - 1) {
                           return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Text('...', style: TextStyle(color: textMuted)),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4.0),
+                            child:
+                                Text('...', style: TextStyle(color: textMuted)),
                           );
                         }
                         return const SizedBox.shrink();
@@ -1643,7 +1973,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         onTap: () => setState(() => _currentPage = pageNum),
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: isCurrent ? accentColor : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
@@ -1653,7 +1984,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             style: GoogleFonts.dmSans(
                               color: isCurrent ? Colors.white : textSecondary,
                               fontSize: 12,
-                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
                         ),
@@ -1696,20 +2029,23 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  DataColumn _buildTableHeaderColumn(String label, Color textSecondary, {required double width}) {
+  DataColumn _buildTableHeaderColumn(String label, Color textSecondary,
+      {required double width}) {
     return DataColumn(
       label: SizedBox(
         width: width,
         child: Text(
           label,
-          style: GoogleFonts.dmSans(color: textSecondary, fontWeight: FontWeight.bold, fontSize: 12),
+          style: GoogleFonts.dmSans(
+              color: textSecondary, fontWeight: FontWeight.bold, fontSize: 12),
           overflow: TextOverflow.ellipsis,
         ),
       ),
     );
   }
 
-  Widget _buildFilterToolbar(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary) {
+  Widget _buildFilterToolbar(bool isDark, Color cardBg, Color borderColor,
+      Color textPrimary, Color textSecondary) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -1722,24 +2058,35 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
                 decoration: InputDecoration(
                   hintText: 'Search modules by name or description...',
-                  hintStyle: GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
-                  prefixIcon: Icon(Icons.search_rounded, size: 18, color: textSecondary),
+                  hintStyle:
+                      GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
+                  prefixIcon: Icon(Icons.search_rounded,
+                      size: 18, color: textSecondary),
                   filled: true,
-                  fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                  fillColor: isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : const Color(0xFFF1F5F9),
                   isDense: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                    borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.5),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
                 onChanged: (val) {
                   setState(() {
@@ -1781,7 +2128,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildFilterDropdown(String label, String value, List<String> items, ValueChanged<String?> onChanged, Color cardBg, Color textSecondary) {
+  Widget _buildFilterDropdown(String label, String value, List<String> items,
+      ValueChanged<String?> onChanged, Color cardBg, Color textSecondary) {
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1793,7 +2141,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: value,
           dropdownColor: cardBg,
-          style: GoogleFonts.dmSans(fontSize: 12, color: textSecondary, fontWeight: FontWeight.bold),
+          style: GoogleFonts.dmSans(
+              fontSize: 12, color: textSecondary, fontWeight: FontWeight.bold),
           items: items.map((i) {
             return DropdownMenuItem<String>(
               value: i,
@@ -1806,7 +2155,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildRightSidebar(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildRightSidebar(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     if (_selectedModule == null) {
       return Container(
         padding: const EdgeInsets.all(20),
@@ -1832,7 +2188,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final type = module['type'] ?? 'Feature';
     final version = module['version'] ?? 'v1.0.0';
     final dev = module['developed_by'] ?? 'School ERP Team';
-    final created = module['created_at'] != null ? module['created_at'].toString().split('T')[0] : 'Unknown';
+    final created = module['created_at'] != null
+        ? module['created_at'].toString().split('T')[0]
+        : 'Unknown';
     final isEnabled = module['is_enabled'] ?? true;
 
     // Filter school checkboxes based on search query
@@ -1855,7 +2213,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Module Details', style: GoogleFonts.outfit(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+              Text('Module Details',
+                  style: GoogleFonts.outfit(
+                      color: textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -1865,33 +2227,52 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       color: accentColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(_getModuleIcon(module['icon']), color: accentColor, size: 24),
+                    child: Icon(_getModuleIcon(module['icon']),
+                        color: accentColor, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+                        Text(name,
+                            style: GoogleFonts.dmSans(
+                                color: textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold)),
                         const SizedBox(height: 4),
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(4)),
-                              child: Text(category, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 9, fontWeight: FontWeight.bold)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                  color: Colors.white10,
+                                  borderRadius: BorderRadius.circular(4)),
+                              child: Text(category,
+                                  style: GoogleFonts.dmSans(
+                                      color: textSecondary,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold)),
                             ),
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: isEnabled ? const Color(0xFF10B981).withValues(alpha: 0.12) : const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                color: isEnabled
+                                    ? const Color(0xFF10B981)
+                                        .withValues(alpha: 0.12)
+                                    : const Color(0xFFEF4444)
+                                        .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 isEnabled ? 'Active' : 'Disabled',
                                 style: GoogleFonts.dmSans(
-                                  color: isEnabled ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                  color: isEnabled
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFFEF4444),
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -1905,37 +2286,53 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Text(desc, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12, height: 1.4)),
+              Text(desc,
+                  style: GoogleFonts.dmSans(
+                      color: textSecondary, fontSize: 12, height: 1.4)),
               const SizedBox(height: 16),
-              _buildDetailSidebarRow('Module Type', type, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Version', version, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Created On', created, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Developed By', dev, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Module Type', type, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Version', version, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Created On', created, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Developed By', dev, textSecondary, textPrimary),
               const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: () => _showEditModuleDialog(module),
-                      child: Text('Edit Module', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text('Edit Module',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isEnabled ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                        backgroundColor: isEnabled
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFF10B981),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         elevation: 0,
                       ),
-                      onPressed: () => _saveModule(id, {'is_enabled': !isEnabled}),
-                      child: Text(isEnabled ? 'Disable Module' : 'Enable Module', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                      onPressed: () =>
+                          _saveModule(id, {'is_enabled': !isEnabled}),
+                      child: Text(
+                          isEnabled ? 'Disable Module' : 'Enable Module',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -1956,7 +2353,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Assign to Institutions', style: GoogleFonts.outfit(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+              Text('Assign to Institutions',
+                  style: GoogleFonts.outfit(
+                      color: textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               // Search institutions
               SizedBox(
@@ -1966,24 +2367,37 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   style: GoogleFonts.dmSans(fontSize: 12, color: textPrimary),
                   decoration: InputDecoration(
                     hintText: 'Search institutions...',
-                    hintStyle: GoogleFonts.dmSans(fontSize: 11, color: textSecondary),
-                    prefixIcon: Icon(Icons.search_rounded, size: 15, color: textSecondary),
+                    hintStyle:
+                        GoogleFonts.dmSans(fontSize: 11, color: textSecondary),
+                    prefixIcon: Icon(Icons.search_rounded,
+                        size: 15, color: textSecondary),
                     filled: true,
-                    fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                    fillColor: isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : const Color(0xFFF1F5F9),
                     isDense: true,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                      borderSide: BorderSide(
+                          color: isDark
+                              ? Colors.white10
+                              : const Color(0xFFE2E8F0)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                      borderSide: BorderSide(
+                          color: isDark
+                              ? Colors.white10
+                              : const Color(0xFFE2E8F0)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 1.5),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   ),
                   onChanged: (val) {
                     setState(() {
@@ -2034,8 +2448,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(sName, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-                                  Text(school['address'] ?? 'UP, India', style: GoogleFonts.dmSans(color: textMuted, fontSize: 10)),
+                                  Text(sName,
+                                      style: GoogleFonts.dmSans(
+                                          color: textPrimary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold)),
+                                  Text(school['address'] ?? 'UP, India',
+                                      style: GoogleFonts.dmSans(
+                                          color: textMuted, fontSize: 10)),
                                 ],
                               ),
                             ),
@@ -2053,12 +2473,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     elevation: 0,
                   ),
                   onPressed: _updateModuleAssignment,
-                  child: Text('Update Assignment', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                  child: Text('Update Assignment',
+                      style: GoogleFonts.dmSans(
+                          fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -2068,14 +2491,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildDetailSidebarRow(String label, String value, Color textSecondary, Color textPrimary) {
+  Widget _buildDetailSidebarRow(
+      String label, String value, Color textSecondary, Color textPrimary) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 11)),
-          Text(value, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 11, fontWeight: FontWeight.bold)),
+          Text(label,
+              style: GoogleFonts.dmSans(color: textSecondary, fontSize: 11)),
+          Text(value,
+              style: GoogleFonts.dmSans(
+                  color: textPrimary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -2085,27 +2514,76 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   // TAB 2: MODULE CATEGORIES
   // ============================================================
 
-  Widget _buildCategoriesMetricsRow(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary) {
+  Widget _buildCategoriesMetricsRow(bool isDark, Color cardBg,
+      Color borderColor, Color textPrimary, Color textSecondary) {
     // Dynamic counts
     final totalCats = _categoriesList.length;
-    final activeCats = _categoriesList.where((c) => c['status'] == 'Active').length;
+    final activeCats =
+        _categoriesList.where((c) => c['status'] == 'Active').length;
     final inactiveCats = totalCats - activeCats;
     final totalMods = _modules.length;
 
     return Row(
       children: [
-        Expanded(child: _buildMetricCard('Total Categories', '$totalCats', 'All module categories', Icons.folder_open_outlined, const Color(0xFF3B82F6), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Total Categories',
+                '$totalCats',
+                'All module categories',
+                Icons.folder_open_outlined,
+                const Color(0xFF3B82F6),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
         const SizedBox(width: 16),
-        Expanded(child: _buildMetricCard('Active Categories', '$activeCats', 'Enabled and in use', Icons.check_circle_outline, const Color(0xFF10B981), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Active Categories',
+                '$activeCats',
+                'Enabled and in use',
+                Icons.check_circle_outline,
+                const Color(0xFF10B981),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
         const SizedBox(width: 16),
-        Expanded(child: _buildMetricCard('Inactive Categories', '$inactiveCats', 'Currently disabled', Icons.pause_circle_outline, const Color(0xFFF59E0B), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Inactive Categories',
+                '$inactiveCats',
+                'Currently disabled',
+                Icons.pause_circle_outline,
+                const Color(0xFFF59E0B),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
         const SizedBox(width: 16),
-        Expanded(child: _buildMetricCard('Total Modules', '$totalMods', 'Across all categories', Icons.dashboard_outlined, const Color(0xFF8B5CF6), cardBg, borderColor, textPrimary, textSecondary)),
+        Expanded(
+            child: _buildMetricCard(
+                'Total Modules',
+                '$totalMods',
+                'Across all categories',
+                Icons.dashboard_outlined,
+                const Color(0xFF8B5CF6),
+                cardBg,
+                borderColor,
+                textPrimary,
+                textSecondary)),
       ],
     );
   }
 
-  Widget _buildCategoriesSplitView(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildCategoriesSplitView(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isLargeScreen = constraints.maxWidth > 1150;
@@ -2115,21 +2593,25 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             children: [
               Expanded(
                 flex: 3,
-                child: _buildCategoriesTable(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                child: _buildCategoriesTable(isDark, cardBg, borderColor,
+                    textPrimary, textSecondary, textMuted, accentColor),
               ),
               const SizedBox(width: 24),
               SizedBox(
                 width: 340,
-                child: _buildCategoriesRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                child: _buildCategoriesRightSidebar(isDark, cardBg, borderColor,
+                    textPrimary, textSecondary, textMuted, accentColor),
               ),
             ],
           );
         } else {
           return Column(
             children: [
-              _buildCategoriesTable(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+              _buildCategoriesTable(isDark, cardBg, borderColor, textPrimary,
+                  textSecondary, textMuted, accentColor),
               const SizedBox(height: 24),
-              _buildCategoriesRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+              _buildCategoriesRightSidebar(isDark, cardBg, borderColor,
+                  textPrimary, textSecondary, textMuted, accentColor),
             ],
           );
         }
@@ -2137,19 +2619,35 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildCategoriesTable(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildCategoriesTable(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     final filteredCategories = _categoriesList.where((cat) {
       if (_categoriesSearchQuery.isEmpty) return true;
-      return cat['name'].toString().toLowerCase().contains(_categoriesSearchQuery.toLowerCase());
+      return cat['name']
+          .toString()
+          .toLowerCase()
+          .contains(_categoriesSearchQuery.toLowerCase());
     }).toList();
 
     final totalFiltered = filteredCategories.length;
     final maxPage = (totalFiltered / _categoriesPageSize).ceil();
-    final displayPage = _categoriesCurrentPage > maxPage ? (maxPage > 0 ? maxPage : 1) : _categoriesCurrentPage;
+    final displayPage = _categoriesCurrentPage > maxPage
+        ? (maxPage > 0 ? maxPage : 1)
+        : _categoriesCurrentPage;
     final startIndex = (displayPage - 1) * _categoriesPageSize;
-    final endIndex = startIndex + _categoriesPageSize > totalFiltered ? totalFiltered : startIndex + _categoriesPageSize;
+    final endIndex = startIndex + _categoriesPageSize > totalFiltered
+        ? totalFiltered
+        : startIndex + _categoriesPageSize;
 
-    final paginated = filteredCategories.isEmpty ? <dynamic>[] : filteredCategories.sublist(startIndex, endIndex);
+    final paginated = filteredCategories.isEmpty
+        ? <dynamic>[]
+        : filteredCategories.sublist(startIndex, endIndex);
 
     return Container(
       decoration: BoxDecoration(
@@ -2169,27 +2667,41 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     height: 40,
                     child: TextField(
                       textAlignVertical: TextAlignVertical.center,
-                      style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
+                      style:
+                          GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
                       decoration: InputDecoration(
                         hintText: 'Search categories by name...',
-                        hintStyle: GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
-                        prefixIcon: Icon(Icons.search_rounded, size: 18, color: textSecondary),
+                        hintStyle: GoogleFonts.dmSans(
+                            fontSize: 12, color: textSecondary),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            size: 18, color: textSecondary),
                         filled: true,
-                        fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                        fillColor: isDark
+                            ? Colors.white.withValues(alpha: 0.04)
+                            : const Color(0xFFF1F5F9),
                         isDense: true,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                          borderSide: BorderSide(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                       ),
                       onChanged: (val) {
                         setState(() {
@@ -2202,13 +2714,17 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
-                  icon: Icon(Icons.add, size: 16),
-                  label: Text('Create Category', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text('Create Category',
+                      style: GoogleFonts.dmSans(
+                          fontSize: 12, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     elevation: 0,
                   ),
                   onPressed: () => _showCategoryFormDialog(),
@@ -2221,7 +2737,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             builder: (context, constraints) {
               final double containerWidth = constraints.maxWidth - 32;
               const double baseWidth = 960.0;
-              final double scale = containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
+              final double scale =
+                  containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
 
               final double col1 = 200.0 * scale;
               final double col2 = 300.0 * scale;
@@ -2239,19 +2756,27 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     horizontalMargin: 16,
                     columnSpacing: 24,
                     columns: [
-                      _buildTableHeaderColumn('Category Name', textSecondary, width: col1),
-                      _buildTableHeaderColumn('Description', textSecondary, width: col2),
-                      _buildTableHeaderColumn('Status', textSecondary, width: col3),
-                      _buildTableHeaderColumn('Modules', textSecondary, width: col4),
-                      _buildTableHeaderColumn('Created On', textSecondary, width: col5),
-                      _buildTableHeaderColumn('Actions', textSecondary, width: col6),
+                      _buildTableHeaderColumn('Category Name', textSecondary,
+                          width: col1),
+                      _buildTableHeaderColumn('Description', textSecondary,
+                          width: col2),
+                      _buildTableHeaderColumn('Status', textSecondary,
+                          width: col3),
+                      _buildTableHeaderColumn('Modules', textSecondary,
+                          width: col4),
+                      _buildTableHeaderColumn('Created On', textSecondary,
+                          width: col5),
+                      _buildTableHeaderColumn('Actions', textSecondary,
+                          width: col6),
                     ],
                     rows: paginated.map((cat) {
-                      final isSelected = _selectedCategory?['name'] == cat['name'];
+                      final isSelected =
+                          _selectedCategory?['name'] == cat['name'];
                       final name = cat['name'];
                       final desc = cat['desc'] ?? cat['description'] ?? '';
                       final status = cat['status'];
-                      final count = _modules.where((m) => m['category'] == name).length;
+                      final count =
+                          _modules.where((m) => m['category'] == name).length;
 
                       return DataRow(
                         selected: isSelected,
@@ -2266,9 +2791,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col1,
                               child: Row(
                                 children: [
-                                  const Icon(Icons.folder_open_outlined, size: 18, color: Color(0xFF8B5CF6)),
+                                  const Icon(Icons.folder_open_outlined,
+                                      size: 18, color: Color(0xFF8B5CF6)),
                                   const SizedBox(width: 8),
-                                  Text(name, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+                                  Text(name,
+                                      style: GoogleFonts.dmSans(
+                                          color: textPrimary,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold)),
                                 ],
                               ),
                             ),
@@ -2278,7 +2808,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col2,
                               child: Text(
                                 desc,
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary, fontSize: 12),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -2287,14 +2818,19 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             SizedBox(
                               width: col3,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                                  color: const Color(0xFF10B981)
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   status,
-                                  style: GoogleFonts.dmSans(color: const Color(0xFF10B981), fontSize: 10, fontWeight: FontWeight.bold),
+                                  style: GoogleFonts.dmSans(
+                                      color: const Color(0xFF10B981),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ),
@@ -2304,7 +2840,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col4,
                               child: Text(
                                 '$count Modules',
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12, fontWeight: FontWeight.bold),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -2313,7 +2852,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col5,
                               child: Text(
                                 'May 15, 2023',
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary, fontSize: 12),
                               ),
                             ),
                           ),
@@ -2325,7 +2865,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   IconButton(
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.remove_red_eye_outlined, size: 16),
+                                    icon: const Icon(
+                                        Icons.remove_red_eye_outlined,
+                                        size: 16),
                                     color: accentColor,
                                     onPressed: () {
                                       setState(() {
@@ -2337,15 +2879,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   IconButton(
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.edit_outlined, size: 16),
+                                    icon: const Icon(Icons.edit_outlined,
+                                        size: 16),
                                     color: const Color(0xFF10B981),
-                                    onPressed: () => _showCategoryFormDialog(category: cat),
+                                    onPressed: () =>
+                                        _showCategoryFormDialog(category: cat),
                                   ),
                                   const SizedBox(width: 12),
                                   IconButton(
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.delete_outline, size: 16),
+                                    icon: const Icon(Icons.delete_outline,
+                                        size: 16),
                                     color: const Color(0xFFEF4444),
                                     onPressed: () => _deleteCategory(cat),
                                   ),
@@ -2377,26 +2922,34 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       icon: const Icon(Icons.chevron_left, size: 16),
                       color: displayPage > 1 ? textPrimary : textMuted,
                       onPressed: displayPage > 1
-                          ? () => setState(() => _categoriesCurrentPage = displayPage - 1)
+                          ? () => setState(
+                              () => _categoriesCurrentPage = displayPage - 1)
                           : null,
                     ),
                     ...List.generate(maxPage, (index) {
                       final pageNum = index + 1;
                       final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 && (pageNum - displayPage).abs() > 2 && pageNum != 1 && pageNum != maxPage) {
+                      if (maxPage > 5 &&
+                          (pageNum - displayPage).abs() > 2 &&
+                          pageNum != 1 &&
+                          pageNum != maxPage) {
                         if (pageNum == 2 || pageNum == maxPage - 1) {
                           return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Text('...', style: TextStyle(color: textMuted)),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4.0),
+                            child:
+                                Text('...', style: TextStyle(color: textMuted)),
                           );
                         }
                         return const SizedBox.shrink();
                       }
                       return InkWell(
-                        onTap: () => setState(() => _categoriesCurrentPage = pageNum),
+                        onTap: () =>
+                            setState(() => _categoriesCurrentPage = pageNum),
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: isCurrent ? accentColor : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
@@ -2406,7 +2959,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             style: GoogleFonts.dmSans(
                               color: isCurrent ? Colors.white : textSecondary,
                               fontSize: 12,
-                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
                         ),
@@ -2416,7 +2971,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       icon: const Icon(Icons.chevron_right, size: 16),
                       color: displayPage < maxPage ? textPrimary : textMuted,
                       onPressed: displayPage < maxPage
-                          ? () => setState(() => _categoriesCurrentPage = displayPage + 1)
+                          ? () => setState(
+                              () => _categoriesCurrentPage = displayPage + 1)
                           : null,
                     ),
                   ],
@@ -2449,7 +3005,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildCategoriesRightSidebar(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildCategoriesRightSidebar(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     if (_selectedCategory == null) {
       return Container(
         padding: const EdgeInsets.all(20),
@@ -2505,7 +3068,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Category Details', style: GoogleFonts.outfit(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+              Text('Category Details',
+                  style: GoogleFonts.outfit(
+                      color: textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -2515,62 +3082,85 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       color: const Color(0xFF8B5CF6).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.folder_open_outlined, color: Color(0xFF8B5CF6), size: 24),
+                    child: const Icon(Icons.folder_open_outlined,
+                        color: Color(0xFF8B5CF6), size: 24),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+                        Text(name,
+                            style: GoogleFonts.dmSans(
+                                color: textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold)),
                         const SizedBox(height: 4),
-                        Text('$count Modules assigned', style: GoogleFonts.dmSans(color: textSecondary, fontSize: 11)),
+                        Text('$count Modules assigned',
+                            style: GoogleFonts.dmSans(
+                                color: textSecondary, fontSize: 11)),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              Text(desc, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12, height: 1.4)),
+              Text(desc,
+                  style: GoogleFonts.dmSans(
+                      color: textSecondary, fontSize: 12, height: 1.4)),
               const SizedBox(height: 16),
-              _buildDetailSidebarRow('Created On', 'May 15, 2023 10:30 AM', textSecondary, textPrimary),
-              _buildDetailSidebarRow('Created By', 'School ERP Team', textSecondary, textPrimary),
-              _buildDetailSidebarRow('Status', cat['status'] ?? 'Active', textSecondary, textPrimary),
+              _buildDetailSidebarRow('Created On', 'May 15, 2023 10:30 AM',
+                  textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Created By', 'School ERP Team', textSecondary, textPrimary),
+              _buildDetailSidebarRow('Status', cat['status'] ?? 'Active',
+                  textSecondary, textPrimary),
               const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: () => _showCategoryFormDialog(category: cat),
-                      child: Text('Edit Category', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text('Edit Category',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: cat['status'] == 'Active' ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                        backgroundColor: cat['status'] == 'Active'
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFF10B981),
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         elevation: 0,
                       ),
                       onPressed: () {
-                        final newStatus = cat['status'] == 'Active' ? 'Inactive' : 'Active';
+                        final newStatus =
+                            cat['status'] == 'Active' ? 'Inactive' : 'Active';
                         if (newStatus == 'Inactive') {
                           final catName = cat['name'];
-                          final dependentModules = _modules.where((m) => m['category'] == catName).toList();
+                          final dependentModules = _modules
+                              .where((m) => m['category'] == catName)
+                              .toList();
                           if (dependentModules.isNotEmpty) {
                             _showDependencyWarningDialog(
                               title: 'Cannot Disable Category',
-                              subtitle: 'The category "$catName" cannot be disabled because it contains the following active module(s):',
+                              subtitle:
+                                  'The category "$catName" cannot be disabled because it contains the following active module(s):',
                               categoryName: catName,
                               dependentModules: dependentModules,
-                              instruction: 'Please reassign these modules to another category or disable them first.',
+                              instruction:
+                                  'Please reassign these modules to another category or disable them first.',
                             );
                             return;
                           }
@@ -2581,23 +3171,35 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             final res = await ApiService().put(
                               '/admin/schools/modules/categories/${cat['name']}',
                               {
-                                'description': cat['desc'] ?? cat['description'] ?? '',
+                                'description':
+                                    cat['desc'] ?? cat['description'] ?? '',
                                 'status': newStatus,
                               },
                             );
                             if (res['success'] == true) {
-                              _showSnackBar('Category status updated to $newStatus');
+                              _showSnackBar(
+                                  'Category status updated to $newStatus');
                               _fetchData();
                             } else {
-                              _showSnackBar(res['detail'] ?? 'Failed to update category status', isError: true);
+                              _showSnackBar(
+                                  res['detail'] ??
+                                      'Failed to update category status',
+                                  isError: true);
                             }
                           } catch (e) {
-                            _showSnackBar('Error updating status: $e', isError: true);
+                            _showSnackBar('Error updating status: $e',
+                                isError: true);
                           }
                         }
+
                         toggleStatus();
                       },
-                      child: Text(cat['status'] == 'Active' ? 'Disable Category' : 'Enable Category', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text(
+                          cat['status'] == 'Active'
+                              ? 'Disable Category'
+                              : 'Enable Category',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -2618,20 +3220,31 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Category Usage', style: GoogleFonts.outfit(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+              Text('Category Usage',
+                  style: GoogleFonts.outfit(
+                      color: textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               Center(
                 child: SizedBox(
                   width: 120,
                   height: 120,
                   child: CustomPaint(
-                    painter: CategoryDonutPainter(data: catCounts, colors: donutColors),
+                    painter: CategoryDonutPainter(
+                        data: catCounts, colors: donutColors),
                     child: Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('${_modules.length}', style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: textPrimary)),
-                          Text('Modules', style: GoogleFonts.dmSans(fontSize: 9, color: textSecondary)),
+                          Text('${_modules.length}',
+                              style: GoogleFonts.outfit(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: textPrimary)),
+                          Text('Modules',
+                              style: GoogleFonts.dmSans(
+                                  fontSize: 9, color: textSecondary)),
                         ],
                       ),
                     ),
@@ -2659,7 +3272,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Text('$label ($count)', style: GoogleFonts.dmSans(fontSize: 10, color: textSecondary)),
+                      Text('$label ($count)',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 10, color: textSecondary)),
                     ],
                   );
                 }).toList(),
@@ -2675,7 +3290,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   // TAB 3: ASSIGN MODULES (PER SCHOOL TOGGLES)
   // ============================================================
 
-  Widget _buildAssignModulesView(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildAssignModulesView(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     if (_schools.isEmpty) {
       return Center(
         child: Padding(
@@ -2707,7 +3329,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         children: [
           Text(
             'Select an Institution to Manage Module Access',
-            style: GoogleFonts.outfit(color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+            style: GoogleFonts.outfit(
+                color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           // Search bar
@@ -2718,10 +3341,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
               decoration: InputDecoration(
                 hintText: 'Search institutions by name or location...',
-                hintStyle: GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
-                prefixIcon: Icon(Icons.search_rounded, size: 18, color: textSecondary),
+                hintStyle:
+                    GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
+                prefixIcon:
+                    Icon(Icons.search_rounded, size: 18, color: textSecondary),
                 filled: true,
-                fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                fillColor: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : const Color(0xFFF1F5F9),
                 isDense: true,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -2733,9 +3360,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                  borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.primary, width: 1.5),
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
               onChanged: (val) {
                 setState(() {
@@ -2762,7 +3391,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               final name = school['name'] ?? 'Institution';
               final addr = school['address'] ?? 'UP, India';
               final logoUrl = school['logo_url']?.toString() ?? '';
-              final assignedModulesCount = (school['module_toggles'] as Map<String, dynamic>? ?? {}).values.where((v) => v == true).length;
+              final assignedModulesCount =
+                  (school['module_toggles'] as Map<String, dynamic>? ?? {})
+                      .values
+                      .where((v) => v == true)
+                      .length;
 
               return InkWell(
                 onTap: () {
@@ -2784,17 +3417,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
                         child: ClipOval(
-                          child: (logoUrl.startsWith('http://') || logoUrl.startsWith('https://'))
+                          child: (logoUrl.startsWith('http://') ||
+                                  logoUrl.startsWith('https://'))
                               ? Image.network(
                                   logoUrl,
                                   fit: BoxFit.cover,
                                   errorBuilder: (c, o, s) => Icon(
                                     Icons.school_outlined,
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                     size: 22,
                                   ),
                                 )
@@ -2813,21 +3451,31 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                           children: [
                             Text(
                               name,
-                              style: GoogleFonts.dmSans(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                              style: GoogleFonts.dmSans(
+                                  color: textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold),
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
                               addr,
-                              style: GoogleFonts.dmSans(color: textMuted, fontSize: 10),
+                              style: GoogleFonts.dmSans(
+                                  color: textMuted, fontSize: 10),
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(4)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                  color: Colors.white10,
+                                  borderRadius: BorderRadius.circular(4)),
                               child: Text(
                                 '$assignedModulesCount Modules Assigned',
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 9, fontWeight: FontWeight.bold),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
                           ],
@@ -2844,15 +3492,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     }
 
     // Step 2 & 3: Assign Wizard
-    final school = _schools.firstWhere((s) => s['id'] == _selectedSchoolId, orElse: () => null);
+    final school = _schools.firstWhere((s) => s['id'] == _selectedSchoolId,
+        orElse: () => null);
     if (school == null) return const SizedBox.shrink();
-    
+
     final schoolName = school['name'] ?? '';
     final schoolAddr = school['address'] ?? 'UP, India';
     final ownerName = school['owner_name'] ?? 'Mr. Rajesh Sharma';
     final ownerEmail = school['owner_email'] ?? 'principal@greenfield.edu.in';
     final maxStudents = school['max_students'] ?? 1000;
-    
+
     // Filter modules for assignment selection
     final filteredAssignModules = _modules.where((m) {
       if (_assignModulesSearchQuery.isNotEmpty) {
@@ -2861,7 +3510,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         final q = _assignModulesSearchQuery.toLowerCase();
         if (!name.contains(q) && !desc.contains(q)) return false;
       }
-      if (_assignModulesCategoryFilter != 'All' && m['category'] != _assignModulesCategoryFilter) return false;
+      if (_assignModulesCategoryFilter != 'All' &&
+          m['category'] != _assignModulesCategoryFilter) return false;
       return true;
     }).toList();
 
@@ -2888,7 +3538,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   color: accentColor.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.school_outlined, color: accentColor, size: 24),
+                child:
+                    Icon(Icons.school_outlined, color: accentColor, size: 24),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -2900,10 +3551,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Selected Institution', style: GoogleFonts.dmSans(color: textMuted, fontSize: 10, fontWeight: FontWeight.bold)),
+                          Text('Selected Institution',
+                              style: GoogleFonts.dmSans(
+                                  color: textMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold)),
                           const SizedBox(height: 2),
-                          Text(schoolName, style: GoogleFonts.outfit(color: textPrimary, fontSize: 15, fontWeight: FontWeight.bold)),
-                          Text(schoolAddr, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 11)),
+                          Text(schoolName,
+                              style: GoogleFonts.outfit(
+                                  color: textPrimary,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold)),
+                          Text(schoolAddr,
+                              style: GoogleFonts.dmSans(
+                                  color: textSecondary, fontSize: 11)),
                         ],
                       ),
                     ),
@@ -2912,10 +3573,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Contact Person', style: GoogleFonts.dmSans(color: textMuted, fontSize: 10, fontWeight: FontWeight.bold)),
+                          Text('Contact Person',
+                              style: GoogleFonts.dmSans(
+                                  color: textMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold)),
                           const SizedBox(height: 2),
-                          Text(ownerName, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-                          Text(ownerEmail, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 11)),
+                          Text(ownerName,
+                              style: GoogleFonts.dmSans(
+                                  color: textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold)),
+                          Text(ownerEmail,
+                              style: GoogleFonts.dmSans(
+                                  color: textSecondary, fontSize: 11)),
                         ],
                       ),
                     ),
@@ -2923,9 +3594,17 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Total Limit', style: GoogleFonts.dmSans(color: textMuted, fontSize: 10, fontWeight: FontWeight.bold)),
+                          Text('Total Limit',
+                              style: GoogleFonts.dmSans(
+                                  color: textMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold)),
                           const SizedBox(height: 2),
-                          Text('$maxStudents students', style: GoogleFonts.dmSans(color: textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                          Text('$maxStudents students',
+                              style: GoogleFonts.dmSans(
+                                  color: textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -2933,9 +3612,17 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Current Modules', style: GoogleFonts.dmSans(color: textMuted, fontSize: 10, fontWeight: FontWeight.bold)),
+                          Text('Current Modules',
+                              style: GoogleFonts.dmSans(
+                                  color: textMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold)),
                           const SizedBox(height: 2),
-                          Text('${_assignTabOriginalModuleIds.length} Assigned', style: GoogleFonts.dmSans(color: textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+                          Text('${_assignTabOriginalModuleIds.length} Assigned',
+                              style: GoogleFonts.dmSans(
+                                  color: textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -2945,10 +3632,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               const SizedBox(width: 12),
               OutlinedButton.icon(
                 icon: const Icon(Icons.swap_horiz, size: 14),
-                label: Text('Change Institution', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                label: Text('Change Institution',
+                    style: GoogleFonts.dmSans(
+                        fontSize: 12, fontWeight: FontWeight.bold)),
                 style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
                 onPressed: () => setState(() => _assignStep = 1),
               ),
@@ -2968,21 +3659,45 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   children: [
                     Expanded(
                       flex: 3,
-                      child: _buildAssignModulesLeftTable(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor, filteredAssignModules),
+                      child: _buildAssignModulesLeftTable(
+                          isDark,
+                          cardBg,
+                          borderColor,
+                          textPrimary,
+                          textSecondary,
+                          textMuted,
+                          accentColor,
+                          filteredAssignModules),
                     ),
                     const SizedBox(width: 24),
                     SizedBox(
                       width: 340,
-                      child: _buildAssignModulesRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                      child: _buildAssignModulesRightSidebar(
+                          isDark,
+                          cardBg,
+                          borderColor,
+                          textPrimary,
+                          textSecondary,
+                          textMuted,
+                          accentColor),
                     ),
                   ],
                 );
               } else {
                 return Column(
                   children: [
-                    _buildAssignModulesLeftTable(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor, filteredAssignModules),
+                    _buildAssignModulesLeftTable(
+                        isDark,
+                        cardBg,
+                        borderColor,
+                        textPrimary,
+                        textSecondary,
+                        textMuted,
+                        accentColor,
+                        filteredAssignModules),
                     const SizedBox(height: 24),
-                    _buildAssignModulesRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                    _buildAssignModulesRightSidebar(isDark, cardBg, borderColor,
+                        textPrimary, textSecondary, textMuted, accentColor),
                   ],
                 );
               }
@@ -2990,29 +3705,35 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           ),
         ] else ...[
           // STEP 3: Review & Confirm View
-          _buildReviewAndConfirmView(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+          _buildReviewAndConfirmView(isDark, cardBg, borderColor, textPrimary,
+              textSecondary, textMuted, accentColor),
         ],
       ],
     );
   }
 
-  Widget _buildWizardFlowHeader(bool isDark, Color textPrimary, Color textSecondary) {
+  Widget _buildWizardFlowHeader(
+      bool isDark, Color textPrimary, Color textSecondary) {
     return Row(
       children: [
-        _buildWizardFlowStep(1, 'Select Institution', _assignStep > 1, _assignStep == 1, textPrimary, textSecondary),
+        _buildWizardFlowStep(1, 'Select Institution', _assignStep > 1,
+            _assignStep == 1, textPrimary, textSecondary),
         const SizedBox(width: 12),
         const Icon(Icons.arrow_forward, size: 16, color: Colors.grey),
         const SizedBox(width: 12),
-        _buildWizardFlowStep(2, 'Select Modules', _assignStep > 2, _assignStep == 2, textPrimary, textSecondary),
+        _buildWizardFlowStep(2, 'Select Modules', _assignStep > 2,
+            _assignStep == 2, textPrimary, textSecondary),
         const SizedBox(width: 12),
         const Icon(Icons.arrow_forward, size: 16, color: Colors.grey),
         const SizedBox(width: 12),
-        _buildWizardFlowStep(3, 'Review & Confirm', false, _assignStep == 3, textPrimary, textSecondary),
+        _buildWizardFlowStep(3, 'Review & Confirm', false, _assignStep == 3,
+            textPrimary, textSecondary),
       ],
     );
   }
 
-  Widget _buildWizardFlowStep(int index, String label, bool isDone, bool isActive, Color textPrimary, Color textSecondary) {
+  Widget _buildWizardFlowStep(int index, String label, bool isDone,
+      bool isActive, Color textPrimary, Color textSecondary) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -3020,9 +3741,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           width: 24,
           height: 24,
           decoration: BoxDecoration(
-            color: isDone ? const Color(0xFF10B981) : (isActive ? Theme.of(context).colorScheme.primary : Colors.transparent),
+            color: isDone
+                ? const Color(0xFF10B981)
+                : (isActive
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.transparent),
             shape: BoxShape.circle,
-            border: Border.all(color: isDone ? const Color(0xFF10B981) : (isActive ? Theme.of(context).colorScheme.primary : Colors.grey)),
+            border: Border.all(
+                color: isDone
+                    ? const Color(0xFF10B981)
+                    : (isActive
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.grey)),
           ),
           child: Center(
             child: isDone
@@ -3043,21 +3773,35 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           style: GoogleFonts.outfit(
             color: isActive || isDone ? textPrimary : textSecondary,
             fontSize: 13,
-            fontWeight: isActive || isDone ? FontWeight.bold : FontWeight.normal,
+            fontWeight:
+                isActive || isDone ? FontWeight.bold : FontWeight.normal,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildAssignModulesLeftTable(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor, List<dynamic> filtered) {
+  Widget _buildAssignModulesLeftTable(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor,
+      List<dynamic> filtered) {
     final totalFiltered = filtered.length;
     final maxPage = (totalFiltered / _assignPageSize).ceil();
-    final displayPage = _assignCurrentPage > maxPage ? (maxPage > 0 ? maxPage : 1) : _assignCurrentPage;
+    final displayPage = _assignCurrentPage > maxPage
+        ? (maxPage > 0 ? maxPage : 1)
+        : _assignCurrentPage;
     final startIndex = (displayPage - 1) * _assignPageSize;
-    final endIndex = startIndex + _assignPageSize > totalFiltered ? totalFiltered : startIndex + _assignPageSize;
+    final endIndex = startIndex + _assignPageSize > totalFiltered
+        ? totalFiltered
+        : startIndex + _assignPageSize;
 
-    final paginated = filtered.isEmpty ? <dynamic>[] : filtered.sublist(startIndex, endIndex);
+    final paginated =
+        filtered.isEmpty ? <dynamic>[] : filtered.sublist(startIndex, endIndex);
 
     return Container(
       decoration: BoxDecoration(
@@ -3078,13 +3822,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     height: 40,
                     child: TextField(
                       textAlignVertical: TextAlignVertical.center,
-                      style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
+                      style:
+                          GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
                       decoration: InputDecoration(
                         hintText: 'Search modules by name or description...',
-                        hintStyle: GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
-                        prefixIcon: Icon(Icons.search_rounded, size: 18, color: textSecondary),
+                        hintStyle: GoogleFonts.dmSans(
+                            fontSize: 12, color: textSecondary),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            size: 18, color: textSecondary),
                         filled: true,
-                        fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                        fillColor: isDark
+                            ? Colors.white.withValues(alpha: 0.04)
+                            : const Color(0xFFF1F5F9),
                         isDense: true,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -3096,9 +3845,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 1.5),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                       ),
                       onChanged: (val) {
                         setState(() {
@@ -3129,7 +3881,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             builder: (context, constraints) {
               final double containerWidth = constraints.maxWidth - 32;
               const double baseWidth = 860.0;
-              final double scale = containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
+              final double scale =
+                  containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
 
               final double col1 = 220.0 * scale;
               final double col2 = 100.0 * scale;
@@ -3147,12 +3900,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     horizontalMargin: 16,
                     columnSpacing: 20,
                     columns: [
-                      _buildTableHeaderColumn('Module Name', textSecondary, width: col1),
-                      _buildTableHeaderColumn('Category', textSecondary, width: col2),
-                      _buildTableHeaderColumn('Type', textSecondary, width: col3),
-                      _buildTableHeaderColumn('Description', textSecondary, width: col4),
-                      _buildTableHeaderColumn('Status', textSecondary, width: col5),
-                      _buildTableHeaderColumn('Current Status', textSecondary, width: col6),
+                      _buildTableHeaderColumn('Module Name', textSecondary,
+                          width: col1),
+                      _buildTableHeaderColumn('Category', textSecondary,
+                          width: col2),
+                      _buildTableHeaderColumn('Type', textSecondary,
+                          width: col3),
+                      _buildTableHeaderColumn('Description', textSecondary,
+                          width: col4),
+                      _buildTableHeaderColumn('Status', textSecondary,
+                          width: col5),
+                      _buildTableHeaderColumn('Current Status', textSecondary,
+                          width: col6),
                     ],
                     rows: paginated.map((module) {
                       final id = module['id'] ?? '';
@@ -3162,7 +3921,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       final type = module['type'] ?? 'Feature';
                       final isEnabled = module['is_enabled'] ?? true;
                       final isChecked = _assignTabCheckedModuleIds.contains(id);
-                      final originalAssigned = _assignTabOriginalModuleIds.contains(id);
+                      final originalAssigned =
+                          _assignTabOriginalModuleIds.contains(id);
 
                       final IconData icon = _getModuleIcon(module['icon']);
                       Color catColor = _getCategoryColor(category);
@@ -3189,7 +3949,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   Expanded(
                                     child: Text(
                                       name,
-                                      style: GoogleFonts.dmSans(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                                      style: GoogleFonts.dmSans(
+                                          color: textPrimary,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -3203,15 +3966,21 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
                                     color: catColor.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: catColor.withValues(alpha: 0.24)),
+                                    border: Border.all(
+                                        color:
+                                            catColor.withValues(alpha: 0.24)),
                                   ),
                                   child: Text(
                                     category,
-                                    style: GoogleFonts.dmSans(color: catColor, fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: GoogleFonts.dmSans(
+                                        color: catColor,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -3223,7 +3992,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col3,
                               child: Text(
                                 type,
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary, fontSize: 12),
                               ),
                             ),
                           ),
@@ -3232,7 +4002,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col4,
                               child: Text(
                                 desc,
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary, fontSize: 12),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -3241,15 +4012,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             SizedBox(
                               width: col5,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: isEnabled ? const Color(0xFF10B981).withValues(alpha: 0.12) : const Color(0xFFEF4444).withValues(alpha: 0.12),
+                                  color: isEnabled
+                                      ? const Color(0xFF10B981)
+                                          .withValues(alpha: 0.12)
+                                      : const Color(0xFFEF4444)
+                                          .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   isEnabled ? 'Active' : 'Disabled',
                                   style: GoogleFonts.dmSans(
-                                    color: isEnabled ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                    color: isEnabled
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFFEF4444),
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -3261,15 +4039,23 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             SizedBox(
                               width: col6,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: originalAssigned ? const Color(0xFF10B981).withValues(alpha: 0.12) : Colors.white10,
+                                  color: originalAssigned
+                                      ? const Color(0xFF10B981)
+                                          .withValues(alpha: 0.12)
+                                      : Colors.white10,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  originalAssigned ? 'Assigned' : 'Not Assigned',
+                                  originalAssigned
+                                      ? 'Assigned'
+                                      : 'Not Assigned',
                                   style: GoogleFonts.dmSans(
-                                    color: originalAssigned ? const Color(0xFF10B981) : textSecondary,
+                                    color: originalAssigned
+                                        ? const Color(0xFF10B981)
+                                        : textSecondary,
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -3301,26 +4087,34 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       icon: const Icon(Icons.chevron_left, size: 16),
                       color: displayPage > 1 ? textPrimary : textMuted,
                       onPressed: displayPage > 1
-                          ? () => setState(() => _assignCurrentPage = displayPage - 1)
+                          ? () => setState(
+                              () => _assignCurrentPage = displayPage - 1)
                           : null,
                     ),
                     ...List.generate(maxPage, (index) {
                       final pageNum = index + 1;
                       final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 && (pageNum - displayPage).abs() > 2 && pageNum != 1 && pageNum != maxPage) {
+                      if (maxPage > 5 &&
+                          (pageNum - displayPage).abs() > 2 &&
+                          pageNum != 1 &&
+                          pageNum != maxPage) {
                         if (pageNum == 2 || pageNum == maxPage - 1) {
                           return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Text('...', style: TextStyle(color: textMuted)),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4.0),
+                            child:
+                                Text('...', style: TextStyle(color: textMuted)),
                           );
                         }
                         return const SizedBox.shrink();
                       }
                       return InkWell(
-                        onTap: () => setState(() => _assignCurrentPage = pageNum),
+                        onTap: () =>
+                            setState(() => _assignCurrentPage = pageNum),
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: isCurrent ? accentColor : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
@@ -3330,7 +4124,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             style: GoogleFonts.dmSans(
                               color: isCurrent ? Colors.white : textSecondary,
                               fontSize: 12,
-                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
                         ),
@@ -3340,7 +4136,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       icon: const Icon(Icons.chevron_right, size: 16),
                       color: displayPage < maxPage ? textPrimary : textMuted,
                       onPressed: displayPage < maxPage
-                          ? () => setState(() => _assignCurrentPage = displayPage + 1)
+                          ? () => setState(
+                              () => _assignCurrentPage = displayPage + 1)
                           : null,
                     ),
                   ],
@@ -3373,11 +4170,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildAssignModulesRightSidebar(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildAssignModulesRightSidebar(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     // Calculates
     final total = _modules.length;
-    final assignedCount = _assignTabOriginalModuleIds.intersection(_assignTabCheckedModuleIds).length;
-    final newlySelectedCount = _assignTabCheckedModuleIds.difference(_assignTabOriginalModuleIds).length;
+    final assignedCount = _assignTabOriginalModuleIds
+        .intersection(_assignTabCheckedModuleIds)
+        .length;
+    final newlySelectedCount = _assignTabCheckedModuleIds
+        .difference(_assignTabOriginalModuleIds)
+        .length;
     final notSelectedCount = total - _assignTabCheckedModuleIds.length;
 
     final donutColors = [
@@ -3399,7 +4207,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Assignment Summary', style: GoogleFonts.outfit(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+              Text('Assignment Summary',
+                  style: GoogleFonts.outfit(
+                      color: textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               Center(
                 child: SizedBox(
@@ -3416,8 +4228,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('${_assignTabCheckedModuleIds.length}', style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: textPrimary)),
-                          Text('Selected', style: GoogleFonts.dmSans(fontSize: 9, color: textSecondary)),
+                          Text('${_assignTabCheckedModuleIds.length}',
+                              style: GoogleFonts.outfit(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: textPrimary)),
+                          Text('Selected',
+                              style: GoogleFonts.dmSans(
+                                  fontSize: 9, color: textSecondary)),
                         ],
                       ),
                     ),
@@ -3425,16 +4243,41 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              _buildSidebarLegendRow(donutColors[0], 'Assigned ($assignedCount)', 'Modules already assigned', textSecondary, textMuted),
-              _buildSidebarLegendRow(donutColors[1], 'Newly Selected ($newlySelectedCount)', 'Modules will be assigned', textSecondary, textMuted),
-              _buildSidebarLegendRow(donutColors[2], 'Not Selected ($notSelectedCount)', 'Modules not selected', textSecondary, textMuted),
+              _buildSidebarLegendRow(
+                  donutColors[0],
+                  'Assigned ($assignedCount)',
+                  'Modules already assigned',
+                  textSecondary,
+                  textMuted),
+              _buildSidebarLegendRow(
+                  donutColors[1],
+                  'Newly Selected ($newlySelectedCount)',
+                  'Modules will be assigned',
+                  textSecondary,
+                  textMuted),
+              _buildSidebarLegendRow(
+                  donutColors[2],
+                  'Not Selected ($notSelectedCount)',
+                  'Modules not selected',
+                  textSecondary,
+                  textMuted),
               const SizedBox(height: 16),
               const Divider(color: Colors.white10),
               const SizedBox(height: 8),
-              _buildDetailSidebarRow('Total Modules', '$total', textSecondary, textPrimary),
-              _buildDetailSidebarRow('Currently Assigned', '${_assignTabOriginalModuleIds.length}', textSecondary, textPrimary),
-              _buildDetailSidebarRow('Newly Selected', '$newlySelectedCount', textSecondary, textPrimary),
-              _buildDetailSidebarRow('Total After Assignment', '${_assignTabCheckedModuleIds.length}', textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Total Modules', '$total', textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Currently Assigned',
+                  '${_assignTabOriginalModuleIds.length}',
+                  textSecondary,
+                  textPrimary),
+              _buildDetailSidebarRow('Newly Selected', '$newlySelectedCount',
+                  textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Total After Assignment',
+                  '${_assignTabCheckedModuleIds.length}',
+                  textSecondary,
+                  textPrimary),
             ],
           ),
         ),
@@ -3454,10 +4297,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Selected Modules (${_assignTabCheckedModuleIds.length})', style: GoogleFonts.outfit(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+                  Text(
+                      'Selected Modules (${_assignTabCheckedModuleIds.length})',
+                      style: GoogleFonts.outfit(
+                          color: textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold)),
                   InkWell(
-                    onTap: () => setState(() => _assignTabCheckedModuleIds.clear()),
-                    child: Text('Clear All', style: GoogleFonts.dmSans(color: const Color(0xFFEF4444), fontSize: 11, fontWeight: FontWeight.bold)),
+                    onTap: () =>
+                        setState(() => _assignTabCheckedModuleIds.clear()),
+                    child: Text('Clear All',
+                        style: GoogleFonts.dmSans(
+                            color: const Color(0xFFEF4444),
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -3467,7 +4320,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 child: ListView(
                   shrinkWrap: true,
                   children: _assignTabCheckedModuleIds.map((mId) {
-                    final module = _modules.firstWhere((m) => m['id'] == mId, orElse: () => null);
+                    final module = _modules.firstWhere((m) => m['id'] == mId,
+                        orElse: () => null);
                     if (module == null) return const SizedBox.shrink();
                     final name = module['name'] ?? '';
                     final cat = module['category'] ?? 'Core';
@@ -3477,24 +4331,37 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
                         children: [
-                          Icon(_getModuleIcon(module['icon']), size: 14, color: accentColor),
+                          Icon(_getModuleIcon(module['icon']),
+                              size: 14, color: accentColor),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(name, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 11, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                            child: Text(name,
+                                style: GoogleFonts.dmSans(
+                                    color: textPrimary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold),
+                                overflow: TextOverflow.ellipsis),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
                               color: catColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Text(cat, style: GoogleFonts.dmSans(color: catColor, fontSize: 8, fontWeight: FontWeight.bold)),
+                            child: Text(cat,
+                                style: GoogleFonts.dmSans(
+                                    color: catColor,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold)),
                           ),
                           IconButton(
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
-                            icon: const Icon(Icons.close, size: 12, color: Colors.grey),
-                            onPressed: () => setState(() => _assignTabCheckedModuleIds.remove(mId)),
+                            icon: const Icon(Icons.close,
+                                size: 12, color: Colors.grey),
+                            onPressed: () => setState(
+                                () => _assignTabCheckedModuleIds.remove(mId)),
                           ),
                         ],
                       ),
@@ -3518,7 +4385,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Quick Actions', style: GoogleFonts.outfit(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+              Text('Quick Actions',
+                  style: GoogleFonts.outfit(
+                      color: textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               InkWell(
                 onTap: () {
@@ -3534,9 +4405,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      Icon(Icons.select_all, size: 16, color: Colors.grey),
+                      const Icon(Icons.select_all,
+                          size: 16, color: Colors.grey),
                       const SizedBox(width: 8),
-                      Text('Select All Active Modules', style: GoogleFonts.dmSans(fontSize: 12, color: textSecondary)),
+                      Text('Select All Active Modules',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, color: textSecondary)),
                     ],
                   ),
                 ),
@@ -3549,7 +4423,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     children: [
                       const Icon(Icons.deselect, size: 16, color: Colors.grey),
                       const SizedBox(width: 8),
-                      Text('Deselect All', style: GoogleFonts.dmSans(fontSize: 12, color: textSecondary)),
+                      Text('Deselect All',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, color: textSecondary)),
                     ],
                   ),
                 ),
@@ -3560,11 +4436,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   Expanded(
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                       onPressed: () => setState(() => _assignStep = 1),
-                      child: Text('Cancel', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text('Cancel',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -3573,12 +4452,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         elevation: 0,
                       ),
                       onPressed: () => setState(() => _assignStep = 3),
-                      child: Text('Review & Confirm', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text('Review & Confirm',
+                          style: GoogleFonts.dmSans(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -3590,7 +4472,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildSidebarLegendRow(Color color, String label, String desc, Color textSecondary, Color textMuted) {
+  Widget _buildSidebarLegendRow(Color color, String label, String desc,
+      Color textSecondary, Color textMuted) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -3607,8 +4490,13 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 11, fontWeight: FontWeight.bold)),
-                Text(desc, style: GoogleFonts.dmSans(color: textMuted, fontSize: 9)),
+                Text(label,
+                    style: GoogleFonts.dmSans(
+                        color: textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
+                Text(desc,
+                    style: GoogleFonts.dmSans(color: textMuted, fontSize: 9)),
               ],
             ),
           ),
@@ -3617,10 +4505,19 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildReviewAndConfirmView(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildReviewAndConfirmView(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     // Determine additions and removals
-    final addedIds = _assignTabCheckedModuleIds.difference(_assignTabOriginalModuleIds);
-    final removedIds = _assignTabOriginalModuleIds.difference(_assignTabCheckedModuleIds);
+    final addedIds =
+        _assignTabCheckedModuleIds.difference(_assignTabOriginalModuleIds);
+    final removedIds =
+        _assignTabOriginalModuleIds.difference(_assignTabCheckedModuleIds);
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -3634,7 +4531,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         children: [
           Text(
             'Review Changes Before Saving',
-            style: GoogleFonts.outfit(color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+            style: GoogleFonts.outfit(
+                color: textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Text(
@@ -3644,26 +4542,40 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           const SizedBox(height: 24),
 
           // Additions section
-          _buildReviewSectionHeader('MODULES TO BE GRANTED ACCESS (${addedIds.length})', const Color(0xFF10B981)),
+          _buildReviewSectionHeader(
+              'MODULES TO BE GRANTED ACCESS (${addedIds.length})',
+              const Color(0xFF10B981)),
           const SizedBox(height: 8),
           if (addedIds.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 20),
-              child: Text('No new modules will be assigned.', style: GoogleFonts.dmSans(color: textMuted, fontSize: 12, fontStyle: FontStyle.italic)),
+              child: Text('No new modules will be assigned.',
+                  style: GoogleFonts.dmSans(
+                      color: textMuted,
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic)),
             )
           else
-            _buildReviewList(addedIds, const Color(0xFF10B981), isDark, textPrimary, textSecondary),
+            _buildReviewList(addedIds, const Color(0xFF10B981), isDark,
+                textPrimary, textSecondary),
 
           // Removals section
-          _buildReviewSectionHeader('MODULES TO BE REVOKED ACCESS (${removedIds.length})', const Color(0xFFEF4444)),
+          _buildReviewSectionHeader(
+              'MODULES TO BE REVOKED ACCESS (${removedIds.length})',
+              const Color(0xFFEF4444)),
           const SizedBox(height: 8),
           if (removedIds.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 24),
-              child: Text('No assigned modules will be revoked.', style: GoogleFonts.dmSans(color: textMuted, fontSize: 12, fontStyle: FontStyle.italic)),
+              child: Text('No assigned modules will be revoked.',
+                  style: GoogleFonts.dmSans(
+                      color: textMuted,
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic)),
             )
           else
-            _buildReviewList(removedIds, const Color(0xFFEF4444), isDark, textPrimary, textSecondary),
+            _buildReviewList(removedIds, const Color(0xFFEF4444), isDark,
+                textPrimary, textSecondary),
 
           const Divider(color: Colors.white10),
           const SizedBox(height: 16),
@@ -3672,19 +4584,25 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             children: [
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 ),
                 onPressed: () => setState(() => _assignStep = 2),
-                child: Text('Back to Select Modules', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                child: Text('Back to Select Modules',
+                    style: GoogleFonts.dmSans(
+                        fontSize: 12, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(width: 12),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                   elevation: 0,
                 ),
                 onPressed: () async {
@@ -3696,20 +4614,25 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       final mId = m['id'] as String;
                       toggles[mId] = _assignTabCheckedModuleIds.contains(mId);
                     }
-                    await ApiService().put('/admin/schools/$_selectedSchoolId', {
+                    await ApiService()
+                        .put('/admin/schools/$_selectedSchoolId', {
                       'module_toggles': toggles,
                     });
-                    _showSnackBar('Institution module assignments updated successfully.');
+                    _showSnackBar(
+                        'Institution module assignments updated successfully.');
                     setState(() {
                       _assignStep = 2;
                     });
                     await _fetchData();
                   } catch (e) {
                     setState(() => _isLoading = false);
-                    _showSnackBar('Assignment update failed: $e', isError: true);
+                    _showSnackBar('Assignment update failed: $e',
+                        isError: true);
                   }
                 },
-                child: Text('Confirm & Save Access', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
+                child: Text('Confirm & Save Access',
+                    style: GoogleFonts.dmSans(
+                        fontSize: 12, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -3725,33 +4648,47 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         const SizedBox(width: 8),
         Text(
           label,
-          style: GoogleFonts.dmSans(color: color, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+          style: GoogleFonts.dmSans(
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.5),
         ),
       ],
     );
   }
 
-  Widget _buildReviewList(Set<String> ids, Color color, bool isDark, Color textPrimary, Color textSecondary) {
+  Widget _buildReviewList(Set<String> ids, Color color, bool isDark,
+      Color textPrimary, Color textSecondary) {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.02)
+            : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
       ),
       child: ListView(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         children: ids.map((mId) {
-          final module = _modules.firstWhere((m) => m['id'] == mId, orElse: () => null);
+          final module =
+              _modules.firstWhere((m) => m['id'] == mId, orElse: () => null);
           if (module == null) return const SizedBox.shrink();
           final name = module['name'] ?? '';
           final desc = module['description'] ?? '';
 
           return ListTile(
             dense: true,
-            leading: Icon(_getModuleIcon(module['icon']), size: 16, color: color),
-            title: Text(name, style: GoogleFonts.dmSans(color: textPrimary, fontWeight: FontWeight.bold, fontSize: 12)),
-            subtitle: Text(desc, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 10)),
+            leading:
+                Icon(_getModuleIcon(module['icon']), size: 16, color: color),
+            title: Text(name,
+                style: GoogleFonts.dmSans(
+                    color: textPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12)),
+            subtitle: Text(desc,
+                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 10)),
           );
         }).toList(),
       ),
@@ -3762,19 +4699,30 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   // TAB 4: MODULE REQUESTS
   // ============================================================
 
-  Widget _buildModuleRequestsView(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildModuleRequestsView(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     // Calculates
     final totalRequests = _requests.length;
-    final pendingCount = _requests.where((r) => r['status'] == 'Pending').length;
-    final approvedCount = _requests.where((r) => r['status'] == 'Approved').length;
-    final rejectedCount = _requests.where((r) => r['status'] == 'Rejected').length;
+    final pendingCount =
+        _requests.where((r) => r['status'] == 'Pending').length;
+    final approvedCount =
+        _requests.where((r) => r['status'] == 'Approved').length;
+    final rejectedCount =
+        _requests.where((r) => r['status'] == 'Rejected').length;
 
     // Filter requests
     final filteredRequests = _requests.where((r) {
       // 1. Status filter
       if (_requestsStatusFilter != 'All') {
         final status = (r['status'] ?? '').toString();
-        if (status.toLowerCase() != _requestsStatusFilter.toLowerCase()) return false;
+        if (status.toLowerCase() != _requestsStatusFilter.toLowerCase())
+          return false;
       }
       // 2. Institution filter
       if (_requestsInstitutionFilter != 'All') {
@@ -3789,12 +4737,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       // 4. Search query filter
       if (_requestsSearchQuery.trim().isNotEmpty) {
         final reqId = (r['id'] ?? '').toString().toLowerCase();
-        final requester = (r['requested_by_name'] ?? '').toString().toLowerCase();
-        final requesterEmail = (r['requested_by_email'] ?? '').toString().toLowerCase();
-        final schoolName = (r['schools']?['name'] ?? '').toString().toLowerCase();
-        final moduleName = (r['modules']?['name'] ?? '').toString().toLowerCase();
+        final requester =
+            (r['requested_by_name'] ?? '').toString().toLowerCase();
+        final requesterEmail =
+            (r['requested_by_email'] ?? '').toString().toLowerCase();
+        final schoolName =
+            (r['schools']?['name'] ?? '').toString().toLowerCase();
+        final moduleName =
+            (r['modules']?['name'] ?? '').toString().toLowerCase();
         final q = _requestsSearchQuery.trim().toLowerCase();
-        if (!reqId.contains(q) && !requester.contains(q) && !requesterEmail.contains(q) && !schoolName.contains(q) && !moduleName.contains(q)) return false;
+        if (!reqId.contains(q) &&
+            !requester.contains(q) &&
+            !requesterEmail.contains(q) &&
+            !schoolName.contains(q) &&
+            !moduleName.contains(q)) return false;
       }
       return true;
     }).toList();
@@ -3808,7 +4764,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             final double width = constraints.maxWidth;
             const double spacing = 12.0;
             final int cols = width >= 1000 ? 4 : (width >= 600 ? 2 : 1);
-            final double cardWidth = ((width - (cols - 1) * spacing) / cols).floorToDouble();
+            final double cardWidth =
+                ((width - (cols - 1) * spacing) / cols).floorToDouble();
 
             return Wrap(
               spacing: spacing,
@@ -3914,21 +4871,38 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 children: [
                   Expanded(
                     flex: 3,
-                    child: _buildRequestsTable(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor, filteredRequests),
+                    child: _buildRequestsTable(
+                        isDark,
+                        cardBg,
+                        borderColor,
+                        textPrimary,
+                        textSecondary,
+                        textMuted,
+                        accentColor,
+                        filteredRequests),
                   ),
                   const SizedBox(width: 24),
                   SizedBox(
                     width: 340,
-                    child: _buildRequestsRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                    child: _buildRequestsRightSidebar(
+                        isDark,
+                        cardBg,
+                        borderColor,
+                        textPrimary,
+                        textSecondary,
+                        textMuted,
+                        accentColor),
                   ),
                 ],
               );
             } else {
               return Column(
                 children: [
-                  _buildRequestsTable(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor, filteredRequests),
+                  _buildRequestsTable(isDark, cardBg, borderColor, textPrimary,
+                      textSecondary, textMuted, accentColor, filteredRequests),
                   const SizedBox(height: 24),
-                  _buildRequestsRightSidebar(isDark, cardBg, borderColor, textPrimary, textSecondary, textMuted, accentColor),
+                  _buildRequestsRightSidebar(isDark, cardBg, borderColor,
+                      textPrimary, textSecondary, textMuted, accentColor),
                 ],
               );
             }
@@ -3990,26 +4964,41 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildRequestsTable(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor, List<dynamic> filtered) {
+  Widget _buildRequestsTable(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor,
+      List<dynamic> filtered) {
     final totalFiltered = filtered.length;
     final maxPage = (totalFiltered / _requestsPageSize).ceil();
-    final displayPage = _requestsCurrentPage > maxPage ? (maxPage > 0 ? maxPage : 1) : _requestsCurrentPage;
+    final displayPage = _requestsCurrentPage > maxPage
+        ? (maxPage > 0 ? maxPage : 1)
+        : _requestsCurrentPage;
     final startIndex = (displayPage - 1) * _requestsPageSize;
-    final endIndex = startIndex + _requestsPageSize > totalFiltered ? totalFiltered : startIndex + _requestsPageSize;
+    final endIndex = startIndex + _requestsPageSize > totalFiltered
+        ? totalFiltered
+        : startIndex + _requestsPageSize;
 
-    final paginated = filtered.isEmpty ? <dynamic>[] : filtered.sublist(startIndex, endIndex);
+    final paginated =
+        filtered.isEmpty ? <dynamic>[] : filtered.sublist(startIndex, endIndex);
 
     // Extract dynamic options for Institution and Module filters
     final schoolNames = _requests
         .map((r) => r['schools']?['name']?.toString() ?? '')
         .where((s) => s.isNotEmpty)
         .toSet()
-        .toList()..sort();
+        .toList()
+      ..sort();
     final moduleNames = _requests
         .map((r) => r['modules']?['name']?.toString() ?? '')
         .where((m) => m.isNotEmpty)
         .toSet()
-        .toList()..sort();
+        .toList()
+      ..sort();
 
     final hasActiveFilters = _requestsStatusFilter != 'All' ||
         _requestsInstitutionFilter != 'All' ||
@@ -4039,12 +5028,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     textAlignVertical: TextAlignVertical.center,
                     style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
                     decoration: InputDecoration(
-                      hintText: 'Search requests by ID, school, module or requester...',
-                      hintStyle: GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
-                      prefixIcon: Icon(Icons.search_rounded, size: 18, color: textSecondary),
+                      hintText:
+                          'Search requests by ID, school, module or requester...',
+                      hintStyle: GoogleFonts.dmSans(
+                          fontSize: 12, color: textSecondary),
+                      prefixIcon: Icon(Icons.search_rounded,
+                          size: 18, color: textSecondary),
                       suffixIcon: _requestsSearchQuery.isNotEmpty
                           ? IconButton(
-                              icon: Icon(Icons.close, size: 16, color: textSecondary),
+                              icon: Icon(Icons.close,
+                                  size: 16, color: textSecondary),
                               onPressed: () {
                                 _requestsSearchController.clear();
                                 setState(() {
@@ -4055,7 +5048,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             )
                           : null,
                       filled: true,
-                      fillColor: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                      fillColor: isDark
+                          ? Colors.white.withValues(alpha: 0.04)
+                          : const Color(0xFFF1F5F9),
                       isDense: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -4067,9 +5062,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+                        borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 1.5),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                     ),
                     onChanged: (val) {
                       setState(() {
@@ -4147,16 +5145,24 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             _requestsCurrentPage = 1;
                           });
                         },
-                        icon: Icon(Icons.filter_alt_off_rounded, size: 15),
+                        icon:
+                            const Icon(Icons.filter_alt_off_rounded, size: 15),
                         label: const Text('Reset'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                          foregroundColor: isDark ? const Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
+                          backgroundColor: isDark
+                              ? const Color(0xFF312E81)
+                              : const Color(0xFFEEF2FF),
+                          foregroundColor: isDark
+                              ? const Color(0xFF818CF8)
+                              : Theme.of(context).colorScheme.primary,
                           elevation: 0,
                           shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          textStyle: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          textStyle: GoogleFonts.dmSans(
+                              fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -4167,7 +5173,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     children: [
                       Expanded(child: searchWidget),
                       const SizedBox(width: 10),
-                      ...filterControls.expand((w) => [w, const SizedBox(width: 10)]).toList()..removeLast(),
+                      ...filterControls
+                          .expand((w) => [w, const SizedBox(width: 10)])
+                          .toList()
+                        ..removeLast(),
                     ],
                   );
                 } else {
@@ -4193,7 +5202,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             builder: (context, constraints) {
               final double containerWidth = constraints.maxWidth - 32;
               const double baseWidth = 880.0;
-              final double scale = containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
+              final double scale =
+                  containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
 
               final double col1 = 110.0 * scale;
               final double col2 = 160.0 * scale;
@@ -4212,13 +5222,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     horizontalMargin: 16,
                     columnSpacing: 20,
                     columns: [
-                      _buildTableHeaderColumn('Request ID', textSecondary, width: col1),
-                      _buildTableHeaderColumn('Module Name', textSecondary, width: col2),
-                      _buildTableHeaderColumn('Institution', textSecondary, width: col3),
-                      _buildTableHeaderColumn('Requested By', textSecondary, width: col4),
-                      _buildTableHeaderColumn('Requested On', textSecondary, width: col5),
-                      _buildTableHeaderColumn('Status', textSecondary, width: col6),
-                      _buildTableHeaderColumn('Actions', textSecondary, width: col7),
+                      _buildTableHeaderColumn('Request ID', textSecondary,
+                          width: col1),
+                      _buildTableHeaderColumn('Module Name', textSecondary,
+                          width: col2),
+                      _buildTableHeaderColumn('Institution', textSecondary,
+                          width: col3),
+                      _buildTableHeaderColumn('Requested By', textSecondary,
+                          width: col4),
+                      _buildTableHeaderColumn('Requested On', textSecondary,
+                          width: col5),
+                      _buildTableHeaderColumn('Status', textSecondary,
+                          width: col6),
+                      _buildTableHeaderColumn('Actions', textSecondary,
+                          width: col7),
                     ],
                     rows: paginated.map((req) {
                       final isSelected = _selectedRequest?['id'] == req['id'];
@@ -4228,12 +5245,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       final schoolName = req['schools']?['name'] ?? 'School';
                       final requesterName = req['requested_by_name'] ?? '';
                       final requesterEmail = req['requested_by_email'] ?? '';
-                      final requestedOnStr = req['created_at'] != null ? req['created_at'].toString().split('T')[0] : '';
+                      final requestedOnStr = req['created_at'] != null
+                          ? req['created_at'].toString().split('T')[0]
+                          : '';
                       final status = req['status'] ?? 'Pending';
 
                       Color statusColor = const Color(0xFFF59E0B);
-                      if (status == 'Approved') statusColor = const Color(0xFF10B981);
-                      if (status == 'Rejected') statusColor = const Color(0xFFEF4444);
+                      if (status == 'Approved')
+                        statusColor = const Color(0xFF10B981);
+                      if (status == 'Rejected')
+                        statusColor = const Color(0xFFEF4444);
 
                       return DataRow(
                         selected: isSelected,
@@ -4248,7 +5269,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col1,
                               child: Text(
                                 id,
-                                style: GoogleFonts.dmSans(color: textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                                style: GoogleFonts.dmSans(
+                                    color: textPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -4257,12 +5281,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col2,
                               child: Row(
                                 children: [
-                                  Icon(_getModuleIcon(moduleIcon), size: 14, color: accentColor),
+                                  Icon(_getModuleIcon(moduleIcon),
+                                      size: 14, color: accentColor),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
                                       moduleName,
-                                      style: GoogleFonts.dmSans(color: textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                                      style: GoogleFonts.dmSans(
+                                          color: textPrimary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
@@ -4275,7 +5303,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col3,
                               child: Text(
                                 schoolName,
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary, fontSize: 12),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -4287,8 +5316,16 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(requesterName, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 12, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                                  Text(requesterEmail, style: GoogleFonts.dmSans(color: textMuted, fontSize: 10), overflow: TextOverflow.ellipsis),
+                                  Text(requesterName,
+                                      style: GoogleFonts.dmSans(
+                                          color: textPrimary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold),
+                                      overflow: TextOverflow.ellipsis),
+                                  Text(requesterEmail,
+                                      style: GoogleFonts.dmSans(
+                                          color: textMuted, fontSize: 10),
+                                      overflow: TextOverflow.ellipsis),
                                 ],
                               ),
                             ),
@@ -4298,7 +5335,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               width: col5,
                               child: Text(
                                 requestedOnStr,
-                                style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
+                                style: GoogleFonts.dmSans(
+                                    color: textSecondary, fontSize: 12),
                               ),
                             ),
                           ),
@@ -4306,14 +5344,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             SizedBox(
                               width: col6,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: statusColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   status,
-                                  style: GoogleFonts.dmSans(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold),
+                                  style: GoogleFonts.dmSans(
+                                      color: statusColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ),
@@ -4326,7 +5368,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   IconButton(
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.remove_red_eye_outlined, size: 16),
+                                    icon: const Icon(
+                                        Icons.remove_red_eye_outlined,
+                                        size: 16),
                                     color: accentColor,
                                     onPressed: () {
                                       setState(() {
@@ -4362,26 +5406,34 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       icon: const Icon(Icons.chevron_left, size: 16),
                       color: displayPage > 1 ? textPrimary : textMuted,
                       onPressed: displayPage > 1
-                          ? () => setState(() => _requestsCurrentPage = displayPage - 1)
+                          ? () => setState(
+                              () => _requestsCurrentPage = displayPage - 1)
                           : null,
                     ),
                     ...List.generate(maxPage, (index) {
                       final pageNum = index + 1;
                       final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 && (pageNum - displayPage).abs() > 2 && pageNum != 1 && pageNum != maxPage) {
+                      if (maxPage > 5 &&
+                          (pageNum - displayPage).abs() > 2 &&
+                          pageNum != 1 &&
+                          pageNum != maxPage) {
                         if (pageNum == 2 || pageNum == maxPage - 1) {
                           return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Text('...', style: TextStyle(color: textMuted)),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 4.0),
+                            child:
+                                Text('...', style: TextStyle(color: textMuted)),
                           );
                         }
                         return const SizedBox.shrink();
                       }
                       return InkWell(
-                        onTap: () => setState(() => _requestsCurrentPage = pageNum),
+                        onTap: () =>
+                            setState(() => _requestsCurrentPage = pageNum),
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: isCurrent ? accentColor : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
@@ -4391,7 +5443,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             style: GoogleFonts.dmSans(
                               color: isCurrent ? Colors.white : textSecondary,
                               fontSize: 12,
-                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
                         ),
@@ -4401,7 +5455,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       icon: const Icon(Icons.chevron_right, size: 16),
                       color: displayPage < maxPage ? textPrimary : textMuted,
                       onPressed: displayPage < maxPage
-                          ? () => setState(() => _requestsCurrentPage = displayPage + 1)
+                          ? () => setState(
+                              () => _requestsCurrentPage = displayPage + 1)
                           : null,
                     ),
                   ],
@@ -4434,7 +5489,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildRequestsRightSidebar(bool isDark, Color cardBg, Color borderColor, Color textPrimary, Color textSecondary, Color textMuted, Color accentColor) {
+  Widget _buildRequestsRightSidebar(
+      bool isDark,
+      Color cardBg,
+      Color borderColor,
+      Color textPrimary,
+      Color textSecondary,
+      Color textMuted,
+      Color accentColor) {
     if (_selectedRequest == null) {
       return Container(
         padding: const EdgeInsets.all(20),
@@ -4461,7 +5523,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final schoolAddress = req['schools']?['address'] ?? 'UP, India';
     final requester = req['requested_by_name'] ?? '';
     final email = req['requested_by_email'] ?? '';
-    final requestedOn = req['created_at'] != null ? req['created_at'].toString().split('T')[0] : '';
+    final requestedOn = req['created_at'] != null
+        ? req['created_at'].toString().split('T')[0]
+        : '';
     final reason = req['reason'] ?? '';
     final notes = req['additional_notes'] ?? '';
     final requiredFor = req['required_for'] ?? '';
@@ -4491,11 +5555,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Request Details', style: GoogleFonts.outfit(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+                  Text('Request Details',
+                      style: GoogleFonts.outfit(
+                          color: textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold)),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: priorityColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                    child: Text(status, style: GoogleFonts.dmSans(color: priorityColor, fontSize: 9, fontWeight: FontWeight.bold)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: priorityColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(4)),
+                    child: Text(status,
+                        style: GoogleFonts.dmSans(
+                            color: priorityColor,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -4508,41 +5583,69 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       color: accentColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(_getModuleIcon(moduleIcon), color: accentColor, size: 24),
+                    child: Icon(_getModuleIcon(moduleIcon),
+                        color: accentColor, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(moduleName, style: GoogleFonts.dmSans(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                        Text(moduleName,
+                            style: GoogleFonts.dmSans(
+                                color: textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 2),
-                        Text(moduleType, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 10)),
+                        Text(moduleType,
+                            style: GoogleFonts.dmSans(
+                                color: textSecondary, fontSize: 10)),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              _buildDetailSidebarRow('Institution', schoolName, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Location', schoolAddress, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Requested By', requester, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Email', email, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Requested On', requestedOn, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Required For', requiredFor, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Expected Users', expectedUsers, textSecondary, textPrimary),
-              _buildDetailSidebarRow('Priority', priority, textSecondary, priorityColor),
+              _buildDetailSidebarRow(
+                  'Institution', schoolName, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Location', schoolAddress, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Requested By', requester, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Email', email, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Requested On', requestedOn, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Required For', requiredFor, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Expected Users', expectedUsers, textSecondary, textPrimary),
+              _buildDetailSidebarRow(
+                  'Priority', priority, textSecondary, priorityColor),
               const SizedBox(height: 12),
               const Divider(color: Colors.white10),
               const SizedBox(height: 8),
-              Text('Reason for Request', style: GoogleFonts.dmSans(color: textMuted, fontSize: 10, fontWeight: FontWeight.bold)),
+              Text('Reason for Request',
+                  style: GoogleFonts.dmSans(
+                      color: textMuted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              Text(reason, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12, height: 1.4)),
+              Text(reason,
+                  style: GoogleFonts.dmSans(
+                      color: textSecondary, fontSize: 12, height: 1.4)),
               if (notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('Additional Notes', style: GoogleFonts.dmSans(color: textMuted, fontSize: 10, fontWeight: FontWeight.bold)),
+                Text('Additional Notes',
+                    style: GoogleFonts.dmSans(
+                        color: textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text(notes, style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12, height: 1.4)),
+                Text(notes,
+                    style: GoogleFonts.dmSans(
+                        color: textSecondary, fontSize: 12, height: 1.4)),
               ],
               const SizedBox(height: 16),
               if (isPending) ...[
@@ -4553,12 +5656,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF10B981),
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           elevation: 0,
                         ),
                         onPressed: () => _updateRequestStatus(id, 'Approved'),
-                        child: Text('Approve Request', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: Text('Approve Request',
+                            style: GoogleFonts.dmSans(
+                                fontSize: 11, fontWeight: FontWeight.bold)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -4567,12 +5673,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFEF4444),
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           elevation: 0,
                         ),
                         onPressed: () => _updateRequestStatus(id, 'Rejected'),
-                        child: Text('Reject Request', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: Text('Reject Request',
+                            style: GoogleFonts.dmSans(
+                                fontSize: 11, fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ],
@@ -4583,7 +5692,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 width: double.infinity,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   onPressed: () {
@@ -4593,7 +5703,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       _assignStep = 2;
                     });
                   },
-                  child: Text('View Institution', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.bold)),
+                  child: Text('View Institution',
+                      style: GoogleFonts.dmSans(
+                          fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -4612,15 +5724,25 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Request Activity', style: GoogleFonts.outfit(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+              Text('Request Activity',
+                  style: GoogleFonts.outfit(
+                      color: textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
-              _buildTimelineItem('Request Submitted', '$requestedOn 10:30 AM', 'By $requester', Colors.green, true),
-              _buildTimelineItem('Under Review', '$requestedOn 11:15 AM', 'Automatically assigned status', Colors.purple, true),
+              _buildTimelineItem('Request Submitted', '$requestedOn 10:30 AM',
+                  'By $requester', Colors.green, true),
+              _buildTimelineItem('Under Review', '$requestedOn 11:15 AM',
+                  'Automatically assigned status', Colors.purple, true),
               _buildTimelineItem(
                 isPending ? 'Pending Review' : 'Status Resolved',
                 isPending ? '$requestedOn 11:15 AM' : '$requestedOn 12:00 PM',
-                isPending ? 'Awaiting final action' : 'Status is set to $status',
-                isPending ? Colors.amber : (status == 'Approved' ? Colors.green : Colors.red),
+                isPending
+                    ? 'Awaiting final action'
+                    : 'Status is set to $status',
+                isPending
+                    ? Colors.amber
+                    : (status == 'Approved' ? Colors.green : Colors.red),
                 false,
               ),
             ],
@@ -4630,7 +5752,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Widget _buildTimelineItem(String title, String time, String desc, Color color, bool showLine) {
+  Widget _buildTimelineItem(
+      String title, String time, String desc, Color color, bool showLine) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4657,12 +5780,17 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(title, style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.bold)),
-                  Text(time, style: GoogleFonts.dmSans(fontSize: 8, color: Colors.grey)),
+                  Text(title,
+                      style: GoogleFonts.dmSans(
+                          fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text(time,
+                      style:
+                          GoogleFonts.dmSans(fontSize: 8, color: Colors.grey)),
                 ],
               ),
               const SizedBox(height: 2),
-              Text(desc, style: GoogleFonts.dmSans(fontSize: 10, color: Colors.grey)),
+              Text(desc,
+                  style: GoogleFonts.dmSans(fontSize: 10, color: Colors.grey)),
               const SizedBox(height: 10),
             ],
           ),
@@ -4769,7 +5897,7 @@ class CategoryDonutPainter extends CustomPainter {
     data.forEach((key, val) {
       final sweepAngle = (val / total) * 2 * 3.14159;
       paint.color = colors[index % colors.length];
-      
+
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius - strokeWidth / 2),
         startAngle,

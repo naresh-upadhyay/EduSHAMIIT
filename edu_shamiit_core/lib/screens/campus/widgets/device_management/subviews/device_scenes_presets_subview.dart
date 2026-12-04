@@ -22,11 +22,14 @@ class DeviceScenesPresetsSubview extends StatefulWidget {
   });
 
   @override
-  State<DeviceScenesPresetsSubview> createState() => _DeviceScenesPresetsSubviewState();
+  State<DeviceScenesPresetsSubview> createState() =>
+      _DeviceScenesPresetsSubviewState();
 }
 
-class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview> {
-  String get _baseUrl => (widget.apiBaseUrl.isNotEmpty && !widget.apiBaseUrl.contains('localhost:8082'))
+class _DeviceScenesPresetsSubviewState
+    extends State<DeviceScenesPresetsSubview> {
+  String get _baseUrl => (widget.apiBaseUrl.isNotEmpty &&
+          !widget.apiBaseUrl.contains('localhost:8082'))
       ? widget.apiBaseUrl
       : '${AppConfig.apiBaseUrl}/v1/devices';
 
@@ -44,12 +47,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     }
   }
 
-
   // KPIs
   DeviceScenesPresetsKpis _kpis = const DeviceScenesPresetsKpis();
 
   // Active Sub-Tab
-  String _activeSubTab = 'Scenes'; // 'Scenes', 'Presets', 'Scene Groups', 'Libraries', 'Templates'
+  String _activeSubTab =
+      'Scenes'; // 'Scenes', 'Presets', 'Scene Groups', 'Libraries', 'Templates'
 
   // Filters
   final TextEditingController _searchController = TextEditingController();
@@ -102,7 +105,6 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       return;
     }
 
-
     try {
       await Future.wait([
         _loadKpis(),
@@ -115,15 +117,15 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     } catch (_) {
       _loadFallbackData();
     } finally {
-      if (mounted) {
-        }
+      if (mounted) {}
     }
   }
 
   Future<void> _loadKpis() async {
     try {
       final headers = await _getHeaders();
-      final res = await http.get(Uri.parse('$_baseUrl/scenes-presets/overview'), headers: headers);
+      final res = await http.get(Uri.parse('$_baseUrl/scenes-presets/overview'),
+          headers: headers);
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (data['kpis'] != null) {
@@ -159,17 +161,21 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         queryParams['tab'] = 'presets';
       }
 
-      final uri = Uri.parse('$_baseUrl/scenes-presets').replace(queryParameters: queryParams);
+      final uri = Uri.parse('$_baseUrl/scenes-presets')
+          .replace(queryParameters: queryParams);
       final headers = await _getHeaders();
       final res = await http.get(uri, headers: headers);
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final rawList = data['items'] as List? ?? [];
-        final items = rawList.map((e) => DeviceSceneItem.fromJson(Map<String, dynamic>.from(e))).toList();
+        final items = rawList
+            .map((e) => DeviceSceneItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
         if (items.isNotEmpty) {
           setState(() {
             _allScenes = items;
-            if (_selectedScene == null || !items.any((s) => s.id == _selectedScene!.id)) {
+            if (_selectedScene == null ||
+                !items.any((s) => s.id == _selectedScene!.id)) {
               _selectedScene = items.first;
             }
           });
@@ -187,18 +193,21 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
   Future<void> _loadSceneExecutions(String sceneId) async {
     if (sceneId.isEmpty) return;
     try {
-      final res = await http.get(Uri.parse('${widget.apiBaseUrl}/scenes-presets/$sceneId/executions'));
+      final res = await http.get(
+          Uri.parse('${widget.apiBaseUrl}/scenes-presets/$sceneId/executions'));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final rawList = data['executions'] as List? ?? [];
-        final list = rawList.map((e) => DeviceSceneExecutionRecord.fromJson(Map<String, dynamic>.from(e))).toList();
+        final list = rawList
+            .map((e) => DeviceSceneExecutionRecord.fromJson(
+                Map<String, dynamic>.from(e)))
+            .toList();
         setState(() => _executionHistory = list);
       }
     } catch (_) {
       _loadFallbackExecutions();
     } finally {
-      if (mounted) {
-      }
+      if (mounted) {}
     }
   }
 
@@ -264,14 +273,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         widget.onExecuteScene!(scene);
       }
 
-      final uri = Uri.parse('${widget.apiBaseUrl}/scenes-presets/${scene.id}/run-now');
+      final uri =
+          Uri.parse('${widget.apiBaseUrl}/scenes-presets/${scene.id}/run-now');
       final res = await http.post(uri);
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Scene "${scene.name}" executed successfully! (${data["affected_count"] ?? scene.targetCount} devices transitioned)'),
+              content: Text(
+                  'Scene "${scene.name}" executed successfully! (${data["affected_count"] ?? scene.targetCount} devices transitioned)'),
               backgroundColor: const Color(0xFF10B981),
             ),
           );
@@ -286,12 +297,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Scene "${scene.name}" executed successfully! (${scene.targetName})'),
+          content: Text(
+              'Scene "${scene.name}" executed successfully! (${scene.targetName})'),
           backgroundColor: const Color(0xFF10B981),
         ),
       );
       setState(() {
-        final updated = scene.copyWith(executionCount: scene.executionCount + 1);
+        final updated =
+            scene.copyWith(executionCount: scene.executionCount + 1);
         final idx = _allScenes.indexWhere((s) => s.id == scene.id);
         if (idx != -1) _allScenes[idx] = updated;
         if (_selectedScene?.id == scene.id) _selectedScene = updated;
@@ -302,7 +315,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
   Future<void> _toggleSceneStatus(DeviceSceneItem scene) async {
     final nextStatus = scene.status == 'active' ? 'disabled' : 'active';
     try {
-      final uri = Uri.parse('${widget.apiBaseUrl}/scenes-presets/${scene.id}/toggle-status');
+      final uri = Uri.parse(
+          '${widget.apiBaseUrl}/scenes-presets/${scene.id}/toggle-status');
       await http.post(uri);
     } catch (_) {}
 
@@ -319,8 +333,11 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Scene "${scene.name}" is now ${nextStatus.toUpperCase()}'),
-          backgroundColor: nextStatus == 'active' ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+          content:
+              Text('Scene "${scene.name}" is now ${nextStatus.toUpperCase()}'),
+          backgroundColor: nextStatus == 'active'
+              ? const Color(0xFF10B981)
+              : const Color(0xFFF59E0B),
         ),
       );
     }
@@ -328,7 +345,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
 
   Future<void> _duplicateScene(DeviceSceneItem scene) async {
     try {
-      final uri = Uri.parse('${widget.apiBaseUrl}/scenes-presets/${scene.id}/duplicate');
+      final uri = Uri.parse(
+          '${widget.apiBaseUrl}/scenes-presets/${scene.id}/duplicate');
       final res = await http.post(uri);
       if (res.statusCode == 200) {
         if (mounted) {
@@ -371,12 +389,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Scene / Preset'),
-        content: Text('Are you sure you want to permanently delete "${scene.name}"? This action cannot be undone.'),
+        content: Text(
+            'Are you sure you want to permanently delete "${scene.name}"? This action cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -445,7 +467,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isSuccess ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+        backgroundColor:
+            isSuccess ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
       ),
@@ -477,9 +500,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                 : action == 'run_now'
                     ? 'Triggered'
                     : 'Deleted';
-        _showToast('$actionVerb $affected scene/preset${affected == 1 ? '' : 's'}.', isSuccess: true);
+        _showToast(
+            '$actionVerb $affected scene/preset${affected == 1 ? '' : 's'}.',
+            isSuccess: true);
       } else {
-        _showToast('Batch $action completed for ${ids.length} items.', isSuccess: true);
+        _showToast('Batch $action completed for ${ids.length} items.',
+            isSuccess: true);
       }
     } catch (_) {
       if (action == 'activate' || action == 'deactivate') {
@@ -487,7 +513,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         setState(() {
           _allScenes = _allScenes.map((s) {
             if (ids.contains(s.id)) {
-              return s.copyWith(status: isAct ? 'active' : 'disabled', isActive: isAct);
+              return s.copyWith(
+                  status: isAct ? 'active' : 'disabled', isActive: isAct);
             }
             return s;
           }).toList();
@@ -497,7 +524,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
           _allScenes.removeWhere((s) => ids.contains(s.id));
         });
       }
-      _showToast('Bulk operation "$action" executed for ${ids.length} items.', isSuccess: true);
+      _showToast('Bulk operation "$action" executed for ${ids.length} items.',
+          isSuccess: true);
     } finally {
       setState(() {
         _selectedSceneIds.clear();
@@ -525,12 +553,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             onPressed: () {
               Navigator.pop(ctx);
               _executeBulkSceneAction('delete');
             },
-            child: const Text('Delete All Selected', style: TextStyle(color: Colors.white)),
+            child: const Text('Delete All Selected',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -551,7 +581,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         ),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -569,7 +600,10 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -621,14 +655,22 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               OutlinedButton.icon(
                 onPressed: () => setState(() => _selectedSceneIds.clear()),
                 icon: const Icon(Icons.close_rounded, size: 14),
-                label: const Text('Clear All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                label: const Text('Clear All',
+                    style:
+                        TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  foregroundColor: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   side: BorderSide(
-                    color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFCBD5E1),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
                 ),
               ),
             ],
@@ -647,7 +689,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     return ElevatedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 15, color: Colors.white),
-      label: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+      label: Text(label,
+          style: const TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
         elevation: 0,
@@ -674,11 +718,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
           _buildTopHeader(isDark, width),
           if (_isLoading)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: LinearProgressIndicator(
                 minHeight: 2,
                 backgroundColor: Colors.transparent,
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                    Theme.of(context).colorScheme.primary),
               ),
             ),
           const SizedBox(height: 16),
@@ -702,7 +747,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   flex: 7,
                   child: Column(
                     children: [
-                      _isGridView ? _buildGridView(isDark) : _buildTableView(isDark),
+                      _isGridView
+                          ? _buildGridView(isDark)
+                          : _buildTableView(isDark),
                       const SizedBox(height: 16),
                       _buildBottomCards(isDark, width),
                     ],
@@ -747,10 +794,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+              child: Icon(Icons.tune_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 24),
             ),
             const SizedBox(width: 10),
             Flexible(
@@ -770,7 +821,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     'Create multi-device scenes for common use cases and manage device presets (e.g., AC temperature, lighting levels, projector input).',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -785,22 +838,35 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
           children: [
             OutlinedButton.icon(
               onPressed: _openExecutionHistoryDialog,
-              icon: Icon(Icons.history_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
-              label: Text('Scene History', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600, fontSize: 13)),
+              icon: Icon(Icons.history_rounded,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
+              label: Text('Scene History',
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13)),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFF93C5FD)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
             ElevatedButton.icon(
               onPressed: () => _openCreateEditDialog(),
               icon: const Icon(Icons.add, size: 16, color: Colors.white),
-              label: const Text('Create Scene / Preset', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+              label: const Text('Create Scene / Preset',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
             ),
@@ -883,11 +949,13 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
 
     return LayoutBuilder(
       builder: (ctx, constraints) {
-        final itemWidth = (constraints.maxWidth - (crossAxisCount - 1) * 10) / crossAxisCount;
+        final itemWidth =
+            (constraints.maxWidth - (crossAxisCount - 1) * 10) / crossAxisCount;
         return Wrap(
           spacing: 10,
           runSpacing: 10,
-          children: cards.map((c) => SizedBox(width: itemWidth, child: c)).toList(),
+          children:
+              cards.map((c) => SizedBox(width: itemWidth, child: c)).toList(),
         );
       },
     );
@@ -908,7 +976,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
@@ -931,7 +1000,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -955,7 +1026,10 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: subtitleColor ?? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          color: subtitleColor ??
+                              (isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)),
                         ),
                       ),
                   ],
@@ -997,16 +1071,21 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               },
               borderRadius: BorderRadius.circular(8),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? Theme.of(context).colorScheme.primary
-                      : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                      : (isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFF1F5F9)),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
                         ? Theme.of(context).colorScheme.primary
-                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        : (isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                 ),
                 child: Text(
@@ -1014,7 +1093,11 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                    color: isSelected
+                        ? Colors.white
+                        : (isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF475569)),
                   ),
                 ),
               ),
@@ -1035,7 +1118,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Wrap(
         spacing: 10,
@@ -1056,10 +1140,23 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   hintText: 'Search scenes by name or description...',
                   hintStyle: const TextStyle(fontSize: 12),
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0))),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0))),
                 ),
                 style: const TextStyle(fontSize: 12),
               ),
@@ -1074,7 +1171,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             children: [
               _buildDropdown(
                 value: _selectedLocation,
-                items: ['All Locations', 'Classroom', 'Auditorium', 'Exam Halls', 'Campus-Wide', 'All Buildings'],
+                items: [
+                  'All Locations',
+                  'Classroom',
+                  'Auditorium',
+                  'Exam Halls',
+                  'Campus-Wide',
+                  'All Buildings'
+                ],
                 onChanged: (v) {
                   setState(() => _selectedLocation = v ?? 'All Locations');
                   _loadScenes();
@@ -1083,7 +1187,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               ),
               _buildDropdown(
                 value: _selectedDeviceType,
-                items: ['All Device Types', 'Lighting', 'AC (HVAC)', 'Projector', 'Audio / Speaker', 'Security'],
+                items: [
+                  'All Device Types',
+                  'Lighting',
+                  'AC (HVAC)',
+                  'Projector',
+                  'Audio / Speaker',
+                  'Security'
+                ],
                 onChanged: (v) {
                   setState(() => _selectedDeviceType = v ?? 'All Device Types');
                   _loadScenes();
@@ -1101,7 +1212,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               ),
               _buildDropdown(
                 value: _selectedTag,
-                items: ['All Tags', 'Academic', 'Energy', 'Security', 'Presentation', 'Exam', 'Comfort', 'Routine'],
+                items: [
+                  'All Tags',
+                  'Academic',
+                  'Energy',
+                  'Security',
+                  'Presentation',
+                  'Exam',
+                  'Comfort',
+                  'Routine'
+                ],
                 onChanged: (v) {
                   setState(() => _selectedTag = v ?? 'All Tags');
                   _loadScenes();
@@ -1112,21 +1232,38 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               // Grid vs List Toggle
               Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.grid_view_rounded, size: 18, color: _isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
+                      icon: Icon(Icons.grid_view_rounded,
+                          size: 18,
+                          color: _isGridView
+                              ? Theme.of(context).colorScheme.primary
+                              : (isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B))),
                       onPressed: () => setState(() => _isGridView = true),
                       padding: const EdgeInsets.all(6),
                       constraints: const BoxConstraints(),
                     ),
                     IconButton(
-                      icon: Icon(Icons.view_list_rounded, size: 18, color: !_isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
+                      icon: Icon(Icons.view_list_rounded,
+                          size: 18,
+                          color: !_isGridView
+                              ? Theme.of(context).colorScheme.primary
+                              : (isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B))),
                       onPressed: () => setState(() => _isGridView = false),
                       padding: const EdgeInsets.all(6),
                       constraints: const BoxConstraints(),
@@ -1153,7 +1290,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
@@ -1165,9 +1303,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             fontWeight: FontWeight.w600,
             color: isDark ? Colors.white : const Color(0xFF0F172A),
           ),
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+          items: items
+              .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+              .toList(),
         ),
       ),
     );
@@ -1187,7 +1330,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1207,12 +1351,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                 headingTextStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
                 columns: [
                   DataColumn(
                     label: Checkbox(
-                      value: pageItems.isNotEmpty && pageItems.every((s) => _selectedSceneIds.contains(s.id)),
+                      value: pageItems.isNotEmpty &&
+                          pageItems
+                              .every((s) => _selectedSceneIds.contains(s.id)),
                       tristate: true,
                       onChanged: (val) {
                         setState(() {
@@ -1257,7 +1405,10 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     onSelectChanged: (_) => _selectScene(scene),
                     color: WidgetStateProperty.resolveWith<Color?>((states) {
                       if (isRowSelected) {
-                        return Theme.of(context).colorScheme.primary.withValues(alpha: 0.08);
+                        return Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.08);
                       }
                       return null;
                     }),
@@ -1286,10 +1437,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             Container(
                               padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
-                                color: _parseColor(scene.color).withValues(alpha: 0.14),
+                                color: _parseColor(scene.color)
+                                    .withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: Icon(_parseIcon(scene.icon), color: _parseColor(scene.color), size: 18),
+                              child: Icon(_parseIcon(scene.icon),
+                                  color: _parseColor(scene.color), size: 18),
                             ),
                             const SizedBox(width: 10),
                             Text(
@@ -1297,7 +1450,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                           ],
@@ -1307,11 +1462,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                       // Type pill
                       DataCell(
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: scene.sceneType == 'preset'
-                                ? const Color(0xFF8B5CF6).withValues(alpha: 0.12)
-                                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                ? const Color(0xFF8B5CF6)
+                                    .withValues(alpha: 0.12)
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1319,7 +1479,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: scene.sceneType == 'preset' ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary,
+                              color: scene.sceneType == 'preset'
+                                  ? const Color(0xFF8B5CF6)
+                                  : Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ),
@@ -1332,7 +1494,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF334155),
                           ),
                         ),
                       ),
@@ -1345,7 +1509,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             scene.description,
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1356,11 +1522,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                       // Status
                       DataCell(
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: scene.status == 'active'
-                                ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                : const Color(0xFF6B7280).withValues(alpha: 0.12),
+                                ? const Color(0xFF10B981)
+                                    .withValues(alpha: 0.12)
+                                : const Color(0xFF6B7280)
+                                    .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
@@ -1370,17 +1539,23 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                                 width: 6,
                                 height: 6,
                                 decoration: BoxDecoration(
-                                  color: scene.status == 'active' ? const Color(0xFF10B981) : const Color(0xFF6B7280),
+                                  color: scene.status == 'active'
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFF6B7280),
                                   shape: BoxShape.circle,
                                 ),
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                scene.status == 'active' ? 'Active' : 'Disabled',
+                                scene.status == 'active'
+                                    ? 'Active'
+                                    : 'Disabled',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: scene.status == 'active' ? const Color(0xFF10B981) : const Color(0xFF6B7280),
+                                  color: scene.status == 'active'
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFF6B7280),
                                 ),
                               ),
                             ],
@@ -1394,20 +1569,33 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: Icon(Icons.play_arrow_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                              icon: Icon(Icons.play_arrow_rounded,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 20),
                               tooltip: 'Run Now',
                               onPressed: () => _executeScene(scene),
                             ),
                             IconButton(
-                              icon: Icon(Icons.edit_outlined, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), size: 18),
+                              icon: Icon(Icons.edit_outlined,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
+                                  size: 18),
                               tooltip: 'Edit',
-                              onPressed: () => _openCreateEditDialog(scene: scene),
+                              onPressed: () =>
+                                  _openCreateEditDialog(scene: scene),
                             ),
                             PopupMenuButton<String>(
-                              icon: Icon(Icons.more_vert_rounded, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), size: 18),
+                              icon: Icon(Icons.more_vert_rounded,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
+                                  size: 18),
                               onSelected: (action) {
-                                if (action == 'toggle') _toggleSceneStatus(scene);
-                                if (action == 'duplicate') _duplicateScene(scene);
+                                if (action == 'toggle')
+                                  _toggleSceneStatus(scene);
+                                if (action == 'duplicate')
+                                  _duplicateScene(scene);
                                 if (action == 'delete') _deleteScene(scene);
                               },
                               itemBuilder: (ctx) => [
@@ -1415,9 +1603,15 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                                   value: 'toggle',
                                   child: Row(
                                     children: [
-                                      Icon(scene.status == 'active' ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 18),
+                                      Icon(
+                                          scene.status == 'active'
+                                              ? Icons.pause_circle_outline
+                                              : Icons.play_circle_outline,
+                                          size: 18),
                                       const SizedBox(width: 8),
-                                      Text(scene.status == 'active' ? 'Disable' : 'Enable'),
+                                      Text(scene.status == 'active'
+                                          ? 'Disable'
+                                          : 'Enable'),
                                     ],
                                   ),
                                 ),
@@ -1435,9 +1629,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                                   value: 'delete',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 18),
+                                      Icon(Icons.delete_outline,
+                                          color: Color(0xFFEF4444), size: 18),
                                       SizedBox(width: 8),
-                                      Text('Delete', style: TextStyle(color: Color(0xFFEF4444))),
+                                      Text('Delete',
+                                          style: TextStyle(
+                                              color: Color(0xFFEF4444))),
                                     ],
                                   ),
                                 ),
@@ -1485,7 +1682,11 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
                 width: isSelected ? 2 : 1,
               ),
             ),
@@ -1501,12 +1702,15 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                         color: _parseColor(scene.color).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(_parseIcon(scene.icon), color: _parseColor(scene.color), size: 20),
+                      child: Icon(_parseIcon(scene.icon),
+                          color: _parseColor(scene.color), size: 20),
                     ),
                     Row(
                       children: [
                         IconButton(
-                          icon: Icon(Icons.play_circle_fill_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
+                          icon: Icon(Icons.play_circle_fill_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 28),
                           onPressed: () => _executeScene(scene),
                         ),
                       ],
@@ -1529,7 +1733,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   scene.description,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1540,14 +1746,19 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   children: [
                     Text(
                       scene.targetName,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.primary),
                     ),
                     Text(
                       scene.status.toUpperCase(),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        color: scene.status == 'active' ? const Color(0xFF10B981) : const Color(0xFF6B7280),
+                        color: scene.status == 'active'
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF6B7280),
                       ),
                     ),
                   ],
@@ -1568,7 +1779,11 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+        border: Border(
+            top: BorderSide(
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFE2E8F0))),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -1596,13 +1811,20 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     'Rows per page: ',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                   AppSearchableDropdown<int>.fromMenuItems(
                     value: _rowsPerPage,
                     underline: const SizedBox(),
-                    items: [5, 10, 20, 50].map((e) => DropdownMenuItem(value: e, child: Text('$e', style: const TextStyle(fontSize: 12)))).toList(),
+                    items: [5, 10, 20, 50]
+                        .map((e) => DropdownMenuItem(
+                            value: e,
+                            child: Text('$e',
+                                style: const TextStyle(fontSize: 12))))
+                        .toList(),
                     onChanged: (val) {
                       if (val != null) {
                         setState(() {
@@ -1619,7 +1841,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                 children: [
                   IconButton(
                     icon: const Icon(Icons.chevron_left, size: 20),
-                    onPressed: _currentPage > 1 ? () => setState(() => _currentPage--) : null,
+                    onPressed: _currentPage > 1
+                        ? () => setState(() => _currentPage--)
+                        : null,
                   ),
                   for (int p = 1; p <= math.min(5, totalPages); p++)
                     Padding(
@@ -1628,9 +1852,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                         onTap: () => setState(() => _currentPage = p),
                         borderRadius: BorderRadius.circular(4),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: _currentPage == p ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                            color: _currentPage == p
+                                ? Theme.of(context).colorScheme.primary
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -1638,7 +1865,11 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: _currentPage == p ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              color: _currentPage == p
+                                  ? Colors.white
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ),
                         ),
@@ -1646,7 +1877,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     ),
                   IconButton(
                     icon: const Icon(Icons.chevron_right, size: 20),
-                    onPressed: _currentPage < totalPages ? () => setState(() => _currentPage++) : null,
+                    onPressed: _currentPage < totalPages
+                        ? () => setState(() => _currentPage++)
+                        : null,
                   ),
                 ],
               ),
@@ -1697,14 +1930,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.star_outline_rounded, size: 18, color: Color(0xFFF59E0B)),
+              const Icon(Icons.star_outline_rounded,
+                  size: 18, color: Color(0xFFF59E0B)),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -1730,17 +1965,25 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   padding: const EdgeInsets.only(right: 10),
                   child: InkWell(
                     onTap: () {
-                      final match = _allScenes.firstWhere((s) => s.sceneCode == p.sceneCode || s.name == p.name, orElse: () => _allScenes.first);
+                      final match = _allScenes.firstWhere(
+                          (s) => s.sceneCode == p.sceneCode || s.name == p.name,
+                          orElse: () => _allScenes.first);
                       _selectScene(match);
                     },
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       width: 100,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                        border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0)),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -1752,7 +1995,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1763,7 +2008,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             p.targetName,
                             style: TextStyle(
                               fontSize: 10,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1790,14 +2037,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.access_time_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.access_time_rounded,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -1832,14 +2081,17 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         Text(
                           'Executions',
                           style: TextStyle(
                             fontSize: 9,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -1861,7 +2113,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                           Container(
                             width: 8,
                             height: 8,
-                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                            decoration: BoxDecoration(
+                                color: color, shape: BoxShape.circle),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -1870,7 +2123,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1881,7 +2136,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
                             ),
                           ),
                         ],
@@ -1909,9 +2166,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
-        child: const Center(child: Text('Select a scene to inspect specifications')),
+        child: const Center(
+            child: Text('Select a scene to inspect specifications')),
       );
     }
 
@@ -1919,7 +2179,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1932,7 +2193,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               children: [
                 Row(
                   children: [
-                    Icon(Icons.layers_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                    Icon(Icons.layers_outlined,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       'Scene Details',
@@ -1953,12 +2215,17 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // Selected Scene Banner / Title
           Container(
             padding: const EdgeInsets.all(12),
-            color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.4) : const Color(0xFFF8FAFC),
+            color: isDark
+                ? const Color(0xFF0F172A).withValues(alpha: 0.4)
+                : const Color(0xFFF8FAFC),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1976,7 +2243,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     ),
                   ),
                   child: Center(
-                    child: Icon(_parseIcon(scene.icon), size: 40, color: Colors.white),
+                    child: Icon(_parseIcon(scene.icon),
+                        size: 40, color: Colors.white),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1988,12 +2256,14 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: scene.status == 'active'
                             ? const Color(0xFF10B981).withValues(alpha: 0.12)
@@ -2005,7 +2275,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: scene.status == 'active' ? const Color(0xFF10B981) : const Color(0xFF6B7280),
+                          color: scene.status == 'active'
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF6B7280),
                         ),
                       ),
                     ),
@@ -2017,18 +2289,35 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   runSpacing: 4,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         scene.sceneType == 'preset' ? 'Preset' : 'Scene',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     for (var tag in scene.tags)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: const Color(0xFF8B5CF6).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
-                        child: Text(tag, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF8B5CF6))),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(4)),
+                        child: Text(tag,
+                            style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF8B5CF6))),
                       ),
                   ],
                 ),
@@ -2037,13 +2326,18 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   scene.description,
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // Metadata Grid
           Padding(
@@ -2052,14 +2346,22 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               children: [
                 _buildMetaRow('Scene ID', scene.sceneCode, isDark),
                 _buildMetaRow('Location Scope', scene.locationScope, isDark),
-                _buildMetaRow('Targets', '${scene.targetCount} devices (${scene.targetName})', isDark),
+                _buildMetaRow(
+                    'Targets',
+                    '${scene.targetCount} devices (${scene.targetName})',
+                    isDark),
                 _buildMetaRow('Created By', scene.createdByName, isDark),
-                _buildMetaRow('Created On', scene.createdAt ?? '08 Jan 2025, 10:15 AM', isDark),
-                _buildMetaRow('Last Updated', scene.updatedAt ?? '10 Jan 2025, 02:15 PM', isDark),
+                _buildMetaRow('Created On',
+                    scene.createdAt ?? '08 Jan 2025, 10:15 AM', isDark),
+                _buildMetaRow('Last Updated',
+                    scene.updatedAt ?? '10 Jan 2025, 02:15 PM', isDark),
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // Scene Steps (Device Actions)
           Padding(
@@ -2077,7 +2379,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                 ),
                 const SizedBox(height: 8),
                 if (scene.steps.isEmpty)
-                  Text('No steps defined.', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)))
+                  Text('No steps defined.',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)))
                 else
                   Column(
                     children: scene.steps.map((step) {
@@ -2090,18 +2397,24 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                               width: 20,
                               height: 20,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.16),
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
                                 child: Text(
                                   '${step.order}',
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
+                                  style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF10B981)),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Icon(_parseIcon(step.icon), size: 16, color: Theme.of(context).colorScheme.primary),
+                            Icon(_parseIcon(step.icon),
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Column(
@@ -2112,14 +2425,18 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                   ),
                                   Text(
                                     step.action,
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
                                     ),
                                   ),
                                 ],
@@ -2133,7 +2450,10 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // Quick Actions
           Padding(
@@ -2161,7 +2481,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                       onPressed: () => _executeScene(scene),
                     ),
                     _buildActionButton(
-                      icon: scene.status == 'active' ? Icons.pause_circle_outline : Icons.play_circle_outline,
+                      icon: scene.status == 'active'
+                          ? Icons.pause_circle_outline
+                          : Icons.play_circle_outline,
                       label: scene.status == 'active' ? 'Disable' : 'Enable',
                       color: const Color(0xFFF59E0B),
                       onPressed: () => _toggleSceneStatus(scene),
@@ -2189,25 +2511,37 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              height: 1,
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
 
           // Collapsible Accordions
           _buildAccordionTile(
             title: 'Usage & Execution History (${scene.executionCount})',
             icon: Icons.history_rounded,
             isExpanded: _isHistoryExpanded,
-            onToggle: () => setState(() => _isHistoryExpanded = !_isHistoryExpanded),
+            onToggle: () =>
+                setState(() => _isHistoryExpanded = !_isHistoryExpanded),
             isDark: isDark,
             child: _executionHistory.isEmpty
-                ? const Padding(padding: EdgeInsets.all(8), child: Text('No executions recorded yet.', style: TextStyle(fontSize: 11)))
+                ? const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Text('No executions recorded yet.',
+                        style: TextStyle(fontSize: 11)))
                 : Column(
                     children: _executionHistory.map((e) {
                       return ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.check_circle_outline, color: Color(0xFF10B981), size: 16),
-                        title: Text(e.executedAt, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                        subtitle: Text('${e.executedByName} • ${e.durationMs}ms', style: const TextStyle(fontSize: 10)),
+                        leading: const Icon(Icons.check_circle_outline,
+                            color: Color(0xFF10B981), size: 16),
+                        title: Text(e.executedAt,
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w600)),
+                        subtitle: Text(
+                            '${e.executedByName} • ${e.durationMs}ms',
+                            style: const TextStyle(fontSize: 10)),
                       );
                     }).toList(),
                   ),
@@ -2216,33 +2550,42 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             title: 'Schedules Using This Scene (${scene.usedInSchedulesCount})',
             icon: Icons.access_time_rounded,
             isExpanded: _isSchedulesExpanded,
-            onToggle: () => setState(() => _isSchedulesExpanded = !_isSchedulesExpanded),
+            onToggle: () =>
+                setState(() => _isSchedulesExpanded = !_isSchedulesExpanded),
             isDark: isDark,
             child: const Padding(
               padding: EdgeInsets.all(8),
-              child: Text('Linked to 3 active schedules (Morning bell, Class Start A1, Assembly).', style: TextStyle(fontSize: 11)),
+              child: Text(
+                  'Linked to 3 active schedules (Morning bell, Class Start A1, Assembly).',
+                  style: TextStyle(fontSize: 11)),
             ),
           ),
           _buildAccordionTile(
-            title: 'Automations Using This Scene (${scene.usedInAutomationsCount})',
+            title:
+                'Automations Using This Scene (${scene.usedInAutomationsCount})',
             icon: Icons.bolt_rounded,
             isExpanded: _isAutomationsExpanded,
-            onToggle: () => setState(() => _isAutomationsExpanded = !_isAutomationsExpanded),
+            onToggle: () => setState(
+                () => _isAutomationsExpanded = !_isAutomationsExpanded),
             isDark: isDark,
             child: const Padding(
               padding: EdgeInsets.all(8),
-              child: Text('Linked to 2 automation rules (Class Occupancy Trigger, Motion Detect).', style: TextStyle(fontSize: 11)),
+              child: Text(
+                  'Linked to 2 automation rules (Class Occupancy Trigger, Motion Detect).',
+                  style: TextStyle(fontSize: 11)),
             ),
           ),
           _buildAccordionTile(
             title: 'Dependent Scenes (0)',
             icon: Icons.account_tree_outlined,
             isExpanded: _isDependentScenesExpanded,
-            onToggle: () => setState(() => _isDependentScenesExpanded = !_isDependentScenesExpanded),
+            onToggle: () => setState(
+                () => _isDependentScenesExpanded = !_isDependentScenesExpanded),
             isDark: isDark,
             child: const Padding(
               padding: EdgeInsets.all(8),
-              child: Text('No parent or subordinate scenes configured.', style: TextStyle(fontSize: 11)),
+              child: Text('No parent or subordinate scenes configured.',
+                  style: TextStyle(fontSize: 11)),
             ),
           ),
         ],
@@ -2304,7 +2647,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             const SizedBox(width: 4),
             Text(
               label,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+              style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.bold, color: color),
             ),
           ],
         ),
@@ -2328,7 +2672,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
+                Icon(icon,
+                    size: 16, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2341,9 +2686,13 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   ),
                 ),
                 Icon(
-                  isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                  isExpanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
                   size: 16,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
               ],
             ),
@@ -2354,7 +2703,9 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: child,
           ),
-        Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        Divider(
+            height: 1,
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ],
     );
   }
@@ -2373,11 +2724,16 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
     }
 
     if (_selectedStatus != 'All Status') {
-      result = result.where((s) => s.status.toLowerCase() == _selectedStatus.toLowerCase()).toList();
+      result = result
+          .where((s) => s.status.toLowerCase() == _selectedStatus.toLowerCase())
+          .toList();
     }
 
     if (_selectedTag != 'All Tags') {
-      result = result.where((s) => s.tags.any((t) => t.toLowerCase() == _selectedTag.toLowerCase())).toList();
+      result = result
+          .where((s) =>
+              s.tags.any((t) => t.toLowerCase() == _selectedTag.toLowerCase()))
+          .toList();
     }
 
     final query = _searchController.text.trim().toLowerCase();
@@ -2430,22 +2786,28 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       children: [
         Text(
           label,
-          style: TextStyle(color: isActive ? Theme.of(context).colorScheme.primary : null),
+          style: TextStyle(
+              color: isActive ? Theme.of(context).colorScheme.primary : null),
         ),
         const SizedBox(width: 3),
         Icon(
           isActive
-              ? (_sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+              ? (_sortAsc
+                  ? Icons.arrow_upward_rounded
+                  : Icons.arrow_downward_rounded)
               : Icons.unfold_more_rounded,
           size: 13,
-          color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+          color: isActive
+              ? Theme.of(context).colorScheme.primary
+              : const Color(0xFF94A3B8),
         ),
       ],
     );
   }
 
   Color _parseColor(String? colorStr) {
-    if (colorStr == null || colorStr.isEmpty) return Theme.of(context).colorScheme.primary;
+    if (colorStr == null || colorStr.isEmpty)
+      return Theme.of(context).colorScheme.primary;
     try {
       final hex = colorStr.replaceAll('#', '');
       return Color(int.parse('0xFF$hex'));
@@ -2588,10 +2950,12 @@ class _CreateEditScenePresetDialog extends StatefulWidget {
   });
 
   @override
-  State<_CreateEditScenePresetDialog> createState() => _CreateEditScenePresetDialogState();
+  State<_CreateEditScenePresetDialog> createState() =>
+      _CreateEditScenePresetDialogState();
 }
 
-class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDialog> {
+class _CreateEditScenePresetDialogState
+    extends State<_CreateEditScenePresetDialog> {
   final _formKey = GlobalKey<FormState>();
 
   late TextEditingController _nameController;
@@ -2688,11 +3052,17 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
     // Target scope
     _targetType = s?.targetType ?? 'group';
     if (_targetType == 'group' && s != null) {
-      _selectedGroup = _groupCounts.containsKey(s.targetName) ? s.targetName : _groupCounts.keys.first;
+      _selectedGroup = _groupCounts.containsKey(s.targetName)
+          ? s.targetName
+          : _groupCounts.keys.first;
     } else if (_targetType == 'device_type' && s != null) {
-      _selectedDeviceType = _typeCounts.containsKey(s.targetName) ? s.targetName : _typeCounts.keys.first;
+      _selectedDeviceType = _typeCounts.containsKey(s.targetName)
+          ? s.targetName
+          : _typeCounts.keys.first;
     } else if (_targetType == 'location' && s != null) {
-      _selectedLocation = _locationCounts.containsKey(s.locationScope) ? s.locationScope : _locationCounts.keys.first;
+      _selectedLocation = _locationCounts.containsKey(s.locationScope)
+          ? s.locationScope
+          : _locationCounts.keys.first;
     }
 
     // Steps
@@ -2729,22 +3099,95 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
 
   void _initDeviceCatalog() {
     _allDevices = [
-      const _SceneTargetDevice(id: 'd-1', name: 'Smart Light Panel 1', code: 'LT-A1-01', type: 'Lighting', location: 'Academic Block A - Room 101', isOnline: true),
-      const _SceneTargetDevice(id: 'd-2', name: 'Smart Light Panel 2', code: 'LT-A1-02', type: 'Lighting', location: 'Academic Block A - Room 101', isOnline: true),
-      const _SceneTargetDevice(id: 'd-3', name: 'Split AC 2.0 Ton', code: 'AC-A1-01', type: 'HVAC (AC)', location: 'Academic Block A - Room 101', isOnline: true),
-      const _SceneTargetDevice(id: 'd-4', name: 'Ceiling Fan Controller', code: 'FN-A1-01', type: 'Lighting', location: 'Academic Block A - Room 101', isOnline: true),
-      const _SceneTargetDevice(id: 'd-5', name: 'Laser Projector 4K', code: 'PRJ-A1-01', type: 'Projector', location: 'Academic Block A - Room 101', isOnline: true),
-      const _SceneTargetDevice(id: 'd-6', name: 'Smart Light Main', code: 'LT-A1-03', type: 'Lighting', location: 'Academic Block A - Room 102', isOnline: true),
-      const _SceneTargetDevice(id: 'd-7', name: 'Inverter AC Core', code: 'AC-A1-02', type: 'HVAC (AC)', location: 'Academic Block A - Room 102', isOnline: true),
-      const _SceneTargetDevice(id: 'd-8', name: 'Interactive Touch Panel', code: 'DSP-A1-01', type: 'Interactive Display', location: 'Academic Block A - Room 102', isOnline: true),
-      const _SceneTargetDevice(id: 'd-9', name: 'RFID Door Lock Main', code: 'LCK-A1-01', type: 'Security Door Locks', location: 'Academic Block A - Room 101', isOnline: true),
-      const _SceneTargetDevice(id: 'd-10', name: 'PA Audio Chime Unit', code: 'PA-A1-01', type: 'PA Audio System', location: 'Academic Block A - Corridor', isOnline: true),
-      const _SceneTargetDevice(id: 'd-11', name: 'Smart Power Strip', code: 'PDU-A1-01', type: 'Smart Plug / PDU', location: 'Academic Block A - Podium', isOnline: true),
-      const _SceneTargetDevice(id: 'd-12', name: 'Dome CCTV Camera', code: 'CAM-A1-01', type: 'CCTV', location: 'Academic Block A - Entrance', isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-1',
+          name: 'Smart Light Panel 1',
+          code: 'LT-A1-01',
+          type: 'Lighting',
+          location: 'Academic Block A - Room 101',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-2',
+          name: 'Smart Light Panel 2',
+          code: 'LT-A1-02',
+          type: 'Lighting',
+          location: 'Academic Block A - Room 101',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-3',
+          name: 'Split AC 2.0 Ton',
+          code: 'AC-A1-01',
+          type: 'HVAC (AC)',
+          location: 'Academic Block A - Room 101',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-4',
+          name: 'Ceiling Fan Controller',
+          code: 'FN-A1-01',
+          type: 'Lighting',
+          location: 'Academic Block A - Room 101',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-5',
+          name: 'Laser Projector 4K',
+          code: 'PRJ-A1-01',
+          type: 'Projector',
+          location: 'Academic Block A - Room 101',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-6',
+          name: 'Smart Light Main',
+          code: 'LT-A1-03',
+          type: 'Lighting',
+          location: 'Academic Block A - Room 102',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-7',
+          name: 'Inverter AC Core',
+          code: 'AC-A1-02',
+          type: 'HVAC (AC)',
+          location: 'Academic Block A - Room 102',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-8',
+          name: 'Interactive Touch Panel',
+          code: 'DSP-A1-01',
+          type: 'Interactive Display',
+          location: 'Academic Block A - Room 102',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-9',
+          name: 'RFID Door Lock Main',
+          code: 'LCK-A1-01',
+          type: 'Security Door Locks',
+          location: 'Academic Block A - Room 101',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-10',
+          name: 'PA Audio Chime Unit',
+          code: 'PA-A1-01',
+          type: 'PA Audio System',
+          location: 'Academic Block A - Corridor',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-11',
+          name: 'Smart Power Strip',
+          code: 'PDU-A1-01',
+          type: 'Smart Plug / PDU',
+          location: 'Academic Block A - Podium',
+          isOnline: true),
+      const _SceneTargetDevice(
+          id: 'd-12',
+          name: 'Dome CCTV Camera',
+          code: 'CAM-A1-01',
+          type: 'CCTV',
+          location: 'Academic Block A - Entrance',
+          isOnline: true),
     ];
 
     if (_targetType == 'multiple' && widget.initialScene != null) {
-      _selectedDeviceIds.addAll(_allDevices.take(widget.initialScene!.targetCount).map((d) => d.id));
+      _selectedDeviceIds.addAll(
+          _allDevices.take(widget.initialScene!.targetCount).map((d) => d.id));
     }
   }
 
@@ -2764,13 +3207,18 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
         return (_selectedGroup, count, 'Group Scope: $_selectedGroup');
       case 'device_type':
         final count = _typeCounts[_selectedDeviceType] ?? 320;
-        return ('All $_selectedDeviceType Fleet', count, 'Campus-Wide ($_selectedDeviceType)');
+        return (
+          'All $_selectedDeviceType Fleet',
+          count,
+          'Campus-Wide ($_selectedDeviceType)'
+        );
       case 'location':
         final count = _locationCounts[_selectedLocation] ?? 28;
         return ('Location Devices', count, _selectedLocation);
       case 'multiple':
       default:
-        final count = _selectedDeviceIds.isNotEmpty ? _selectedDeviceIds.length : 8;
+        final count =
+            _selectedDeviceIds.isNotEmpty ? _selectedDeviceIds.length : 8;
         return ('$count Selected Devices', count, 'Multi-Location Fleet');
     }
   }
@@ -2799,9 +3247,11 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
   String _getStepIcon(String target) {
     if (target.contains('Lighting')) return 'lightbulb';
     if (target.contains('HVAC') || target.contains('Air')) return 'ac_unit';
-    if (target.contains('Projector') || target.contains('Display')) return 'videocam';
+    if (target.contains('Projector') || target.contains('Display'))
+      return 'videocam';
     if (target.contains('Door') || target.contains('Access')) return 'lock';
-    if (target.contains('Bell') || target.contains('PA')) return 'notifications';
+    if (target.contains('Bell') || target.contains('PA'))
+      return 'notifications';
     if (target.contains('Plug') || target.contains('Socket')) return 'power';
     return 'settings_remote';
   }
@@ -2811,7 +3261,9 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
     final iconName = _getStepIcon(_stepTarget);
 
     setState(() {
-      if (_editingStepIndex != null && _editingStepIndex! >= 0 && _editingStepIndex! < _steps.length) {
+      if (_editingStepIndex != null &&
+          _editingStepIndex! >= 0 &&
+          _editingStepIndex! < _steps.length) {
         _steps[_editingStepIndex!] = DeviceSceneStep(
           order: _editingStepIndex! + 1,
           targetName: _stepTarget,
@@ -2893,19 +3345,25 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
 
     final payload = {
       'name': _nameController.text.trim(),
-      'scene_code': _codeController.text.trim().isNotEmpty ? _codeController.text.trim() : null,
+      'scene_code': _codeController.text.trim().isNotEmpty
+          ? _codeController.text.trim()
+          : null,
       'scene_type': _sceneType,
       'category': _category,
       'target_type': _targetType,
       'target_name': targetName,
       'target_count': targetCount,
-      'target_ids': _targetType == 'multiple' ? _selectedDeviceIds.toList() : [],
+      'target_ids':
+          _targetType == 'multiple' ? _selectedDeviceIds.toList() : [],
       'location_scope': locationScope,
       'description': _descController.text.trim(),
       'icon': _selectedIcon,
       'color': _selectedColor,
       'status': _status,
-      'tags': [_sceneType == 'scene' ? 'Scene' : 'Preset', _category.toUpperCase()],
+      'tags': [
+        _sceneType == 'scene' ? 'Scene' : 'Preset',
+        _category.toUpperCase()
+      ],
       'steps': _steps.map((s) => s.toJson()).toList(),
     };
 
@@ -2913,12 +3371,17 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
 
     try {
       if (widget.initialScene != null) {
-        final uri = Uri.parse('${widget.apiBaseUrl}/scenes-presets/${widget.initialScene!.id}');
-        final res = await http.put(uri, headers: {'Content-Type': 'application/json'}, body: json.encode(payload));
+        final uri = Uri.parse(
+            '${widget.apiBaseUrl}/scenes-presets/${widget.initialScene!.id}');
+        final res = await http.put(uri,
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(payload));
         if (res.statusCode == 200) {
           resultItem = widget.initialScene!.copyWith(
             name: _nameController.text.trim(),
-            sceneCode: _codeController.text.trim().isNotEmpty ? _codeController.text.trim() : widget.initialScene!.sceneCode,
+            sceneCode: _codeController.text.trim().isNotEmpty
+                ? _codeController.text.trim()
+                : widget.initialScene!.sceneCode,
             sceneType: _sceneType,
             category: _category,
             targetType: _targetType,
@@ -2934,13 +3397,19 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
         }
       } else {
         final uri = Uri.parse('${widget.apiBaseUrl}/scenes-presets');
-        final res = await http.post(uri, headers: {'Content-Type': 'application/json'}, body: json.encode(payload));
+        final res = await http.post(uri,
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(payload));
         if (res.statusCode == 200) {
           final data = json.decode(res.body);
           final scn = data['scene'] ?? {};
           resultItem = DeviceSceneItem(
-            id: scn['id']?.toString() ?? 'new_${DateTime.now().millisecondsSinceEpoch}',
-            sceneCode: scn['scene_code']?.toString() ?? (_codeController.text.trim().isNotEmpty ? _codeController.text.trim() : 'SCN-043'),
+            id: scn['id']?.toString() ??
+                'new_${DateTime.now().millisecondsSinceEpoch}',
+            sceneCode: scn['scene_code']?.toString() ??
+                (_codeController.text.trim().isNotEmpty
+                    ? _codeController.text.trim()
+                    : 'SCN-043'),
             name: _nameController.text.trim(),
             sceneType: _sceneType,
             category: _category,
@@ -2960,8 +3429,11 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
 
     // Graceful offline fallback
     resultItem ??= DeviceSceneItem(
-      id: widget.initialScene?.id ?? 'local_${DateTime.now().millisecondsSinceEpoch}',
-      sceneCode: _codeController.text.trim().isNotEmpty ? _codeController.text.trim() : (widget.initialScene?.sceneCode ?? 'SCN-043'),
+      id: widget.initialScene?.id ??
+          'local_${DateTime.now().millisecondsSinceEpoch}',
+      sceneCode: _codeController.text.trim().isNotEmpty
+          ? _codeController.text.trim()
+          : (widget.initialScene?.sceneCode ?? 'SCN-043'),
       name: _nameController.text.trim(),
       sceneType: _sceneType,
       category: _category,
@@ -3009,10 +3481,15 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                            child: Icon(Icons.auto_awesome_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 20),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -3020,18 +3497,26 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  isEdit ? 'Edit Scene / Preset: ${_nameController.text.isEmpty ? 'Untitled' : _nameController.text}' : 'Create Scene / Preset',
+                                  isEdit
+                                      ? 'Edit Scene / Preset: ${_nameController.text.isEmpty ? 'Untitled' : _nameController.text}'
+                                      : 'Create Scene / Preset',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Orchestrate multi-device states and hardware parameters with precision.',
-                                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ],
@@ -3067,12 +3552,18 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                 controller: _nameController,
                                 decoration: InputDecoration(
                                   labelText: 'Scene / Preset Name *',
-                                  hintText: 'e.g. Lecture Presentation, Exam Mode, Night Lockdown',
+                                  hintText:
+                                      'e.g. Lecture Presentation, Exam Mode, Night Lockdown',
                                   filled: true,
-                                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  fillColor: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFF8FAFC),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
-                                validator: (v) => v == null || v.trim().isEmpty ? 'Name is required' : null,
+                                validator: (v) => v == null || v.trim().isEmpty
+                                    ? 'Name is required'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -3084,8 +3575,11 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                   labelText: 'Scene Code (Optional)',
                                   hintText: 'e.g. SCN-043',
                                   filled: true,
-                                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  fillColor: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFF8FAFC),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                               ),
                             ),
@@ -3097,60 +3591,95 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: _sceneType,
                                 isExpanded: true,
                                 decoration: InputDecoration(
                                   labelText: 'Type',
                                   filled: true,
-                                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  fillColor: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFF8FAFC),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                                 items: const [
-                                  DropdownMenuItem(value: 'scene', child: Text('Scene (Multi-Device Routine)')),
-                                  DropdownMenuItem(value: 'preset', child: Text('Preset (Device State Profile)')),
+                                  DropdownMenuItem(
+                                      value: 'scene',
+                                      child:
+                                          Text('Scene (Multi-Device Routine)')),
+                                  DropdownMenuItem(
+                                      value: 'preset',
+                                      child: Text(
+                                          'Preset (Device State Profile)')),
                                 ],
-                                onChanged: (v) => setState(() => _sceneType = v ?? 'scene'),
+                                onChanged: (v) =>
+                                    setState(() => _sceneType = v ?? 'scene'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: _category,
                                 isExpanded: true,
                                 decoration: InputDecoration(
                                   labelText: 'Category',
                                   filled: true,
-                                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  fillColor: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFF8FAFC),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                                 items: const [
-                                  DropdownMenuItem(value: 'academic', child: Text('Academic')),
-                                  DropdownMenuItem(value: 'energy', child: Text('Energy / Eco')),
-                                  DropdownMenuItem(value: 'security', child: Text('Security & Access')),
-                                  DropdownMenuItem(value: 'av_display', child: Text('AV / Presentation')),
-                                  DropdownMenuItem(value: 'comfort', child: Text('Comfort / HVAC')),
-                                  DropdownMenuItem(value: 'general', child: Text('General')),
+                                  DropdownMenuItem(
+                                      value: 'academic',
+                                      child: Text('Academic')),
+                                  DropdownMenuItem(
+                                      value: 'energy',
+                                      child: Text('Energy / Eco')),
+                                  DropdownMenuItem(
+                                      value: 'security',
+                                      child: Text('Security & Access')),
+                                  DropdownMenuItem(
+                                      value: 'av_display',
+                                      child: Text('AV / Presentation')),
+                                  DropdownMenuItem(
+                                      value: 'comfort',
+                                      child: Text('Comfort / HVAC')),
+                                  DropdownMenuItem(
+                                      value: 'general', child: Text('General')),
                                 ],
-                                onChanged: (v) => setState(() => _category = v ?? 'academic'),
+                                onChanged: (v) =>
+                                    setState(() => _category = v ?? 'academic'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: _status,
                                 isExpanded: true,
                                 decoration: InputDecoration(
                                   labelText: 'Status',
                                   filled: true,
-                                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  fillColor: isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFF8FAFC),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
                                 ),
                                 items: const [
-                                  DropdownMenuItem(value: 'active', child: Text('Active')),
-                                  DropdownMenuItem(value: 'disabled', child: Text('Disabled')),
+                                  DropdownMenuItem(
+                                      value: 'active', child: Text('Active')),
+                                  DropdownMenuItem(
+                                      value: 'disabled',
+                                      child: Text('Disabled')),
                                 ],
-                                onChanged: (v) => setState(() => _status = v ?? 'active'),
+                                onChanged: (v) =>
+                                    setState(() => _status = v ?? 'active'),
                               ),
                             ),
                           ],
@@ -3162,10 +3691,14 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                           controller: _descController,
                           decoration: InputDecoration(
                             labelText: 'Description',
-                            hintText: 'Describe the purpose and effect of this scene...',
+                            hintText:
+                                'Describe the purpose and effect of this scene...',
                             filled: true,
-                            fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            fillColor: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                           maxLines: 2,
                         ),
@@ -3175,23 +3708,35 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF1F5F9).withValues(alpha: 0.5),
+                            color: isDark
+                                ? const Color(0xFF1E293B).withValues(alpha: 0.5)
+                                : const Color(0xFFF1F5F9)
+                                    .withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
-                                  Icon(Icons.palette_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                                  Icon(Icons.palette_outlined,
+                                      size: 16,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Visual Branding & Iconography',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                   ),
                                 ],
@@ -3201,14 +3746,24 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                 spacing: 8,
                                 runSpacing: 8,
                                 children: [
-                                  _buildIconChip('wb_sunny_rounded', Icons.wb_sunny_rounded, 'Start / Day'),
-                                  _buildIconChip('nightlight_round', Icons.nightlight_round, 'Night / Off'),
-                                  _buildIconChip('slideshow_rounded', Icons.slideshow_rounded, 'Presentation'),
-                                  _buildIconChip('school_rounded', Icons.school_rounded, 'Classroom'),
-                                  _buildIconChip('eco_rounded', Icons.eco_rounded, 'Eco Save'),
-                                  _buildIconChip('lock_rounded', Icons.lock_rounded, 'Lockdown'),
-                                  _buildIconChip('notifications_active', Icons.notifications_active, 'Bell / Alert'),
-                                  _buildIconChip('meeting_room_rounded', Icons.meeting_room_rounded, 'Room'),
+                                  _buildIconChip('wb_sunny_rounded',
+                                      Icons.wb_sunny_rounded, 'Start / Day'),
+                                  _buildIconChip('nightlight_round',
+                                      Icons.nightlight_round, 'Night / Off'),
+                                  _buildIconChip('slideshow_rounded',
+                                      Icons.slideshow_rounded, 'Presentation'),
+                                  _buildIconChip('school_rounded',
+                                      Icons.school_rounded, 'Classroom'),
+                                  _buildIconChip('eco_rounded',
+                                      Icons.eco_rounded, 'Eco Save'),
+                                  _buildIconChip('lock_rounded',
+                                      Icons.lock_rounded, 'Lockdown'),
+                                  _buildIconChip(
+                                      'notifications_active',
+                                      Icons.notifications_active,
+                                      'Bell / Alert'),
+                                  _buildIconChip('meeting_room_rounded',
+                                      Icons.meeting_room_rounded, 'Room'),
                                 ],
                               ),
                               const SizedBox(height: 10),
@@ -3216,13 +3771,22 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                 spacing: 8,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  const Text('Accent Color:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                                  _buildColorSwatch('#2563EB', Theme.of(context).colorScheme.primary),
-                                  _buildColorSwatch('#10B981', const Color(0xFF10B981)),
-                                  _buildColorSwatch('#F59E0B', const Color(0xFFF59E0B)),
-                                  _buildColorSwatch('#8B5CF6', const Color(0xFF8B5CF6)),
-                                  _buildColorSwatch('#EF4444', const Color(0xFFEF4444)),
-                                  _buildColorSwatch('#06B6D4', const Color(0xFF06B6D4)),
+                                  const Text('Accent Color:',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600)),
+                                  _buildColorSwatch('#2563EB',
+                                      Theme.of(context).colorScheme.primary),
+                                  _buildColorSwatch(
+                                      '#10B981', const Color(0xFF10B981)),
+                                  _buildColorSwatch(
+                                      '#F59E0B', const Color(0xFFF59E0B)),
+                                  _buildColorSwatch(
+                                      '#8B5CF6', const Color(0xFF8B5CF6)),
+                                  _buildColorSwatch(
+                                      '#EF4444', const Color(0xFFEF4444)),
+                                  _buildColorSwatch(
+                                      '#06B6D4', const Color(0xFF06B6D4)),
                                 ],
                               ),
                             ],
@@ -3234,39 +3798,56 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.6) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF1E293B).withValues(alpha: 0.6)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Icons.hub_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                                      Icon(Icons.hub_outlined,
+                                          size: 16,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Target Scope & Fleet Selection',
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.bold,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                       ),
                                     ],
                                   ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                                      color: const Color(0xFF10B981)
+                                          .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       'Targeting: $targetCount devices',
-                                      style: const TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(
+                                          color: Color(0xFF10B981),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold),
                                     ),
                                   ),
                                 ],
@@ -3278,68 +3859,106 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                 spacing: 8,
                                 runSpacing: 8,
                                 children: [
-                                  _buildTargetTypeChip('group', 'Device Group', Icons.group_work_rounded),
-                                  _buildTargetTypeChip('device_type', 'Device Type', Icons.category_rounded),
-                                  _buildTargetTypeChip('location', 'Physical Location', Icons.location_on_rounded),
-                                  _buildTargetTypeChip('multiple', 'Multi-Select Devices', Icons.checklist_rounded),
+                                  _buildTargetTypeChip('group', 'Device Group',
+                                      Icons.group_work_rounded),
+                                  _buildTargetTypeChip('device_type',
+                                      'Device Type', Icons.category_rounded),
+                                  _buildTargetTypeChip(
+                                      'location',
+                                      'Physical Location',
+                                      Icons.location_on_rounded),
+                                  _buildTargetTypeChip(
+                                      'multiple',
+                                      'Multi-Select Devices',
+                                      Icons.checklist_rounded),
                                 ],
                               ),
                               const SizedBox(height: 12),
 
                               // Scope Content Based on Mode
                               if (_targetType == 'group') ...[
-                                AppSearchableDropdownFormField<String>.fromMenuItems(
-                                  initialValue: _groupCounts.containsKey(_selectedGroup) ? _selectedGroup : _groupCounts.keys.first,
+                                AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
+                                  initialValue:
+                                      _groupCounts.containsKey(_selectedGroup)
+                                          ? _selectedGroup
+                                          : _groupCounts.keys.first,
                                   isExpanded: true,
                                   decoration: InputDecoration(
                                     labelText: 'Select Existing Device Group',
                                     filled: true,
-                                    fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    fillColor: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : Colors.white,
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
                                   items: _groupCounts.entries.map((e) {
                                     return DropdownMenuItem(
                                       value: e.key,
-                                      child: Text('${e.key} (${e.value} devices)'),
+                                      child:
+                                          Text('${e.key} (${e.value} devices)'),
                                     );
                                   }).toList(),
-                                  onChanged: (v) => setState(() => _selectedGroup = v ?? _selectedGroup),
+                                  onChanged: (v) => setState(() =>
+                                      _selectedGroup = v ?? _selectedGroup),
                                 ),
                               ] else if (_targetType == 'device_type') ...[
-                                AppSearchableDropdownFormField<String>.fromMenuItems(
-                                  initialValue: _typeCounts.containsKey(_selectedDeviceType) ? _selectedDeviceType : _typeCounts.keys.first,
+                                AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
+                                  initialValue: _typeCounts
+                                          .containsKey(_selectedDeviceType)
+                                      ? _selectedDeviceType
+                                      : _typeCounts.keys.first,
                                   isExpanded: true,
                                   decoration: InputDecoration(
-                                    labelText: 'Select Target Hardware Device Type',
+                                    labelText:
+                                        'Select Target Hardware Device Type',
                                     filled: true,
-                                    fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    fillColor: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : Colors.white,
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
                                   items: _typeCounts.entries.map((e) {
                                     return DropdownMenuItem(
                                       value: e.key,
-                                      child: Text('${e.key} (${e.value} active campus devices)'),
+                                      child: Text(
+                                          '${e.key} (${e.value} active campus devices)'),
                                     );
                                   }).toList(),
-                                  onChanged: (v) => setState(() => _selectedDeviceType = v ?? _selectedDeviceType),
+                                  onChanged: (v) => setState(() =>
+                                      _selectedDeviceType =
+                                          v ?? _selectedDeviceType),
                                 ),
                               ] else if (_targetType == 'location') ...[
-                                AppSearchableDropdownFormField<String>.fromMenuItems(
-                                  initialValue: _locationCounts.containsKey(_selectedLocation) ? _selectedLocation : _locationCounts.keys.first,
+                                AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
+                                  initialValue: _locationCounts
+                                          .containsKey(_selectedLocation)
+                                      ? _selectedLocation
+                                      : _locationCounts.keys.first,
                                   isExpanded: true,
                                   decoration: InputDecoration(
                                     labelText: 'Select Campus Location',
                                     filled: true,
-                                    fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    fillColor: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : Colors.white,
+                                    border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8)),
                                   ),
                                   items: _locationCounts.entries.map((e) {
                                     return DropdownMenuItem(
                                       value: e.key,
-                                      child: Text('${e.key} (${e.value} devices)'),
+                                      child:
+                                          Text('${e.key} (${e.value} devices)'),
                                     );
                                   }).toList(),
-                                  onChanged: (v) => setState(() => _selectedLocation = v ?? _selectedLocation),
+                                  onChanged: (v) => setState(() =>
+                                      _selectedLocation =
+                                          v ?? _selectedLocation),
                                 ),
                               ] else if (_targetType == 'multiple') ...[
                                 _buildMultiSelectDeviceFleet(isDark),
@@ -3353,37 +3972,54 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.6) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF1E293B).withValues(alpha: 0.6)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Icons.alt_route_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                                      Icon(Icons.alt_route_rounded,
+                                          size: 16,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Device Actions / Steps (${_steps.length})',
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.bold,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
                                       ),
                                     ],
                                   ),
                                   ElevatedButton.icon(
                                     onPressed: () => _openStepEditor(),
-                                    icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                                    label: const Text('Add Action Step', style: TextStyle(fontSize: 12, color: Colors.white)),
+                                    icon: const Icon(Icons.add_rounded,
+                                        size: 16, color: Colors.white),
+                                    label: const Text('Add Action Step',
+                                        style: TextStyle(
+                                            fontSize: 12, color: Colors.white)),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Theme.of(context).colorScheme.primary,
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      backgroundColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 8),
                                     ),
                                   ),
                                 ],
@@ -3399,11 +4035,16 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                               // Ordered Step Cards List
                               if (_steps.isEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 20),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 20),
                                   child: Center(
                                     child: Text(
                                       'No steps configured yet. Tap "Add Action Step" to sequence device actions.',
-                                      style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B)),
                                     ),
                                   ),
                                 )
@@ -3422,23 +4063,42 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
+                            border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.2)),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.insights_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
+                              Icon(Icons.insights_rounded,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 28),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Scene Execution Preview', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                                    Text('Scene Execution Preview',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary)),
                                     const SizedBox(height: 2),
                                     Text(
                                       'Will trigger ${_steps.length} sequential operations across $targetCount devices in "$locationScope" with staggered power surge prevention.',
-                                      style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: isDark
+                                              ? const Color(0xFFCBD5E1)
+                                              : const Color(0xFF334155)),
                                     ),
                                   ],
                                 ),
@@ -3468,12 +4128,22 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                       onPressed: _isSaving ? null : _handleSave,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       child: _isSaving
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : Text(isEdit ? 'Save Changes' : 'Create Scene / Preset', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
+                          : Text(
+                              isEdit ? 'Save Changes' : 'Create Scene / Preset',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -3495,16 +4165,28 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1)),
+          border: Border.all(
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFFCBD5E1)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: isSelected ? Colors.white : const Color(0xFF64748B)),
+            Icon(icon,
+                size: 16,
+                color: isSelected ? Colors.white : const Color(0xFF64748B)),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isSelected ? Colors.white : const Color(0xFF64748B))),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color:
+                        isSelected ? Colors.white : const Color(0xFF64748B))),
           ],
         ),
       ),
@@ -3522,8 +4204,16 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          border: isSelected ? Border.all(color: Colors.white, width: 2.5) : null,
-          boxShadow: isSelected ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 4, spreadRadius: 1)] : null,
+          border:
+              isSelected ? Border.all(color: Colors.white, width: 2.5) : null,
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                      color: color.withValues(alpha: 0.5),
+                      blurRadius: 4,
+                      spreadRadius: 1)
+                ]
+              : null,
         ),
       ),
     );
@@ -3537,16 +4227,28 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.4)),
+          border: Border.all(
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : const Color(0xFF94A3B8).withValues(alpha: 0.4)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: isSelected ? Colors.white : const Color(0xFF64748B)),
+            Icon(icon,
+                size: 16,
+                color: isSelected ? Colors.white : const Color(0xFF64748B)),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isSelected ? Colors.white : const Color(0xFF475569))),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color:
+                        isSelected ? Colors.white : const Color(0xFF475569))),
           ],
         ),
       ),
@@ -3556,9 +4258,12 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
   Widget _buildMultiSelectDeviceFleet(bool isDark) {
     final query = _deviceSearchController.text.trim().toLowerCase();
     final filtered = _allDevices.where((d) {
-      if (_deviceFilterType != 'All Types' && d.type != _deviceFilterType) return false;
+      if (_deviceFilterType != 'All Types' && d.type != _deviceFilterType)
+        return false;
       if (query.isNotEmpty) {
-        final match = d.name.toLowerCase().contains(query) || d.code.toLowerCase().contains(query) || d.location.toLowerCase().contains(query);
+        final match = d.name.toLowerCase().contains(query) ||
+            d.code.toLowerCase().contains(query) ||
+            d.location.toLowerCase().contains(query);
         if (!match) return false;
       }
       return true;
@@ -3582,7 +4287,8 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     contentPadding: EdgeInsets.zero,
                     filled: true,
                     fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
@@ -3598,7 +4304,8 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
             ),
             TextButton(
               onPressed: () => setState(() => _selectedDeviceIds.clear()),
-              child: const Text('Clear', style: TextStyle(fontSize: 11, color: Colors.red)),
+              child: const Text('Clear',
+                  style: TextStyle(fontSize: 11, color: Colors.red)),
             ),
           ],
         ),
@@ -3608,12 +4315,21 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: ['All Types', 'Lighting', 'HVAC (AC)', 'Projector', 'Security Door Locks', 'PA Audio System'].map((t) {
+            children: [
+              'All Types',
+              'Lighting',
+              'HVAC (AC)',
+              'Projector',
+              'Security Door Locks',
+              'PA Audio System'
+            ].map((t) {
               final isSel = _deviceFilterType == t;
               return Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
-                  label: Text(t, style: TextStyle(fontSize: 10, color: isSel ? Colors.white : null)),
+                  label: Text(t,
+                      style: TextStyle(
+                          fontSize: 10, color: isSel ? Colors.white : null)),
                   selected: isSel,
                   selectedColor: Theme.of(context).colorScheme.primary,
                   onSelected: (val) {
@@ -3631,7 +4347,9 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+            side: BorderSide(
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: SizedBox(
@@ -3647,19 +4365,34 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                   dense: true,
                   title: Row(
                     children: [
-                      Text(d.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(d.name,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(d.code, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
+                        child: Text(d.code,
+                            style: TextStyle(
+                                fontSize: 10,
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
-                  subtitle: Text('${d.type} • ${d.location}', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  subtitle: Text('${d.type} • ${d.location}',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
                   onChanged: (val) {
                     setState(() {
                       if (val == true) {
@@ -3681,13 +4414,20 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
   Widget _buildStepCard(int index, DeviceSceneStep step, bool isDark) {
     IconData getIconData(String name) {
       switch (name) {
-        case 'lightbulb': return Icons.lightbulb_outline_rounded;
-        case 'ac_unit': return Icons.ac_unit_rounded;
-        case 'videocam': return Icons.videocam_rounded;
-        case 'lock': return Icons.lock_outline_rounded;
-        case 'notifications': return Icons.notifications_active_rounded;
-        case 'power': return Icons.power_rounded;
-        default: return Icons.settings_remote_rounded;
+        case 'lightbulb':
+          return Icons.lightbulb_outline_rounded;
+        case 'ac_unit':
+          return Icons.ac_unit_rounded;
+        case 'videocam':
+          return Icons.videocam_rounded;
+        case 'lock':
+          return Icons.lock_outline_rounded;
+        case 'notifications':
+          return Icons.notifications_active_rounded;
+        case 'power':
+          return Icons.power_rounded;
+        default:
+          return Icons.settings_remote_rounded;
       }
     }
 
@@ -3697,23 +4437,29 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
           // Step number circle
           CircleAvatar(
             radius: 12,
-            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+            backgroundColor:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
             child: Text(
               '${step.order}',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.primary),
             ),
           ),
           const SizedBox(width: 10),
 
           // Appliance icon
-          Icon(getIconData(step.icon), size: 18, color: Theme.of(context).colorScheme.primary),
+          Icon(getIconData(step.icon),
+              size: 18, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 10),
 
           // Details
@@ -3723,18 +4469,25 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
               children: [
                 Row(
                   children: [
-                    Text(step.targetName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text(step.targetName,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold)),
                     const SizedBox(width: 8),
                     if (step.delaySeconds > 0)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFFF59E0B).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           '+${step.delaySeconds}s delay',
-                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFFF59E0B)),
+                          style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFF59E0B)),
                         ),
                       ),
                   ],
@@ -3742,7 +4495,11 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                 const SizedBox(height: 2),
                 Text(
                   step.action,
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569)),
                 ),
               ],
             ),
@@ -3759,14 +4516,16 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
           const SizedBox(width: 6),
           IconButton(
             icon: const Icon(Icons.arrow_downward_rounded, size: 16),
-            onPressed: index < _steps.length - 1 ? () => _moveStep(index, 1) : null,
+            onPressed:
+                index < _steps.length - 1 ? () => _moveStep(index, 1) : null,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             tooltip: 'Move Step Down',
           ),
           const SizedBox(width: 6),
           IconButton(
-            icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+            icon: Icon(Icons.edit_outlined,
+                size: 16, color: Theme.of(context).colorScheme.primary),
             onPressed: () => _openStepEditor(index: index),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -3774,7 +4533,8 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
           ),
           const SizedBox(width: 6),
           IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Colors.red),
+            icon: const Icon(Icons.delete_outline_rounded,
+                size: 16, color: Colors.red),
             onPressed: () => _removeStep(index),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -3791,7 +4551,9 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), width: 1.5),
+        border: Border.all(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+            width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3800,8 +4562,13 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                _editingStepIndex != null ? 'Edit Step ${_editingStepIndex! + 1}' : 'Configure New Action Step',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                _editingStepIndex != null
+                    ? 'Edit Step ${_editingStepIndex! + 1}'
+                    : 'Configure New Action Step',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary),
               ),
               IconButton(
                 icon: const Icon(Icons.close, size: 16),
@@ -3821,18 +4588,34 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
               labelText: 'Target Component / Hardware',
               filled: true,
               fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
             items: const [
-              DropdownMenuItem(value: 'Classroom Lighting', child: Text('Classroom Lighting')),
-              DropdownMenuItem(value: 'Air Conditioners (HVAC)', child: Text('Air Conditioners (HVAC)')),
-              DropdownMenuItem(value: 'Projector & Display', child: Text('Projector & Display')),
-              DropdownMenuItem(value: 'Interactive Smart Board', child: Text('Interactive Smart Board')),
-              DropdownMenuItem(value: 'Smart Plugs & Sockets', child: Text('Smart Plugs & Sockets')),
-              DropdownMenuItem(value: 'Access Doors & Locks', child: Text('Access Doors & Locks')),
-              DropdownMenuItem(value: 'Public Address & Bell', child: Text('Public Address & Bell')),
+              DropdownMenuItem(
+                  value: 'Classroom Lighting',
+                  child: Text('Classroom Lighting')),
+              DropdownMenuItem(
+                  value: 'Air Conditioners (HVAC)',
+                  child: Text('Air Conditioners (HVAC)')),
+              DropdownMenuItem(
+                  value: 'Projector & Display',
+                  child: Text('Projector & Display')),
+              DropdownMenuItem(
+                  value: 'Interactive Smart Board',
+                  child: Text('Interactive Smart Board')),
+              DropdownMenuItem(
+                  value: 'Smart Plugs & Sockets',
+                  child: Text('Smart Plugs & Sockets')),
+              DropdownMenuItem(
+                  value: 'Access Doors & Locks',
+                  child: Text('Access Doors & Locks')),
+              DropdownMenuItem(
+                  value: 'Public Address & Bell',
+                  child: Text('Public Address & Bell')),
             ],
-            onChanged: (v) => setState(() => _stepTarget = v ?? 'Classroom Lighting'),
+            onChanged: (v) =>
+                setState(() => _stepTarget = v ?? 'Classroom Lighting'),
           ),
           const SizedBox(height: 12),
 
@@ -3847,14 +4630,19 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     decoration: InputDecoration(
                       labelText: 'Power Action',
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'Turn ON', child: Text('Turn ON')),
-                      DropdownMenuItem(value: 'Turn OFF', child: Text('Turn OFF')),
+                      DropdownMenuItem(
+                          value: 'Turn ON', child: Text('Turn ON')),
+                      DropdownMenuItem(
+                          value: 'Turn OFF', child: Text('Turn OFF')),
                     ],
-                    onChanged: (v) => setState(() => _stepActionType = v ?? 'Turn ON'),
+                    onChanged: (v) =>
+                        setState(() => _stepActionType = v ?? 'Turn ON'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -3865,15 +4653,24 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     decoration: InputDecoration(
                       labelText: 'Color Warmth',
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'Natural White (4000K)', child: Text('Natural White (4000K)')),
-                      DropdownMenuItem(value: 'Warm White (2700K)', child: Text('Warm White (2700K)')),
-                      DropdownMenuItem(value: 'Cool Daylight (6500K)', child: Text('Cool Daylight (6500K)')),
+                      DropdownMenuItem(
+                          value: 'Natural White (4000K)',
+                          child: Text('Natural White (4000K)')),
+                      DropdownMenuItem(
+                          value: 'Warm White (2700K)',
+                          child: Text('Warm White (2700K)')),
+                      DropdownMenuItem(
+                          value: 'Cool Daylight (6500K)',
+                          child: Text('Cool Daylight (6500K)')),
                     ],
-                    onChanged: (v) => setState(() => _stepLightTone = v ?? 'Natural White (4000K)'),
+                    onChanged: (v) => setState(
+                        () => _stepLightTone = v ?? 'Natural White (4000K)'),
                   ),
                 ),
               ],
@@ -3881,7 +4678,9 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text('Brightness Level:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                const Text('Brightness Level:',
+                    style:
+                        TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                 Expanded(
                   child: Slider(
                     value: _stepBrightness,
@@ -3892,10 +4691,15 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     onChanged: (v) => setState(() => _stepBrightness = v),
                   ),
                 ),
-                Text('${_stepBrightness.toInt()}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                Text('${_stepBrightness.toInt()}%',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary)),
               ],
             ),
-          ] else if (_stepTarget.contains('HVAC') || _stepTarget.contains('Air')) ...[
+          ] else if (_stepTarget.contains('HVAC') ||
+              _stepTarget.contains('Air')) ...[
             Row(
               children: [
                 Expanded(
@@ -3905,16 +4709,25 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     decoration: InputDecoration(
                       labelText: 'HVAC Mode',
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'Cooling (Cool)', child: Text('Cooling (Cool)')),
-                      DropdownMenuItem(value: 'Heating (Heat)', child: Text('Heating (Heat)')),
-                      DropdownMenuItem(value: 'Eco Energy', child: Text('Eco Energy')),
-                      DropdownMenuItem(value: 'Turn OFF', child: Text('Turn OFF')),
+                      DropdownMenuItem(
+                          value: 'Cooling (Cool)',
+                          child: Text('Cooling (Cool)')),
+                      DropdownMenuItem(
+                          value: 'Heating (Heat)',
+                          child: Text('Heating (Heat)')),
+                      DropdownMenuItem(
+                          value: 'Eco Energy', child: Text('Eco Energy')),
+                      DropdownMenuItem(
+                          value: 'Turn OFF', child: Text('Turn OFF')),
                     ],
-                    onChanged: (v) => setState(() => _stepHvacMode = v ?? 'Cooling (Cool)'),
+                    onChanged: (v) =>
+                        setState(() => _stepHvacMode = v ?? 'Cooling (Cool)'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -3925,8 +4738,10 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     decoration: InputDecoration(
                       labelText: 'Fan Speed',
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     items: const [
                       DropdownMenuItem(value: 'Auto', child: Text('Auto')),
@@ -3934,7 +4749,8 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                       DropdownMenuItem(value: 'Medium', child: Text('Medium')),
                       DropdownMenuItem(value: 'High', child: Text('High')),
                     ],
-                    onChanged: (v) => setState(() => _stepHvacFan = v ?? 'Auto'),
+                    onChanged: (v) =>
+                        setState(() => _stepHvacFan = v ?? 'Auto'),
                   ),
                 ),
               ],
@@ -3942,20 +4758,31 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text('Target Temperature:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                const Text('Target Temperature:',
+                    style:
+                        TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 12),
                 IconButton(
                   icon: const Icon(Icons.remove_circle_outline, size: 20),
-                  onPressed: _stepHvacTemp > 16 ? () => setState(() => _stepHvacTemp -= 1.0) : null,
+                  onPressed: _stepHvacTemp > 16
+                      ? () => setState(() => _stepHvacTemp -= 1.0)
+                      : null,
                 ),
-                Text('${_stepHvacTemp.toInt()}°C', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                Text('${_stepHvacTemp.toInt()}°C',
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary)),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline, size: 20),
-                  onPressed: _stepHvacTemp < 30 ? () => setState(() => _stepHvacTemp += 1.0) : null,
+                  onPressed: _stepHvacTemp < 30
+                      ? () => setState(() => _stepHvacTemp += 1.0)
+                      : null,
                 ),
               ],
             ),
-          ] else if (_stepTarget.contains('Projector') || _stepTarget.contains('Display')) ...[
+          ] else if (_stepTarget.contains('Projector') ||
+              _stepTarget.contains('Display')) ...[
             Row(
               children: [
                 Expanded(
@@ -3965,16 +4792,25 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     decoration: InputDecoration(
                       labelText: 'Input Source',
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'HDMI 1', child: Text('HDMI 1 (Teacher Podium)')),
-                      DropdownMenuItem(value: 'HDMI 2', child: Text('HDMI 2 (Auxiliary)')),
-                      DropdownMenuItem(value: 'Wireless Casting', child: Text('Wireless Casting')),
-                      DropdownMenuItem(value: 'DisplayPort', child: Text('DisplayPort')),
+                      DropdownMenuItem(
+                          value: 'HDMI 1',
+                          child: Text('HDMI 1 (Teacher Podium)')),
+                      DropdownMenuItem(
+                          value: 'HDMI 2', child: Text('HDMI 2 (Auxiliary)')),
+                      DropdownMenuItem(
+                          value: 'Wireless Casting',
+                          child: Text('Wireless Casting')),
+                      DropdownMenuItem(
+                          value: 'DisplayPort', child: Text('DisplayPort')),
                     ],
-                    onChanged: (v) => setState(() => _stepAvInput = v ?? 'HDMI 1'),
+                    onChanged: (v) =>
+                        setState(() => _stepAvInput = v ?? 'HDMI 1'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -3985,20 +4821,28 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     decoration: InputDecoration(
                       labelText: 'Power Action',
                       filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'Turn ON', child: Text('Power ON')),
-                      DropdownMenuItem(value: 'Power OFF', child: Text('Power OFF')),
-                      DropdownMenuItem(value: 'Blank Screen', child: Text('Blank Screen (Standby)')),
+                      DropdownMenuItem(
+                          value: 'Turn ON', child: Text('Power ON')),
+                      DropdownMenuItem(
+                          value: 'Power OFF', child: Text('Power OFF')),
+                      DropdownMenuItem(
+                          value: 'Blank Screen',
+                          child: Text('Blank Screen (Standby)')),
                     ],
-                    onChanged: (v) => setState(() => _stepActionType = v ?? 'Turn ON'),
+                    onChanged: (v) =>
+                        setState(() => _stepActionType = v ?? 'Turn ON'),
                   ),
                 ),
               ],
             ),
-          ] else if (_stepTarget.contains('Door') || _stepTarget.contains('Locks')) ...[
+          ] else if (_stepTarget.contains('Door') ||
+              _stepTarget.contains('Locks')) ...[
             AppSearchableDropdownFormField<String>.fromMenuItems(
               initialValue: _stepDoorAction,
               isExpanded: true,
@@ -4006,16 +4850,25 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                 labelText: 'Access Security Action',
                 filled: true,
                 fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
               items: const [
-                DropdownMenuItem(value: 'Lock All Doors (Secure)', child: Text('Lock All Doors (Secure)')),
-                DropdownMenuItem(value: 'Unlock for Class Hours', child: Text('Unlock for Class Hours')),
-                DropdownMenuItem(value: 'Emergency Lockdown', child: Text('Emergency Lockdown (Access Blocked)')),
+                DropdownMenuItem(
+                    value: 'Lock All Doors (Secure)',
+                    child: Text('Lock All Doors (Secure)')),
+                DropdownMenuItem(
+                    value: 'Unlock for Class Hours',
+                    child: Text('Unlock for Class Hours')),
+                DropdownMenuItem(
+                    value: 'Emergency Lockdown',
+                    child: Text('Emergency Lockdown (Access Blocked)')),
               ],
-              onChanged: (v) => setState(() => _stepDoorAction = v ?? 'Lock All Doors (Secure)'),
+              onChanged: (v) => setState(
+                  () => _stepDoorAction = v ?? 'Lock All Doors (Secure)'),
             ),
-          ] else if (_stepTarget.contains('Bell') || _stepTarget.contains('PA')) ...[
+          ] else if (_stepTarget.contains('Bell') ||
+              _stepTarget.contains('PA')) ...[
             AppSearchableDropdownFormField<String>.fromMenuItems(
               initialValue: _stepBellTone,
               isExpanded: true,
@@ -4023,15 +4876,24 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                 labelText: 'Melody / Bell Chime',
                 filled: true,
                 fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
               items: const [
-                DropdownMenuItem(value: 'Standard Class Period Bell', child: Text('Standard Class Period Bell')),
-                DropdownMenuItem(value: 'Morning Assembly Chime', child: Text('Morning Assembly Chime')),
-                DropdownMenuItem(value: 'Recess Warning Melody', child: Text('Recess Warning Melody')),
-                DropdownMenuItem(value: 'Dismissal Siren', child: Text('Dismissal Siren')),
+                DropdownMenuItem(
+                    value: 'Standard Class Period Bell',
+                    child: Text('Standard Class Period Bell')),
+                DropdownMenuItem(
+                    value: 'Morning Assembly Chime',
+                    child: Text('Morning Assembly Chime')),
+                DropdownMenuItem(
+                    value: 'Recess Warning Melody',
+                    child: Text('Recess Warning Melody')),
+                DropdownMenuItem(
+                    value: 'Dismissal Siren', child: Text('Dismissal Siren')),
               ],
-              onChanged: (v) => setState(() => _stepBellTone = v ?? 'Standard Class Period Bell'),
+              onChanged: (v) => setState(
+                  () => _stepBellTone = v ?? 'Standard Class Period Bell'),
             ),
           ] else ...[
             AppSearchableDropdownFormField<String>.fromMenuItems(
@@ -4041,13 +4903,15 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                 labelText: 'Power Action',
                 filled: true,
                 fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
               items: const [
                 DropdownMenuItem(value: 'Turn ON', child: Text('Turn ON')),
                 DropdownMenuItem(value: 'Turn OFF', child: Text('Turn OFF')),
               ],
-              onChanged: (v) => setState(() => _stepActionType = v ?? 'Turn ON'),
+              onChanged: (v) =>
+                  setState(() => _stepActionType = v ?? 'Turn ON'),
             ),
           ],
           const SizedBox(height: 12),
@@ -4063,13 +4927,16 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     labelText: 'Staggered Delay (Power Surge Prevention)',
                     filled: true,
                     fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   items: const [
-                    DropdownMenuItem(value: 0, child: Text('Instant (0 seconds)')),
+                    DropdownMenuItem(
+                        value: 0, child: Text('Instant (0 seconds)')),
                     DropdownMenuItem(value: 2, child: Text('+2 seconds delay')),
                     DropdownMenuItem(value: 5, child: Text('+5 seconds delay')),
-                    DropdownMenuItem(value: 10, child: Text('+10 seconds delay')),
+                    DropdownMenuItem(
+                        value: 10, child: Text('+10 seconds delay')),
                   ],
                   onChanged: (v) => setState(() => _stepDelaySeconds = v ?? 0),
                 ),
@@ -4079,9 +4946,15 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                 onPressed: _saveStep,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF10B981),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
-                child: Text(_editingStepIndex != null ? 'Update Step' : 'Add to Sequence', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                child: Text(
+                    _editingStepIndex != null
+                        ? 'Update Step'
+                        : 'Add to Sequence',
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -4122,14 +4995,16 @@ class _SceneExecutionHistoryDialog extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
+                      Icon(Icons.history_rounded,
+                          color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
                         'Scene Execution History',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ],
@@ -4146,12 +5021,60 @@ class _SceneExecutionHistoryDialog extends StatelessWidget {
               Expanded(
                 child: ListView(
                   children: [
-                    _buildLogTile('EXEC-SCN-20250110-141500', 'Class Start', '10 Jan 2025, 02:15 PM', 'Admin', '8 devices', 420, 'success', isDark),
-                    _buildLogTile('EXEC-SCN-20250110-090000', 'Class Start', '10 Jan 2025, 09:00 AM', 'Automated Schedule', '8 devices', 385, 'success', isDark),
-                    _buildLogTile('EXEC-SCN-20250109-173000', 'Night Mode', '09 Jan 2025, 05:30 PM', 'Security Rule', '96 devices', 510, 'success', isDark),
-                    _buildLogTile('EXEC-SCN-20250109-141500', 'Class End', '09 Jan 2025, 02:15 PM', 'Facility Officer', '8 devices', 450, 'success', isDark),
-                    _buildLogTile('EXEC-SCN-20250109-110000', 'Presentation Mode', '09 Jan 2025, 11:00 AM', 'AV Manager', '12 devices', 620, 'success', isDark),
-                    _buildLogTile('EXEC-SCN-20250108-120000', 'Energy Saving', '08 Jan 2025, 12:00 PM', 'Eco Cron', '48 devices', 390, 'success', isDark),
+                    _buildLogTile(
+                        'EXEC-SCN-20250110-141500',
+                        'Class Start',
+                        '10 Jan 2025, 02:15 PM',
+                        'Admin',
+                        '8 devices',
+                        420,
+                        'success',
+                        isDark),
+                    _buildLogTile(
+                        'EXEC-SCN-20250110-090000',
+                        'Class Start',
+                        '10 Jan 2025, 09:00 AM',
+                        'Automated Schedule',
+                        '8 devices',
+                        385,
+                        'success',
+                        isDark),
+                    _buildLogTile(
+                        'EXEC-SCN-20250109-173000',
+                        'Night Mode',
+                        '09 Jan 2025, 05:30 PM',
+                        'Security Rule',
+                        '96 devices',
+                        510,
+                        'success',
+                        isDark),
+                    _buildLogTile(
+                        'EXEC-SCN-20250109-141500',
+                        'Class End',
+                        '09 Jan 2025, 02:15 PM',
+                        'Facility Officer',
+                        '8 devices',
+                        450,
+                        'success',
+                        isDark),
+                    _buildLogTile(
+                        'EXEC-SCN-20250109-110000',
+                        'Presentation Mode',
+                        '09 Jan 2025, 11:00 AM',
+                        'AV Manager',
+                        '12 devices',
+                        620,
+                        'success',
+                        isDark),
+                    _buildLogTile(
+                        'EXEC-SCN-20250108-120000',
+                        'Energy Saving',
+                        '08 Jan 2025, 12:00 PM',
+                        'Eco Cron',
+                        '48 devices',
+                        390,
+                        'success',
+                        isDark),
                   ],
                 ),
               ),
@@ -4170,18 +5093,21 @@ class _SceneExecutionHistoryDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildLogTile(String code, String scene, String time, String user, String target, int duration, String status, bool isDark) {
+  Widget _buildLogTile(String code, String scene, String time, String user,
+      String target, int duration, String status, bool isDark) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20),
+          const Icon(Icons.check_circle_rounded,
+              color: Color(0xFF10B981), size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -4190,12 +5116,24 @@ class _SceneExecutionHistoryDialog extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(scene, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    Text(code, style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.bold)),
+                    Text(scene,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(code,
+                        style: const TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF2563EB),
+                            fontWeight: FontWeight.bold)),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text('$time • Triggered by $user • Target: $target • Duration: ${duration}ms', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                Text(
+                    '$time • Triggered by $user • Target: $target • Duration: ${duration}ms',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
               ],
             ),
           ),

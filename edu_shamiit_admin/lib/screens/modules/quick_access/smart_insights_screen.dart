@@ -8,7 +8,8 @@ class SmartInsightsScreen extends ConsumerStatefulWidget {
   const SmartInsightsScreen({super.key});
 
   @override
-  ConsumerState<SmartInsightsScreen> createState() => _SmartInsightsScreenState();
+  ConsumerState<SmartInsightsScreen> createState() =>
+      _SmartInsightsScreenState();
 }
 
 class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
@@ -60,8 +61,11 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       _isLoading = true;
     });
     try {
-      final queryParam = _selectedSchoolId == "All Institutions" ? "" : "?school_id=$_selectedSchoolId";
-      final res = await ApiService().get('/admin/insights$queryParam', useCache: false);
+      final queryParam = _selectedSchoolId == "All Institutions"
+          ? ""
+          : "?school_id=$_selectedSchoolId";
+      final res =
+          await ApiService().get('/admin/insights$queryParam', useCache: false);
       if (mounted && res['success'] == true && res['data'] != null) {
         setState(() {
           _insights = res['data']['insights'] ?? [];
@@ -86,7 +90,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       _chatHistoryLoading = true;
     });
     try {
-      final res = await ApiService().get('/admin/insights/chat/history', useCache: false);
+      final res = await ApiService()
+          .get('/admin/insights/chat/history', useCache: false);
       if (mounted && res['success'] == true && res['data'] != null) {
         setState(() {
           _chatHistory = res['data'] ?? [];
@@ -120,9 +125,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
     _scrollToBottom();
 
     try {
-      final res = await ApiService().post('/admin/insights/chat', {
-        "message": text
-      });
+      final res =
+          await ApiService().post('/admin/insights/chat', {"message": text});
       if (mounted && res['success'] == true) {
         _fetchChatHistory();
       }
@@ -155,12 +159,14 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: isDark ? const Color(0xFF090B15) : Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: isDark ? Colors.white : Colors.black87),
+          icon: Icon(Icons.arrow_back_rounded,
+              color: isDark ? Colors.white : Colors.black87),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Row(
@@ -178,13 +184,23 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.3)),
               ),
               child: const Text(
                 "Beta",
-                style: TextStyle(color: Color(0xFF818CF8), fontSize: 9, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    color: Color(0xFF818CF8),
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -199,11 +215,14 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
               _fetchData();
               _fetchChatHistory();
             },
-            icon: const Icon(Icons.refresh_rounded, size: 14, color: Colors.white),
-            label: const Text("Refresh Insights", style: TextStyle(fontSize: 12)),
+            icon: const Icon(Icons.refresh_rounded,
+                size: 14, color: Colors.white),
+            label:
+                const Text("Refresh Insights", style: TextStyle(fontSize: 12)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             ),
           ),
@@ -228,7 +247,9 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                       Text(
                         "Intelligent insights and recommendations to help you make data-driven decisions.",
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                           fontSize: 12,
                         ),
                       ),
@@ -313,7 +334,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
@@ -359,11 +381,13 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
         ),
         child: Row(
           children: [
-            Icon(Icons.calendar_today_rounded, size: 14, color: isDark ? Colors.grey : Colors.black54),
+            Icon(Icons.calendar_today_rounded,
+                size: 14, color: isDark ? Colors.grey : Colors.black54),
             const SizedBox(width: 8),
             Text(
               "May 18 – May 24, 2025",
@@ -397,7 +421,13 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
               borderData: FlBorderData(show: false),
               lineBarsData: [
                 LineChartBarData(
-                  spots: const [FlSpot(0, 70), FlSpot(1, 75), FlSpot(2, 72), FlSpot(3, 85), FlSpot(4, 92)],
+                  spots: const [
+                    FlSpot(0, 70),
+                    FlSpot(1, 75),
+                    FlSpot(2, 72),
+                    FlSpot(3, 85),
+                    FlSpot(4, 92)
+                  ],
                   isCurved: true,
                   color: const Color(0xFF10B981),
                   barWidth: 1.5,
@@ -409,16 +439,19 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         ),
       ),
       _buildKPICard(
-        title: "Active Users (${_selectedSchoolId == 'All Institutions' ? 'All' : 'School'})",
+        title:
+            "Active Users (${_selectedSchoolId == 'All Institutions' ? 'All' : 'School'})",
         value: NumberFormat('#,###').format(_metrics['active_users'] ?? 12478),
-        subtitle: "${_metrics['active_users_change'] ?? '↑ 8.6%'} from last 7 days",
+        subtitle:
+            "${_metrics['active_users_change'] ?? '↑ 8.6%'} from last 7 days",
         icon: Icons.people_outline_rounded,
         iconColor: Theme.of(context).colorScheme.primary,
       ),
       _buildKPICard(
         title: "System Alerts",
         value: "${_metrics['system_alerts'] ?? 7}",
-        subtitle: "${_metrics['critical_alerts'] ?? 3} Critical • ${_metrics['warning_alerts'] ?? 4} Warning",
+        subtitle:
+            "${_metrics['critical_alerts'] ?? 3} Critical • ${_metrics['warning_alerts'] ?? 4} Warning",
         icon: Icons.shield_outlined,
         iconColor: const Color(0xFFEF4444),
       ),
@@ -447,7 +480,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         height: 100,
         child: ListView(
           scrollDirection: Axis.horizontal,
-          children: list.map((card) => SizedBox(width: 220, child: card)).toList(),
+          children:
+              list.map((card) => SizedBox(width: 220, child: card)).toList(),
         ),
       );
     }
@@ -466,7 +500,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       color: isDark ? const Color(0xFF131522) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        side: BorderSide(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       margin: const EdgeInsets.symmetric(horizontal: 4),
       child: Padding(
@@ -481,7 +516,10 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 Expanded(
                   child: Text(
                     title,
-                    style: TextStyle(color: isDark ? Colors.white70 : Colors.black54, fontSize: 10, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                        color: isDark ? Colors.white70 : Colors.black54,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -494,7 +532,10 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
               children: [
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+                  style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Outfit'),
                 ),
                 if (chart != null) chart,
               ],
@@ -505,7 +546,9 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
               style: TextStyle(
                 color: subtitle.contains("Critical")
                     ? const Color(0xFFEF4444)
-                    : (subtitle.contains("Excellent") || subtitle.contains("↑") ? const Color(0xFF10B981) : Colors.grey),
+                    : (subtitle.contains("Excellent") || subtitle.contains("↑")
+                        ? const Color(0xFF10B981)
+                        : Colors.grey),
                 fontSize: 9,
                 fontWeight: FontWeight.bold,
               ),
@@ -522,7 +565,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131522) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -530,15 +574,19 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Key Insights", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-              Icon(Icons.lightbulb_outline_rounded, color: isDark ? Colors.white54 : Colors.black54, size: 16),
+              const Text("Key Insights",
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              Icon(Icons.lightbulb_outline_rounded,
+                  color: isDark ? Colors.white54 : Colors.black54, size: 16),
             ],
           ),
           const SizedBox(height: 12),
           if (_insights.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: Text("No key insights for this context.", style: TextStyle(color: Colors.grey, fontSize: 12))),
+              child: Center(
+                  child: Text("No key insights for this context.",
+                      style: TextStyle(color: Colors.grey, fontSize: 12))),
             )
           else
             ListView.separated(
@@ -567,7 +615,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                   decoration: BoxDecoration(
                     color: alertColor.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: alertColor.withValues(alpha: 0.15)),
+                    border:
+                        Border.all(color: alertColor.withValues(alpha: 0.15)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -578,18 +627,23 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                           Expanded(
                             child: Text(
                               item['title'] ?? '',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: alertColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               tag,
-                              style: TextStyle(color: alertColor, fontSize: 9, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                  color: alertColor,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
@@ -597,7 +651,10 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         item['description'] ?? '',
-                        style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 11, height: 1.3),
+                        style: TextStyle(
+                            color: isDark ? Colors.white70 : Colors.black87,
+                            fontSize: 11,
+                            height: 1.3),
                       ),
                     ],
                   ),
@@ -615,15 +672,19 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131522) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("AI Recommendations", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+          const Text("AI Recommendations",
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           if (_recommendations.isEmpty)
-            const Center(child: Text("No recommendations available.", style: TextStyle(color: Colors.grey, fontSize: 12)))
+            const Center(
+                child: Text("No recommendations available.",
+                    style: TextStyle(color: Colors.grey, fontSize: 12)))
           else
             GridView.builder(
               shrinkWrap: true,
@@ -638,28 +699,37 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
               itemBuilder: (context, idx) {
                 final rec = _recommendations[idx];
                 IconData categoryIcon = Icons.settings_rounded;
-                if (rec['category'] == 'Fee') categoryIcon = Icons.payment_rounded;
-                if (rec['category'] == 'Attendance') categoryIcon = Icons.people_outline_rounded;
-                if (rec['category'] == 'Content') categoryIcon = Icons.menu_book_rounded;
+                if (rec['category'] == 'Fee')
+                  categoryIcon = Icons.payment_rounded;
+                if (rec['category'] == 'Attendance')
+                  categoryIcon = Icons.people_outline_rounded;
+                if (rec['category'] == 'Content')
+                  categoryIcon = Icons.menu_book_rounded;
 
                 return Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.02) : Colors.grey.withValues(alpha: 0.05),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.02)
+                        : Colors.grey.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(categoryIcon, size: 14, color: const Color(0xFF818CF8)),
+                          Icon(categoryIcon,
+                              size: 14, color: const Color(0xFF818CF8)),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               rec['title'] ?? '',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  fontSize: 11, fontWeight: FontWeight.bold),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -669,7 +739,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                       Expanded(
                         child: Text(
                           rec['description'] ?? '',
-                          style: const TextStyle(fontSize: 9.5, color: Colors.grey, height: 1.25),
+                          style: const TextStyle(
+                              fontSize: 9.5, color: Colors.grey, height: 1.25),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 2,
                         ),
@@ -682,7 +753,11 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        child: const Text("View Recommendation", style: TextStyle(fontSize: 10, color: Color(0xFF818CF8), fontWeight: FontWeight.bold)),
+                        child: const Text("View Recommendation",
+                            style: TextStyle(
+                                fontSize: 10,
+                                color: Color(0xFF818CF8),
+                                fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -700,7 +775,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131522) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,19 +784,22 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Analytics Overview", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              const Text("Analytics Overview",
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
               Container(
                 height: 28,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
                     value: "Daily",
-                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
                     style: TextStyle(
                       color: isDark ? Colors.white70 : Colors.black87,
                       fontSize: 10,
@@ -737,7 +816,11 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          const Text("User Activity Trend", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+          const Text("User Activity Trend",
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey)),
           const SizedBox(height: 8),
           SizedBox(
             height: 140,
@@ -748,14 +831,28 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 borderData: FlBorderData(show: false),
                 lineBarsData: [
                   LineChartBarData(
-                    spots: const [FlSpot(0, 5), FlSpot(1, 9.8), FlSpot(2, 8), FlSpot(3, 11), FlSpot(4, 9.5), FlSpot(5, 12)],
+                    spots: const [
+                      FlSpot(0, 5),
+                      FlSpot(1, 9.8),
+                      FlSpot(2, 8),
+                      FlSpot(3, 11),
+                      FlSpot(4, 9.5),
+                      FlSpot(5, 12)
+                    ],
                     isCurved: true,
                     color: const Color(0xFF3B82F6),
                     barWidth: 2,
                     dotData: const FlDotData(show: false),
                   ),
                   LineChartBarData(
-                    spots: const [FlSpot(0, 3), FlSpot(1, 5.5), FlSpot(2, 4.2), FlSpot(3, 7.8), FlSpot(4, 6.2), FlSpot(5, 8.5)],
+                    spots: const [
+                      FlSpot(0, 3),
+                      FlSpot(1, 5.5),
+                      FlSpot(2, 4.2),
+                      FlSpot(3, 7.8),
+                      FlSpot(4, 6.2),
+                      FlSpot(5, 8.5)
+                    ],
                     isCurved: true,
                     color: const Color(0xFF10B981),
                     barWidth: 2,
@@ -766,7 +863,11 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          const Text("Top Modules by Usage", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+          const Text("Top Modules by Usage",
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey)),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -779,11 +880,31 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                       sectionsSpace: 2,
                       centerSpaceRadius: 30,
                       sections: [
-                        PieChartSectionData(value: 28.5, color: Theme.of(context).colorScheme.primary, radius: 12, showTitle: false),
-                        PieChartSectionData(value: 23.1, color: const Color(0xFF10B981), radius: 12, showTitle: false),
-                        PieChartSectionData(value: 18.7, color: const Color(0xFFF59E0B), radius: 12, showTitle: false),
-                        PieChartSectionData(value: 16.4, color: const Color(0xFF06B6D4), radius: 12, showTitle: false),
-                        PieChartSectionData(value: 13.3, color: const Color(0xFFEF4444), radius: 12, showTitle: false),
+                        PieChartSectionData(
+                            value: 28.5,
+                            color: Theme.of(context).colorScheme.primary,
+                            radius: 12,
+                            showTitle: false),
+                        PieChartSectionData(
+                            value: 23.1,
+                            color: const Color(0xFF10B981),
+                            radius: 12,
+                            showTitle: false),
+                        PieChartSectionData(
+                            value: 18.7,
+                            color: const Color(0xFFF59E0B),
+                            radius: 12,
+                            showTitle: false),
+                        PieChartSectionData(
+                            value: 16.4,
+                            color: const Color(0xFF06B6D4),
+                            radius: 12,
+                            showTitle: false),
+                        PieChartSectionData(
+                            value: 13.3,
+                            color: const Color(0xFFEF4444),
+                            radius: 12,
+                            showTitle: false),
                       ],
                     ),
                   ),
@@ -795,15 +916,22 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _LegendRow(label: "Attendance (28.5%)", color: Theme.of(context).colorScheme.primary),
-                    SizedBox(height: 4),
-                    _LegendRow(label: "Examinations (23.1%)", color: Color(0xFF10B981)),
-                    SizedBox(height: 4),
-                    _LegendRow(label: "Fees (18.7%)", color: Color(0xFFF59E0B)),
-                    SizedBox(height: 4),
-                    _LegendRow(label: "Academics (16.4%)", color: Color(0xFF06B6D4)),
-                    SizedBox(height: 4),
-                    _LegendRow(label: "Others (13.3%)", color: Color(0xFFEF4444)),
+                    _LegendRow(
+                        label: "Attendance (28.5%)",
+                        color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 4),
+                    const _LegendRow(
+                        label: "Examinations (23.1%)",
+                        color: Color(0xFF10B981)),
+                    const SizedBox(height: 4),
+                    const _LegendRow(
+                        label: "Fees (18.7%)", color: Color(0xFFF59E0B)),
+                    const SizedBox(height: 4),
+                    const _LegendRow(
+                        label: "Academics (16.4%)", color: Color(0xFF06B6D4)),
+                    const SizedBox(height: 4),
+                    const _LegendRow(
+                        label: "Others (13.3%)", color: Color(0xFFEF4444)),
                   ],
                 ),
               ),
@@ -820,7 +948,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131522) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -830,15 +959,20 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             children: [
               const Row(
                 children: [
-                  Icon(Icons.smart_toy_outlined, color: Color(0xFF818CF8), size: 16),
+                  Icon(Icons.smart_toy_outlined,
+                      color: Color(0xFF818CF8), size: 16),
                   SizedBox(width: 8),
-                  Text("AI Assistant", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  Text("AI Assistant",
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                 ],
               ),
               TextButton(
                 onPressed: () {},
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero),
-                child: const Text("View history →", style: TextStyle(fontSize: 10, color: Color(0xFF818CF8))),
+                style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero, minimumSize: Size.zero),
+                child: const Text("View history →",
+                    style: TextStyle(fontSize: 10, color: Color(0xFF818CF8))),
               )
             ],
           ),
@@ -846,12 +980,18 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
           Container(
             height: 180,
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withValues(alpha: 0.01) : Colors.grey.withValues(alpha: 0.03),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.01)
+                  : Colors.grey.withValues(alpha: 0.03),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
             ),
             child: _chatHistoryLoading
-                ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary))
+                ? Center(
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.primary))
                 : ListView.builder(
                     controller: _chatScrollController,
                     padding: const EdgeInsets.all(10),
@@ -861,7 +1001,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                         return const Center(
                           child: Text(
                             "Hello Super Admin! I'm your AI assistant. Ask me questions about system performance, fee collection, or diagnostics.",
-                            style: TextStyle(color: Colors.grey, fontSize: 11, height: 1.3),
+                            style: TextStyle(
+                                color: Colors.grey, fontSize: 11, height: 1.3),
                             textAlign: TextAlign.center,
                           ),
                         );
@@ -873,30 +1014,41 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: Container(
-                              margin: const EdgeInsets.only(bottom: 6, left: 24),
+                              margin:
+                                  const EdgeInsets.only(bottom: 6, left: 24),
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 item['message'] ?? '',
-                                style: const TextStyle(fontSize: 11, color: Colors.white),
+                                style: const TextStyle(
+                                    fontSize: 11, color: Colors.white),
                               ),
                             ),
                           ),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: Container(
-                              margin: const EdgeInsets.only(bottom: 12, right: 24),
+                              margin:
+                                  const EdgeInsets.only(bottom: 12, right: 24),
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.white12 : Colors.grey[200],
+                                color:
+                                    isDark ? Colors.white12 : Colors.grey[200],
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 item['response'] ?? '',
-                                style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : Colors.black87),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black87),
                               ),
                             ),
                           ),
@@ -915,10 +1067,14 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                   style: const TextStyle(fontSize: 12),
                   decoration: InputDecoration(
                     hintText: "Ask me anything...",
-                    hintStyle: const TextStyle(color: Colors.grey, fontSize: 12),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    hintStyle:
+                        const TextStyle(color: Colors.grey, fontSize: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     filled: true,
-                    fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                    fillColor: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF1F5F9),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                       borderSide: BorderSide.none,
@@ -938,8 +1094,14 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: _isSendingChat
-                      ? const Center(child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
-                      : const Icon(Icons.send_rounded, size: 14, color: Colors.white),
+                      ? const Center(
+                          child: SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white)))
+                      : const Icon(Icons.send_rounded,
+                          size: 14, color: Colors.white),
                 ),
               ),
             ],
@@ -955,7 +1117,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131522) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -963,13 +1126,17 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Predictions", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-              Icon(Icons.query_stats_rounded, color: isDark ? Colors.white54 : Colors.black54, size: 16),
+              const Text("Predictions",
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              Icon(Icons.query_stats_rounded,
+                  color: isDark ? Colors.white54 : Colors.black54, size: 16),
             ],
           ),
           const SizedBox(height: 12),
           if (_predictions.isEmpty)
-            const Center(child: Text("No active predictions.", style: TextStyle(color: Colors.grey, fontSize: 12)))
+            const Center(
+                child: Text("No active predictions.",
+                    style: TextStyle(color: Colors.grey, fontSize: 12)))
           else
             ListView.separated(
               shrinkWrap: true,
@@ -982,15 +1149,21 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 return Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.01) : Colors.grey.withValues(alpha: 0.03),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.01)
+                        : Colors.grey.withValues(alpha: 0.03),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    border: Border.all(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
                       Icon(
                         Icons.online_prediction_rounded,
-                        color: prob >= 75 ? const Color(0xFFEF4444) : const Color(0xFFF59E0B),
+                        color: prob >= 75
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFFF59E0B),
                         size: 16,
                       ),
                       const SizedBox(width: 8),
@@ -998,26 +1171,35 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(pred['title'] ?? '', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            Text(pred['title'] ?? '',
+                                style: const TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 2),
                             Text(
                               pred['description'] ?? '',
-                              style: const TextStyle(fontSize: 9.5, color: Colors.grey),
+                              style: const TextStyle(
+                                  fontSize: 9.5, color: Colors.grey),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: (prob >= 75 ? const Color(0xFFEF4444) : const Color(0xFFF59E0B)).withValues(alpha: 0.12),
+                          color: (prob >= 75
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFFF59E0B))
+                              .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           "$prob% prob",
                           style: TextStyle(
-                            color: prob >= 75 ? const Color(0xFFEF4444) : const Color(0xFFF59E0B),
+                            color: prob >= 75
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFFF59E0B),
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1039,12 +1221,14 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131522) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("At a Glance (This Week)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+          const Text("At a Glance (This Week)",
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -1108,25 +1292,35 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: isDark ? Colors.white.withValues(alpha: 0.01) : Colors.grey.withValues(alpha: 0.03),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.01)
+              : Colors.grey.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+          border: Border.all(
+              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 9, color: Colors.grey)),
+            Text(label,
+                style: const TextStyle(fontSize: 9, color: Colors.grey)),
             const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
+                Text(value,
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Outfit')),
                 Text(
                   change,
                   style: TextStyle(
                     fontSize: 8.5,
                     fontWeight: FontWeight.bold,
-                    color: isPositive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    color: isPositive
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFEF4444),
                   ),
                 ),
               ],
@@ -1157,7 +1351,8 @@ class _LegendRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+                fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold),
           ),
         ),
       ],

@@ -16,7 +16,8 @@ class StaffSalaryDrawer extends ConsumerStatefulWidget {
   ConsumerState<StaffSalaryDrawer> createState() => _StaffSalaryDrawerState();
 }
 
-class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with SingleTickerProviderStateMixin {
+class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
@@ -57,7 +58,8 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
     final empId = profile['employee_id']?.toString() ?? 'EMP-001';
 
     final gross = (structure['gross_salary'] as num?)?.toDouble() ?? 63000.0;
-    final totalDed = (structure['total_deductions'] as num?)?.toDouble() ?? 7900.0;
+    final totalDed =
+        (structure['total_deductions'] as num?)?.toDouble() ?? 7900.0;
     final net = (structure['net_salary'] as num?)?.toDouble() ?? 55100.0;
 
     return Container(
@@ -77,7 +79,8 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: Row(
               children: [
@@ -86,7 +89,10 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                   backgroundColor: const Color(0xFF16A34A),
                   child: Text(
                     staffName.isNotEmpty ? staffName[0].toUpperCase() : 'S',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -99,7 +105,8 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -108,7 +115,9 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                         '$designation • $dept | $empId',
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                       ),
                     ],
@@ -134,14 +143,18 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                       backgroundColor: const Color(0xFF16A34A),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
                     icon: const Icon(Icons.check_circle_rounded, size: 14),
-                    label: const Text('Disburse', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                    label: const Text('Disburse',
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w700)),
                     onPressed: () {
                       showDialog(
                         context: context,
-                        builder: (ctx) => ProcessStaffPayoutDialog(preselectedStaffId: staffId),
+                        builder: (ctx) => ProcessStaffPayoutDialog(
+                            preselectedStaffId: staffId),
                       );
                     },
                   ),
@@ -151,10 +164,13 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
                     ),
                     icon: const Icon(Icons.settings_suggest_rounded, size: 14),
-                    label: const Text('Structure', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                    label: const Text('Structure',
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w600)),
                     onPressed: () {
                       showDialog(
                         context: context,
@@ -165,21 +181,44 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                             employeeId: empId,
                             department: dept,
                             designation: designation,
-                            basicPay: (structure['basic_pay'] as num?)?.toDouble() ?? 35000.0,
-                            hra: (structure['hra'] as num?)?.toDouble() ?? 14000.0,
+                            basicPay:
+                                (structure['basic_pay'] as num?)?.toDouble() ??
+                                    35000.0,
+                            hra: (structure['hra'] as num?)?.toDouble() ??
+                                14000.0,
                             da: (structure['da'] as num?)?.toDouble() ?? 5000.0,
                             ta: (structure['ta'] as num?)?.toDouble() ?? 2500.0,
-                            specialAllowance: (structure['special_allowance'] as num?)?.toDouble() ?? 3000.0,
-                            medicalAllowance: (structure['medical_allowance'] as num?)?.toDouble() ?? 0.0,
-                            pfDeduction: (structure['pf_deduction'] as num?)?.toDouble() ?? 4200.0,
-                            tds: (structure['tds'] as num?)?.toDouble() ?? 2500.0,
-                            professionalTax: (structure['professional_tax'] as num?)?.toDouble() ?? 200.0,
-                            insuranceDeduction: (structure['insurance_deduction'] as num?)?.toDouble() ?? 1000.0,
-                            bankName: structure['bank_name']?.toString() ?? 'HDFC Bank',
-                            accountNumber: structure['account_number']?.toString() ?? '',
+                            specialAllowance:
+                                (structure['special_allowance'] as num?)
+                                        ?.toDouble() ??
+                                    3000.0,
+                            medicalAllowance:
+                                (structure['medical_allowance'] as num?)
+                                        ?.toDouble() ??
+                                    0.0,
+                            pfDeduction: (structure['pf_deduction'] as num?)
+                                    ?.toDouble() ??
+                                4200.0,
+                            tds: (structure['tds'] as num?)?.toDouble() ??
+                                2500.0,
+                            professionalTax:
+                                (structure['professional_tax'] as num?)
+                                        ?.toDouble() ??
+                                    200.0,
+                            insuranceDeduction:
+                                (structure['insurance_deduction'] as num?)
+                                        ?.toDouble() ??
+                                    1000.0,
+                            bankName: structure['bank_name']?.toString() ??
+                                'HDFC Bank',
+                            accountNumber:
+                                structure['account_number']?.toString() ?? '',
                             ifscCode: structure['ifsc_code']?.toString() ?? '',
-                            panNumber: structure['pan_number']?.toString() ?? '',
-                            paymentMode: structure['payment_mode']?.toString() ?? 'Direct Bank Transfer (NEFT/RTGS)',
+                            panNumber:
+                                structure['pan_number']?.toString() ?? '',
+                            paymentMode:
+                                structure['payment_mode']?.toString() ??
+                                    'Direct Bank Transfer (NEFT/RTGS)',
                           ),
                           staffId: staffId,
                           staffName: staffName,
@@ -190,7 +229,8 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                 ),
                 const SizedBox(width: 6),
                 IconButton(
-                  icon: const Icon(Icons.rule_folder_rounded, size: 18, color: Color(0xFF8B5CF6)),
+                  icon: const Icon(Icons.rule_folder_rounded,
+                      size: 18, color: Color(0xFF8B5CF6)),
                   tooltip: 'Status & Approvals',
                   onPressed: () {
                     showDialog(
@@ -198,36 +238,48 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                       builder: (ctx) => ChangeStaffPayoutStatusDialog(
                         staffId: staffId,
                         staffName: staffName,
-                        currentStatus: (payouts.isNotEmpty ? payouts.first['payment_status']?.toString() : null) ?? 'Pending',
-                        payoutId: payouts.isNotEmpty ? payouts.first['id']?.toString() : null,
-                        currentPaymentMode: payouts.isNotEmpty ? payouts.first['payment_mode']?.toString() : null,
+                        currentStatus: (payouts.isNotEmpty
+                                ? payouts.first['payment_status']?.toString()
+                                : null) ??
+                            'Pending',
+                        payoutId: payouts.isNotEmpty
+                            ? payouts.first['id']?.toString()
+                            : null,
+                        currentPaymentMode: payouts.isNotEmpty
+                            ? payouts.first['payment_mode']?.toString()
+                            : null,
                       ),
                     );
                   },
                 ),
                 IconButton(
-                  icon: const Icon(Icons.request_quote_rounded, size: 18, color: Color(0xFF059669)),
+                  icon: const Icon(Icons.request_quote_rounded,
+                      size: 18, color: Color(0xFF059669)),
                   tooltip: 'Request Advance',
                   onPressed: () {
                     showDialog(
                       context: context,
-                      builder: (ctx) => RequestSalaryAdvanceDialog(staffId: staffId, staffName: staffName),
+                      builder: (ctx) => RequestSalaryAdvanceDialog(
+                          staffId: staffId, staffName: staffName),
                     );
                   },
                 ),
                 IconButton(
-                  icon: Icon(Icons.receipt_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                  icon: Icon(Icons.receipt_rounded,
+                      size: 18, color: Theme.of(context).colorScheme.primary),
                   tooltip: 'View Latest Payslip',
                   onPressed: payouts.isNotEmpty
                       ? () {
-                          final firstPay = Map<String, dynamic>.from(payouts.first as Map);
+                          final firstPay =
+                              Map<String, dynamic>.from(payouts.first as Map);
                           firstPay['staff_name'] = staffName;
                           firstPay['employee_id'] = empId;
                           firstPay['designation'] = designation;
                           firstPay['department'] = dept;
                           showDialog(
                             context: context,
-                            builder: (ctx) => StaffPayslipDialog(payslip: firstPay),
+                            builder: (ctx) =>
+                                StaffPayslipDialog(payslip: firstPay),
                           );
                         }
                       : null,
@@ -240,10 +292,12 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
           TabBar(
             controller: _tabController,
             labelColor: const Color(0xFF16A34A),
-            unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            unselectedLabelColor:
+                isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
             indicatorColor: const Color(0xFF16A34A),
             indicatorSize: TabBarIndicatorSize.tab,
-            labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            labelStyle:
+                const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
             tabs: const [
               Tab(text: 'Overview'),
               Tab(text: 'Payslips'),
@@ -264,25 +318,73 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildMetricCard('Gross Monthly CTC', '₹ ${NumberFormat('#,##,###').format(gross.toInt())}', Theme.of(context).colorScheme.primary, isDark),
+                        _buildMetricCard(
+                            'Gross Monthly CTC',
+                            '₹ ${NumberFormat('#,##,###').format(gross.toInt())}',
+                            Theme.of(context).colorScheme.primary,
+                            isDark),
                         const SizedBox(height: 8),
-                        _buildMetricCard('Total Statutory Deductions', '- ₹ ${NumberFormat('#,##,###').format(totalDed.toInt())}', const Color(0xFFDC2626), isDark),
+                        _buildMetricCard(
+                            'Total Statutory Deductions',
+                            '- ₹ ${NumberFormat('#,##,###').format(totalDed.toInt())}',
+                            const Color(0xFFDC2626),
+                            isDark),
                         const SizedBox(height: 8),
-                        _buildMetricCard('Net Take-Home Salary', '₹ ${NumberFormat('#,##,###').format(net.toInt())}', const Color(0xFF16A34A), isDark),
+                        _buildMetricCard(
+                            'Net Take-Home Salary',
+                            '₹ ${NumberFormat('#,##,###').format(net.toInt())}',
+                            const Color(0xFF16A34A),
+                            isDark),
                         const SizedBox(height: 16),
-                        Text('Earnings Components', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                        Text('Earnings Components',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A))),
                         const SizedBox(height: 8),
-                        _buildDetailRow('Basic Pay', '₹ ${NumberFormat('#,##,###').format((structure['basic_pay'] as num?)?.toInt() ?? 0)}', isDark),
-                        _buildDetailRow('HRA', '₹ ${NumberFormat('#,##,###').format((structure['hra'] as num?)?.toInt() ?? 0)}', isDark),
-                        _buildDetailRow('DA', '₹ ${NumberFormat('#,##,###').format((structure['da'] as num?)?.toInt() ?? 0)}', isDark),
-                        _buildDetailRow('TA', '₹ ${NumberFormat('#,##,###').format((structure['ta'] as num?)?.toInt() ?? 0)}', isDark),
-                        _buildDetailRow('Special Allowance', '₹ ${NumberFormat('#,##,###').format((structure['special_allowance'] as num?)?.toInt() ?? 0)}', isDark),
+                        _buildDetailRow(
+                            'Basic Pay',
+                            '₹ ${NumberFormat('#,##,###').format((structure['basic_pay'] as num?)?.toInt() ?? 0)}',
+                            isDark),
+                        _buildDetailRow(
+                            'HRA',
+                            '₹ ${NumberFormat('#,##,###').format((structure['hra'] as num?)?.toInt() ?? 0)}',
+                            isDark),
+                        _buildDetailRow(
+                            'DA',
+                            '₹ ${NumberFormat('#,##,###').format((structure['da'] as num?)?.toInt() ?? 0)}',
+                            isDark),
+                        _buildDetailRow(
+                            'TA',
+                            '₹ ${NumberFormat('#,##,###').format((structure['ta'] as num?)?.toInt() ?? 0)}',
+                            isDark),
+                        _buildDetailRow(
+                            'Special Allowance',
+                            '₹ ${NumberFormat('#,##,###').format((structure['special_allowance'] as num?)?.toInt() ?? 0)}',
+                            isDark),
                         const Divider(height: 16),
-                        Text('Deductions Components', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                        Text('Deductions Components',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A))),
                         const SizedBox(height: 8),
-                        _buildDetailRow('Provident Fund (12%)', '₹ ${NumberFormat('#,##,###').format((structure['pf_deduction'] as num?)?.toInt() ?? 0)}', isDark),
-                        _buildDetailRow('TDS / Income Tax', '₹ ${NumberFormat('#,##,###').format((structure['tds'] as num?)?.toInt() ?? 0)}', isDark),
-                        _buildDetailRow('Professional Tax', '₹ ${NumberFormat('#,##,###').format((structure['professional_tax'] as num?)?.toInt() ?? 0)}', isDark),
+                        _buildDetailRow(
+                            'Provident Fund (12%)',
+                            '₹ ${NumberFormat('#,##,###').format((structure['pf_deduction'] as num?)?.toInt() ?? 0)}',
+                            isDark),
+                        _buildDetailRow(
+                            'TDS / Income Tax',
+                            '₹ ${NumberFormat('#,##,###').format((structure['tds'] as num?)?.toInt() ?? 0)}',
+                            isDark),
+                        _buildDetailRow(
+                            'Professional Tax',
+                            '₹ ${NumberFormat('#,##,###').format((structure['professional_tax'] as num?)?.toInt() ?? 0)}',
+                            isDark),
                       ],
                     ),
                   ),
@@ -302,7 +404,9 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                         p['employee_id'] = empId;
                         p['designation'] = designation;
                         p['department'] = dept;
-                        showDialog(context: context, builder: (ctx) => StaffPayslipDialog(payslip: p));
+                        showDialog(
+                            context: context,
+                            builder: (ctx) => StaffPayslipDialog(payslip: p));
                       },
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -310,15 +414,34 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(pay['payslip_number']?.toString() ?? '', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                              Text('Period: ${pay['month_str']}', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                              Text(pay['payslip_number']?.toString() ?? '',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700)),
+                              Text('Period: ${pay['month_str']}',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B))),
                             ],
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text('₹ ${NumberFormat('#,##,###').format((pay['net_pay'] as num?)?.toInt() ?? 0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF16A34A))),
-                              Text(pay['payment_status']?.toString() ?? '', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: pay['payment_status'] == 'Paid' ? const Color(0xFF16A34A) : const Color(0xFFD97706))),
+                              Text(
+                                  '₹ ${NumberFormat('#,##,###').format((pay['net_pay'] as num?)?.toInt() ?? 0)}',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF16A34A))),
+                              Text(pay['payment_status']?.toString() ?? '',
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: pay['payment_status'] == 'Paid'
+                                          ? const Color(0xFF16A34A)
+                                          : const Color(0xFFD97706))),
                             ],
                           ),
                         ],
@@ -332,11 +455,28 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     children: [
-                      _buildDetailRow('Bank Name', structure['bank_name']?.toString() ?? 'HDFC Bank', isDark),
-                      _buildDetailRow('Account No.', structure['account_number']?.toString() ?? '501002341234', isDark),
-                      _buildDetailRow('IFSC Code', structure['ifsc_code']?.toString() ?? 'HDFC0001824', isDark),
-                      _buildDetailRow('PAN Number', structure['pan_number']?.toString() ?? 'ABCDE1234F', isDark),
-                      _buildDetailRow('Disbursal Channel', structure['payment_mode']?.toString() ?? 'Direct Bank Transfer (NEFT/RTGS)', isDark),
+                      _buildDetailRow(
+                          'Bank Name',
+                          structure['bank_name']?.toString() ?? 'HDFC Bank',
+                          isDark),
+                      _buildDetailRow(
+                          'Account No.',
+                          structure['account_number']?.toString() ??
+                              '501002341234',
+                          isDark),
+                      _buildDetailRow(
+                          'IFSC Code',
+                          structure['ifsc_code']?.toString() ?? 'HDFC0001824',
+                          isDark),
+                      _buildDetailRow(
+                          'PAN Number',
+                          structure['pan_number']?.toString() ?? 'ABCDE1234F',
+                          isDark),
+                      _buildDetailRow(
+                          'Disbursal Channel',
+                          structure['payment_mode']?.toString() ??
+                              'Direct Bank Transfer (NEFT/RTGS)',
+                          isDark),
                     ],
                   ),
                 ),
@@ -349,7 +489,8 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                   itemBuilder: (context, idx) {
                     final adv = advances[idx] as Map<String, dynamic>;
                     final amt = (adv['amount'] as num?)?.toDouble() ?? 0.0;
-                    final repaid = (adv['amount_repaid'] as num?)?.toDouble() ?? 0.0;
+                    final repaid =
+                        (adv['amount_repaid'] as num?)?.toDouble() ?? 0.0;
                     final advStatus = adv['status']?.toString() ?? 'Approved';
 
                     return Column(
@@ -362,15 +503,29 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(adv['purpose_type']?.toString() ?? 'Emergency', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                                  Text('${adv['repayment_months']} mo EMI (₹ ${adv['monthly_deduction']}/mo) | Repaid: ₹ ${repaid.toInt()} / ₹ ${amt.toInt()}', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                  Text(
+                                      adv['purpose_type']?.toString() ??
+                                          'Emergency',
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700)),
+                                  Text(
+                                      '${adv['repayment_months']} mo EMI (₹ ${adv['monthly_deduction']}/mo) | Repaid: ₹ ${repaid.toInt()} / ₹ ${amt.toInt()}',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B))),
                                 ],
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: advStatus == 'Settled' ? const Color(0xFFDCFCE7) : const Color(0xFFDBEAFE),
+                                color: advStatus == 'Settled'
+                                    ? const Color(0xFFDCFCE7)
+                                    : const Color(0xFFDBEAFE),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -378,7 +533,9 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: advStatus == 'Settled' ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
+                                  color: advStatus == 'Settled'
+                                      ? const Color(0xFF16A34A)
+                                      : Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ),
@@ -387,8 +544,11 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                         const SizedBox(height: 4),
                         LinearProgressIndicator(
                           value: amt > 0 ? (repaid / amt).clamp(0.0, 1.0) : 0.0,
-                          backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                          valueColor: const AlwaysStoppedAnimation(Color(0xFF059669)),
+                          backgroundColor: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                          valueColor:
+                              const AlwaysStoppedAnimation(Color(0xFF059669)),
                           minHeight: 4,
                           borderRadius: BorderRadius.circular(2),
                         ),
@@ -415,8 +575,15 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-          Text(val, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: color)),
+          Text(title,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
+          Text(val,
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w800, color: color)),
         ],
       ),
     );
@@ -428,8 +595,17 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-          Text(value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 11,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A))),
         ],
       ),
     );

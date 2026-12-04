@@ -33,7 +33,8 @@ class StudentFeeReceiptDialog extends StatelessWidget {
     final dateStr = DateFormat('dd MMM yyyy, hh:mm a').format(date);
 
     return Dialog(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -59,7 +60,8 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                   ],
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -68,10 +70,15 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
+                        child: Icon(Icons.school_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 28),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -113,13 +120,15 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                     const SizedBox(height: 12),
 
                     // Metadata
-                    _buildReceiptRow('Receipt No:', receiptNumber, isBold: true),
+                    _buildReceiptRow('Receipt No:', receiptNumber,
+                        isBold: true),
                     const SizedBox(height: 5),
                     _buildReceiptRow('Date & Time:', dateStr),
                     const SizedBox(height: 5),
                     _buildReceiptRow('Student:', studentName, isBold: true),
                     const SizedBox(height: 5),
-                    _buildReceiptRow('Class / Roll:', '$cName | Roll: $rNumber'),
+                    _buildReceiptRow(
+                        'Class / Roll:', '$cName | Roll: $rNumber'),
                     const SizedBox(height: 12),
 
                     _buildDashedLine(),
@@ -129,30 +138,52 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                     const Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('DESCRIPTION', style: TextStyle(fontFamily: 'monospace', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
-                        Text('AMOUNT (₹)', style: TextStyle(fontFamily: 'monospace', fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                        Text('DESCRIPTION',
+                            style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A))),
+                        Text('AMOUNT (₹)',
+                            style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A))),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    _buildReceiptRow('Tuition & Campus Fees', '₹ ${NumberFormat('#,##,###').format(amount.toInt())}.00'),
+                    _buildReceiptRow('Tuition & Campus Fees',
+                        '₹ ${NumberFormat('#,##,###').format(amount.toInt())}.00'),
                     const SizedBox(height: 12),
 
                     // Total Highlight Box
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
                       decoration: const BoxDecoration(
-                        border: Border.symmetric(horizontal: BorderSide(color: Color(0xFF0F172A), width: 1.5)),
+                        border: Border.symmetric(
+                            horizontal: BorderSide(
+                                color: Color(0xFF0F172A), width: 1.5)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
                             'TOTAL PAID:',
-                            style: TextStyle(fontFamily: 'monospace', fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                            style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF0F172A)),
                           ),
                           Text(
                             '₹ ${NumberFormat('#,##,###').format(amount.toInt())}.00',
-                            style: const TextStyle(fontFamily: 'monospace', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF16A34A)),
+                            style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF16A34A)),
                           ),
                         ],
                       ),
@@ -160,11 +191,13 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                     const SizedBox(height: 12),
 
                     // Payment details
-                    _buildReceiptRow('Payment Mode:', paymentMethod, isBold: true),
+                    _buildReceiptRow('Payment Mode:', paymentMethod,
+                        isBold: true),
                     const SizedBox(height: 4),
                     _buildReceiptRow('Txn Reference:', txnRef),
                     const SizedBox(height: 4),
-                    _buildReceiptRow('Payment Status:', 'SUCCESS / CLEARED', isBold: true),
+                    _buildReceiptRow('Payment Status:', 'SUCCESS / CLEARED',
+                        isBold: true),
                     const SizedBox(height: 14),
 
                     _buildDashedLine(),
@@ -187,11 +220,17 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                           const SizedBox(height: 4),
                           const Text(
                             'Computer generated digital receipt.',
-                            style: TextStyle(fontFamily: 'monospace', fontSize: 8.5, color: Color(0xFF64748B)),
+                            style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 8.5,
+                                color: Color(0xFF64748B)),
                           ),
                           const Text(
                             'Verified by EduSHAMIIT Financial Subsystem',
-                            style: TextStyle(fontFamily: 'monospace', fontSize: 8, color: Color(0xFF94A3B8)),
+                            style: TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 8,
+                                color: Color(0xFF94A3B8)),
                           ),
                         ],
                       ),
@@ -208,10 +247,12 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.download_rounded, size: 16),
-                      label: const Text('Download', style: TextStyle(fontSize: 12)),
+                      label: const Text('Download',
+                          style: TextStyle(fontSize: 12)),
                       onPressed: () {
                         downloadStudentFeeReceiptHtml(
                           receiptNumber: receiptNumber,
@@ -224,7 +265,9 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                           paymentDate: dateStr,
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Receipt downloaded successfully!'), backgroundColor: Color(0xFF16A34A)),
+                          const SnackBar(
+                              content: Text('Receipt downloaded successfully!'),
+                              backgroundColor: Color(0xFF16A34A)),
                         );
                       },
                     ),
@@ -237,10 +280,12 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.print_rounded, size: 18),
-                      label: const Text('Print Slip (80mm)', style: TextStyle(fontWeight: FontWeight.w700)),
+                      label: const Text('Print Slip (80mm)',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
                       onPressed: () {
                         printStudentFeeReceiptHtml(
                           receiptNumber: receiptNumber,
@@ -254,15 +299,17 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Row(
+                            content: const Row(
                               children: [
-                                Icon(Icons.print_rounded, color: Colors.white, size: 18),
+                                Icon(Icons.print_rounded,
+                                    color: Colors.white, size: 18),
                                 SizedBox(width: 8),
                                 Text('Thermal slip print preview launched!'),
                               ],
                             ),
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            duration: Duration(seconds: 2),
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            duration: const Duration(seconds: 2),
                           ),
                         );
                       },

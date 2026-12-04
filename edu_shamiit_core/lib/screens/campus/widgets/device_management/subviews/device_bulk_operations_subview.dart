@@ -230,7 +230,8 @@ class _DeviceBulkOperationsSubviewState
   }
 
   /// True cascading locations from PostgreSQL fn_bulk_cascading_locations
-  Future<void> _fetchCascadingLocations({String? buildingId, String? floorId}) async {
+  Future<void> _fetchCascadingLocations(
+      {String? buildingId, String? floorId}) async {
     try {
       final headers = await _getHeaders();
       final queryParams = <String, String>{};
@@ -259,10 +260,8 @@ class _DeviceBulkOperationsSubviewState
               _scenesList =
                   List<Map<String, dynamic>>.from(data['scenes'] ?? []);
             }
-            _floorsList =
-                List<Map<String, dynamic>>.from(data['floors'] ?? []);
-            _roomsList =
-                List<Map<String, dynamic>>.from(data['rooms'] ?? []);
+            _floorsList = List<Map<String, dynamic>>.from(data['floors'] ?? []);
+            _roomsList = List<Map<String, dynamic>>.from(data['rooms'] ?? []);
           });
         }
       }
@@ -694,10 +693,30 @@ class _DeviceBulkOperationsSubviewState
       {'id': 'f-4', 'name': 'Third Floor', 'building_id': 'b-1'},
     ];
     _roomsList = [
-      {'id': 'r-1', 'name': 'Room A1-101', 'floor_id': 'f-1', 'building_id': 'b-1'},
-      {'id': 'r-2', 'name': 'Room A1-102', 'floor_id': 'f-1', 'building_id': 'b-1'},
-      {'id': 'r-3', 'name': 'Room A1-103', 'floor_id': 'f-1', 'building_id': 'b-1'},
-      {'id': 'r-4', 'name': 'Room A1-104', 'floor_id': 'f-1', 'building_id': 'b-1'},
+      {
+        'id': 'r-1',
+        'name': 'Room A1-101',
+        'floor_id': 'f-1',
+        'building_id': 'b-1'
+      },
+      {
+        'id': 'r-2',
+        'name': 'Room A1-102',
+        'floor_id': 'f-1',
+        'building_id': 'b-1'
+      },
+      {
+        'id': 'r-3',
+        'name': 'Room A1-103',
+        'floor_id': 'f-1',
+        'building_id': 'b-1'
+      },
+      {
+        'id': 'r-4',
+        'name': 'Room A1-104',
+        'floor_id': 'f-1',
+        'building_id': 'b-1'
+      },
     ];
     _deviceTypesList = [
       {'id': 'dt-1', 'name': 'Lighting', 'code': 'lighting'},
@@ -785,10 +804,10 @@ class _DeviceBulkOperationsSubviewState
             setState(() {
               _devices = list;
               _totalDevicesCount = data['total'] ?? list.length;
-              _totalPages = (data['total_pages'] is int && data['total_pages'] > 0)
+              _totalPages = (data['total_pages'] is int &&
+                      data['total_pages'] > 0)
                   ? data['total_pages'] as int
-                  : math.max(
-                      1,
+                  : math.max(1,
                       ((data['total'] ?? list.length) / _rowsPerPage).ceil());
             });
           }
@@ -2005,9 +2024,8 @@ class _DeviceBulkOperationsSubviewState
       uniqueItems.add(value.trim().isNotEmpty ? value.trim() : label);
     }
     // 2. Safe effective value resolution
-    final effectiveValue = uniqueItems.contains(value.trim())
-        ? value.trim()
-        : uniqueItems.first;
+    final effectiveValue =
+        uniqueItems.contains(value.trim()) ? value.trim() : uniqueItems.first;
 
     return Container(
       height: 34,
@@ -2479,9 +2497,11 @@ class _DeviceBulkOperationsSubviewState
                           ),
                         ),
                         const SizedBox(width: 6),
-                        _buildSortableHeader('Device Name', 'device_name', 4, isDark),
+                        _buildSortableHeader(
+                            'Device Name', 'device_name', 4, isDark),
                         _buildSortableHeader('Type', 'device_type', 3, isDark),
-                        _buildSortableHeader('Location (Building > Room)', 'location', 4, isDark),
+                        _buildSortableHeader('Location (Building > Room)',
+                            'location', 4, isDark),
                         _buildSortableHeader('Status', 'status', 2, isDark),
                       ],
                     ),
@@ -2539,8 +2559,8 @@ class _DeviceBulkOperationsSubviewState
                           },
                           child: Container(
                             color: isChecked
-                                ? (primaryColor
-                                    .withValues(alpha: isDark ? 0.15 : 0.05))
+                                ? (primaryColor.withValues(
+                                    alpha: isDark ? 0.15 : 0.05))
                                 : Colors.transparent,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 7),
@@ -2741,7 +2761,8 @@ class _DeviceBulkOperationsSubviewState
                                         fontSize: 11,
                                         color: Color(0xFF64748B))),
                                 DropdownButtonHideUnderline(
-                                  child: AppSearchableDropdown<int>.fromMenuItems(
+                                  child:
+                                      AppSearchableDropdown<int>.fromMenuItems(
                                     value: _rowsPerPage,
                                     isDense: true,
                                     style: TextStyle(
@@ -2786,7 +2807,8 @@ class _DeviceBulkOperationsSubviewState
                                 const SizedBox(width: 4),
                                 // Prev Page
                                 IconButton(
-                                  icon: const Icon(Icons.chevron_left, size: 16),
+                                  icon:
+                                      const Icon(Icons.chevron_left, size: 16),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                   onPressed: currentPageClamped > 1
@@ -2800,7 +2822,8 @@ class _DeviceBulkOperationsSubviewState
                                 // Page numbers
                                 ...List.generate(math.min(5, totalPages), (i) {
                                   int pNum = i + 1;
-                                  if (totalPages > 5 && currentPageClamped > 3) {
+                                  if (totalPages > 5 &&
+                                      currentPageClamped > 3) {
                                     pNum = currentPageClamped - 2 + i;
                                     if (pNum > totalPages) {
                                       pNum = totalPages - 4 + i;
@@ -2813,8 +2836,8 @@ class _DeviceBulkOperationsSubviewState
                                       _fetchTargetDevices();
                                     },
                                     child: Container(
-                                      margin:
-                                          const EdgeInsets.symmetric(horizontal: 2),
+                                      margin: const EdgeInsets.symmetric(
+                                          horizontal: 2),
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 7, vertical: 3),
                                       decoration: BoxDecoration(
@@ -2843,7 +2866,8 @@ class _DeviceBulkOperationsSubviewState
                                 const SizedBox(width: 4),
                                 // Next Page
                                 IconButton(
-                                  icon: const Icon(Icons.chevron_right, size: 16),
+                                  icon:
+                                      const Icon(Icons.chevron_right, size: 16),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                   onPressed: currentPageClamped < totalPages
@@ -2861,7 +2885,8 @@ class _DeviceBulkOperationsSubviewState
                                   constraints: const BoxConstraints(),
                                   onPressed: currentPageClamped < totalPages
                                       ? () {
-                                          setState(() => _currentPage = totalPages);
+                                          setState(
+                                              () => _currentPage = totalPages);
                                           _fetchTargetDevices();
                                         }
                                       : null,
@@ -4447,8 +4472,7 @@ class _DeviceBulkOperationsSubviewState
                               SizedBox(width: 8),
                               Text('Delete Template',
                                   style: TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFFDC2626))),
+                                      fontSize: 12, color: Color(0xFFDC2626))),
                             ],
                           ),
                         ),
@@ -4579,8 +4603,8 @@ class _LiveExecutionProgressDialogState
               value: _progress,
               backgroundColor:
                   isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-              valueColor:
-                  AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                  Theme.of(context).colorScheme.primary),
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),
             ),
@@ -4756,9 +4780,10 @@ class _BulkOperationHistoryDialogState
                 Expanded(
                   child: Row(
                     children: [
-                      Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
-                      SizedBox(width: 8),
-                      Flexible(
+                      Icon(Icons.history_rounded,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 8),
+                      const Flexible(
                         child: Text(
                           'Bulk Operations Audit & Execution History',
                           style: TextStyle(
@@ -4936,8 +4961,7 @@ class _BulkOperationDetailsDialogState
     });
     try {
       final res = await http.get(
-        Uri.parse(
-            '${widget.apiBaseUrl}/bulk-operations/${widget.operationId}'),
+        Uri.parse('${widget.apiBaseUrl}/bulk-operations/${widget.operationId}'),
         headers: {'Content-Type': 'application/json'},
       );
       if (res.statusCode == 200) {
@@ -5146,8 +5170,7 @@ class _BulkOperationDetailsDialogState
                                                       'Execution error',
                                                   style: const TextStyle(
                                                       fontSize: 10,
-                                                      color:
-                                                          Color(0xFFDC2626)),
+                                                      color: Color(0xFFDC2626)),
                                                 ),
                                             ],
                                           ),
@@ -5188,7 +5211,8 @@ class _BulkOperationDetailsDialogState
                               icon: const Icon(Icons.refresh, size: 14),
                               label: const Text('Retry Failed Devices'),
                               style: ElevatedButton.styleFrom(
-                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.primary,
                                   foregroundColor: Colors.white),
                             ),
                           const SizedBox(width: 8),
@@ -5217,14 +5241,10 @@ class _BulkOperationDetailsDialogState
           children: [
             Text(label,
                 style: TextStyle(
-                    fontSize: 9,
-                    color: color,
-                    fontWeight: FontWeight.w600)),
+                    fontSize: 9, color: color, fontWeight: FontWeight.w600)),
             Text(value,
                 style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: color)),
+                    fontSize: 13, fontWeight: FontWeight.bold, color: color)),
           ],
         ),
       ),
@@ -5272,9 +5292,10 @@ class _CreateBulkOperationWizardDialogState
           children: [
             Row(
               children: [
-                Icon(Icons.add_task_rounded, color: Theme.of(context).colorScheme.primary),
-                SizedBox(width: 8),
-                Expanded(
+                Icon(Icons.add_task_rounded,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Expanded(
                   child: Text(
                     'Create & Schedule Bulk Operation',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -5396,9 +5417,10 @@ class _SaveBulkTemplateDialogState extends State<_SaveBulkTemplateDialog> {
           children: [
             Row(
               children: [
-                Icon(Icons.bookmark_add_outlined, color: Theme.of(context).colorScheme.primary),
-                SizedBox(width: 8),
-                Expanded(
+                Icon(Icons.bookmark_add_outlined,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Expanded(
                   child: Text(
                     'Save Operation as Template',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),

@@ -9,7 +9,8 @@ class HostelLeaveFilterBar extends ConsumerStatefulWidget {
   const HostelLeaveFilterBar({super.key});
 
   @override
-  ConsumerState<HostelLeaveFilterBar> createState() => _HostelLeaveFilterBarState();
+  ConsumerState<HostelLeaveFilterBar> createState() =>
+      _HostelLeaveFilterBarState();
 }
 
 class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
@@ -54,7 +55,9 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
@@ -89,7 +92,8 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
       icon: const Icon(Icons.add, size: 18, color: Colors.white),
       label: const Text(
         'New Request',
-        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+        style: TextStyle(
+            fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
       ),
       style: ElevatedButton.styleFrom(
         backgroundColor: Theme.of(context).colorScheme.primary,
@@ -207,203 +211,260 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
         if (state.leaveSubTab != 2) ...[
           const SizedBox(height: 16),
 
-        // 2. Filter & Search Controls Row
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            // Search Input Field
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 260, maxWidth: 340),
-              child: SizedBox(
-                height: 38,
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (val) => notifier.setLeaveSearch(val),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Search by student name, roll no., room, reason...',
-                    hintStyle: TextStyle(
-                      fontSize: 12.5,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                    ),
-                    prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 16),
-                            onPressed: () {
-                              _searchController.clear();
-                              notifier.setLeaveSearch('');
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // Dropdown 1: Hostel
-            _buildDropdown(
-              value: state.leaveHostelFilter,
-              items: const ['All Hostels', 'Boys Hostel A', 'Boys Hostel B', 'Girls Hostel A', 'Girls Hostel B'],
-              onChanged: (val) {
-                if (val != null) notifier.setLeaveHostelFilter(val);
-              },
-              isDark: isDark,
-            ),
-
-            // Dropdown 2: Request Type
-            _buildDropdown(
-              value: state.leaveTypeFilter,
-              items: const ['All Types', 'LEAVE', 'OUTING'],
-              onChanged: (val) {
-                if (val != null) notifier.setLeaveTypeFilter(val);
-              },
-              isDark: isDark,
-            ),
-
-            // Dropdown 3: Status
-            _buildDropdown(
-              value: (state.leaveSubTab == 1 &&
-                      (state.leaveStatusFilter == 'PENDING' || state.leaveStatusFilter == 'REJECTED'))
-                  ? 'All Status'
-                  : state.leaveStatusFilter,
-              items: state.leaveSubTab == 1
-                  ? const ['All Status', 'ACTIVE', 'USED', 'EXPIRED', 'EXITED', 'RETURNED', 'APPROVED']
-                  : const ['All Status', 'PENDING', 'APPROVED', 'REJECTED', 'CANCELED', 'EXITED', 'RETURNED', 'OVERDUE'],
-              onChanged: (val) {
-                if (val != null) notifier.setLeaveStatusFilter(val);
-              },
-              isDark: isDark,
-            ),
-
-            // Date Range Display Selector
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () async {
-                  final now = DateTime.now();
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(now.year - 2),
-                    lastDate: DateTime(now.year + 2),
-                    initialDateRange: state.leaveDateRange ??
-                        DateTimeRange(
-                          start: now.subtract(const Duration(days: 30)),
-                          end: now.add(const Duration(days: 30)),
-                        ),
-                  );
-                  if (picked != null) {
-                    notifier.setLeaveDateRange(picked);
-                  }
-                },
-                child: Container(
+          // 2. Filter & Search Controls Row
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              // Search Input Field
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 260, maxWidth: 340),
+                child: SizedBox(
                   height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (val) => notifier.setLeaveSearch(val),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.calendar_today_outlined, size: 15, color: Color(0xFF64748B)),
-                      const SizedBox(width: 8),
-                      Text(
-                        state.leaveDateRange != null
-                            ? '${DateFormat('dd MMM').format(state.leaveDateRange!.start)} - ${DateFormat('dd MMM yyyy').format(state.leaveDateRange!.end)}'
-                            : 'Filter Dates',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? Colors.white : const Color(0xFF334155),
+                    decoration: InputDecoration(
+                      hintText:
+                          'Search by student name, roll no., room, reason...',
+                      hintStyle: TextStyle(
+                        fontSize: 12.5,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8),
+                      ),
+                      prefixIcon: const Icon(Icons.search,
+                          size: 18, color: Color(0xFF94A3B8)),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 16),
+                              onPressed: () {
+                                _searchController.clear();
+                                notifier.setLeaveSearch('');
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 0),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
                         ),
                       ),
-                      if (state.leaveDateRange != null) ...[
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () => notifier.setLeaveDateRange(null),
-                          child: const Icon(Icons.close, size: 14, color: Color(0xFF64748B)),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
                         ),
-                      ],
-                    ],
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.primary),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
 
-            // More Filters Button
-            OutlinedButton.icon(
-              onPressed: () => _showMoreFiltersDialog(context, state, notifier, isDark),
-              icon: const Icon(Icons.tune_rounded, size: 16, color: Color(0xFF64748B)),
-              label: Text(
-                'More Filters',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
-                ),
+              // Dropdown 1: Hostel
+              _buildDropdown(
+                value: state.leaveHostelFilter,
+                items: const [
+                  'All Hostels',
+                  'Boys Hostel A',
+                  'Boys Hostel B',
+                  'Girls Hostel A',
+                  'Girls Hostel B'
+                ],
+                onChanged: (val) {
+                  if (val != null) notifier.setLeaveHostelFilter(val);
+                },
+                isDark: isDark,
               ),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              ),
-            ),
 
-            // Export Button
-            OutlinedButton.icon(
-              onPressed: () => notifier.exportLeaveOutingCsv(),
-              icon: const Icon(Icons.file_download_outlined, size: 16, color: Color(0xFF64748B)),
-              label: Text(
-                'Export',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+              // Dropdown 2: Request Type
+              _buildDropdown(
+                value: state.leaveTypeFilter,
+                items: const ['All Types', 'LEAVE', 'OUTING'],
+                onChanged: (val) {
+                  if (val != null) notifier.setLeaveTypeFilter(val);
+                },
+                isDark: isDark,
+              ),
+
+              // Dropdown 3: Status
+              _buildDropdown(
+                value: (state.leaveSubTab == 1 &&
+                        (state.leaveStatusFilter == 'PENDING' ||
+                            state.leaveStatusFilter == 'REJECTED'))
+                    ? 'All Status'
+                    : state.leaveStatusFilter,
+                items: state.leaveSubTab == 1
+                    ? const [
+                        'All Status',
+                        'ACTIVE',
+                        'USED',
+                        'EXPIRED',
+                        'EXITED',
+                        'RETURNED',
+                        'APPROVED'
+                      ]
+                    : const [
+                        'All Status',
+                        'PENDING',
+                        'APPROVED',
+                        'REJECTED',
+                        'CANCELED',
+                        'EXITED',
+                        'RETURNED',
+                        'OVERDUE'
+                      ],
+                onChanged: (val) {
+                  if (val != null) notifier.setLeaveStatusFilter(val);
+                },
+                isDark: isDark,
+              ),
+
+              // Date Range Display Selector
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final picked = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(now.year - 2),
+                      lastDate: DateTime(now.year + 2),
+                      initialDateRange: state.leaveDateRange ??
+                          DateTimeRange(
+                            start: now.subtract(const Duration(days: 30)),
+                            end: now.add(const Duration(days: 30)),
+                          ),
+                    );
+                    if (picked != null) {
+                      notifier.setLeaveDateRange(picked);
+                    }
+                  },
+                  child: Container(
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.calendar_today_outlined,
+                            size: 15, color: Color(0xFF64748B)),
+                        const SizedBox(width: 8),
+                        Text(
+                          state.leaveDateRange != null
+                              ? '${DateFormat('dd MMM').format(state.leaveDateRange!.start)} - ${DateFormat('dd MMM yyyy').format(state.leaveDateRange!.end)}'
+                              : 'Filter Dates',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color:
+                                isDark ? Colors.white : const Color(0xFF334155),
+                          ),
+                        ),
+                        if (state.leaveDateRange != null) ...[
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () => notifier.setLeaveDateRange(null),
+                            child: const Icon(Icons.close,
+                                size: 14, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              style: OutlinedButton.styleFrom(
-                backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+
+              // More Filters Button
+              OutlinedButton.icon(
+                onPressed: () =>
+                    _showMoreFiltersDialog(context, state, notifier, isDark),
+                icon: const Icon(Icons.tune_rounded,
+                    size: 16, color: Color(0xFF64748B)),
+                label: Text(
+                  'More Filters',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF334155),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
+                  side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
               ),
-            ),
-          ],
-        ),
+
+              // Export Button
+              OutlinedButton.icon(
+                onPressed: () => notifier.exportLeaveOutingCsv(),
+                icon: const Icon(Icons.file_download_outlined,
+                    size: 16, color: Color(0xFF64748B)),
+                label: Text(
+                  'Export',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF334155),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
+                  side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+              ),
+            ],
+          ),
         ],
       ],
     );
@@ -436,7 +497,8 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
             fontWeight: FontWeight.w500,
             color: isDark ? Colors.white : const Color(0xFF334155),
           ),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF64748B)),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded,
+              size: 18, color: Color(0xFF64748B)),
           items: items.map((it) {
             return DropdownMenuItem<String>(
               value: it,
@@ -460,9 +522,11 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
-            SizedBox(width: 8),
-            Text('Advanced Leave Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            Icon(Icons.tune_rounded,
+                color: Theme.of(context).colorScheme.primary, size: 20),
+            const SizedBox(width: 8),
+            const Text('Advanced Leave Filters',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ],
         ),
         content: SizedBox(
@@ -471,26 +535,38 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Quick Status Presets', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              const Text('Quick Status Presets',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: ['PENDING', 'APPROVED', 'EXITED', 'RETURNED', 'OVERDUE'].map((st) {
+                children: [
+                  'PENDING',
+                  'APPROVED',
+                  'EXITED',
+                  'RETURNED',
+                  'OVERDUE'
+                ].map((st) {
                   final isSelected = state.leaveStatusFilter == st;
                   return ChoiceChip(
-                    label: Text(st, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : null)),
+                    label: Text(st,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isSelected ? Colors.white : null)),
                     selected: isSelected,
                     selectedColor: Theme.of(context).colorScheme.primary,
                     onSelected: (selected) {
-                      notifier.setLeaveStatusFilter(selected ? st : 'All Status');
+                      notifier
+                          .setLeaveStatusFilter(selected ? st : 'All Status');
                       Navigator.of(ctx).pop();
                     },
                   );
                 }).toList(),
               ),
               const SizedBox(height: 16),
-              const Text('Filter by Request Category', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              const Text('Filter by Request Category',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -498,7 +574,10 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                 children: ['LEAVE', 'OUTING'].map((cat) {
                   final isSelected = state.leaveTypeFilter == cat;
                   return ChoiceChip(
-                    label: Text(cat, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : null)),
+                    label: Text(cat,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isSelected ? Colors.white : null)),
                     selected: isSelected,
                     selectedColor: const Color(0xFF7C3AED),
                     onSelected: (selected) {

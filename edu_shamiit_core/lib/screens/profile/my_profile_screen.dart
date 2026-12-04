@@ -109,9 +109,30 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   // Activity Log Filter
   String _selectedLogModule = 'All';
 
-  final List<String> _validGenders = ['Male', 'Female', 'Other', 'Prefer not to say'];
-  final List<String> _validBloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-  final List<String> _validLanguages = ['English (US)', 'English (UK)', 'Hindi', 'Spanish', 'French', 'German'];
+  final List<String> _validGenders = [
+    'Male',
+    'Female',
+    'Other',
+    'Prefer not to say'
+  ];
+  final List<String> _validBloodGroups = [
+    'A+',
+    'A-',
+    'B+',
+    'B-',
+    'AB+',
+    'AB-',
+    'O+',
+    'O-'
+  ];
+  final List<String> _validLanguages = [
+    'English (US)',
+    'English (UK)',
+    'Hindi',
+    'Spanish',
+    'French',
+    'German'
+  ];
   final List<String> _validTimezones = [
     '(GMT +05:30) Asia/Kolkata',
     '(GMT +00:00) UTC',
@@ -196,7 +217,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     });
 
     try {
-      final res = await ApiService().get('/admin/schools/my-profile', useCache: false);
+      final res =
+          await ApiService().get('/admin/schools/my-profile', useCache: false);
       if (res['success'] == true) {
         final profileData = res['profile'] ?? {};
         setState(() {
@@ -230,44 +252,60 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           _categoryController.text = profileData['category'] ?? 'General';
 
           final lang = profileData['preferred_language'] ?? 'English (US)';
-          _selectedLanguage = _validLanguages.contains(lang) ? lang : 'English (US)';
+          _selectedLanguage =
+              _validLanguages.contains(lang) ? lang : 'English (US)';
 
           final tz = profileData['timezone'] ?? '(GMT +05:30) Asia/Kolkata';
-          _selectedTimezone = _validTimezones.contains(tz) ? tz : '(GMT +05:30) Asia/Kolkata';
+          _selectedTimezone =
+              _validTimezones.contains(tz) ? tz : '(GMT +05:30) Asia/Kolkata';
 
-          _selectedTheme = normalizeVisualMode(profileData['preferred_theme']?.toString());
+          _selectedTheme =
+              normalizeVisualMode(profileData['preferred_theme']?.toString());
           final rawColor = profileData['preferred_primary_color']?.toString();
-          _selectedPrimaryColor = (rawColor != null && rawColor.trim().isNotEmpty) ? rawColor : '#3F51B5';
-          ref.read(userAppearanceProvider.notifier).syncFromProfile(profileData);
+          _selectedPrimaryColor =
+              (rawColor != null && rawColor.trim().isNotEmpty)
+                  ? rawColor
+                  : '#3F51B5';
+          ref
+              .read(userAppearanceProvider.notifier)
+              .syncFromProfile(profileData);
 
           // Academic / Professional
           _classNameController.text = profileData['class'] ?? '';
-          _rollNumberController.text = profileData['roll_number']?.toString() ?? '';
+          _rollNumberController.text =
+              profileData['roll_number']?.toString() ?? '';
           _sessionController.text = profileData['session'] ?? '';
-          _admissionNumberController.text = profileData['admission_number'] ?? '';
+          _admissionNumberController.text =
+              profileData['admission_number'] ?? '';
           _houseController.text = profileData['house'] ?? '';
           _specializationController.text = profileData['specialization'] ?? '';
           _qualificationController.text = profileData['qualification'] ?? '';
-          _experienceYearsController.text = profileData['experience_years']?.toString() ?? '';
+          _experienceYearsController.text =
+              profileData['experience_years']?.toString() ?? '';
 
           // Family & Guardian Info
           _fatherNameController.text = profileData['father_name'] ?? '';
-          _fatherOccupationController.text = profileData['father_occupation'] ?? '';
+          _fatherOccupationController.text =
+              profileData['father_occupation'] ?? '';
           _fatherPhoneController.text = profileData['father_phone'] ?? '';
           _motherNameController.text = profileData['mother_name'] ?? '';
-          _motherOccupationController.text = profileData['mother_occupation'] ?? '';
+          _motherOccupationController.text =
+              profileData['mother_occupation'] ?? '';
           _motherPhoneController.text = profileData['mother_phone'] ?? '';
 
           _guardianNameController.text = profileData['local_guardian'] ?? '';
           final gr = profileData['guardian_relationship'] ?? 'Legal Guardian';
-          _selectedGuardianRelation = _guardianRelations.contains(gr) ? gr : 'Legal Guardian';
+          _selectedGuardianRelation =
+              _guardianRelations.contains(gr) ? gr : 'Legal Guardian';
           _guardianPhoneController.text = profileData['guardian_phone'] ?? '';
           _guardianEmailController.text = profileData['guardian_email'] ?? '';
-          _guardianAddressController.text = profileData['guardian_address'] ?? '';
+          _guardianAddressController.text =
+              profileData['guardian_address'] ?? '';
 
           // Structured Contact Details
           _addressController.text = profileData['address'] ?? '';
-          _addressLine1Controller.text = profileData['address_line1'] ?? profileData['address'] ?? '';
+          _addressLine1Controller.text =
+              profileData['address_line1'] ?? profileData['address'] ?? '';
           _addressLine2Controller.text = profileData['address_line2'] ?? '';
           _cityController.text = profileData['city'] ?? '';
           _stateController.text = profileData['state'] ?? '';
@@ -276,9 +314,12 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
           _altEmailController.text = profileData['alternative_email'] ?? '';
           _altPhoneController.text = profileData['alternative_phone'] ?? '';
-          _emergencyNameController.text = profileData['emergency_contact_name'] ?? '';
-          _emergencyRelationController.text = profileData['emergency_contact_relation'] ?? '';
-          _emergencyPhoneController.text = profileData['emergency_contact_phone'] ?? '';
+          _emergencyNameController.text =
+              profileData['emergency_contact_name'] ?? '';
+          _emergencyRelationController.text =
+              profileData['emergency_contact_relation'] ?? '';
+          _emergencyPhoneController.text =
+              profileData['emergency_contact_phone'] ?? '';
 
           // Preferences
           _emailNotifications = profileData['email_notifications'] ?? true;
@@ -369,7 +410,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         'avatarUrl': _profile['avatar_url'],
       };
 
-      final res = await ApiService().post('/admin/schools/my-profile/update', payload);
+      final res =
+          await ApiService().post('/admin/schools/my-profile/update', payload);
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -433,7 +475,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     };
 
     try {
-      final res = await ApiService().post('/admin/schools/my-profile/preferences', payload);
+      final res = await ApiService()
+          .post('/admin/schools/my-profile/preferences', payload);
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -601,7 +644,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       builder: (context) {
         return AlertDialog(
           backgroundColor: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             'Upload Custom Document',
             style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
@@ -620,7 +664,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 decoration: InputDecoration(
                   labelText: 'Document Name / Title',
                   hintText: 'e.g., Transfer Certificate',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   filled: true,
                 ),
               ),
@@ -629,12 +674,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('Cancel'),
+              child: const Text('Cancel'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () {
                 final docTitle = titleController.text.trim();
@@ -650,7 +696,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 Navigator.pop(context);
                 _pickAndUploadDocument(docTitle);
               },
-              child: const Text('Select File & Upload', style: TextStyle(color: Colors.white)),
+              child: const Text('Select File & Upload',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         );
@@ -664,12 +711,17 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Delete Document', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
-        content: Text('Are you sure you want to delete "$docName"? This action cannot be undone.'),
+        title: Text('Delete Document',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        content: Text(
+            'Are you sure you want to delete "$docName"? This action cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
@@ -680,7 +732,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     if (confirmed != true) return;
 
     try {
-      final res = await ApiService().delete('/admin/schools/my-profile/document/$docId');
+      final res = await ApiService()
+          .delete('/admin/schools/my-profile/document/$docId');
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -717,7 +770,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         builder: (context) {
           return Dialog(
             backgroundColor: const Color(0xFF0F172A),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Container(
               constraints: const BoxConstraints(maxWidth: 700, maxHeight: 600),
               padding: const EdgeInsets.all(16),
@@ -742,14 +796,16 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         children: [
                           IconButton(
                             tooltip: 'Download',
-                            icon: const Icon(Icons.download_rounded, color: Color(0xFF10B981)),
+                            icon: const Icon(Icons.download_rounded,
+                                color: Color(0xFF10B981)),
                             onPressed: () {
                               getDownloadHelper().downloadFile(url, fileName);
                             },
                           ),
                           IconButton(
                             tooltip: 'Close',
-                            icon: Icon(Icons.close_rounded, color: Colors.white70),
+                            icon: const Icon(Icons.close_rounded,
+                                color: Colors.white70),
                             onPressed: () => Navigator.pop(context),
                           ),
                         ],
@@ -765,10 +821,12 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           imageUrl: url,
                           fit: BoxFit.contain,
                           placeholder: (_, __) => Center(
-                            child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+                            child: CircularProgressIndicator(
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                           errorWidget: (_, __, ___) => const Center(
-                            child: Icon(Icons.broken_image_rounded, size: 48, color: Colors.grey),
+                            child: Icon(Icons.broken_image_rounded,
+                                size: 48, color: Colors.grey),
                           ),
                         ),
                       ),
@@ -792,13 +850,17 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   Future<void> _start2FASetupFlow() async {
     setState(() => _isLoading = true);
     try {
-      final res = await ApiService().post('/admin/schools/my-profile/two-factor/setup', {});
+      final res = await ApiService()
+          .post('/admin/schools/my-profile/two-factor/setup', {});
       setState(() => _isLoading = false);
 
       if (res['success'] == true) {
         final secret = res['secret'] as String;
         final otpauthUrl = res['otpauth_url'] as String;
-        final backupCodes = (res['backup_codes'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
+        final backupCodes = (res['backup_codes'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            [];
 
         if (!mounted) return;
         _show2FAVerificationModal(secret, otpauthUrl, backupCodes);
@@ -815,18 +877,23 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to start 2FA: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text('Failed to start 2FA: $e'),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 
-  void _show2FAVerificationModal(String secret, String otpauthUrl, List<String> backupCodes) {
+  void _show2FAVerificationModal(
+      String secret, String otpauthUrl, List<String> backupCodes) {
     final codeController = TextEditingController();
     bool isVerifying = false;
     String? verifyError;
 
     // Format secret with spaces for human readability: ABCD EFGH IJKL
-    final formattedSecret = secret.replaceAllMapped(RegExp(r'.{4}'), (match) => '${match.group(0)} ').trim();
+    final formattedSecret = secret
+        .replaceAllMapped(RegExp(r'.{4}'), (match) => '${match.group(0)} ')
+        .trim();
 
     showDialog(
       context: context,
@@ -836,14 +903,17 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: Theme.of(context).cardColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
-                  Icon(Icons.security_rounded, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.security_rounded,
+                      color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Text(
                     'Setup Two-Factor Authentication',
-                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
+                    style: GoogleFonts.outfit(
+                        fontWeight: FontWeight.bold, fontSize: 18),
                   ),
                 ],
               ),
@@ -855,15 +925,21 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   children: [
                     Text(
                       'Scan this key in your Authenticator App (Google Authenticator, Microsoft Authenticator, or 1Password):',
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                      style:
+                          GoogleFonts.inter(fontSize: 12, color: Colors.grey),
                     ),
                     const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
                         color: const Color(0xFF0F172A),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                        border: Border.all(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         children: [
@@ -880,12 +956,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           ),
                           IconButton(
                             tooltip: 'Copy Secret Key',
-                            icon: const Icon(Icons.copy_rounded, size: 18, color: Colors.white70),
+                            icon: const Icon(Icons.copy_rounded,
+                                size: 18, color: Colors.white70),
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: secret));
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Secret key copied to clipboard!'),
+                                  content:
+                                      Text('Secret key copied to clipboard!'),
                                   backgroundColor: Color(0xFF10B981),
                                   duration: Duration(seconds: 2),
                                 ),
@@ -898,19 +976,24 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     const SizedBox(height: 16),
                     Text(
                       'Enter 6-digit confirmation code generated by your app:',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: codeController,
                       keyboardType: TextInputType.number,
                       maxLength: 6,
-                      style: GoogleFonts.firaCode(fontSize: 20, letterSpacing: 8, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.firaCode(
+                          fontSize: 20,
+                          letterSpacing: 8,
+                          fontWeight: FontWeight.bold),
                       textAlign: TextAlign.center,
                       decoration: InputDecoration(
                         counterText: '',
                         hintText: '000000',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                         filled: true,
                         errorText: verifyError,
                       ),
@@ -926,14 +1009,16 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF10B981),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: isVerifying
                       ? null
                       : () async {
                           final code = codeController.text.trim();
                           if (code.length != 6) {
-                            setDialogState(() => verifyError = 'Please enter a 6-digit code');
+                            setDialogState(() =>
+                                verifyError = 'Please enter a 6-digit code');
                             return;
                           }
                           setDialogState(() {
@@ -942,7 +1027,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           });
 
                           try {
-                            final verifyRes = await ApiService().post('/admin/schools/my-profile/two-factor/verify', {
+                            final verifyRes = await ApiService().post(
+                                '/admin/schools/my-profile/two-factor/verify', {
                               'secret': secret,
                               'code': code,
                               'backupCodes': backupCodes,
@@ -954,13 +1040,15 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                               _showBackupCodesDialog(backupCodes);
                             } else {
                               setDialogState(() {
-                                verifyError = verifyRes['detail'] ?? 'Verification failed';
+                                verifyError = verifyRes['detail'] ??
+                                    'Verification failed';
                                 isVerifying = false;
                               });
                             }
                           } catch (e) {
                             setDialogState(() {
-                              verifyError = e.toString().replaceAll('ApiException: ', '');
+                              verifyError =
+                                  e.toString().replaceAll('ApiException: ', '');
                               isVerifying = false;
                             });
                           }
@@ -969,9 +1057,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
-                      : const Text('Verify & Enable', style: TextStyle(color: Colors.white)),
+                      : const Text('Verify & Enable',
+                          style: TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -988,12 +1078,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       builder: (context) {
         return AlertDialog(
           backgroundColor: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
             children: [
               const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981)),
               const SizedBox(width: 8),
-              Text('2FA Enabled Successfully', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+              Text('2FA Enabled Successfully',
+                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
             ],
           ),
           content: SizedBox(
@@ -1019,14 +1111,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     runSpacing: 8,
                     children: codes.map((c) {
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           c,
-                          style: GoogleFonts.firaCode(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: GoogleFonts.firaCode(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white),
                         ),
                       );
                     }).toList(),
@@ -1037,9 +1133,12 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           ),
           actions: [
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-              icon: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
-              label: const Text('Copy All Codes', style: TextStyle(color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary),
+              icon:
+                  const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
+              label: const Text('Copy All Codes',
+                  style: TextStyle(color: Colors.white)),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: codes.join('\n')));
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1066,14 +1165,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Disable Two-Factor Authentication', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        title: Text('Disable Two-Factor Authentication',
+            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
         content: const Text(
           'Are you sure you want to disable Two-Factor Authentication? Your account security will be lowered.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444)),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Disable', style: TextStyle(color: Colors.white)),
           ),
@@ -1084,7 +1187,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     if (confirmed != true) return;
 
     try {
-      final res = await ApiService().post('/admin/schools/my-profile/two-factor/disable', {});
+      final res = await ApiService()
+          .post('/admin/schools/my-profile/two-factor/disable', {});
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1099,7 +1203,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to disable 2FA: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Failed to disable 2FA: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -1107,7 +1213,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
   Future<void> _revokeSession(String sessionId) async {
     try {
-      final res = await ApiService().post('/admin/schools/my-profile/revoke-session', {'sessionId': sessionId});
+      final res = await ApiService().post(
+          '/admin/schools/my-profile/revoke-session', {'sessionId': sessionId});
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1133,19 +1240,22 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
   Future<void> _downloadMyData() async {
     try {
-      final res = await ApiService().get('/admin/schools/my-profile/export-data');
-      final exportData = res['data'] ?? {
-        'profile': _profile,
-        'sessions': _sessions,
-        'logs': _logs,
-        'documents': _documents,
-        'exported_at': DateTime.now().toIso8601String(),
-      };
+      final res =
+          await ApiService().get('/admin/schools/my-profile/export-data');
+      final exportData = res['data'] ??
+          {
+            'profile': _profile,
+            'sessions': _sessions,
+            'logs': _logs,
+            'documents': _documents,
+            'exported_at': DateTime.now().toIso8601String(),
+          };
 
       final jsonStr = const JsonEncoder.withIndent('  ').convert(exportData);
       final bytes = utf8.encode(jsonStr);
 
-      getDownloadHelper().downloadBytes(bytes, 'edushamiit_profile_data_export.json');
+      getDownloadHelper()
+          .downloadBytes(bytes, 'edushamiit_profile_data_export.json');
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1183,7 +1293,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: Theme.of(context).cardColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
               title: Text(
                 'Change Password',
                 style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
@@ -1198,8 +1309,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       labelText: 'Current Password',
                       hintText: 'Enter current password',
                       suffixIcon: IconButton(
-                        icon: Icon(obscureCurrent ? Icons.visibility_off : Icons.visibility, size: 18),
-                        onPressed: () => setDialogState(() => obscureCurrent = !obscureCurrent),
+                        icon: Icon(
+                            obscureCurrent
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                            size: 18),
+                        onPressed: () => setDialogState(
+                            () => obscureCurrent = !obscureCurrent),
                       ),
                     ),
                   ),
@@ -1211,8 +1327,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       labelText: 'New Password',
                       hintText: 'At least 6 characters',
                       suffixIcon: IconButton(
-                        icon: Icon(obscureNew ? Icons.visibility_off : Icons.visibility, size: 18),
-                        onPressed: () => setDialogState(() => obscureNew = !obscureNew),
+                        icon: Icon(
+                            obscureNew
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                            size: 18),
+                        onPressed: () =>
+                            setDialogState(() => obscureNew = !obscureNew),
                       ),
                     ),
                   ),
@@ -1224,8 +1345,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       labelText: 'Confirm New Password',
                       hintText: 'Re-enter new password',
                       suffixIcon: IconButton(
-                        icon: Icon(obscureConfirm ? Icons.visibility_off : Icons.visibility, size: 18),
-                        onPressed: () => setDialogState(() => obscureConfirm = !obscureConfirm),
+                        icon: Icon(
+                            obscureConfirm
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                            size: 18),
+                        onPressed: () => setDialogState(
+                            () => obscureConfirm = !obscureConfirm),
                       ),
                     ),
                   ),
@@ -1234,12 +1360,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               actions: [
                 TextButton(
                   onPressed: isSaving ? null : () => Navigator.pop(context),
-                  child: Text('Cancel'),
+                  child: const Text('Cancel'),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: isSaving
                       ? null
@@ -1247,13 +1374,15 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           if (newPasswordController.text.length < 6) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('New password must be at least 6 characters.'),
+                                content: Text(
+                                    'New password must be at least 6 characters.'),
                                 backgroundColor: Color(0xFFEF4444),
                               ),
                             );
                             return;
                           }
-                          if (newPasswordController.text != confirmPasswordController.text) {
+                          if (newPasswordController.text !=
+                              confirmPasswordController.text) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text('Passwords do not match!'),
@@ -1268,7 +1397,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           });
 
                           try {
-                            final res = await ApiService().post('/user/change-password', {
+                            final res = await ApiService()
+                                .post('/user/change-password', {
                               'currentPassword': currentPasswordController.text,
                               'newPassword': newPasswordController.text,
                             });
@@ -1276,7 +1406,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Password updated successfully!'),
+                                    content:
+                                        Text('Password updated successfully!'),
                                     backgroundColor: Color(0xFF10B981),
                                   ),
                                 );
@@ -1287,7 +1418,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text(e.toString().replaceAll('ApiException: ', '')),
+                                  content: Text(e
+                                      .toString()
+                                      .replaceAll('ApiException: ', '')),
                                   backgroundColor: const Color(0xFFEF4444),
                                 ),
                               );
@@ -1302,9 +1435,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
-                      : const Text('Update Password', style: TextStyle(color: Colors.white)),
+                      : const Text('Update Password',
+                          style: TextStyle(color: Colors.white)),
                 ),
               ],
             );
@@ -1320,7 +1455,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       builder: (context) {
         return AlertDialog(
           backgroundColor: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             'Active Sessions & Devices',
             style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
@@ -1339,11 +1475,15 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     itemBuilder: (context, idx) {
                       final s = _sessions[idx];
                       return ListTile(
-                        leading: Icon(Icons.devices_rounded, color: Theme.of(context).colorScheme.primary),
-                        title: Text('${s['device_name'] ?? 'Device'} (${s['browser_name'] ?? 'Browser'})'),
-                        subtitle: Text('IP: ${s['ip_address'] ?? '127.0.0.1'} • ${s['location'] ?? 'Unknown'}'),
+                        leading: Icon(Icons.devices_rounded,
+                            color: Theme.of(context).colorScheme.primary),
+                        title: Text(
+                            '${s['device_name'] ?? 'Device'} (${s['browser_name'] ?? 'Browser'})'),
+                        subtitle: Text(
+                            'IP: ${s['ip_address'] ?? '127.0.0.1'} • ${s['location'] ?? 'Unknown'}'),
                         trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444)),
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              color: Color(0xFFEF4444)),
                           onPressed: () async {
                             await _revokeSession(s['id']);
                             if (context.mounted) Navigator.pop(context);
@@ -1367,7 +1507,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   Future<void> _launchOrCopy(String value, String type) async {
     if (value.isEmpty) return;
     try {
-      final uri = type == 'phone' ? 'tel:$value' : (type == 'email' ? 'mailto:$value' : value);
+      final uri = type == 'phone'
+          ? 'tel:$value'
+          : (type == 'email' ? 'mailto:$value' : value);
       final canLaunch = await canLaunchUrlString(uri);
       if (canLaunch) {
         await launchUrlString(uri);
@@ -1439,12 +1581,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
     if (rawRole == 'student') {
       total = 10;
-      if ((_profile['father_name'] ?? '').toString().isNotEmpty || (_profile['mother_name'] ?? '').toString().isNotEmpty) {
+      if ((_profile['father_name'] ?? '').toString().isNotEmpty ||
+          (_profile['mother_name'] ?? '').toString().isNotEmpty) {
         completed++;
       } else {
         missingReason = "Add parent details";
       }
-      if ((_profile['father_phone'] ?? _profile['mother_phone'] ?? _profile['guardian_phone'] ?? '').toString().isNotEmpty) {
+      if ((_profile['father_phone'] ??
+              _profile['mother_phone'] ??
+              _profile['guardian_phone'] ??
+              '')
+          .toString()
+          .isNotEmpty) {
         completed++;
       } else {
         missingReason = "Add emergency contact phone";
@@ -1486,27 +1634,33 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     if (_isLoading && _profile.isEmpty) {
       return Scaffold(
         body: Center(
-          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+          child: CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
 
     if (_errorMessage != null) {
       return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
+        backgroundColor:
+            isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline, size: 56, color: Color(0xFFEF4444)),
+              const Icon(Icons.error_outline,
+                  size: 56, color: Color(0xFFEF4444)),
               const SizedBox(height: 12),
-              Text('Error: $_errorMessage', style: const TextStyle(color: Color(0xFFEF4444))),
+              Text('Error: $_errorMessage',
+                  style: const TextStyle(color: Color(0xFFEF4444))),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: _fetchProfileData,
                 icon: const Icon(Icons.refresh, color: Colors.white),
-                label: const Text('Retry', style: TextStyle(color: Colors.white)),
+                label:
+                    const Text('Retry', style: TextStyle(color: Colors.white)),
               ),
             ],
           ),
@@ -1519,7 +1673,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     final fallbackRoute = dashboardFallback(context);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
+      backgroundColor:
+          isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -1547,11 +1702,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       'Dashboard',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                        color:
+                            isDark ? Colors.white60 : const Color(0xFF64748B),
                       ),
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, size: 14, color: Colors.grey),
+                  const Icon(Icons.chevron_right_rounded,
+                      size: 14, color: Colors.grey),
                   Text(
                     'My Profile',
                     style: GoogleFonts.inter(
@@ -1584,7 +1741,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       'View and manage your personal credentials, family records, security, and preferences.',
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                        color:
+                            isDark ? Colors.white70 : const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -1599,22 +1757,38 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF10B981),
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18, vertical: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
-                          icon: Icon(Icons.check_rounded, color: Colors.white, size: 16),
-                          label: const Text('Save Changes', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          icon: const Icon(Icons.check_rounded,
+                              color: Colors.white, size: 16),
+                          label: const Text('Save Changes',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold)),
                           onPressed: _updateProfile,
                         ),
                       ),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _isEditing ? const Color(0xFFEF4444) : Theme.of(context).colorScheme.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        backgroundColor: _isEditing
+                            ? const Color(0xFFEF4444)
+                            : Theme.of(context).colorScheme.primary,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
-                      icon: Icon(_isEditing ? Icons.cancel_outlined : Icons.edit_outlined, color: Colors.white, size: 16),
-                      label: Text(_isEditing ? 'Cancel Edit' : 'Edit Profile', style: const TextStyle(color: Colors.white)),
+                      icon: Icon(
+                          _isEditing
+                              ? Icons.cancel_outlined
+                              : Icons.edit_outlined,
+                          color: Colors.white,
+                          size: 16),
+                      label: Text(_isEditing ? 'Cancel Edit' : 'Edit Profile',
+                          style: const TextStyle(color: Colors.white)),
                       onPressed: () {
                         setState(() {
                           if (_isEditing) {
@@ -1716,7 +1890,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     if (rawRole == 'super_admin') {
       displayRole = 'Super Administrator';
       roleBadgeColor = Theme.of(context).colorScheme.primary;
-    } else if (rawRole == 'director' || rawRole == 'admin' || rawRole == 'school_admin') {
+    } else if (rawRole == 'director' ||
+        rawRole == 'admin' ||
+        rawRole == 'school_admin') {
       displayRole = rawRole == 'director' ? 'Director' : 'School Administrator';
       roleBadgeColor = const Color(0xFF8B5CF6);
     } else if (rawRole == 'teacher') {
@@ -1732,18 +1908,27 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       displayRole = 'Accountant';
       roleBadgeColor = const Color(0xFF14B8A6);
     } else {
-      displayRole = rawRole.replaceAll('_', ' ').split(' ').map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
+      displayRole = rawRole
+          .replaceAll('_', ' ')
+          .split(' ')
+          .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
+          .join(' ');
     }
 
     final userIdDisplay = _profile['user_id'] ??
         _profile['employee_id'] ??
         _profile['admission_number'] ??
         _profile['roll_number'] ??
-        (_profile['id'] != null ? _profile['id'].toString().substring(0, 8).toUpperCase() : 'N/A');
+        (_profile['id'] != null
+            ? _profile['id'].toString().substring(0, 8).toUpperCase()
+            : 'N/A');
 
     final departmentDisplay = _profile['department'] ??
         (rawRole == 'student'
-            ? (_profile['class'] != null && _profile['class'].toString().isNotEmpty ? 'Class ${_profile['class']}' : 'Student Academic')
+            ? (_profile['class'] != null &&
+                    _profile['class'].toString().isNotEmpty
+                ? 'Class ${_profile['class']}'
+                : 'Student Academic')
             : (rawRole == 'teacher'
                 ? (_profile['specialization'] ?? 'Academic Faculty')
                 : (rawRole == 'super_admin' ? 'Administration' : 'General')));
@@ -1752,7 +1937,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     String joinedOnDisplay = 'N/A';
     if (joinedOnRaw != null) {
       try {
-        joinedOnDisplay = DateFormat('MMM dd, yyyy').format(DateTime.parse(joinedOnRaw.toString()).toLocal());
+        joinedOnDisplay = DateFormat('MMM dd, yyyy')
+            .format(DateTime.parse(joinedOnRaw.toString()).toLocal());
       } catch (_) {
         joinedOnDisplay = joinedOnRaw.toString();
       }
@@ -1762,13 +1948,16 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     String lastLoginFormatted = 'N/A';
     if (lastLoginStr != null) {
       try {
-        lastLoginFormatted = DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.parse(lastLoginStr.toString()).toLocal());
+        lastLoginFormatted = DateFormat('MMM dd, yyyy hh:mm a')
+            .format(DateTime.parse(lastLoginStr.toString()).toLocal());
       } catch (_) {
         lastLoginFormatted = lastLoginStr.toString();
       }
     }
 
-    final statusDisplay = _profile['status'] != null ? _profile['status'].toString().toUpperCase() : 'ACTIVE';
+    final statusDisplay = _profile['status'] != null
+        ? _profile['status'].toString().toUpperCase()
+        : 'ACTIVE';
     final avatarUrl = _profile['avatar_url'];
 
     return Container(
@@ -1776,10 +1965,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
         boxShadow: [
           if (!isDark)
-            BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4)),
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -1798,20 +1991,26 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
-                            colors: [roleBadgeColor, roleBadgeColor.withValues(alpha: 0.5)],
+                            colors: [
+                              roleBadgeColor,
+                              roleBadgeColor.withValues(alpha: 0.5)
+                            ],
                           ),
                           border: Border.all(color: Colors.white24, width: 2),
                         ),
                         child: ClipOval(
                           child: _isUploadingAvatar
                               ? const Center(
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
                                 )
-                              : avatarUrl != null && avatarUrl.toString().isNotEmpty
+                              : avatarUrl != null &&
+                                      avatarUrl.toString().isNotEmpty
                                   ? CachedNetworkImage(
                                       imageUrl: avatarUrl.toString(),
                                       fit: BoxFit.cover,
-                                      errorWidget: (_, __, ___) => _buildAvatarFallback(),
+                                      errorWidget: (_, __, ___) =>
+                                          _buildAvatarFallback(),
                                     )
                                   : _buildAvatarFallback(),
                         ),
@@ -1828,7 +2027,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white, width: 2),
                             ),
-                            child: const Icon(Icons.camera_alt_rounded, size: 13, color: Colors.white),
+                            child: const Icon(Icons.camera_alt_rounded,
+                                size: 13, color: Colors.white),
                           ),
                         ),
                       ),
@@ -1847,17 +2047,22 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                                 style: GoogleFonts.outfit(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
                                 color: roleBadgeColor.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: roleBadgeColor.withValues(alpha: 0.3)),
+                                border: Border.all(
+                                    color:
+                                        roleBadgeColor.withValues(alpha: 0.3)),
                               ),
                               child: Text(
                                 displayRole,
@@ -1875,7 +2080,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           _profile['email'] ?? '',
                           style: GoogleFonts.inter(
                             fontSize: 12,
-                            color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                            color: isDark
+                                ? Colors.white60
+                                : const Color(0xFF64748B),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -1898,27 +2105,34 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            if (rawRole == 'student' && (_profile['class'] != null || _profile['roll_number'] != null)) ...[
+                            if (rawRole == 'student' &&
+                                (_profile['class'] != null ||
+                                    _profile['roll_number'] != null)) ...[
                               const SizedBox(width: 12),
                               Flexible(
                                 child: Text(
                                   '• Class: ${_profile['class'] ?? 'N/A'} | Roll: ${_profile['roll_number'] ?? 'N/A'}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
-                                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                    color: isDark
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
-                            if (rawRole == 'teacher' && _profile['specialization'] != null) ...[
+                            if (rawRole == 'teacher' &&
+                                _profile['specialization'] != null) ...[
                               const SizedBox(width: 12),
                               Flexible(
                                 child: Text(
                                   '• ${_profile['specialization']}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
-                                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                    color: isDark
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -1935,12 +2149,22 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               Widget rightSide = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSummaryMetaRow(isDark, Icons.badge_outlined, 'User ID', userIdDisplay.toString()),
-                  _buildSummaryMetaRow(isDark, Icons.person_outline, 'Role', displayRole),
-                  _buildSummaryMetaRow(isDark, Icons.corporate_fare_rounded, 'Department', departmentDisplay.toString()),
-                  _buildSummaryMetaRow(isDark, Icons.calendar_today_outlined, 'Joined On', joinedOnDisplay),
-                  _buildSummaryMetaRow(isDark, Icons.access_time_rounded, 'Last Login', lastLoginFormatted),
-                  _buildSummaryMetaRow(isDark, Icons.check_circle_outline_rounded, 'Status', statusDisplay, isBadge: true),
+                  _buildSummaryMetaRow(isDark, Icons.badge_outlined, 'User ID',
+                      userIdDisplay.toString()),
+                  _buildSummaryMetaRow(
+                      isDark, Icons.person_outline, 'Role', displayRole),
+                  _buildSummaryMetaRow(isDark, Icons.corporate_fare_rounded,
+                      'Department', departmentDisplay.toString()),
+                  _buildSummaryMetaRow(isDark, Icons.calendar_today_outlined,
+                      'Joined On', joinedOnDisplay),
+                  _buildSummaryMetaRow(isDark, Icons.access_time_rounded,
+                      'Last Login', lastLoginFormatted),
+                  _buildSummaryMetaRow(
+                      isDark,
+                      Icons.check_circle_outline_rounded,
+                      'Status',
+                      statusDisplay,
+                      isBadge: true),
                 ],
               );
 
@@ -1949,7 +2173,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(flex: 5, child: leftSide),
-                    Container(height: 120, width: 1, color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    Container(
+                        height: 120,
+                        width: 1,
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                     const SizedBox(width: 24),
                     Expanded(flex: 4, child: rightSide),
                   ],
@@ -1959,7 +2187,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   children: [
                     leftSide,
                     const SizedBox(height: 16),
-                    Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    Divider(
+                        color:
+                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
                     const SizedBox(height: 8),
                     rightSide,
                   ],
@@ -1974,23 +2204,54 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             Container(
               padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: rawRole == 'student'
                     ? [
-                        _buildStatItem('Avg Score', '${_profile['avg_score'] ?? '0'}%', Theme.of(context).colorScheme.primary),
-                        _buildStatItem('Attendance', '${_profile['attendance_pct'] ?? '0'}%', const Color(0xFF10B981)),
-                        _buildStatItem('Class Rank', _profile['rank'] ?? '-', const Color(0xFFF59E0B)),
-                        _buildStatItem('House', _profile['house'] != null && _profile['house'].toString().isNotEmpty ? _profile['house'] : 'Alpha', const Color(0xFFEC4899)),
+                        _buildStatItem(
+                            'Avg Score',
+                            '${_profile['avg_score'] ?? '0'}%',
+                            Theme.of(context).colorScheme.primary),
+                        _buildStatItem(
+                            'Attendance',
+                            '${_profile['attendance_pct'] ?? '0'}%',
+                            const Color(0xFF10B981)),
+                        _buildStatItem('Class Rank', _profile['rank'] ?? '-',
+                            const Color(0xFFF59E0B)),
+                        _buildStatItem(
+                            'House',
+                            _profile['house'] != null &&
+                                    _profile['house'].toString().isNotEmpty
+                                ? _profile['house']
+                                : 'Alpha',
+                            const Color(0xFFEC4899)),
                       ]
                     : [
-                        _buildStatItem('Experience', '${_profile['experience_years'] ?? '0'} Years', const Color(0xFF0284C7)),
-                        _buildStatItem('Classes', '${(_profile['classes'] as List<dynamic>?)?.length ?? 1}', const Color(0xFF10B981)),
-                        _buildStatItem('Specialization', _profile['specialization'] != null && _profile['specialization'].toString().isNotEmpty ? _profile['specialization'] : 'Faculty', const Color(0xFFF59E0B)),
-                        _buildStatItem('Streak', '${_profile['streak_count'] ?? 1} Days', const Color(0xFFEC4899)),
+                        _buildStatItem(
+                            'Experience',
+                            '${_profile['experience_years'] ?? '0'} Years',
+                            const Color(0xFF0284C7)),
+                        _buildStatItem(
+                            'Classes',
+                            '${(_profile['classes'] as List<dynamic>?)?.length ?? 1}',
+                            const Color(0xFF10B981)),
+                        _buildStatItem(
+                            'Specialization',
+                            _profile['specialization'] != null &&
+                                    _profile['specialization']
+                                        .toString()
+                                        .isNotEmpty
+                                ? _profile['specialization']
+                                : 'Faculty',
+                            const Color(0xFFF59E0B)),
+                        _buildStatItem(
+                            'Streak',
+                            '${_profile['streak_count'] ?? 1} Days',
+                            const Color(0xFFEC4899)),
                       ],
               ),
             ),
@@ -2002,11 +2263,17 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
   Widget _buildAvatarFallback() {
     final name = (_profile['full_name'] ?? 'U').toString().trim();
-    final initials = name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
+    final initials = name
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
     return Center(
       child: Text(
         initials.isEmpty ? 'U' : initials,
-        style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+        style: GoogleFonts.outfit(
+            fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
       ),
     );
   }
@@ -2031,12 +2298,16 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     );
   }
 
-  Widget _buildSummaryMetaRow(bool isDark, IconData icon, String label, String value, {bool isBadge = false}) {
+  Widget _buildSummaryMetaRow(
+      bool isDark, IconData icon, String label, String value,
+      {bool isBadge = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6.0),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: isDark ? Colors.white60 : const Color(0xFF94A3B8)),
+          Icon(icon,
+              size: 14,
+              color: isDark ? Colors.white60 : const Color(0xFF94A3B8)),
           const SizedBox(width: 8),
           SizedBox(
             width: 95,
@@ -2053,9 +2324,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 ? Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                          color:
+                              const Color(0xFF10B981).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -2094,7 +2367,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2104,14 +2378,17 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             children: [
               Text(
                 'Profile Completion',
-                style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold),
+                style: GoogleFonts.outfit(
+                    fontSize: 14, fontWeight: FontWeight.bold),
               ),
               Text(
                 '$pct%',
                 style: GoogleFonts.outfit(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: pct == 100 ? const Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                  color: pct == 100
+                      ? const Color(0xFF10B981)
+                      : Theme.of(context).colorScheme.primary,
                 ),
               ),
             ],
@@ -2122,9 +2399,12 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             child: LinearProgressIndicator(
               value: completion,
               minHeight: 8,
-              backgroundColor: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+              backgroundColor:
+                  isDark ? Colors.white10 : const Color(0xFFE2E8F0),
               valueColor: AlwaysStoppedAnimation<Color>(
-                pct == 100 ? const Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                pct == 100
+                    ? const Color(0xFF10B981)
+                    : Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -2132,9 +2412,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Row(
             children: [
               Icon(
-                pct == 100 ? Icons.verified_rounded : Icons.info_outline_rounded,
+                pct == 100
+                    ? Icons.verified_rounded
+                    : Icons.info_outline_rounded,
                 size: 14,
-                color: pct == 100 ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                color: pct == 100
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFF59E0B),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -2143,7 +2427,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
-                    color: pct == 100 ? const Color(0xFF10B981) : (isDark ? Colors.white70 : const Color(0xFF64748B)),
+                    color: pct == 100
+                        ? const Color(0xFF10B981)
+                        : (isDark ? Colors.white70 : const Color(0xFF64748B)),
                   ),
                 ),
               ),
@@ -2159,7 +2445,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2169,18 +2456,33 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             labelColor: Theme.of(context).colorScheme.primary,
-            unselectedLabelColor: isDark ? Colors.white60 : const Color(0xFF64748B),
+            unselectedLabelColor:
+                isDark ? Colors.white60 : const Color(0xFF64748B),
             indicatorColor: Theme.of(context).colorScheme.primary,
             indicatorWeight: 3,
-            labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
-            unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.normal, fontSize: 13),
+            labelStyle:
+                GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+            unselectedLabelStyle:
+                GoogleFonts.inter(fontWeight: FontWeight.normal, fontSize: 13),
             tabs: const [
-              Tab(icon: Icon(Icons.person_outline_rounded, size: 16), text: 'Personal Information'),
-              Tab(icon: Icon(Icons.family_restroom_rounded, size: 16), text: 'Family & Guardian'),
-              Tab(icon: Icon(Icons.contact_mail_outlined, size: 16), text: 'Contact Information'),
-              Tab(icon: Icon(Icons.folder_shared_outlined, size: 16), text: 'Documents & Records'),
-              Tab(icon: Icon(Icons.tune_rounded, size: 16), text: 'Preferences'),
-              Tab(icon: Icon(Icons.history_rounded, size: 16), text: 'Activity Log'),
+              Tab(
+                  icon: Icon(Icons.person_outline_rounded, size: 16),
+                  text: 'Personal Information'),
+              Tab(
+                  icon: Icon(Icons.family_restroom_rounded, size: 16),
+                  text: 'Family & Guardian'),
+              Tab(
+                  icon: Icon(Icons.contact_mail_outlined, size: 16),
+                  text: 'Contact Information'),
+              Tab(
+                  icon: Icon(Icons.folder_shared_outlined, size: 16),
+                  text: 'Documents & Records'),
+              Tab(
+                  icon: Icon(Icons.tune_rounded, size: 16),
+                  text: 'Preferences'),
+              Tab(
+                  icon: Icon(Icons.history_rounded, size: 16),
+                  text: 'Activity Log'),
             ],
           ),
           SizedBox(
@@ -2225,39 +2527,50 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               ),
               const SizedBox(height: 16),
               _buildResponsiveRow(isDark, [
-                _buildInputField(isDark, 'Full Name', _fullNameController, forceReadOnly: !_isEditing),
-                _buildInputField(isDark, 'Username', _usernameController, forceReadOnly: true),
+                _buildInputField(isDark, 'Full Name', _fullNameController,
+                    forceReadOnly: !_isEditing),
+                _buildInputField(isDark, 'Username', _usernameController,
+                    forceReadOnly: true),
               ]),
               const SizedBox(height: 16),
               _buildResponsiveRow(isDark, [
-                _buildInputField(isDark, 'Email Address', _emailController, forceReadOnly: true),
-                _buildInputField(isDark, 'Phone Number', _phoneController, forceReadOnly: !_isEditing),
+                _buildInputField(isDark, 'Email Address', _emailController,
+                    forceReadOnly: true),
+                _buildInputField(isDark, 'Phone Number', _phoneController,
+                    forceReadOnly: !_isEditing),
               ]),
               const SizedBox(height: 16),
               _buildResponsiveRow(isDark, [
                 _buildDatePickerField(isDark, 'Date of Birth', _dobController),
-                _buildDropdownField(isDark, 'Gender', _selectedGender, _validGenders, (val) {
+                _buildDropdownField(
+                    isDark, 'Gender', _selectedGender, _validGenders, (val) {
                   setState(() => _selectedGender = val!);
                 }),
               ]),
               const SizedBox(height: 16),
               _buildResponsiveRow(isDark, [
-                _buildDropdownField(isDark, 'Blood Group', _selectedBloodGroup, _validBloodGroups, (val) {
+                _buildDropdownField(isDark, 'Blood Group', _selectedBloodGroup,
+                    _validBloodGroups, (val) {
                   setState(() => _selectedBloodGroup = val!);
                 }),
-                _buildInputField(isDark, 'Nationality', _nationalityController, forceReadOnly: !_isEditing),
+                _buildInputField(isDark, 'Nationality', _nationalityController,
+                    forceReadOnly: !_isEditing),
               ]),
               const SizedBox(height: 16),
               _buildResponsiveRow(isDark, [
-                _buildInputField(isDark, 'Religion', _religionController, forceReadOnly: !_isEditing),
-                _buildInputField(isDark, 'Category', _categoryController, forceReadOnly: !_isEditing),
+                _buildInputField(isDark, 'Religion', _religionController,
+                    forceReadOnly: !_isEditing),
+                _buildInputField(isDark, 'Category', _categoryController,
+                    forceReadOnly: !_isEditing),
               ]),
 
               // Academic & Professional Fields
               if (rawRole == 'student' || rawRole == 'teacher') ...[
                 const SizedBox(height: 24),
                 Text(
-                  rawRole == 'student' ? 'Academic Information' : 'Professional Qualifications',
+                  rawRole == 'student'
+                      ? 'Academic Information'
+                      : 'Professional Qualifications',
                   style: GoogleFonts.outfit(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -2267,28 +2580,46 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 const SizedBox(height: 16),
                 if (rawRole == 'student') ...[
                   _buildResponsiveRow(isDark, [
-                    _buildInputField(isDark, 'Class', _classNameController, forceReadOnly: true),
-                    _buildInputField(isDark, 'Roll Number', _rollNumberController, forceReadOnly: true),
+                    _buildInputField(isDark, 'Class', _classNameController,
+                        forceReadOnly: true),
+                    _buildInputField(
+                        isDark, 'Roll Number', _rollNumberController,
+                        forceReadOnly: true),
                   ]),
                   const SizedBox(height: 16),
                   _buildResponsiveRow(isDark, [
-                    _buildInputField(isDark, 'Academic Session', _sessionController, forceReadOnly: true),
-                    _buildInputField(isDark, 'Admission Number', _admissionNumberController, forceReadOnly: true),
+                    _buildInputField(
+                        isDark, 'Academic Session', _sessionController,
+                        forceReadOnly: true),
+                    _buildInputField(
+                        isDark, 'Admission Number', _admissionNumberController,
+                        forceReadOnly: true),
                   ]),
                   const SizedBox(height: 16),
                   _buildResponsiveRow(isDark, [
-                    _buildInputField(isDark, 'House Team', _houseController, forceReadOnly: !_isEditing),
-                    _buildInputField(isDark, 'Alternative ID', _usernameController, forceReadOnly: true),
+                    _buildInputField(isDark, 'House Team', _houseController,
+                        forceReadOnly: !_isEditing),
+                    _buildInputField(
+                        isDark, 'Alternative ID', _usernameController,
+                        forceReadOnly: true),
                   ]),
                 ] else ...[
                   _buildResponsiveRow(isDark, [
-                    _buildInputField(isDark, 'Highest Qualification', _qualificationController, forceReadOnly: !_isEditing),
-                    _buildInputField(isDark, 'Experience (Years)', _experienceYearsController, forceReadOnly: !_isEditing),
+                    _buildInputField(isDark, 'Highest Qualification',
+                        _qualificationController,
+                        forceReadOnly: !_isEditing),
+                    _buildInputField(isDark, 'Experience (Years)',
+                        _experienceYearsController,
+                        forceReadOnly: !_isEditing),
                   ]),
                   const SizedBox(height: 16),
                   _buildResponsiveRow(isDark, [
-                    _buildInputField(isDark, 'Subject / Faculty Specialization', _specializationController, forceReadOnly: !_isEditing),
-                    _buildInputField(isDark, 'Academic Department', _classNameController, forceReadOnly: true),
+                    _buildInputField(isDark, 'Subject / Faculty Specialization',
+                        _specializationController,
+                        forceReadOnly: !_isEditing),
+                    _buildInputField(
+                        isDark, 'Academic Department', _classNameController,
+                        forceReadOnly: true),
                   ]),
                 ],
               ],
@@ -2298,11 +2629,15 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 14),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: _updateProfile,
-                  child: const Text('Update Profile', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: const Text('Update Profile',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
             ],
           );
@@ -2349,7 +2684,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         children: [
           Row(
             children: [
-              Icon(Icons.family_restroom_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+              Icon(Icons.family_restroom_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Parent & Guardian Details',
@@ -2377,17 +2713,25 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             actionWidget: _fatherPhoneController.text.isNotEmpty
                 ? IconButton(
                     tooltip: 'Call Father',
-                    icon: const Icon(Icons.call_rounded, size: 16, color: Color(0xFF3B82F6)),
-                    onPressed: () => _launchOrCopy(_fatherPhoneController.text, 'phone'),
+                    icon: const Icon(Icons.call_rounded,
+                        size: 16, color: Color(0xFF3B82F6)),
+                    onPressed: () =>
+                        _launchOrCopy(_fatherPhoneController.text, 'phone'),
                   )
                 : null,
             children: [
               _buildResponsiveRow(isDark, [
-                _buildInputField(isDark, "Father's Full Name", _fatherNameController, forceReadOnly: !_isEditing),
-                _buildInputField(isDark, "Father's Occupation", _fatherOccupationController, forceReadOnly: !_isEditing),
+                _buildInputField(
+                    isDark, "Father's Full Name", _fatherNameController,
+                    forceReadOnly: !_isEditing),
+                _buildInputField(
+                    isDark, "Father's Occupation", _fatherOccupationController,
+                    forceReadOnly: !_isEditing),
               ]),
               const SizedBox(height: 14),
-              _buildInputField(isDark, "Father's Phone Number", _fatherPhoneController, forceReadOnly: !_isEditing),
+              _buildInputField(
+                  isDark, "Father's Phone Number", _fatherPhoneController,
+                  forceReadOnly: !_isEditing),
             ],
           ),
           const SizedBox(height: 16),
@@ -2401,17 +2745,25 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             actionWidget: _motherPhoneController.text.isNotEmpty
                 ? IconButton(
                     tooltip: 'Call Mother',
-                    icon: const Icon(Icons.call_rounded, size: 16, color: Color(0xFFEC4899)),
-                    onPressed: () => _launchOrCopy(_motherPhoneController.text, 'phone'),
+                    icon: const Icon(Icons.call_rounded,
+                        size: 16, color: Color(0xFFEC4899)),
+                    onPressed: () =>
+                        _launchOrCopy(_motherPhoneController.text, 'phone'),
                   )
                 : null,
             children: [
               _buildResponsiveRow(isDark, [
-                _buildInputField(isDark, "Mother's Full Name", _motherNameController, forceReadOnly: !_isEditing),
-                _buildInputField(isDark, "Mother's Occupation", _motherOccupationController, forceReadOnly: !_isEditing),
+                _buildInputField(
+                    isDark, "Mother's Full Name", _motherNameController,
+                    forceReadOnly: !_isEditing),
+                _buildInputField(
+                    isDark, "Mother's Occupation", _motherOccupationController,
+                    forceReadOnly: !_isEditing),
               ]),
               const SizedBox(height: 14),
-              _buildInputField(isDark, "Mother's Phone Number", _motherPhoneController, forceReadOnly: !_isEditing),
+              _buildInputField(
+                  isDark, "Mother's Phone Number", _motherPhoneController,
+                  forceReadOnly: !_isEditing),
             ],
           ),
           const SizedBox(height: 16),
@@ -2425,24 +2777,35 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             actionWidget: _guardianPhoneController.text.isNotEmpty
                 ? IconButton(
                     tooltip: 'Call Guardian',
-                    icon: const Icon(Icons.call_rounded, size: 16, color: Color(0xFF10B981)),
-                    onPressed: () => _launchOrCopy(_guardianPhoneController.text, 'phone'),
+                    icon: const Icon(Icons.call_rounded,
+                        size: 16, color: Color(0xFF10B981)),
+                    onPressed: () =>
+                        _launchOrCopy(_guardianPhoneController.text, 'phone'),
                   )
                 : null,
             children: [
               _buildResponsiveRow(isDark, [
-                _buildInputField(isDark, "Guardian Name", _guardianNameController, forceReadOnly: !_isEditing),
-                _buildDropdownField(isDark, "Relationship to Student", _selectedGuardianRelation, _guardianRelations, (val) {
+                _buildInputField(
+                    isDark, "Guardian Name", _guardianNameController,
+                    forceReadOnly: !_isEditing),
+                _buildDropdownField(isDark, "Relationship to Student",
+                    _selectedGuardianRelation, _guardianRelations, (val) {
                   setState(() => _selectedGuardianRelation = val!);
                 }),
               ]),
               const SizedBox(height: 14),
               _buildResponsiveRow(isDark, [
-                _buildInputField(isDark, "Guardian Phone", _guardianPhoneController, forceReadOnly: !_isEditing),
-                _buildInputField(isDark, "Guardian Email", _guardianEmailController, forceReadOnly: !_isEditing),
+                _buildInputField(
+                    isDark, "Guardian Phone", _guardianPhoneController,
+                    forceReadOnly: !_isEditing),
+                _buildInputField(
+                    isDark, "Guardian Email", _guardianEmailController,
+                    forceReadOnly: !_isEditing),
               ]),
               const SizedBox(height: 14),
-              _buildInputField(isDark, "Guardian Residential Address", _guardianAddressController, maxLines: 2, forceReadOnly: !_isEditing),
+              _buildInputField(isDark, "Guardian Residential Address",
+                  _guardianAddressController,
+                  maxLines: 2, forceReadOnly: !_isEditing),
             ],
           ),
           const SizedBox(height: 24),
@@ -2451,11 +2814,15 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: _updateProfile,
-              child: const Text('Save Family Information', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text('Save Family Information',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
             ),
         ],
       ),
@@ -2484,21 +2851,28 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           ),
           const SizedBox(height: 16),
           _buildResponsiveRow(isDark, [
-            _buildInputField(isDark, 'Address Line 1 (Flat/House/Street)', _addressLine1Controller, forceReadOnly: !_isEditing),
-            _buildInputField(isDark, 'Address Line 2 (Apartment/Landmark)', _addressLine2Controller, forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'Address Line 1 (Flat/House/Street)',
+                _addressLine1Controller,
+                forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'Address Line 2 (Apartment/Landmark)',
+                _addressLine2Controller,
+                forceReadOnly: !_isEditing),
           ]),
           const SizedBox(height: 16),
           _buildResponsiveRow(isDark, [
-            _buildInputField(isDark, 'City', _cityController, forceReadOnly: !_isEditing),
-            _buildInputField(isDark, 'State / Province', _stateController, forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'City', _cityController,
+                forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'State / Province', _stateController,
+                forceReadOnly: !_isEditing),
           ]),
           const SizedBox(height: 16),
           _buildResponsiveRow(isDark, [
-            _buildInputField(isDark, 'Postal / Pin Code', _pincodeController, forceReadOnly: !_isEditing),
-            _buildInputField(isDark, 'Country', _countryController, forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'Postal / Pin Code', _pincodeController,
+                forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'Country', _countryController,
+                forceReadOnly: !_isEditing),
           ]),
           const SizedBox(height: 24),
-
           Text(
             'Alternative & Emergency Contacts',
             style: GoogleFonts.outfit(
@@ -2509,27 +2883,38 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           ),
           const SizedBox(height: 16),
           _buildResponsiveRow(isDark, [
-            _buildInputField(isDark, 'Alternative Email', _altEmailController, forceReadOnly: !_isEditing),
-            _buildInputField(isDark, 'Alternative Phone', _altPhoneController, forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'Alternative Email', _altEmailController,
+                forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'Alternative Phone', _altPhoneController,
+                forceReadOnly: !_isEditing),
           ]),
           const SizedBox(height: 16),
           _buildResponsiveRow(isDark, [
-            _buildInputField(isDark, 'Emergency Contact Person', _emergencyNameController, forceReadOnly: !_isEditing),
-            _buildInputField(isDark, 'Relationship (e.g. Uncle/Doctor)', _emergencyRelationController, forceReadOnly: !_isEditing),
+            _buildInputField(
+                isDark, 'Emergency Contact Person', _emergencyNameController,
+                forceReadOnly: !_isEditing),
+            _buildInputField(isDark, 'Relationship (e.g. Uncle/Doctor)',
+                _emergencyRelationController,
+                forceReadOnly: !_isEditing),
           ]),
           const SizedBox(height: 16),
-          _buildInputField(isDark, 'Emergency Contact Phone Number', _emergencyPhoneController, forceReadOnly: !_isEditing),
+          _buildInputField(isDark, 'Emergency Contact Phone Number',
+              _emergencyPhoneController,
+              forceReadOnly: !_isEditing),
           const SizedBox(height: 24),
-
           if (_isEditing)
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: _updateProfile,
-              child: const Text('Save Contact Details', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text('Save Contact Details',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
             ),
         ],
       ),
@@ -2555,16 +2940,20 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 'Experience Certificate',
                 'Police Clearance Record',
               ]
-        : [
-            'Government Photo ID Proof',
-            'Appointment / Contract Letter',
-            'Address Proof',
-          ];
+            : [
+                'Government Photo ID Proof',
+                'Appointment / Contract Letter',
+                'Address Proof',
+              ];
 
-    final uploadedMap = {for (var d in _documents) (d['document_type'] ?? ''): d};
+    final uploadedMap = {
+      for (var d in _documents) (d['document_type'] ?? ''): d
+    };
 
     // Filter out standard types to see custom documents
-    final customDocs = _documents.where((d) => !standardTypes.contains(d['document_type'])).toList();
+    final customDocs = _documents
+        .where((d) => !standardTypes.contains(d['document_type']))
+        .toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -2579,7 +2968,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 children: [
                   Text(
                     'Verification Documents & Records',
-                    style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold),
+                    style: GoogleFonts.outfit(
+                        fontSize: 15, fontWeight: FontWeight.bold),
                   ),
                   Text(
                     'Upload certified documents (PDF, JPG, PNG under 10MB).',
@@ -2595,17 +2985,23 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       child: SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-                    label: const Text('Upload Custom Document', style: TextStyle(color: Colors.white, fontSize: 12)),
+                    icon: const Icon(Icons.add_rounded,
+                        size: 16, color: Colors.white),
+                    label: const Text('Upload Custom Document',
+                        style: TextStyle(color: Colors.white, fontSize: 12)),
                     onPressed: _showCustomDocumentUploadDialog,
                   ),
                 ],
@@ -2625,11 +3021,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             const SizedBox(height: 16),
             Text(
               'Additional & Custom Records',
-              style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold),
+              style:
+                  GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             ...customDocs.map((doc) {
-              return _buildDocumentRow(isDark, doc['document_type'] ?? 'Custom Document', doc);
+              return _buildDocumentRow(
+                  isDark, doc['document_type'] ?? 'Custom Document', doc);
             }),
           ],
         ],
@@ -2658,7 +3056,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2667,7 +3066,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             children: [
               Icon(
                 hasDoc ? Icons.description_rounded : Icons.file_upload_outlined,
-                color: hasDoc ? Theme.of(context).colorScheme.primary : Colors.grey,
+                color: hasDoc
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.grey,
                 size: 20,
               ),
               const SizedBox(width: 14),
@@ -2677,12 +3078,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   children: [
                     Text(
                       docType,
-                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.inter(
+                          fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                     if (hasDoc)
                       Text(
                         '${doc['file_name'] ?? 'Uploaded Document'}$sizeText',
-                        style: GoogleFonts.inter(fontSize: 11, color: Colors.grey),
+                        style:
+                            GoogleFonts.inter(fontSize: 11, color: Colors.grey),
                         overflow: TextOverflow.ellipsis,
                       ),
                   ],
@@ -2693,29 +3096,36 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               if (hasDoc) ...[
                 IconButton(
                   tooltip: 'Preview / Download',
-                  icon: Icon(Icons.remove_red_eye_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                  icon: Icon(Icons.remove_red_eye_outlined,
+                      size: 18, color: Theme.of(context).colorScheme.primary),
                   onPressed: () => _previewDocument(doc),
                 ),
                 IconButton(
                   tooltip: 'Remove',
-                  icon: Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      size: 18, color: Color(0xFFEF4444)),
                   onPressed: () => _deleteDocument(doc['id'], docType),
                 ),
               ] else ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6)),
                   ),
-                  icon: const Icon(Icons.upload_rounded, size: 14, color: Colors.white),
-                  label: const Text('Upload', style: TextStyle(color: Colors.white, fontSize: 11)),
+                  icon: const Icon(Icons.upload_rounded,
+                      size: 14, color: Colors.white),
+                  label: const Text('Upload',
+                      style: TextStyle(color: Colors.white, fontSize: 11)),
                   onPressed: () => _pickAndUploadDocument(docType),
                 ),
               ],
             ],
           ),
-          if (rejectionReason != null && rejectionReason.toString().isNotEmpty) ...[
+          if (rejectionReason != null &&
+              rejectionReason.toString().isNotEmpty) ...[
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -2725,12 +3135,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber_rounded, size: 12, color: Color(0xFFEF4444)),
+                  const Icon(Icons.warning_amber_rounded,
+                      size: 12, color: Color(0xFFEF4444)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'Rejection reason: $rejectionReason',
-                      style: const TextStyle(fontSize: 10, color: Color(0xFFEF4444)),
+                      style: const TextStyle(
+                          fontSize: 10, color: Color(0xFFEF4444)),
                     ),
                   ),
                 ],
@@ -2771,8 +3183,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
-      child: Text(label, style: GoogleFonts.inter(fontSize: 10, color: fg, fontWeight: FontWeight.bold)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      child: Text(label,
+          style: GoogleFonts.inter(
+              fontSize: 10, color: fg, fontWeight: FontWeight.bold)),
     );
   }
 
@@ -2797,7 +3212,6 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 16),
-
           _buildDropdownField(
             isDark,
             'Visual Mode',
@@ -2839,7 +3253,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               return GestureDetector(
                 onTap: () {
                   setState(() => _selectedPrimaryColor = hex);
-                  ref.read(userAppearanceProvider.notifier).setPrimaryColor(hex);
+                  ref
+                      .read(userAppearanceProvider.notifier)
+                      .setPrimaryColor(hex);
                   _updateQuickPreferences(primaryColor: hex);
                 },
                 child: AnimatedContainer(
@@ -2851,7 +3267,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     shape: BoxShape.circle,
                     border: isSel
                         ? Border.all(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF0F172A),
                             width: 2.5,
                           )
                         : null,
@@ -2866,16 +3283,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         : null,
                   ),
                   child: isSel
-                      ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                      ? const Icon(Icons.check_rounded,
+                          size: 16, color: Colors.white)
                       : null,
                 ),
               );
             }).toList(),
           ),
           const SizedBox(height: 24),
-          Divider(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          Divider(
+              color:
+                  isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           const SizedBox(height: 20),
-
           Text(
             'System Notification & Interface Preferences',
             style: GoogleFonts.outfit(
@@ -2890,19 +3309,20 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 16),
-
           _buildResponsiveRow(isDark, [
-            _buildDropdownField(isDark, 'Interface Language', _selectedLanguage, _validLanguages, (val) {
+            _buildDropdownField(isDark, 'Interface Language', _selectedLanguage,
+                _validLanguages, (val) {
               setState(() => _selectedLanguage = val!);
               _updateQuickPreferences(language: val);
             }, alwaysEnabled: true),
-            _buildDropdownField(isDark, 'System Timezone', _selectedTimezone, _validTimezones, (val) {
+            _buildDropdownField(
+                isDark, 'System Timezone', _selectedTimezone, _validTimezones,
+                (val) {
               setState(() => _selectedTimezone = val!);
               _updateQuickPreferences(timezone: val);
             }, alwaysEnabled: true),
           ]),
           const SizedBox(height: 16),
-
           _buildPreferenceSwitch(
             isDark,
             'Email Notifications',
@@ -2952,7 +3372,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   Widget _buildActivityLogTab(bool isDark) {
     final filteredLogs = _selectedLogModule == 'All'
         ? _logs
-        : _logs.where((l) => (l['module'] ?? '').toString().toLowerCase() == _selectedLogModule.toLowerCase()).toList();
+        : _logs
+            .where((l) =>
+                (l['module'] ?? '').toString().toLowerCase() ==
+                _selectedLogModule.toLowerCase())
+            .toList();
 
     return Column(
       children: [
@@ -2963,14 +3387,22 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             children: [
               Text(
                 'Audit Trail History (${filteredLogs.length})',
-                style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold),
+                style: GoogleFonts.outfit(
+                    fontSize: 14, fontWeight: FontWeight.bold),
               ),
               AppSearchableDropdown<String>.fromMenuItems(
                 value: _selectedLogModule,
                 underline: const SizedBox(),
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                style: TextStyle(color: isDark ? Colors.white : Colors.black, fontSize: 12),
-                items: ['All', 'Profile', 'Authentication', 'System', 'Academics'].map((m) {
+                style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black, fontSize: 12),
+                items: [
+                  'All',
+                  'Profile',
+                  'Authentication',
+                  'System',
+                  'Academics'
+                ].map((m) {
                   return DropdownMenuItem(value: m, child: Text('Filter: $m'));
                 }).toList(),
                 onChanged: (val) {
@@ -2987,9 +3419,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.history_toggle_off_rounded, size: 40, color: Colors.grey),
+                      const Icon(Icons.history_toggle_off_rounded,
+                          size: 40, color: Colors.grey),
                       const SizedBox(height: 8),
-                      Text('No activity logs found for $_selectedLogModule.', style: const TextStyle(color: Colors.grey)),
+                      Text('No activity logs found for $_selectedLogModule.',
+                          style: const TextStyle(color: Colors.grey)),
                     ],
                   ),
                 )
@@ -3000,7 +3434,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   itemBuilder: (context, idx) {
                     final log = filteredLogs[idx];
                     final timeStr = log['created_at'] != null
-                        ? DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.parse(log['created_at']).toLocal())
+                        ? DateFormat('MMM dd, yyyy hh:mm a')
+                            .format(DateTime.parse(log['created_at']).toLocal())
                         : '';
 
                     return Row(
@@ -3008,10 +3443,15 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.history_toggle_off_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                          child: Icon(Icons.history_toggle_off_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -3023,14 +3463,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                                 style: GoogleFonts.inter(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               Text(
                                 'IP: ${log['ip_address'] ?? '127.0.0.1'} | Module: ${log['module'] ?? 'System'}',
                                 style: GoogleFonts.inter(
                                   fontSize: 11,
-                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? Colors.white60
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -3040,7 +3484,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           timeStr,
                           style: GoogleFonts.inter(
                             fontSize: 11,
-                            color: isDark ? Colors.white60 : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? Colors.white60
+                                : const Color(0xFF94A3B8),
                           ),
                         ),
                       ],
@@ -3066,7 +3512,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3080,7 +3527,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   const SizedBox(width: 8),
                   Text(
                     title,
-                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold),
+                    style: GoogleFonts.outfit(
+                        fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -3094,7 +3542,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     );
   }
 
-  Widget _buildPreferenceSwitch(bool isDark, String title, String subtitle, bool val, ValueChanged<bool>? onChange) {
+  Widget _buildPreferenceSwitch(bool isDark, String title, String subtitle,
+      bool val, ValueChanged<bool>? onChange) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -3188,14 +3637,19 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           controller: controller,
           readOnly: forceReadOnly,
           maxLines: maxLines,
-          style: TextStyle(color: isDark ? Colors.white : Colors.black, fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : Colors.black, fontSize: 13),
           decoration: InputDecoration(
-            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            fillColor:
+                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             filled: true,
             hintText: 'Enter $label',
             hintStyle: const TextStyle(color: Colors.grey),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
         ),
       ],
@@ -3249,7 +3703,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     );
   }
 
-  Widget _buildDatePickerField(bool isDark, String label, TextEditingController controller) {
+  Widget _buildDatePickerField(
+      bool isDark, String label, TextEditingController controller) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -3265,13 +3720,19 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         TextField(
           controller: controller,
           readOnly: true,
-          style: TextStyle(color: isDark ? Colors.white : Colors.black, fontSize: 13),
+          style: TextStyle(
+              color: isDark ? Colors.white : Colors.black, fontSize: 13),
           decoration: InputDecoration(
-            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            fillColor:
+                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             filled: true,
-            suffixIcon: const Icon(Icons.calendar_today_outlined, size: 16, color: Colors.grey),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            suffixIcon: const Icon(Icons.calendar_today_outlined,
+                size: 16, color: Colors.grey),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
           onTap: !_isEditing
               ? null
@@ -3282,7 +3743,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       if (controller.text.contains('/')) {
                         final p = controller.text.split('/');
                         if (p.length == 3) {
-                          initDate = DateTime(int.parse(p[2]), int.parse(p[0]), int.parse(p[1]));
+                          initDate = DateTime(int.parse(p[2]), int.parse(p[0]),
+                              int.parse(p[1]));
                         }
                       } else if (controller.text.contains('-')) {
                         initDate = DateTime.parse(controller.text);
@@ -3292,7 +3754,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
                   final date = await showDatePicker(
                     context: context,
-                    initialDate: initDate.isAfter(DateTime.now()) ? DateTime.now() : initDate,
+                    initialDate: initDate.isAfter(DateTime.now())
+                        ? DateTime.now()
+                        : initDate,
                     firstDate: DateTime(1920),
                     lastDate: DateTime.now(),
                   );
@@ -3307,7 +3771,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
   Widget _buildAboutMeCard(bool isDark) {
     final joiningDate = _profile['joining_date'] != null
-        ? DateFormat('MMM dd, yyyy').format(DateTime.parse(_profile['joining_date']))
+        ? DateFormat('MMM dd, yyyy')
+            .format(DateTime.parse(_profile['joining_date']))
         : 'Jan 01, 2023';
 
     return Container(
@@ -3321,7 +3786,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         children: [
           Text(
             'About Me',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
+            style:
+                GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -3335,10 +3801,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             ),
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: _isEditing ? const EdgeInsets.all(8) : EdgeInsets.zero,
-              fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              contentPadding:
+                  _isEditing ? const EdgeInsets.all(8) : EdgeInsets.zero,
+              fillColor:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
               filled: _isEditing,
-              border: _isEditing ? OutlineInputBorder(borderRadius: BorderRadius.circular(6)) : InputBorder.none,
+              border: _isEditing
+                  ? OutlineInputBorder(borderRadius: BorderRadius.circular(6))
+                  : InputBorder.none,
               hintText: 'Tell us about yourself...',
             ),
           ),
@@ -3346,24 +3816,34 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Member Since', style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
-              Text(joiningDate, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
+              Text('Member Since',
+                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+              Text(joiningDate,
+                  style: GoogleFonts.inter(
+                      fontSize: 11, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Account Role', style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+              Text('Account Role',
+                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   (_profile['role'] ?? 'user').toString().toUpperCase(),
-                  style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -3389,14 +3869,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         children: [
           Text(
             'Security & Trust Badges',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
+            style:
+                GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
           ),
           const SizedBox(height: 10),
-          _buildTrustRow('Email Verification', emailVerified, Icons.mark_email_read_rounded),
+          _buildTrustRow('Email Verification', emailVerified,
+              Icons.mark_email_read_rounded),
           const SizedBox(height: 8),
-          _buildTrustRow('Phone Verification', phoneVerified, Icons.phone_android_rounded),
+          _buildTrustRow(
+              'Phone Verification', phoneVerified, Icons.phone_android_rounded),
           const SizedBox(height: 8),
-          _buildTrustRow('Two-Factor Authentication', twoFactorEnabled, Icons.verified_user_rounded),
+          _buildTrustRow('Two-Factor Authentication', twoFactorEnabled,
+              Icons.verified_user_rounded),
         ],
       ),
     );
@@ -3408,15 +3892,19 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       children: [
         Row(
           children: [
-            Icon(icon, size: 14, color: isVerified ? const Color(0xFF10B981) : Colors.grey),
+            Icon(icon,
+                size: 14,
+                color: isVerified ? const Color(0xFF10B981) : Colors.grey),
             const SizedBox(width: 6),
-            Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+            Text(label,
+                style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
           ],
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
-            color: (isVerified ? const Color(0xFF10B981) : Colors.grey).withValues(alpha: 0.15),
+            color: (isVerified ? const Color(0xFF10B981) : Colors.grey)
+                .withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(4),
           ),
           child: Text(
@@ -3441,7 +3929,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3461,13 +3950,17 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Password', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
-                  Text('••••••••', style: TextStyle(color: Colors.grey)),
+                  Text('Password',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.bold)),
+                  const Text('••••••••', style: TextStyle(color: Colors.grey)),
                 ],
               ),
               TextButton(
                 onPressed: _showChangePasswordDialog,
-                child: Text('Change', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                child: Text('Change',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary)),
               ),
             ],
           ),
@@ -3478,10 +3971,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Two-Factor Authentication', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                  Text('Two-Factor Authentication',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.bold)),
                   Text(
-                    twoFactorEnabled ? 'TOTP Enabled (Authenticator App)' : 'Disabled',
-                    style: TextStyle(color: twoFactorEnabled ? const Color(0xFF10B981) : Colors.grey, fontSize: 11),
+                    twoFactorEnabled
+                        ? 'TOTP Enabled (Authenticator App)'
+                        : 'Disabled',
+                    style: TextStyle(
+                        color: twoFactorEnabled
+                            ? const Color(0xFF10B981)
+                            : Colors.grey,
+                        fontSize: 11),
                   ),
                 ],
               ),
@@ -3499,8 +4000,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             ],
           ),
           const Divider(),
-          _buildSecurityStatRow(isDark, 'Login Devices', '${_sessions.length} Devices'),
-          _buildSecurityStatRow(isDark, 'Active Sessions', '${_sessions.where((s) => s['expires_at'] != null).length} Sessions'),
+          _buildSecurityStatRow(
+              isDark, 'Login Devices', '${_sessions.length} Devices'),
+          _buildSecurityStatRow(isDark, 'Active Sessions',
+              '${_sessions.where((s) => s['expires_at'] != null).length} Sessions'),
           const SizedBox(height: 12),
           InkWell(
             onTap: _showManageSessionsDialog,
@@ -3509,10 +4012,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               children: [
                 Text(
                   'Manage Security',
-                  style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(width: 4),
-                Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.arrow_forward_rounded,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
               ],
             ),
           ),
@@ -3527,10 +4034,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
+          Text(label,
+              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
           Text(
             value,
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+            style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -3543,7 +4054,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3563,7 +4075,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 onTap: _showManageSessionsDialog,
                 child: Text(
                   'View All',
-                  style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+                  style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -3572,11 +4087,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           if (_sessions.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16.0),
-              child: Center(child: Text('No active sessions found.', style: TextStyle(color: Colors.grey))),
+              child: Center(
+                  child: Text('No active sessions found.',
+                      style: TextStyle(color: Colors.grey))),
             )
           else
             ..._sessions.take(4).map((session) {
-              final isCurrent = session['is_current'] == true || session == _sessions.first;
+              final isCurrent =
+                  session['is_current'] == true || session == _sessions.first;
               final lastActive = session['last_active'] != null
                   ? DateTime.parse(session['last_active'])
                   : DateTime.now();
@@ -3594,7 +4112,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 child: Row(
                   children: [
                     Icon(
-                      session['device_name'] == 'Windows' || session['device_name'] == 'MacOS'
+                      session['device_name'] == 'Windows' ||
+                              session['device_name'] == 'MacOS'
                           ? Icons.laptop_chromebook_rounded
                           : Icons.phone_android_rounded,
                       size: 20,
@@ -3607,11 +4126,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         children: [
                           Text(
                             '${session['device_name'] ?? 'Device'} • ${session['browser_name'] ?? 'Browser'}',
-                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                            style: GoogleFonts.inter(
+                                fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           Text(
                             session['location'] ?? 'Local Network',
-                            style: GoogleFonts.inter(fontSize: 10, color: Colors.grey),
+                            style: GoogleFonts.inter(
+                                fontSize: 10, color: Colors.grey),
                           ),
                         ],
                       ),
@@ -3619,15 +4140,21 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     if (isCurrent)
                       const Text(
                         'Active now',
-                        style: TextStyle(color: Color(0xFF10B981), fontSize: 10, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            color: Color(0xFF10B981),
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold),
                       )
                     else ...[
-                      Text(timeAgo, style: const TextStyle(color: Colors.grey, fontSize: 10)),
+                      Text(timeAgo,
+                          style: const TextStyle(
+                              color: Colors.grey, fontSize: 10)),
                       const SizedBox(width: 8),
                       IconButton(
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        icon: const Icon(Icons.cancel_outlined, size: 14, color: Color(0xFFEF4444)),
+                        icon: const Icon(Icons.cancel_outlined,
+                            size: 14, color: Color(0xFFEF4444)),
                         onPressed: () => _revokeSession(session['id']),
                       ),
                     ],
@@ -3646,7 +4173,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3660,7 +4188,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             ),
           ),
           const SizedBox(height: 12),
-          _buildQuickActionItem(Icons.lock_open_rounded, 'Change Password', _showChangePasswordDialog),
+          _buildQuickActionItem(Icons.lock_open_rounded, 'Change Password',
+              _showChangePasswordDialog),
           _buildQuickActionItem(
             Icons.verified_user_outlined,
             'Manage Two-Factor Authentication',
@@ -3672,8 +4201,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               }
             },
           ),
-          _buildQuickActionItem(Icons.devices_other_rounded, 'Manage Active Sessions', _showManageSessionsDialog),
-          _buildQuickActionItem(Icons.cloud_download_outlined, 'Download My Data (GDPR)', _downloadMyData),
+          _buildQuickActionItem(Icons.devices_other_rounded,
+              'Manage Active Sessions', _showManageSessionsDialog),
+          _buildQuickActionItem(Icons.cloud_download_outlined,
+              'Download My Data (GDPR)', _downloadMyData),
           _buildQuickActionItem(
             Icons.logout_rounded,
             'Sign Out',
@@ -3686,13 +4217,15 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     );
   }
 
-  Widget _buildQuickActionItem(IconData icon, String title, VoidCallback onTap) {
+  Widget _buildQuickActionItem(
+      IconData icon, String title, VoidCallback onTap) {
     return Material(
       color: Colors.transparent,
       child: ListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
-        leading: Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+        leading:
+            Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         title: Text(title, style: GoogleFonts.inter(fontSize: 12)),
         trailing: const Icon(Icons.chevron_right_rounded, size: 16),
         onTap: onTap,
@@ -3706,7 +4239,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3726,7 +4260,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 onTap: () {
                   final rawRole = _profile['role']?.toString().toLowerCase();
                   if (rawRole == 'super_admin' || rawRole == 'admin') {
-                    context.go('/admin/audit-log?search=${_profile['email'] ?? ''}');
+                    context.go(
+                        '/admin/audit-log?search=${_profile['email'] ?? ''}');
                   } else {
                     _tabController.animateTo(5);
                   }
@@ -3746,7 +4281,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           if (_logs.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24.0),
-              child: Center(child: Text('No recent account activity logged.', style: TextStyle(color: Colors.grey))),
+              child: Center(
+                  child: Text('No recent account activity logged.',
+                      style: TextStyle(color: Colors.grey))),
             )
           else
             Table(
@@ -3760,7 +4297,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               children: [
                 TableRow(
                   decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0))),
+                    border: Border(
+                        bottom: BorderSide(
+                            color: isDark
+                                ? Colors.white10
+                                : const Color(0xFFE2E8F0))),
                   ),
                   children: [
                     _buildTableHeader(isDark, 'Activity'),
@@ -3772,15 +4313,21 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 ),
                 ..._logs.take(6).map((log) {
                   final dateStr = log['created_at'] != null
-                      ? DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.parse(log['created_at']).toLocal())
+                      ? DateFormat('MMM dd, yyyy hh:mm a')
+                          .format(DateTime.parse(log['created_at']).toLocal())
                       : '';
 
                   return TableRow(
                     decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFF1F5F9))),
+                      border: Border(
+                          bottom: BorderSide(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFF1F5F9))),
                     ),
                     children: [
-                      _buildTableCell(isDark, log['event_type'] ?? 'Log', isBold: true),
+                      _buildTableCell(isDark, log['event_type'] ?? 'Log',
+                          isBold: true),
                       _buildTableCell(isDark, log['action'] ?? ''),
                       _buildTableCell(isDark, log['ip_address'] ?? '127.0.0.1'),
                       _buildTableCell(isDark, log['status'] ?? 'Success'),

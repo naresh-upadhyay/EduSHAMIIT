@@ -113,7 +113,8 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     visualDensity: VisualDensity.compact,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
@@ -129,15 +130,19 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
               height: 36,
               child: TextField(
                 controller: _searchController,
-                onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
+                onChanged: (val) =>
+                    setState(() => _searchQuery = val.trim().toLowerCase()),
                 style: const TextStyle(fontSize: 12.5),
                 decoration: InputDecoration(
                   hintText: 'Search hostel, wing, floor...',
                   hintStyle: TextStyle(
                     fontSize: 12,
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
                   ),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 16, color: Color(0xFF64748B)),
+                  prefixIcon: const Icon(Icons.search_rounded,
+                      size: 16, color: Color(0xFF64748B)),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 14),
@@ -148,15 +153,23 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                         )
                       : null,
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  fillColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
-                    borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    borderSide: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0)),
                   ),
                 ),
               ),
@@ -183,14 +196,18 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                               Icon(
                                 Icons.apartment_outlined,
                                 size: 40,
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFFCBD5E1),
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFFCBD5E1),
                               ),
                               const SizedBox(height: 10),
                               Text(
                                 'No Hostel Buildings',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF1E293B),
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -198,7 +215,9 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                 'Add your first building above',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -210,14 +229,20 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         itemBuilder: (context, index) {
                           final building = filteredBuildings[index];
-                          final isExpanded = _expandedBuildings[building.id] ?? false;
+                          final isExpanded =
+                              _expandedBuildings[building.id] ?? false;
 
                           // Color accent for building icon matching screenshot
                           Color bIconColor = const Color(0xFF2563EB);
                           Color bIconBg = const Color(0xFFEFF6FF);
-                          if (building.name.contains('Girls') || building.genderPolicy == 'GIRLS') {
-                            bIconColor = index % 2 == 0 ? const Color(0xFFDB2777) : const Color(0xFF9333EA);
-                            bIconBg = index % 2 == 0 ? const Color(0xFFFCE7F3) : const Color(0xFFF3E8FF);
+                          if (building.name.contains('Girls') ||
+                              building.genderPolicy == 'GIRLS') {
+                            bIconColor = index % 2 == 0
+                                ? const Color(0xFFDB2777)
+                                : const Color(0xFF9333EA);
+                            bIconBg = index % 2 == 0
+                                ? const Color(0xFFFCE7F3)
+                                : const Color(0xFFF3E8FF);
                           } else if (building.name.contains('Boys Hostel B')) {
                             bIconColor = const Color(0xFF16A34A);
                             bIconBg = const Color(0xFFDCFCE7);
@@ -230,17 +255,23 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                               InkWell(
                                 onTap: () {
                                   setState(() {
-                                    _expandedBuildings[building.id] = !isExpanded;
+                                    _expandedBuildings[building.id] =
+                                        !isExpanded;
                                   });
                                   notifier.selectBuilding(building.id);
                                 },
-                                hoverColor: isDark ? const Color(0xFF334155) : const Color(0xFFF8FAFC),
+                                hoverColor: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFF8FAFC),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 8),
                                   child: Row(
                                     children: [
                                       Icon(
-                                        isExpanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                                        isExpanded
+                                            ? Icons.expand_more_rounded
+                                            : Icons.chevron_right_rounded,
                                         size: 18,
                                         color: const Color(0xFF64748B),
                                       ),
@@ -249,7 +280,8 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                         padding: const EdgeInsets.all(4),
                                         decoration: BoxDecoration(
                                           color: bIconBg,
-                                          borderRadius: BorderRadius.circular(6),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
                                         ),
                                         child: Icon(
                                           Icons.apartment_rounded,
@@ -266,16 +298,22 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF1E293B),
                                           ),
                                         ),
                                       ),
                                       // Floors count chip
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                                          borderRadius: BorderRadius.circular(4),
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFF1F5F9),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
                                         ),
                                         child: Text(
                                           '${building.floors.length} floors',
@@ -288,43 +326,69 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                       const SizedBox(width: 4),
                                       // Context menu
                                       PopupMenuButton<String>(
-                                        icon: const Icon(Icons.more_vert, size: 16, color: Color(0xFF94A3B8)),
+                                        icon: const Icon(Icons.more_vert,
+                                            size: 16, color: Color(0xFF94A3B8)),
                                         padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(minWidth: 140),
+                                        constraints:
+                                            const BoxConstraints(minWidth: 140),
                                         onSelected: (action) async {
                                           if (action == 'add_floor') {
                                             showDialog(
                                               context: context,
-                                              builder: (ctx) => AddEditFloorDialog(preselectedBuildingId: building.id),
+                                              builder: (ctx) =>
+                                                  AddEditFloorDialog(
+                                                      preselectedBuildingId:
+                                                          building.id),
                                             );
                                           } else if (action == 'edit') {
                                             showDialog(
                                               context: context,
-                                              builder: (ctx) => AddEditBuildingDialog(building: building),
+                                              builder: (ctx) =>
+                                                  AddEditBuildingDialog(
+                                                      building: building),
                                             );
                                           } else if (action == 'delete') {
-                                            final confirmed = await showDialog<bool>(
+                                            final confirmed =
+                                                await showDialog<bool>(
                                               context: context,
                                               builder: (ctx) => AlertDialog(
-                                                title: const Text('Delete Building'),
-                                                content: Text('Are you sure you want to delete "${building.name}" and all associated floors?'),
+                                                title: const Text(
+                                                    'Delete Building'),
+                                                content: Text(
+                                                    'Are you sure you want to delete "${building.name}" and all associated floors?'),
                                                 actions: [
-                                                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                                  TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              ctx, false),
+                                                      child:
+                                                          const Text('Cancel')),
                                                   ElevatedButton(
-                                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                                    onPressed: () => Navigator.pop(ctx, true),
-                                                    child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                                    style: ElevatedButton
+                                                        .styleFrom(
+                                                            backgroundColor:
+                                                                Colors.red),
+                                                    onPressed: () =>
+                                                        Navigator.pop(
+                                                            ctx, true),
+                                                    child: const Text('Delete',
+                                                        style: TextStyle(
+                                                            color:
+                                                                Colors.white)),
                                                   ),
                                                 ],
                                               ),
                                             );
                                             if (confirmed == true) {
-                                              final ok = await notifier.service.deleteBuilding(building.id);
+                                              final ok = await notifier.service
+                                                  .deleteBuilding(building.id);
                                               if (ok) {
-                                                notifier.showSuccess('Building deleted');
+                                                notifier.showSuccess(
+                                                    'Building deleted');
                                                 notifier.refreshAll();
                                               } else {
-                                                notifier.showError('Failed to delete building');
+                                                notifier.showError(
+                                                    'Failed to delete building');
                                               }
                                             }
                                           }
@@ -332,15 +396,20 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                         itemBuilder: (ctx) => [
                                           const PopupMenuItem(
                                             value: 'add_floor',
-                                            child: Text('Add Floor', style: TextStyle(fontSize: 13)),
+                                            child: Text('Add Floor',
+                                                style: TextStyle(fontSize: 13)),
                                           ),
                                           const PopupMenuItem(
                                             value: 'edit',
-                                            child: Text('Edit Building', style: TextStyle(fontSize: 13)),
+                                            child: Text('Edit Building',
+                                                style: TextStyle(fontSize: 13)),
                                           ),
                                           const PopupMenuItem(
                                             value: 'delete',
-                                            child: Text('Delete Building', style: TextStyle(fontSize: 13, color: Colors.red)),
+                                            child: Text('Delete Building',
+                                                style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: Colors.red)),
                                           ),
                                         ],
                                       ),
@@ -352,28 +421,43 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                               // Floors under building
                               if (isExpanded)
                                 ...building.floors.map((floor) {
-                                  final isFloorExpanded = _expandedFloors[floor.id] ?? false;
-                                  final isFloorSelected = state.selectedFloorId == floor.id;
+                                  final isFloorExpanded =
+                                      _expandedFloors[floor.id] ?? false;
+                                  final isFloorSelected =
+                                      state.selectedFloorId == floor.id;
 
                                   return Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       InkWell(
                                         onTap: () {
                                           setState(() {
-                                            _expandedFloors[floor.id] = !isFloorExpanded;
+                                            _expandedFloors[floor.id] =
+                                                !isFloorExpanded;
                                           });
-                                          notifier.selectFloor(building.id, floor.id);
+                                          notifier.selectFloor(
+                                              building.id, floor.id);
                                         },
                                         child: Container(
                                           color: isFloorSelected
-                                              ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF))
+                                              ? (isDark
+                                                  ? const Color(0xFF1E3A8A)
+                                                      .withValues(alpha: 0.3)
+                                                  : const Color(0xFFEFF6FF))
                                               : Colors.transparent,
-                                          padding: const EdgeInsets.only(left: 24, right: 10, top: 6, bottom: 6),
+                                          padding: const EdgeInsets.only(
+                                              left: 24,
+                                              right: 10,
+                                              top: 6,
+                                              bottom: 6),
                                           child: Row(
                                             children: [
                                               Icon(
-                                                isFloorExpanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded,
+                                                isFloorExpanded
+                                                    ? Icons.expand_more_rounded
+                                                    : Icons
+                                                        .chevron_right_rounded,
                                                 size: 16,
                                                 color: const Color(0xFF64748B),
                                               ),
@@ -381,7 +465,11 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                               Icon(
                                                 Icons.layers_outlined,
                                                 size: 15,
-                                                color: isFloorSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                                                color: isFloorSelected
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                    : const Color(0xFF64748B),
                                               ),
                                               const SizedBox(width: 6),
                                               Expanded(
@@ -389,70 +477,122 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                                   floor.floorName,
                                                   maxLines: 1,
                                                   softWrap: false,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   style: TextStyle(
                                                     fontSize: 12.5,
-                                                    fontWeight: isFloorSelected ? FontWeight.w600 : FontWeight.w500,
+                                                    fontWeight: isFloorSelected
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w500,
                                                     color: isFloorSelected
-                                                        ? Theme.of(context).colorScheme.primary
-                                                        : (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+                                                        ? Theme.of(context)
+                                                            .colorScheme
+                                                            .primary
+                                                        : (isDark
+                                                            ? const Color(
+                                                                0xFFE2E8F0)
+                                                            : const Color(
+                                                                0xFF334155)),
                                                   ),
                                                 ),
                                               ),
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 1),
                                                 decoration: BoxDecoration(
-                                                  color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                                                  borderRadius: BorderRadius.circular(4),
+                                                  color: isDark
+                                                      ? const Color(0xFF334155)
+                                                      : const Color(0xFFF1F5F9),
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
                                                 ),
                                                 child: Text(
                                                   '${floor.roomsCount} rooms',
-                                                  style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                                  style: const TextStyle(
+                                                      fontSize: 10,
+                                                      color: Color(0xFF64748B)),
                                                 ),
                                               ),
                                               PopupMenuButton<String>(
-                                                icon: const Icon(Icons.more_vert, size: 15, color: Color(0xFF94A3B8)),
+                                                icon: const Icon(
+                                                    Icons.more_vert,
+                                                    size: 15,
+                                                    color: Color(0xFF94A3B8)),
                                                 padding: EdgeInsets.zero,
                                                 onSelected: (action) async {
                                                   if (action == 'add_room') {
                                                     showDialog(
                                                       context: context,
-                                                      builder: (ctx) => AddEditRoomDialog(
-                                                        preselectedBuildingId: building.id,
-                                                        preselectedFloorId: floor.id,
+                                                      builder: (ctx) =>
+                                                          AddEditRoomDialog(
+                                                        preselectedBuildingId:
+                                                            building.id,
+                                                        preselectedFloorId:
+                                                            floor.id,
                                                       ),
                                                     );
-                                                  } else if (action == 'edit_floor') {
+                                                  } else if (action ==
+                                                      'edit_floor') {
                                                     showDialog(
                                                       context: context,
-                                                      builder: (ctx) => AddEditFloorDialog(
-                                                        defaultBuilding: building,
+                                                      builder: (ctx) =>
+                                                          AddEditFloorDialog(
+                                                        defaultBuilding:
+                                                            building,
                                                         floor: floor,
                                                       ),
                                                     );
-                                                  } else if (action == 'delete_floor') {
-                                                    final confirmed = await showDialog<bool>(
+                                                  } else if (action ==
+                                                      'delete_floor') {
+                                                    final confirmed =
+                                                        await showDialog<bool>(
                                                       context: context,
-                                                      builder: (ctx) => AlertDialog(
-                                                        title: const Text('Delete Floor'),
-                                                        content: Text('Are you sure you want to delete "${floor.floorName}"?'),
+                                                      builder: (ctx) =>
+                                                          AlertDialog(
+                                                        title: const Text(
+                                                            'Delete Floor'),
+                                                        content: Text(
+                                                            'Are you sure you want to delete "${floor.floorName}"?'),
                                                         actions: [
-                                                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                                          TextButton(
+                                                              onPressed: () =>
+                                                                  Navigator.pop(
+                                                                      ctx,
+                                                                      false),
+                                                              child: const Text(
+                                                                  'Cancel')),
                                                           ElevatedButton(
-                                                            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                                            onPressed: () => Navigator.pop(ctx, true),
-                                                            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                                            style: ElevatedButton
+                                                                .styleFrom(
+                                                                    backgroundColor:
+                                                                        Colors
+                                                                            .red),
+                                                            onPressed: () =>
+                                                                Navigator.pop(
+                                                                    ctx, true),
+                                                            child: const Text(
+                                                                'Delete',
+                                                                style: TextStyle(
+                                                                    color: Colors
+                                                                        .white)),
                                                           ),
                                                         ],
                                                       ),
                                                     );
                                                     if (confirmed == true) {
-                                                      final ok = await notifier.service.deleteFloor(floor.id);
+                                                      final ok = await notifier
+                                                          .service
+                                                          .deleteFloor(
+                                                              floor.id);
                                                       if (ok) {
-                                                        notifier.showSuccess('Floor deleted');
+                                                        notifier.showSuccess(
+                                                            'Floor deleted');
                                                         notifier.refreshAll();
                                                       } else {
-                                                        notifier.showError('Failed to delete floor');
+                                                        notifier.showError(
+                                                            'Failed to delete floor');
                                                       }
                                                     }
                                                   }
@@ -460,15 +600,22 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                                 itemBuilder: (ctx) => [
                                                   const PopupMenuItem(
                                                     value: 'add_room',
-                                                    child: Text('Add Room', style: TextStyle(fontSize: 12)),
+                                                    child: Text('Add Room',
+                                                        style: TextStyle(
+                                                            fontSize: 12)),
                                                   ),
                                                   const PopupMenuItem(
                                                     value: 'edit_floor',
-                                                    child: Text('Edit Floor', style: TextStyle(fontSize: 12)),
+                                                    child: Text('Edit Floor',
+                                                        style: TextStyle(
+                                                            fontSize: 12)),
                                                   ),
                                                   const PopupMenuItem(
                                                     value: 'delete_floor',
-                                                    child: Text('Delete Floor', style: TextStyle(fontSize: 12, color: Colors.red)),
+                                                    child: Text('Delete Floor',
+                                                        style: TextStyle(
+                                                            fontSize: 12,
+                                                            color: Colors.red)),
                                                   ),
                                                 ],
                                               ),
@@ -478,21 +625,32 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                       ),
 
                                       // Rooms under floor
-                                      if (isFloorExpanded && floor.rooms.isNotEmpty)
+                                      if (isFloorExpanded &&
+                                          floor.rooms.isNotEmpty)
                                         ...floor.rooms.map((room) {
-                                          final isRoomSelected = state.selectedRoomId == room.id;
+                                          final isRoomSelected =
+                                              state.selectedRoomId == room.id;
                                           return InkWell(
                                             onTap: () {
                                               notifier.selectRoom(room.id);
                                             },
                                             child: Container(
-                                              padding: const EdgeInsets.only(left: 48, right: 10, top: 4, bottom: 4),
+                                              padding: const EdgeInsets.only(
+                                                  left: 48,
+                                                  right: 10,
+                                                  top: 4,
+                                                  bottom: 4),
                                               child: Row(
                                                 children: [
                                                   Icon(
                                                     Icons.meeting_room_outlined,
                                                     size: 14,
-                                                    color: isRoomSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
+                                                    color: isRoomSelected
+                                                        ? Theme.of(context)
+                                                            .colorScheme
+                                                            .primary
+                                                        : const Color(
+                                                            0xFF94A3B8),
                                                   ),
                                                   const SizedBox(width: 6),
                                                   Expanded(
@@ -500,48 +658,96 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                                       room.roomNumber,
                                                       maxLines: 1,
                                                       softWrap: false,
-                                                      overflow: TextOverflow.ellipsis,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
                                                       style: TextStyle(
                                                         fontSize: 12,
-                                                        fontWeight: isRoomSelected ? FontWeight.w600 : FontWeight.w400,
+                                                        fontWeight:
+                                                            isRoomSelected
+                                                                ? FontWeight
+                                                                    .w600
+                                                                : FontWeight
+                                                                    .w400,
                                                         color: isRoomSelected
-                                                            ? Theme.of(context).colorScheme.primary
-                                                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                                            ? Theme.of(context)
+                                                                .colorScheme
+                                                                .primary
+                                                            : (isDark
+                                                                ? const Color(
+                                                                    0xFFCBD5E1)
+                                                                : const Color(
+                                                                    0xFF475569)),
                                                       ),
                                                     ),
                                                   ),
                                                   PopupMenuButton<String>(
-                                                    icon: const Icon(Icons.more_vert, size: 14, color: Color(0xFF94A3B8)),
+                                                    icon: const Icon(
+                                                        Icons.more_vert,
+                                                        size: 14,
+                                                        color:
+                                                            Color(0xFF94A3B8)),
                                                     padding: EdgeInsets.zero,
                                                     onSelected: (action) async {
                                                       if (action == 'edit') {
                                                         showDialog(
                                                           context: context,
-                                                          builder: (ctx) => AddEditRoomDialog(treeRoom: room),
+                                                          builder: (ctx) =>
+                                                              AddEditRoomDialog(
+                                                                  treeRoom:
+                                                                      room),
                                                         );
-                                                      } else if (action == 'delete') {
-                                                        final confirmed = await showDialog<bool>(
+                                                      } else if (action ==
+                                                          'delete') {
+                                                        final confirmed =
+                                                            await showDialog<
+                                                                bool>(
                                                           context: context,
-                                                          builder: (ctx) => AlertDialog(
-                                                            title: const Text('Delete Room'),
-                                                            content: Text('Are you sure you want to delete room "${room.roomNumber}"?'),
+                                                          builder: (ctx) =>
+                                                              AlertDialog(
+                                                            title: const Text(
+                                                                'Delete Room'),
+                                                            content: Text(
+                                                                'Are you sure you want to delete room "${room.roomNumber}"?'),
                                                             actions: [
-                                                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                                              TextButton(
+                                                                  onPressed: () =>
+                                                                      Navigator.pop(
+                                                                          ctx,
+                                                                          false),
+                                                                  child: const Text(
+                                                                      'Cancel')),
                                                               ElevatedButton(
-                                                                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                                                                onPressed: () => Navigator.pop(ctx, true),
-                                                                child: const Text('Delete', style: TextStyle(color: Colors.white)),
+                                                                style: ElevatedButton
+                                                                    .styleFrom(
+                                                                        backgroundColor:
+                                                                            Colors.red),
+                                                                onPressed: () =>
+                                                                    Navigator.pop(
+                                                                        ctx,
+                                                                        true),
+                                                                child: const Text(
+                                                                    'Delete',
+                                                                    style: TextStyle(
+                                                                        color: Colors
+                                                                            .white)),
                                                               ),
                                                             ],
                                                           ),
                                                         );
                                                         if (confirmed == true) {
-                                                          final ok = await notifier.service.deleteRoom(room.id);
+                                                          final ok =
+                                                              await notifier
+                                                                  .service
+                                                                  .deleteRoom(
+                                                                      room.id);
                                                           if (ok) {
-                                                            notifier.showSuccess('Room deleted');
-                                                            notifier.refreshAll();
+                                                            notifier.showSuccess(
+                                                                'Room deleted');
+                                                            notifier
+                                                                .refreshAll();
                                                           } else {
-                                                            notifier.showError('Failed to delete room');
+                                                            notifier.showError(
+                                                                'Failed to delete room');
                                                           }
                                                         }
                                                       }
@@ -549,11 +755,18 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                                     itemBuilder: (ctx) => [
                                                       const PopupMenuItem(
                                                         value: 'edit',
-                                                        child: Text('Edit Room', style: TextStyle(fontSize: 12)),
+                                                        child: Text('Edit Room',
+                                                            style: TextStyle(
+                                                                fontSize: 12)),
                                                       ),
                                                       const PopupMenuItem(
                                                         value: 'delete',
-                                                        child: Text('Delete Room', style: TextStyle(fontSize: 12, color: Colors.red)),
+                                                        child: Text(
+                                                            'Delete Room',
+                                                            style: TextStyle(
+                                                                fontSize: 12,
+                                                                color: Colors
+                                                                    .red)),
                                                       ),
                                                     ],
                                                   ),

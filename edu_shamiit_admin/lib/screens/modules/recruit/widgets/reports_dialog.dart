@@ -20,22 +20,26 @@ class _ReportsDialogState extends State<ReportsDialog> {
     {
       'id': 'policies',
       'title': 'Policy Register',
-      'desc': 'Complete list of institutional policies, current version, review frequency and owner.'
+      'desc':
+          'Complete list of institutional policies, current version, review frequency and owner.'
     },
     {
       'id': 'documents',
       'title': 'Document Register',
-      'desc': 'All uploaded HR documents, access permissions, department allocation and file size.'
+      'desc':
+          'All uploaded HR documents, access permissions, department allocation and file size.'
     },
     {
       'id': 'expiring',
       'title': 'Expiring Documents Report',
-      'desc': 'Documents due to expire or up for statutory compliance review within 90 days.'
+      'desc':
+          'Documents due to expire or up for statutory compliance review within 90 days.'
     },
     {
       'id': 'compliance',
       'title': 'Acknowledgement Compliance Report',
-      'desc': 'Employee sign-off completion metrics, pending acknowledgements and overdue staff list.'
+      'desc':
+          'Employee sign-off completion metrics, pending acknowledgements and overdue staff list.'
     },
   ];
 
@@ -69,10 +73,12 @@ class _ReportsDialogState extends State<ReportsDialog> {
     try {
       final res = await _api.getString('/hr/reports/$_selectedReport');
       if (mounted) {
-        downloadFile(res, 'hr_${_selectedReport}_report_${DateTime.now().millisecondsSinceEpoch}.csv');
+        downloadFile(res,
+            'hr_${_selectedReport}_report_${DateTime.now().millisecondsSinceEpoch}.csv');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Report exported successfully (${res.length} bytes downloaded).'),
+            content: Text(
+                'Report exported successfully (${res.length} bytes downloaded).'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -80,7 +86,9 @@ class _ReportsDialogState extends State<ReportsDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to download report: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Failed to download report: $e'),
+              backgroundColor: Colors.red),
         );
       }
     }
@@ -110,10 +118,15 @@ class _ReportsDialogState extends State<ReportsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.assessment_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
+                        child: Icon(Icons.assessment_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -125,7 +138,9 @@ class _ReportsDialogState extends State<ReportsDialog> {
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -133,7 +148,9 @@ class _ReportsDialogState extends State<ReportsDialog> {
                               'Export institutional compliance records, policy registers and audit registries.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                           ],
@@ -172,13 +189,20 @@ class _ReportsDialogState extends State<ReportsDialog> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
-                                  : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.08)
+                                  : (isDark
+                                      ? const Color(0xFF1E293B)
+                                      : const Color(0xFFF8FAFC)),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isSelected
                                     ? Theme.of(context).colorScheme.primary
-                                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                    : (isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFE2E8F0)),
                                 width: isSelected ? 1.5 : 1.0,
                               ),
                             ),
@@ -190,7 +214,11 @@ class _ReportsDialogState extends State<ReportsDialog> {
                                     Icon(
                                       Icons.table_chart_outlined,
                                       size: 16,
-                                      color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
+                                      color: isSelected
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : const Color(0xFF64748B),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -199,7 +227,11 @@ class _ReportsDialogState extends State<ReportsDialog> {
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13,
-                                          color: isSelected ? Theme.of(context).colorScheme.primary : null,
+                                          color: isSelected
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                              : null,
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -211,7 +243,9 @@ class _ReportsDialogState extends State<ReportsDialog> {
                                   r['desc']!,
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
                                   ),
                                 ),
                               ],
@@ -234,14 +268,23 @@ class _ReportsDialogState extends State<ReportsDialog> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Expanded(
-                              child: Text('Report Data Preview (First 50 Rows)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis),
+                              child: Text('Report Data Preview (First 50 Rows)',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13),
+                                  overflow: TextOverflow.ellipsis),
                             ),
                             const SizedBox(width: 8),
                             ElevatedButton.icon(
                               onPressed: _downloadReport,
-                              icon: const Icon(Icons.download_rounded, size: 14, color: Colors.white),
-                              label: const Text('Export CSV', style: TextStyle(color: Colors.white, fontSize: 12)),
-                              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
+                              icon: const Icon(Icons.download_rounded,
+                                  size: 14, color: Colors.white),
+                              label: const Text('Export CSV',
+                                  style: TextStyle(
+                                      color: Colors.white, fontSize: 12)),
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.primary),
                             ),
                           ],
                         ),
@@ -253,16 +296,25 @@ class _ReportsDialogState extends State<ReportsDialog> {
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                    color: isDark
+                                        ? const Color(0xFF1E293B)
+                                        : const Color(0xFFF1F5F9),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                    border: Border.all(
+                                        color: isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFE2E8F0)),
                                   ),
                                   child: SingleChildScrollView(
                                     scrollDirection: Axis.horizontal,
                                     child: SingleChildScrollView(
                                       child: SelectableText(
-                                        _csvPreview ?? 'No preview data available.',
-                                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5),
+                                        _csvPreview ??
+                                            'No preview data available.',
+                                        style: const TextStyle(
+                                            fontFamily: 'monospace',
+                                            fontSize: 11,
+                                            height: 1.5),
                                       ),
                                     ),
                                   ),

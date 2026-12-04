@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
 import 'transport_header_and_tabs.dart';
 
 class StudentLiveTrackingTab extends StatefulWidget {
@@ -48,7 +49,6 @@ class StudentLiveTrackingTab extends StatefulWidget {
 }
 
 class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
-  bool _satelliteTiles = false;
   late String _availStatus;
   late bool _shareLocation;
   late TextEditingController _noteCtrl;
@@ -100,6 +100,261 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
     try {
       widget.mapController.move(target, 14.2);
     } catch (_) {}
+  }
+
+  void _fitRouteBounds([MapController? customController]) {
+    final ctrl = customController ?? widget.mapController;
+    final pts = <LatLng>[
+      ...widget.routePolyline,
+      ...widget.overview.stops
+          .where((s) => s.latitude != null && s.longitude != null)
+          .map((s) => LatLng(s.latitude!, s.longitude!)),
+      if (widget.overview.gps.hasCoordinates)
+        LatLng(widget.overview.gps.latitude!, widget.overview.gps.longitude!),
+    ];
+    if (pts.length < 2) {
+      _recenterMap();
+      return;
+    }
+    try {
+      ctrl.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints(pts),
+          padding: const EdgeInsets.all(36),
+        ),
+      );
+    } catch (_) {
+      _recenterMap();
+    }
+  }
+
+  List<Marker> _buildMapMarkers({
+    required List<TransportStopItem> stopPoints,
+    required TransportStopItem? schoolStop,
+    required StudentStopCard? myStop,
+    required LatLng? myStopPoint,
+    required LatLng? busPoint,
+    required String busLabel,
+  }) {
+    final gps = widget.overview.gps;
+    final o = widget.overview;
+    return [
+      ...stopPoints.map((s) {
+        if (s.isMyStop || (schoolStop != null && s.id == schoolStop.id)) {
+          return Marker(
+            point: LatLng(s.latitude!, s.longitude!),
+            width: 0,
+            height: 0,
+            child: const SizedBox.shrink(),
+          );
+        }
+        return Marker(
+          point: LatLng(s.latitude!, s.longitude!),
+          width: 22,
+          height: 22,
+          child: Tooltip(
+            message: '${s.stopName} (${s.scheduledTime ?? ''})',
+            child: Container(
+              decoration: BoxDecoration(
+                color: s.isCompleted ? TransportTheme.green : Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: s.isCompleted ? Colors.white : const Color(0xFF4F46E5),
+                  width: 3,
+                ),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+              ),
+            ),
+          ),
+        );
+      }),
+      if (myStopPoint != null)
+        Marker(
+          point: myStopPoint,
+          width: 155,
+          height: 68,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: TransportTheme.green,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2.5),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6)],
+                ),
+                child: const Icon(Icons.home_rounded, color: Colors.white, size: 18),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: TransportTheme.green.withValues(alpha: 0.5)),
+                  boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                ),
+                child: Text(
+                  'My Stop (${myStop?.pickupStopName ?? ''})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF166534),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (schoolStop != null)
+        Marker(
+          point: LatLng(schoolStop.latitude!, schoolStop.longitude!),
+          width: 110,
+          height: 58,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: TransportTheme.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2.5),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6)],
+                ),
+                child: const Icon(Icons.school_rounded, color: Colors.white, size: 18),
+              ),
+              const SizedBox(height: 2),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                ),
+                child: Text(
+                  schoolStop.stopName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: TransportTheme.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (busPoint != null)
+        Marker(
+          point: busPoint,
+          width: 170,
+          height: 92,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: gps.isLive
+                        ? TransportTheme.green.withValues(alpha: 0.45)
+                        : TransportTheme.amber.withValues(alpha: 0.55),
+                  ),
+                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      busLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: TransportTheme.textPrimary,
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: gps.isLive ? TransportTheme.green : TransportTheme.amber,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          gps.isLive
+                              ? (o.eta.etaMyStopMinutes != null
+                                  ? '${o.eta.etaMyStopMinutes} min away'
+                                  : 'On Route')
+                              : 'Last Known',
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: gps.isLive ? TransportTheme.green : TransportTheme.amber,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 3),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2.5),
+                  boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
+                ),
+                child: const Icon(
+                  Icons.directions_bus_filled_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  void _openFullscreenMap({
+    required List<LatLng> polylinePoints,
+    required List<Marker> markers,
+    required String busLabel,
+  }) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _FullScreenStudentMapPage(
+          overview: widget.overview,
+          initialCenter: _defaultMapCenter(),
+          polylinePoints: polylinePoints,
+          markers: markers,
+          busLabel: busLabel,
+          lastUpdatedText: _formatLastUpdated(widget.overview.gps.lastUpdated),
+          onRefresh: widget.onRefresh,
+          onSwitchDirection: widget.onSwitchDirection,
+        ),
+      ),
+    );
   }
 
   String _formatLastUpdated(DateTime? dt) {
@@ -359,339 +614,210 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
 
           const SizedBox(height: 10),
 
-          // Interactive Map Area (matches Visual References 2 & 3)
-          Container(
-            height: 290,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: TransportTheme.border),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x120F172A),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: Stack(
-                children: [
-                  FlutterMap(
-                    mapController: widget.mapController,
-                    options: MapOptions(
-                      initialCenter: _defaultMapCenter(),
-                      initialZoom: 13.6,
+          // Interactive Map Area (Spacious mobile-first viewport + 1-tap Fullscreen)
+          Builder(
+            builder: (ctx) {
+              final markers = _buildMapMarkers(
+                stopPoints: stopPoints,
+                schoolStop: schoolStop,
+                myStop: myStop,
+                myStopPoint: myStopPoint,
+                busPoint: busPoint,
+                busLabel: busLabel,
+              );
+              final double mapHeight = (MediaQuery.sizeOf(ctx).height * 0.48).clamp(360.0, 480.0);
+
+              return Container(
+                height: mapHeight,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: TransportTheme.border),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x140F172A),
+                      blurRadius: 14,
+                      offset: Offset(0, 4),
                     ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(19),
+                  child: Stack(
                     children: [
-                      TileLayer(
-                        urlTemplate: _satelliteTiles
-                            ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-                            : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.shamiit.edu_shamiit_academic',
+                      FlutterMap(
+                        mapController: widget.mapController,
+                        options: MapOptions(
+                          initialCenter: _defaultMapCenter(),
+                          initialZoom: 13.6,
+                        ),
+                        children: [
+                          TileLayer(
+                            urlTemplate: kOsmTileUrlTemplate,
+                            userAgentPackageName: 'com.shamiit.edu_shamiit_academic',
+                            maxZoom: 19,
+                          ),
+                          if (polylinePoints.length >= 2)
+                            PolylineLayer(
+                              polylines: [
+                                Polyline(
+                                  points: polylinePoints,
+                                  strokeWidth: 5.5,
+                                  color: const Color(0xFF4F46E5),
+                                ),
+                              ],
+                            ),
+                          MarkerLayer(markers: markers),
+                        ],
                       ),
-                      if (polylinePoints.length >= 2)
-                        PolylineLayer(
-                          polylines: [
-                            Polyline(
-                              points: polylinePoints,
-                              strokeWidth: 5.5,
-                              color: const Color(0xFF4F46E5),
+
+                      // Top-left Direction Switcher (Pickup / Drop)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: const [
+                              BoxShadow(color: Colors.black12, blurRadius: 6),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _MapToggleChip(
+                                label: 'Pickup',
+                                selected: o.tripDirection == 'pickup',
+                                onTap: () => widget.onSwitchDirection('pickup'),
+                              ),
+                              _MapToggleChip(
+                                label: 'Drop',
+                                selected: o.tripDirection == 'drop',
+                                onTap: () => widget.onSwitchDirection('drop'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Top-right Fullscreen Map Button
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => _openFullscreenMap(
+                              polylinePoints: polylinePoints,
+                              markers: markers,
+                              busLabel: busLabel,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: const [
+                                  BoxShadow(color: Colors.black12, blurRadius: 6),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.fullscreen_rounded, size: 17, color: TransportTheme.primary),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Fullscreen',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: TransportTheme.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Bottom-left Live ETA Pill
+                      Positioned(
+                        left: 10,
+                        bottom: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: const [
+                              BoxShadow(color: Colors.black12, blurRadius: 6),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: gps.isLive ? TransportTheme.green : statusDotColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                o.eta.etaMyStopMinutes != null
+                                    ? 'ETA ${o.eta.etaMyStopMinutes} min'
+                                    : (gps.isLive ? 'On Route' : calc.label),
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: TransportTheme.textPrimary,
+                                ),
+                              ),
+                              if (o.eta.distanceToMyStopKm != null) ...[
+                                Text(
+                                  ' • ${o.eta.distanceToMyStopKm} km',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: TransportTheme.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Bottom-right Recenter & Fit Bounds Controls
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: Column(
+                          children: [
+                            _MapCircleAction(
+                              icon: Icons.my_location_rounded,
+                              tooltip: 'Recenter',
+                              onTap: _recenterMap,
+                            ),
+                            const SizedBox(height: 8),
+                            _MapCircleAction(
+                              icon: Icons.zoom_out_map_rounded,
+                              tooltip: 'Fit Full Route',
+                              onTap: _fitRouteBounds,
                             ),
                           ],
                         ),
-                      MarkerLayer(
-                        markers: [
-                          // Route stop markers (excluding myStop & final school marker which have richer pins)
-                          ...stopPoints.map((s) {
-                            if (s.isMyStop ||
-                                (schoolStop != null && s.id == schoolStop.id)) {
-                              return Marker(
-                                point: LatLng(s.latitude!, s.longitude!),
-                                width: 0,
-                                height: 0,
-                                child: const SizedBox.shrink(),
-                              );
-                            }
-                            return Marker(
-                              point: LatLng(s.latitude!, s.longitude!),
-                              width: 22,
-                              height: 22,
-                              child: Tooltip(
-                                message: '${s.stopName} (${s.scheduledTime ?? ''})',
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: s.isCompleted
-                                        ? TransportTheme.green
-                                        : Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: s.isCompleted
-                                          ? Colors.white
-                                          : const Color(0xFF4F46E5),
-                                      width: 3,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(color: Colors.black26, blurRadius: 4),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }),
-
-                          // Student My Stop Marker (Green Home Pin + Callout)
-                          if (myStopPoint != null)
-                            Marker(
-                              point: myStopPoint,
-                              width: 155,
-                              height: 68,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: TransportTheme.green,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2.5),
-                                      boxShadow: const [
-                                        BoxShadow(color: Colors.black26, blurRadius: 6),
-                                      ],
-                                    ),
-                                    child: const Icon(Icons.home_rounded,
-                                        color: Colors.white, size: 18),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFECFDF5),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                          color: TransportTheme.green.withValues(alpha: 0.5)),
-                                      boxShadow: const [
-                                        BoxShadow(color: Colors.black12, blurRadius: 4),
-                                      ],
-                                    ),
-                                    child: Text(
-                                      'My Stop (${myStop?.pickupStopName ?? ''})',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: const Color(0xFF166534),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                          // School Destination Marker (Purple Flag Pin)
-                          if (schoolStop != null)
-                            Marker(
-                              point: LatLng(schoolStop.latitude!, schoolStop.longitude!),
-                              width: 110,
-                              height: 58,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: TransportTheme.primary,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2.5),
-                                      boxShadow: const [
-                                        BoxShadow(color: Colors.black26, blurRadius: 6),
-                                      ],
-                                    ),
-                                    child: const Icon(Icons.school_rounded,
-                                        color: Colors.white, size: 18),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
-                                      boxShadow: const [
-                                        BoxShadow(color: Colors.black12, blurRadius: 4),
-                                      ],
-                                    ),
-                                    child: Text(
-                                      schoolStop.stopName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: TransportTheme.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                          // Live / Last Known Bus Marker + Callout
-                          if (busPoint != null)
-                            Marker(
-                              point: busPoint,
-                              width: 170,
-                              height: 92,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: gps.isLive
-                                            ? TransportTheme.green.withValues(alpha: 0.45)
-                                            : TransportTheme.amber.withValues(alpha: 0.55),
-                                      ),
-                                      boxShadow: const [
-                                        BoxShadow(color: Colors.black26, blurRadius: 8),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          busLabel,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: GoogleFonts.inter(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800,
-                                            color: TransportTheme.textPrimary,
-                                          ),
-                                        ),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              width: 6,
-                                              height: 6,
-                                              decoration: BoxDecoration(
-                                                color: gps.isLive
-                                                    ? TransportTheme.green
-                                                    : TransportTheme.amber,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              gps.isLive
-                                                  ? (o.eta.etaMyStopMinutes != null
-                                                      ? '${o.eta.etaMyStopMinutes} min away'
-                                                      : 'On Route')
-                                                  : 'Last Known',
-                                              style: GoogleFonts.inter(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w700,
-                                                color: gps.isLive
-                                                    ? TransportTheme.green
-                                                    : TransportTheme.amber,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF59E0B),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2.5),
-                                      boxShadow: const [
-                                        BoxShadow(color: Colors.black38, blurRadius: 6),
-                                      ],
-                                    ),
-                                    child: const Icon(
-                                      Icons.directions_bus_filled_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
                       ),
                     ],
                   ),
-
-                  // Top-left Direction Switcher (Pickup / Drop)
-                  Positioned(
-                    top: 10,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black12, blurRadius: 6),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _MapToggleChip(
-                            label: 'Pickup',
-                            selected: o.tripDirection == 'pickup',
-                            onTap: () => widget.onSwitchDirection('pickup'),
-                          ),
-                          _MapToggleChip(
-                            label: 'Drop',
-                            selected: o.tripDirection == 'drop',
-                            onTap: () => widget.onSwitchDirection('drop'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Bottom-right Recenter & Layer Controls (matches Visual Ref 3)
-                  Positioned(
-                    right: 10,
-                    bottom: 10,
-                    child: Column(
-                      children: [
-                        _MapCircleAction(
-                          icon: Icons.my_location_rounded,
-                          tooltip: 'Recenter',
-                          onTap: _recenterMap,
-                        ),
-                        const SizedBox(height: 8),
-                        _MapCircleAction(
-                          icon: _satelliteTiles
-                              ? Icons.map_outlined
-                              : Icons.layers_outlined,
-                          tooltip: _satelliteTiles ? 'Street Map' : 'Satellite Map',
-                          onTap: () => setState(() => _satelliteTiles = !_satelliteTiles),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
 
           const SizedBox(height: 12),
@@ -1110,21 +1236,24 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
                   ],
                 ),
                 if (_availStatus != 'not_travelling')
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(
-                      'Share my live GPS pin with Driver',
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+                  Material(
+                    color: Colors.transparent,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(
+                        'Share my live GPS pin with Driver',
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
+                      value: _shareLocation,
+                      activeThumbColor: TransportTheme.green,
+                      onChanged: _updatingAvail
+                          ? null
+                          : (val) => _submitAvailability(_availStatus, val),
                     ),
-                    value: _shareLocation,
-                    activeThumbColor: TransportTheme.green,
-                    onChanged: _updatingAvail
-                        ? null
-                        : (val) => _submitAvailability(_availStatus, val),
                   ),
               ],
             ),
@@ -1377,6 +1506,344 @@ class _ActionPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+class _FullScreenStudentMapPage extends StatefulWidget {
+  final StudentTransportOverview overview;
+  final LatLng initialCenter;
+  final List<LatLng> polylinePoints;
+  final List<Marker> markers;
+  final String busLabel;
+  final String lastUpdatedText;
+  final Future<void> Function() onRefresh;
+  final ValueChanged<String> onSwitchDirection;
+
+  const _FullScreenStudentMapPage({
+    required this.overview,
+    required this.initialCenter,
+    required this.polylinePoints,
+    required this.markers,
+    required this.busLabel,
+    required this.lastUpdatedText,
+    required this.onRefresh,
+    required this.onSwitchDirection,
+  });
+
+  @override
+  State<_FullScreenStudentMapPage> createState() => _FullScreenStudentMapPageState();
+}
+
+class _FullScreenStudentMapPageState extends State<_FullScreenStudentMapPage> {
+  final MapController _fsCtrl = MapController();
+  double _zoom = 14.0;
+  late String _direction;
+
+  @override
+  void initState() {
+    super.initState();
+    _direction = widget.overview.tripDirection;
+  }
+
+  void _fitBounds() {
+    final pts = <LatLng>[
+      ...widget.polylinePoints,
+      ...widget.overview.stops
+          .where((s) => s.latitude != null && s.longitude != null)
+          .map((s) => LatLng(s.latitude!, s.longitude!)),
+      if (widget.overview.gps.hasCoordinates)
+        LatLng(widget.overview.gps.latitude!, widget.overview.gps.longitude!),
+    ];
+    if (pts.length < 2) {
+      _fsCtrl.move(widget.initialCenter, 14.5);
+      return;
+    }
+    try {
+      _fsCtrl.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints(pts),
+          padding: const EdgeInsets.fromLTRB(40, 110, 40, 140),
+        ),
+      );
+    } catch (_) {
+      _fsCtrl.move(widget.initialCenter, 14.5);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final o = widget.overview;
+    final gps = o.gps;
+    final calc = o.calculatedStatus;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F172A),
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _fsCtrl,
+            options: MapOptions(
+              initialCenter: widget.initialCenter,
+              initialZoom: _zoom,
+              minZoom: 3,
+              maxZoom: 19,
+              onMapReady: _fitBounds,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: kOsmTileUrlTemplate,
+                userAgentPackageName: 'com.shamiit.edu_shamiit_academic',
+                maxZoom: 19,
+              ),
+              if (widget.polylinePoints.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: widget.polylinePoints,
+                      strokeWidth: 6.0,
+                      color: const Color(0xFF4F46E5),
+                    ),
+                  ],
+                ),
+              MarkerLayer(markers: widget.markers),
+            ],
+          ),
+
+          // Top Floating Bar
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 4)),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.arrow_back_rounded, color: TransportTheme.textPrimary, size: 21),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${widget.busLabel} • ${o.route?.routeName ?? 'Route'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: TransportTheme.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  '${calc.label} • ${widget.lastUpdatedText}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: gps.isLive ? TransportTheme.green : TransportTheme.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Refresh',
+                            onPressed: widget.onRefresh,
+                            icon: const Icon(Icons.refresh_rounded, color: TransportTheme.primary, size: 20),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.95),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6)],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _MapToggleChip(
+                            label: 'Pickup',
+                            selected: _direction == 'pickup',
+                            onTap: () {
+                              setState(() => _direction = 'pickup');
+                              widget.onSwitchDirection('pickup');
+                            },
+                          ),
+                          _MapToggleChip(
+                            label: 'Drop',
+                            selected: _direction == 'drop',
+                            onTap: () {
+                              setState(() => _direction = 'drop');
+                              widget.onSwitchDirection('drop');
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Bottom-Right Map Controls
+          Positioned(
+            right: 12,
+            bottom: 126,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _MapCircleAction(
+                    icon: Icons.my_location_rounded,
+                    tooltip: 'Recenter',
+                    onTap: () {
+                      _zoom = 15.0;
+                      _fsCtrl.move(widget.initialCenter, _zoom);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  _MapCircleAction(
+                    icon: Icons.zoom_out_map_rounded,
+                    tooltip: 'Fit Full Route',
+                    onTap: _fitBounds,
+                  ),
+                  const SizedBox(height: 8),
+                  _MapCircleAction(
+                    icon: Icons.add_rounded,
+                    tooltip: 'Zoom In',
+                    onTap: () {
+                      _zoom = (_zoom + 1.0).clamp(3.0, 19.0);
+                      _fsCtrl.move(_fsCtrl.camera.center, _zoom);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  _MapCircleAction(
+                    icon: Icons.remove_rounded,
+                    tooltip: 'Zoom Out',
+                    onTap: () {
+                      _zoom = (_zoom - 1.0).clamp(3.0, 19.0);
+                      _fsCtrl.move(_fsCtrl.camera.center, _zoom);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Bottom Floating ETA & My Stop Card
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.96),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 4)),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: TransportTheme.primarySoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.directions_bus_filled_rounded, color: TransportTheme.primary, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            o.myStopCard != null
+                                ? 'My Stop: ${o.myStopCard!.pickupStopName}'
+                                : 'Next: ${o.eta.nextStopName.isNotEmpty ? o.eta.nextStopName : '--'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: TransportTheme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            o.eta.etaMyStopMinutes != null
+                                ? 'ETA ${o.eta.etaMyStopMinutes} min (${o.eta.distanceToMyStopKm ?? '--'} km) • School ${o.eta.schoolEtaClock.isNotEmpty ? o.eta.schoolEtaClock : '--'}'
+                                : 'Next Stop: ${o.eta.nextStopName.isNotEmpty ? o.eta.nextStopName : '--'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: TransportTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: gps.isLive ? TransportTheme.greenSoft : TransportTheme.amberSoft,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        gps.isLive ? 'LIVE' : 'STANDBY',
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: gps.isLive ? TransportTheme.green : TransportTheme.amber,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

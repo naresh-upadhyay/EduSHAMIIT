@@ -53,8 +53,10 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
   double _uploadProgress = 0.0;
   List<dynamic> _categories = [];
 
-  List<String> _documentTypes = HRLookupHelper.instance.getCachedLabels('HR_DOCUMENT_TYPE');
-  List<String> _accessLevels = HRLookupHelper.instance.getCachedLabels('DOCUMENT_ACCESS_LEVEL');
+  List<String> _documentTypes =
+      HRLookupHelper.instance.getCachedLabels('HR_DOCUMENT_TYPE');
+  List<String> _accessLevels =
+      HRLookupHelper.instance.getCachedLabels('DOCUMENT_ACCESS_LEVEL');
 
   @override
   void initState() {
@@ -72,12 +74,15 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
   }
 
   Future<void> _loadLookups([bool forceRefresh = true]) async {
-    final types = await HRLookupHelper.instance.getLookupLabels('HR_DOCUMENT_TYPE', forceRefresh: forceRefresh);
-    final levels = await HRLookupHelper.instance.getLookupLabels('DOCUMENT_ACCESS_LEVEL', forceRefresh: forceRefresh);
+    final types = await HRLookupHelper.instance
+        .getLookupLabels('HR_DOCUMENT_TYPE', forceRefresh: forceRefresh);
+    final levels = await HRLookupHelper.instance
+        .getLookupLabels('DOCUMENT_ACCESS_LEVEL', forceRefresh: forceRefresh);
     if (mounted) {
       setState(() {
         _documentTypes = types;
-        if (!_documentTypes.contains(_documentType) && _documentTypes.isNotEmpty) {
+        if (!_documentTypes.contains(_documentType) &&
+            _documentTypes.isNotEmpty) {
           _documentType = _documentTypes.first;
         }
         _accessLevels = levels;
@@ -118,7 +123,16 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'],
+        allowedExtensions: [
+          'pdf',
+          'doc',
+          'docx',
+          'xls',
+          'xlsx',
+          'jpg',
+          'jpeg',
+          'png'
+        ],
         withData: true,
       );
 
@@ -128,7 +142,9 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
         if (file.size > 25 * 1024 * 1024) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('File exceeds 25MB limit'), backgroundColor: Colors.red),
+            const SnackBar(
+                content: Text('File exceeds 25MB limit'),
+                backgroundColor: Colors.red),
           );
           return;
         }
@@ -148,7 +164,9 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error picking file: $e'), backgroundColor: Colors.red),
+        SnackBar(
+            content: Text('Error picking file: $e'),
+            backgroundColor: Colors.red),
       );
     }
   }
@@ -177,7 +195,8 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
   }
 
   String _normalizeAccessLevel(String val) {
-    final clean = val.trim().toUpperCase().replaceAll(' ', '_').replaceAll('-', '_');
+    final clean =
+        val.trim().toUpperCase().replaceAll(' ', '_').replaceAll('-', '_');
     switch (clean) {
       case 'PRIVATE':
         return 'PRIVATE';
@@ -202,14 +221,18 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
 
     if (_fileBytes == null || _fileName == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a document file to upload'), backgroundColor: Colors.red),
+        const SnackBar(
+            content: Text('Please select a document file to upload'),
+            backgroundColor: Colors.red),
       );
       return;
     }
 
     if (_expiryDate != null && _expiryDate!.isBefore(_issueDate)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Expiry date cannot be before issue date'), backgroundColor: Colors.red),
+        const SnackBar(
+            content: Text('Expiry date cannot be before issue date'),
+            backgroundColor: Colors.red),
       );
       return;
     }
@@ -253,7 +276,8 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
       request.fields['tags'] = _tagsController.text.trim();
 
       if (_employeeController.text.trim().isNotEmpty) {
-        request.fields['linked_employee_name'] = _employeeController.text.trim();
+        request.fields['linked_employee_name'] =
+            _employeeController.text.trim();
       }
       if (_expiryDate != null) {
         request.fields['expiry_date'] = _dateFormat.format(_expiryDate!);
@@ -281,7 +305,9 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
         if (mounted) {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Document uploaded successfully!'), backgroundColor: Colors.green),
+            const SnackBar(
+                content: Text('Document uploaded successfully!'),
+                backgroundColor: Colors.green),
           );
         }
       } else {
@@ -299,7 +325,10 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload failed: ${e.toString().replaceAll('Exception:', '').trim()}'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text(
+                  'Upload failed: ${e.toString().replaceAll('Exception:', '').trim()}'),
+              backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -333,10 +362,15 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(Icons.cloud_upload_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
+                          child: Icon(Icons.cloud_upload_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 24),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -348,7 +382,9 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -356,7 +392,9 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                                 'Securely store institutional records, employee files, contracts and certifications.',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                 ),
                               ),
                             ],
@@ -383,12 +421,17 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 24, horizontal: 16),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: _fileName != null ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+                              color: _fileName != null
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFFCBD5E1),
                               width: _fileName != null ? 1.5 : 1.0,
                               style: BorderStyle.solid,
                             ),
@@ -396,16 +439,24 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                           child: Column(
                             children: [
                               Icon(
-                                _fileName != null ? Icons.check_circle_rounded : Icons.file_upload_outlined,
-                                color: _fileName != null ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
+                                _fileName != null
+                                    ? Icons.check_circle_rounded
+                                    : Icons.file_upload_outlined,
+                                color: _fileName != null
+                                    ? const Color(0xFF10B981)
+                                    : Theme.of(context).colorScheme.primary,
                                 size: 36,
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                _fileName != null ? _fileName! : 'Click to browse or drop file here',
+                                _fileName != null
+                                    ? _fileName!
+                                    : 'Click to browse or drop file here',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: _fileName != null ? const Color(0xFF10B981) : const Color(0xFF0F172A),
+                                  color: _fileName != null
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -413,7 +464,8 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                                 _fileName != null
                                     ? 'File size: ${_formatBytes(_fileSize)}'
                                     : 'Supported: PDF, DOC, DOCX, XLS, XLSX, JPG, PNG (Max 25MB)',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -421,7 +473,9 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                       ),
                       if (_isUploading) ...[
                         const SizedBox(height: 12),
-                        LinearProgressIndicator(value: _uploadProgress, color: Theme.of(context).colorScheme.primary),
+                        LinearProgressIndicator(
+                            value: _uploadProgress,
+                            color: Theme.of(context).colorScheme.primary),
                       ],
                       const SizedBox(height: 20),
                       // Form Fields
@@ -432,26 +486,40 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                             flex: 3,
                             child: TextFormField(
                               controller: _nameController,
-                              validator: (v) => v == null || v.trim().isEmpty ? 'Document name required' : null,
+                              validator: (v) => v == null || v.trim().isEmpty
+                                  ? 'Document name required'
+                                  : null,
                               decoration: InputDecoration(
                                 labelText: 'Document Name *',
                                 hintText: 'e.g. Employee Handbook 2026',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                             ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
                             flex: 2,
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               isExpanded: true,
-                              initialValue: _documentTypes.contains(_documentType) ? _documentType : (_documentTypes.isNotEmpty ? _documentTypes.first : null),
+                              initialValue:
+                                  _documentTypes.contains(_documentType)
+                                      ? _documentType
+                                      : (_documentTypes.isNotEmpty
+                                          ? _documentTypes.first
+                                          : null),
                               decoration: InputDecoration(
                                 labelText: 'Document Type *',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
-                              items: _documentTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                              onChanged: (v) => setState(() => _documentType = v ?? _documentType),
+                              items: _documentTypes
+                                  .map((t) => DropdownMenuItem(
+                                      value: t, child: Text(t)))
+                                  .toList(),
+                              onChanged: (v) => setState(
+                                  () => _documentType = v ?? _documentType),
                             ),
                           ),
                         ],
@@ -460,30 +528,46 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                       Row(
                         children: [
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               isExpanded: true,
                               initialValue: _selectedCategory,
                               decoration: InputDecoration(
                                 labelText: 'Category *',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
-                              items: _categories.map<DropdownMenuItem<String>>((c) {
-                                return DropdownMenuItem(value: c['name'] as String, child: Text(c['name'] as String));
+                              items: _categories
+                                  .map<DropdownMenuItem<String>>((c) {
+                                return DropdownMenuItem(
+                                    value: c['name'] as String,
+                                    child: Text(c['name'] as String));
                               }).toList(),
-                              onChanged: (v) => setState(() => _selectedCategory = v),
+                              onChanged: (v) =>
+                                  setState(() => _selectedCategory = v),
                             ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               isExpanded: true,
-                              initialValue: _accessLevels.contains(_accessLevel) ? _accessLevel : (_accessLevels.isNotEmpty ? _accessLevels.first : null),
+                              initialValue: _accessLevels.contains(_accessLevel)
+                                  ? _accessLevel
+                                  : (_accessLevels.isNotEmpty
+                                      ? _accessLevels.first
+                                      : null),
                               decoration: InputDecoration(
                                 labelText: 'Access Level *',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
-                              items: _accessLevels.map((l) => DropdownMenuItem(value: l, child: Text(l))).toList(),
-                              onChanged: (v) => setState(() => _accessLevel = v ?? _accessLevel),
+                              items: _accessLevels
+                                  .map((l) => DropdownMenuItem(
+                                      value: l, child: Text(l)))
+                                  .toList(),
+                              onChanged: (v) => setState(
+                                  () => _accessLevel = v ?? _accessLevel),
                             ),
                           ),
                           const SizedBox(width: 16),
@@ -492,7 +576,8 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                               controller: _departmentController,
                               decoration: InputDecoration(
                                 labelText: 'Department',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                             ),
                           ),
@@ -507,7 +592,8 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                               decoration: InputDecoration(
                                 labelText: 'Linked Employee (Optional)',
                                 hintText: 'e.g. Dr. Ramesh Kumar',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                             ),
                           ),
@@ -518,7 +604,8 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                               decoration: InputDecoration(
                                 labelText: 'Tags (comma-separated)',
                                 hintText: 'handbook, rules, onboarding',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8)),
                               ),
                             ),
                           ),
@@ -533,8 +620,11 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                               child: InputDecorator(
                                 decoration: InputDecoration(
                                   labelText: 'Issue Date',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  suffixIcon: const Icon(
+                                      Icons.calendar_today_rounded,
+                                      size: 18),
                                 ),
                                 child: Text(_dateFormat.format(_issueDate)),
                               ),
@@ -547,10 +637,15 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                               child: InputDecorator(
                                 decoration: InputDecoration(
                                   labelText: 'Expiry Date (Optional)',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  suffixIcon: const Icon(
+                                      Icons.calendar_today_rounded,
+                                      size: 18),
                                 ),
-                                child: Text(_expiryDate != null ? _dateFormat.format(_expiryDate!) : 'None'),
+                                child: Text(_expiryDate != null
+                                    ? _dateFormat.format(_expiryDate!)
+                                    : 'None'),
                               ),
                             ),
                           ),
@@ -561,10 +656,15 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                               child: InputDecorator(
                                 decoration: InputDecoration(
                                   labelText: 'Review Date (Optional)',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                                  suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  suffixIcon: const Icon(
+                                      Icons.calendar_today_rounded,
+                                      size: 18),
                                 ),
-                                child: Text(_reviewDate != null ? _dateFormat.format(_reviewDate!) : 'None'),
+                                child: Text(_reviewDate != null
+                                    ? _dateFormat.format(_reviewDate!)
+                                    : 'None'),
                               ),
                             ),
                           ),
@@ -577,7 +677,8 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                         decoration: InputDecoration(
                           labelText: 'Description / Notes',
                           hintText: 'Add context or compliance remarks...',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                     ],
@@ -590,20 +691,30 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: _isUploading ? null : () => Navigator.pop(context),
+                    onPressed:
+                        _isUploading ? null : () => Navigator.pop(context),
                     child: const Text('Cancel'),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
                     onPressed: _isUploading ? null : _upload,
                     icon: _isUploading
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.cloud_upload_rounded, size: 18, color: Colors.white),
-                    label: Text(_isUploading ? 'Uploading...' : 'Upload Document', style: const TextStyle(color: Colors.white)),
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.cloud_upload_rounded,
+                            size: 18, color: Colors.white),
+                    label: Text(
+                        _isUploading ? 'Uploading...' : 'Upload Document',
+                        style: const TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],

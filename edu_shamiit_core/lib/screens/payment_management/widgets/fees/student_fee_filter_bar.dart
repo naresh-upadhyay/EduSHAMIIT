@@ -102,7 +102,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
               _buildSubTab(
                 context,
                 title: 'Fee Structure',
-                count: '${kpis.feeStructuresCount > 0 ? kpis.feeStructuresCount : state.feeStructures.length}',
+                count:
+                    '${kpis.feeStructuresCount > 0 ? kpis.feeStructuresCount : state.feeStructures.length}',
                 isSelected: state.subTab == 6,
                 badgeColor: const Color(0xFF8B5CF6),
                 onTap: () {
@@ -114,7 +115,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
               _buildSubTab(
                 context,
                 title: 'Invoices',
-                count: '${kpis.invoicesCount > 0 ? kpis.invoicesCount : state.invoicesList.length}',
+                count:
+                    '${kpis.invoicesCount > 0 ? kpis.invoicesCount : state.invoicesList.length}',
                 isSelected: state.subTab == 7,
                 badgeColor: Theme.of(context).colorScheme.primary,
                 onTap: () {
@@ -125,10 +127,15 @@ class StudentFeeFilterBar extends ConsumerWidget {
               const SizedBox(width: 8),
               _buildSubTab(
                 context,
-                title: state.pendingVerificationCount > 0 ? 'Payments • ${state.pendingVerificationCount} Verify' : 'Payments',
-                count: '${kpis.paymentsCount > 0 ? kpis.paymentsCount : state.paymentsList.length}',
+                title: state.pendingVerificationCount > 0
+                    ? 'Payments • ${state.pendingVerificationCount} Verify'
+                    : 'Payments',
+                count:
+                    '${kpis.paymentsCount > 0 ? kpis.paymentsCount : state.paymentsList.length}',
                 isSelected: state.subTab == 8,
-                badgeColor: state.pendingVerificationCount > 0 ? const Color(0xFFD97706) : const Color(0xFF059669),
+                badgeColor: state.pendingVerificationCount > 0
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFF059669),
                 onTap: () {
                   notifier.setSubTab(8);
                 },
@@ -144,32 +151,47 @@ class StudentFeeFilterBar extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.25 : 0.12),
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withValues(alpha: isDark ? 0.25 : 0.12),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
+              border: Border.all(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.4)),
             ),
             child: Row(
               children: [
-                Icon(Icons.check_circle_outline_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                Icon(Icons.check_circle_outline_rounded,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   '${state.selectedStudentIds.length} Students Selected',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
                 const Spacer(),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
-                  icon: const Icon(Icons.notifications_active_outlined, size: 16),
-                  label: const Text('Send Reminders', style: TextStyle(fontSize: 12)),
+                  icon:
+                      const Icon(Icons.notifications_active_outlined, size: 16),
+                  label: const Text('Send Reminders',
+                      style: TextStyle(fontSize: 12)),
                   onPressed: () async {
                     final picked = await showNotificationChannelPickerDialog(
                       context,
                       title: 'Queue Bulk Fee Reminders',
-                      subtitle: 'Dispatch fee reminders to selected students & parents through Announcements > Message Queue.',
+                      subtitle:
+                          'Dispatch fee reminders to selected students & parents through Announcements > Message Queue.',
                     );
                     if (picked == null) return;
                     final ok = await notifier.executeBulkAction(
@@ -179,7 +201,10 @@ class StudentFeeFilterBar extends ConsumerWidget {
                     );
                     if (context.mounted && ok) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Payment reminders queued via ${picked.channels.join(", ")}!'), backgroundColor: const Color(0xFF16A34A)),
+                        SnackBar(
+                            content: Text(
+                                'Payment reminders queued via ${picked.channels.join(", ")}!'),
+                            backgroundColor: const Color(0xFF16A34A)),
                       );
                     }
                   },
@@ -189,16 +214,20 @@ class StudentFeeFilterBar extends ConsumerWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
                   icon: const Icon(Icons.done_all_rounded, size: 16),
-                  label: const Text('Mark Paid', style: TextStyle(fontSize: 12)),
+                  label:
+                      const Text('Mark Paid', style: TextStyle(fontSize: 12)),
                   onPressed: () async {
                     final ok = await notifier.executeBulkAction('mark_paid');
                     if (ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Selected invoices marked as Paid!'), backgroundColor: Color(0xFF16A34A)),
+                        const SnackBar(
+                            content: Text('Selected invoices marked as Paid!'),
+                            backgroundColor: Color(0xFF16A34A)),
                       );
                     }
                   },
@@ -206,7 +235,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => notifier.toggleSelectAll(false),
-                  child: const Text('Clear Selection', style: TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                  child: const Text('Clear Selection',
+                      style: TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
                 ),
               ],
             ),
@@ -227,17 +257,23 @@ class StudentFeeFilterBar extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(child: _buildClassDropdown(state, notifier, isDark)),
+                      Expanded(
+                          child: _buildClassDropdown(state, notifier, isDark)),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildStatusDropdown(state, notifier, isDark)),
+                      Expanded(
+                          child: _buildStatusDropdown(state, notifier, isDark)),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(child: _buildBulkAndScheduleButton(context, ref, isDark)),
+                      Expanded(
+                          child: _buildBulkAndScheduleButton(
+                              context, ref, isDark)),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildActionButton(context, ref, state, isDark)),
+                      Expanded(
+                          child:
+                              _buildActionButton(context, ref, state, isDark)),
                       const SizedBox(width: 6),
                       _buildMoreMenu(context, ref, isDark),
                     ],
@@ -279,7 +315,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
     required bool isDark,
     Color? badgeColor,
   }) {
-    final effectiveBadgeColor = badgeColor ?? Theme.of(context).colorScheme.primary;
+    final effectiveBadgeColor =
+        badgeColor ?? Theme.of(context).colorScheme.primary;
 
     return InkWell(
       onTap: onTap,
@@ -288,7 +325,9 @@ class StudentFeeFilterBar extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFDBEAFE))
+              ? (isDark
+                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.5)
+                  : const Color(0xFFDBEAFE))
               : (isDark ? const Color(0xFF1E293B) : Colors.white),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
@@ -308,14 +347,17 @@ class StudentFeeFilterBar extends ConsumerWidget {
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected
                     ? (isDark ? Colors.white : const Color(0xFF1E40AF))
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
             ),
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: effectiveBadgeColor.withValues(alpha: isDark ? 0.25 : 0.15),
+                color:
+                    effectiveBadgeColor.withValues(alpha: isDark ? 0.25 : 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
@@ -333,20 +375,30 @@ class StudentFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildSearchField(StudentFeeState state, StudentFeeNotifier notifier, bool isDark) {
+  Widget _buildSearchField(
+      StudentFeeState state, StudentFeeNotifier notifier, bool isDark) {
     return Container(
       height: 40,
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: TextField(
-        style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+        style: TextStyle(
+            fontSize: 13,
+            color: isDark ? Colors.white : const Color(0xFF0F172A)),
         decoration: InputDecoration(
           hintText: 'Search student name, roll number, invoice...',
-          hintStyle: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-          prefixIcon: Icon(Icons.search_rounded, size: 18, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          hintStyle: TextStyle(
+              fontSize: 13,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          prefixIcon: Icon(Icons.search_rounded,
+              size: 18,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
           isDense: true,
@@ -356,24 +408,32 @@ class StudentFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildClassDropdown(StudentFeeState state, StudentFeeNotifier notifier, bool isDark) {
+  Widget _buildClassDropdown(
+      StudentFeeState state, StudentFeeNotifier notifier, bool isDark) {
     final classes = {'All Classes', ...state.classesList}.toList();
-    final effectiveClass = classes.contains(state.selectedClass) ? state.selectedClass : 'All Classes';
+    final effectiveClass = classes.contains(state.selectedClass)
+        ? state.selectedClass
+        : 'All Classes';
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           key: ValueKey('fee_filter_class_$effectiveClass'),
           value: effectiveClass,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+          style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: classes
+              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+              .toList(),
           onChanged: (val) {
             if (val != null) notifier.setClassFilter(val);
           },
@@ -382,24 +442,40 @@ class StudentFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusDropdown(StudentFeeState state, StudentFeeNotifier notifier, bool isDark) {
-    const statuses = ['All Status', 'Paid', 'Partial', 'Pending', 'Overdue', 'Overpaid', 'Unbilled'];
-    final effectiveStatus = statuses.contains(state.selectedStatus) ? state.selectedStatus : 'All Status';
+  Widget _buildStatusDropdown(
+      StudentFeeState state, StudentFeeNotifier notifier, bool isDark) {
+    const statuses = [
+      'All Status',
+      'Paid',
+      'Partial',
+      'Pending',
+      'Overdue',
+      'Overpaid',
+      'Unbilled'
+    ];
+    final effectiveStatus = statuses.contains(state.selectedStatus)
+        ? state.selectedStatus
+        : 'All Status';
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           key: ValueKey('fee_filter_status_$effectiveStatus'),
           value: effectiveStatus,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: statuses.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+          style: TextStyle(
+              fontSize: 13,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: statuses
+              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+              .toList(),
           onChanged: (val) {
             if (val != null) notifier.setStatusFilter(val);
           },
@@ -408,7 +484,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildActionButton(BuildContext context, WidgetRef ref, StudentFeeState state, bool isDark) {
+  Widget _buildActionButton(
+      BuildContext context, WidgetRef ref, StudentFeeState state, bool isDark) {
     String label = 'Generate Invoice';
     IconData icon = Icons.add_rounded;
     VoidCallback onTap = () {
@@ -464,7 +541,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildBulkAndScheduleButton(BuildContext context, WidgetRef ref, bool isDark) {
+  Widget _buildBulkAndScheduleButton(
+      BuildContext context, WidgetRef ref, bool isDark) {
     return ElevatedButton.icon(
       style: ElevatedButton.styleFrom(
         backgroundColor: Theme.of(context).colorScheme.primary,
@@ -501,9 +579,11 @@ class StudentFeeFilterBar extends ConsumerWidget {
           value: 'bulk_invoice',
           child: Row(
             children: [
-              Icon(Icons.dynamic_feed_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-              SizedBox(width: 8),
-              Text('Bulk Generate Invoices', style: TextStyle(fontSize: 13)),
+              Icon(Icons.dynamic_feed_rounded,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              const Text('Bulk Generate Invoices',
+                  style: TextStyle(fontSize: 13)),
             ],
           ),
         ),
@@ -511,9 +591,11 @@ class StudentFeeFilterBar extends ConsumerWidget {
           value: 'scheduled_rules',
           child: Row(
             children: [
-              Icon(Icons.schedule_send_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
-              SizedBox(width: 8),
-              Text('Invoice Automation & Rules', style: TextStyle(fontSize: 13)),
+              Icon(Icons.schedule_send_rounded,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              const Text('Invoice Automation & Rules',
+                  style: TextStyle(fontSize: 13)),
             ],
           ),
         ),
@@ -522,9 +604,11 @@ class StudentFeeFilterBar extends ConsumerWidget {
             value: 'bulk_upload_export',
             child: Row(
               children: [
-                Icon(Icons.cloud_upload_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                SizedBox(width: 8),
-                Text('Bulk Upload / Templates (.xlsx/.csv)', style: TextStyle(fontSize: 13)),
+                Icon(Icons.cloud_upload_outlined,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                const Text('Bulk Upload / Templates (.xlsx/.csv)',
+                    style: TextStyle(fontSize: 13)),
               ],
             ),
           ),
@@ -532,7 +616,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
           value: 'export_csv',
           child: Row(
             children: [
-              Icon(Icons.file_download_outlined, size: 18, color: Color(0xFF059669)),
+              Icon(Icons.file_download_outlined,
+                  size: 18, color: Color(0xFF059669)),
               SizedBox(width: 8),
               Text('Export Roster to CSV', style: TextStyle(fontSize: 13)),
             ],
@@ -553,12 +638,14 @@ class StudentFeeFilterBar extends ConsumerWidget {
         if (val == 'bulk_invoice') {
           showDialog(
             context: context,
-            builder: (ctx) => const BulkAndScheduledInvoiceDialog(initialTab: 0),
+            builder: (ctx) =>
+                const BulkAndScheduledInvoiceDialog(initialTab: 0),
           );
         } else if (val == 'scheduled_rules') {
           showDialog(
             context: context,
-            builder: (ctx) => const BulkAndScheduledInvoiceDialog(initialTab: 1),
+            builder: (ctx) =>
+                const BulkAndScheduledInvoiceDialog(initialTab: 1),
           );
         } else if (val == 'bulk_upload_export') {
           final acadYear = ref.read(studentFeeProvider).selectedAcademicYear;
@@ -566,7 +653,8 @@ class StudentFeeFilterBar extends ConsumerWidget {
             context: context,
             builder: (_) => BulkDataTransferDialog(
               title: 'Student Fees — Bulk Upload & Export',
-              subtitle: 'Import or export Fee Structures and Student Invoices tagged to your institute.',
+              subtitle:
+                  'Import or export Fee Structures and Student Invoices tagged to your institute.',
               icon: Icons.school_rounded,
               accentColor: Theme.of(context).colorScheme.primary,
               entities: [
@@ -574,34 +662,47 @@ class StudentFeeFilterBar extends ConsumerWidget {
                   key: 'structures',
                   label: 'Fee Structures',
                   templateEndpoint: '/payment-management/student-fees/template',
-                  uploadEndpoint: '/payment-management/student-fees/bulk-import/upload',
+                  uploadEndpoint:
+                      '/payment-management/student-fees/bulk-import/upload',
                   exportEndpoint: '/payment-management/student-fees/export',
                   templateBaseFileName: 'student_fee_structures_template',
                   exportBaseFileName: 'student_fee_structures_export',
                   extraFormFields: const {'entity': 'structures'},
-                  extraExportQuery: {'entity': 'structures', 'academic_year': acadYear},
-                  sampleCsvText: 'Fee Name,Fee Type,Class Grade,Section Name,Frequency Type,Billing Cycle,Amount,Due Day,Grace Period Days,Late Fine Amount,Late Fine Type,Academic Year,Mandatory,Refundable,Description\nTuition Fee Class 10,Tuition,10,All Sections,Monthly,Monthly,4500,10,5,100,FLAT,$acadYear,true,false,Monthly tuition fee',
+                  extraExportQuery: {
+                    'entity': 'structures',
+                    'academic_year': acadYear
+                  },
+                  sampleCsvText:
+                      'Fee Name,Fee Type,Class Grade,Section Name,Frequency Type,Billing Cycle,Amount,Due Day,Grace Period Days,Late Fine Amount,Late Fine Type,Academic Year,Mandatory,Refundable,Description\nTuition Fee Class 10,Tuition,10,All Sections,Monthly,Monthly,4500,10,5,100,FLAT,$acadYear,true,false,Monthly tuition fee',
                 ),
                 BulkTransferEntityConfig(
                   key: 'invoices',
                   label: 'Student Invoices',
                   templateEndpoint: '/payment-management/student-fees/template',
-                  uploadEndpoint: '/payment-management/student-fees/bulk-import/upload',
+                  uploadEndpoint:
+                      '/payment-management/student-fees/bulk-import/upload',
                   exportEndpoint: '/payment-management/student-fees/export',
                   templateBaseFileName: 'student_fee_invoices_template',
                   exportBaseFileName: 'student_fee_invoices_export',
                   extraFormFields: const {'entity': 'invoices'},
-                  extraExportQuery: {'entity': 'invoices', 'academic_year': acadYear},
-                  sampleCsvText: 'Student Email,Admission Number,Roll Number,Title,Fee Type,Fee Plan,Academic Year,Amount,Due Date,Notes\naarav@shamiit.com,,,Term 1 Tuition,Tuition,Quarterly,$acadYear,12500,2026-07-10,Q1 Fee',
+                  extraExportQuery: {
+                    'entity': 'invoices',
+                    'academic_year': acadYear
+                  },
+                  sampleCsvText:
+                      'Student Email,Admission Number,Roll Number,Title,Fee Type,Fee Plan,Academic Year,Amount,Due Date,Notes\naarav@shamiit.com,,,Term 1 Tuition,Tuition,Quarterly,$acadYear,12500,2026-07-10,Q1 Fee',
                 ),
               ],
-              onImportSuccess: () => ref.read(studentFeeProvider.notifier).loadAllData(),
+              onImportSuccess: () =>
+                  ref.read(studentFeeProvider.notifier).loadAllData(),
             ),
           );
         } else if (val == 'export_csv') {
           ref.read(studentFeeProvider.notifier).exportCsv();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Downloading Student Fees CSV...'), backgroundColor: Color(0xFF16A34A)),
+            const SnackBar(
+                content: Text('Downloading Student Fees CSV...'),
+                backgroundColor: Color(0xFF16A34A)),
           );
         } else if (val == 'refresh') {
           ref.read(studentFeeProvider.notifier).loadAllData();

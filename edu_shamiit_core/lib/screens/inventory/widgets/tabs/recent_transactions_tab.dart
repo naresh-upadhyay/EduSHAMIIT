@@ -23,29 +23,39 @@ class RecentTransactionsTab extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<RecentTransactionsTab> createState() => _RecentTransactionsTabState();
+  ConsumerState<RecentTransactionsTab> createState() =>
+      _RecentTransactionsTabState();
 }
 
 class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
   int? _getTxSortColumnIndex(String sortBy) {
     switch (sortBy.toLowerCase()) {
       case 'created_at':
-      case 'date': return 1;
+      case 'date':
+        return 1;
       case 'transaction_type':
-      case 'type': return 2;
-      case 'item_name': return 3;
-      case 'quantity': return 4;
+      case 'type':
+        return 2;
+      case 'item_name':
+        return 3;
+      case 'quantity':
+        return 4;
       case 'rate':
-      case 'unit_cost': return 5;
+      case 'unit_cost':
+        return 5;
       case 'total':
-      case 'amount': return 6;
-      case 'location': return 7;
-      default: return null;
+      case 'amount':
+        return 6;
+      case 'location':
+        return 7;
+      default:
+        return null;
     }
   }
 
   bool _isChartView = false;
-  String _dateRangeText = '01 Apr ${DateTime.now().month >= 4 ? DateTime.now().year : DateTime.now().year - 1} - 31 Mar ${DateTime.now().month >= 4 ? DateTime.now().year + 1 : DateTime.now().year}';
+  String _dateRangeText =
+      '01 Apr ${DateTime.now().month >= 4 ? DateTime.now().year : DateTime.now().year - 1} - 31 Mar ${DateTime.now().month >= 4 ? DateTime.now().year + 1 : DateTime.now().year}';
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +93,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     );
   }
 
-  Widget _buildTransactionsWorkspace(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildTransactionsWorkspace(
+      BuildContext context, InventoryState state, bool isDark) {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -104,7 +115,6 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
         children: [
           _buildFilterToolbar(context, state, isDark),
           const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-
           if (state.isLoadingTx)
             const SizedBox(
               height: 260,
@@ -116,14 +126,14 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
             _isChartView
                 ? _buildLargeChartView(context, state, isDark)
                 : _buildTransactionsTable(context, state, isDark),
-
           _buildPaginationBar(context, state, isDark),
         ],
       ),
     );
   }
 
-  Widget _buildFilterToolbar(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildFilterToolbar(
+      BuildContext context, InventoryState state, bool isDark) {
     final metadata = state.metadata;
 
     return Padding(
@@ -141,10 +151,14 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 width: isNarrow ? constraints.maxWidth : 230,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: TextField(
@@ -155,12 +169,16 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     prefixIcon: Icon(
                       Icons.search,
                       size: 18,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     hintText: 'Search transactions...',
                     hintStyle: TextStyle(
                       fontSize: 12.5,
-                      color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
                       fontFamily: 'Inter',
                     ),
                     border: InputBorder.none,
@@ -174,10 +192,13 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 label: 'All Types',
                 value: state.selectedTxType,
                 items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All Types')),
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Types')),
                   ...?metadata?.movementTypes.map(
                     (t) {
-                      final text = t.lookupValue.isNotEmpty ? t.lookupValue : t.lookupCode;
+                      final text = t.lookupValue.isNotEmpty
+                          ? t.lookupValue
+                          : t.lookupCode;
                       return DropdownMenuItem<String?>(
                         value: text,
                         child: Text(text),
@@ -185,7 +206,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     },
                   ),
                 ],
-                onChanged: (val) => ref.read(inventoryProvider.notifier).setTxType(val),
+                onChanged: (val) =>
+                    ref.read(inventoryProvider.notifier).setTxType(val),
                 isDark: isDark,
               ),
 
@@ -194,15 +216,20 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 label: 'All Items',
                 value: state.selectedTxItemId,
                 items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All Items')),
-                  ...(state.catalogItems.isNotEmpty ? state.catalogItems : state.items).map(
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Items')),
+                  ...(state.catalogItems.isNotEmpty
+                          ? state.catalogItems
+                          : state.items)
+                      .map(
                     (item) => DropdownMenuItem<String?>(
                       value: item.itemId,
                       child: Text(item.name),
                     ),
                   ),
                 ],
-                onChanged: (val) => ref.read(inventoryProvider.notifier).setTxItemId(val),
+                onChanged: (val) =>
+                    ref.read(inventoryProvider.notifier).setTxItemId(val),
                 isDark: isDark,
               ),
 
@@ -211,7 +238,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 label: 'All Locations',
                 value: state.selectedTxStoreId,
                 items: [
-                  const DropdownMenuItem<String?>(value: null, child: Text('All Locations')),
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Locations')),
                   ...?metadata?.stores.map(
                     (s) => DropdownMenuItem<String?>(
                       value: s.storeId,
@@ -219,7 +247,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     ),
                   ),
                 ],
-                onChanged: (val) => ref.read(inventoryProvider.notifier).setTxStore(val),
+                onChanged: (val) =>
+                    ref.read(inventoryProvider.notifier).setTxStore(val),
                 isDark: isDark,
               ),
 
@@ -234,7 +263,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   if (range != null) {
                     final fmt = DateFormat('dd MMM yyyy');
                     setState(() {
-                      _dateRangeText = '${fmt.format(range.start)} - ${fmt.format(range.end)}';
+                      _dateRangeText =
+                          '${fmt.format(range.start)} - ${fmt.format(range.end)}';
                     });
                     ref.read(inventoryProvider.notifier).setTxDateRange(
                           range.start.toIso8601String().split('T')[0],
@@ -247,27 +277,41 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   height: 38,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.calendar_today_outlined, size: 15, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      Icon(Icons.calendar_today_outlined,
+                          size: 15,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                       const SizedBox(width: 8),
                       Text(
                         _dateRangeText,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                          color: isDark
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF1E293B),
                           fontFamily: 'Inter',
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(Icons.keyboard_arrow_down, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      Icon(Icons.keyboard_arrow_down,
+                          size: 16,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ],
                   ),
                 ),
@@ -278,7 +322,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 onPressed: () {
                   ref.read(inventoryProvider.notifier).loadMovements();
                 },
-                icon: Icon(Icons.filter_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                icon: Icon(Icons.filter_alt_outlined,
+                    size: 16, color: Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Filter',
                   style: TextStyle(
@@ -289,10 +334,13 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                  side:
+                      BorderSide(color: Theme.of(context).colorScheme.primary),
                   minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
 
@@ -300,32 +348,36 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
               Container(
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                _buildViewToggleButton(
-                  icon: Icons.format_list_bulleted_rounded,
-                  label: 'List',
-                  isSelected: !_isChartView,
-                  onTap: () => setState(() => _isChartView = false),
-                  isDark: isDark,
+                    _buildViewToggleButton(
+                      icon: Icons.format_list_bulleted_rounded,
+                      label: 'List',
+                      isSelected: !_isChartView,
+                      onTap: () => setState(() => _isChartView = false),
+                      isDark: isDark,
+                    ),
+                    _buildViewToggleButton(
+                      icon: Icons.bar_chart_rounded,
+                      label: 'Chart',
+                      isSelected: _isChartView,
+                      onTap: () => setState(() => _isChartView = true),
+                      isDark: isDark,
+                    ),
+                  ],
                 ),
-                _buildViewToggleButton(
-                  icon: Icons.bar_chart_rounded,
-                  label: 'Chart',
-                  isSelected: _isChartView,
-                  onTap: () => setState(() => _isChartView = true),
-                  isDark: isDark,
-                ),
-              ],
-            ),
-          ),
+              ),
             ],
           );
         },
@@ -346,7 +398,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primary
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
         ),
         child: Row(
@@ -355,7 +409,11 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
             Icon(
               icon,
               size: 16,
-              color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: isSelected
+                  ? Colors.white
+                  : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 4),
             Text(
@@ -363,7 +421,11 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                color: isSelected
+                    ? Colors.white
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
                 fontFamily: 'Inter',
               ),
             ),
@@ -387,8 +449,18 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     final safeItems = uniqueItems.values.toList();
     final matchedValue = safeItems.any((i) => i.value == value)
         ? value
-        : (safeItems.any((i) => i.value != null && value != null && i.value.toString().toLowerCase() == value.toString().toLowerCase())
-            ? safeItems.firstWhere((i) => i.value != null && value != null && i.value.toString().toLowerCase() == value.toString().toLowerCase()).value
+        : (safeItems.any((i) =>
+                i.value != null &&
+                value != null &&
+                i.value.toString().toLowerCase() ==
+                    value.toString().toLowerCase())
+            ? safeItems
+                .firstWhere((i) =>
+                    i.value != null &&
+                    value != null &&
+                    i.value.toString().toLowerCase() ==
+                        value.toString().toLowerCase())
+                .value
             : null);
 
     return Container(
@@ -427,8 +499,10 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     );
   }
 
-  Widget _buildTransactionsTable(BuildContext context, InventoryState state, bool isDark) {
-    final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '', decimalDigits: 2);
+  Widget _buildTransactionsTable(
+      BuildContext context, InventoryState state, bool isDark) {
+    final currencyFmt =
+        NumberFormat.currency(locale: 'en_IN', symbol: '', decimalDigits: 2);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -445,58 +519,81 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
               sortColumnIndex: _getTxSortColumnIndex(state.txSortBy),
               sortAscending: state.txSortAscending,
               headingRowColor: WidgetStateProperty.all(
-                isDark ? const Color(0xFF0F172A).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+                isDark
+                    ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                    : const Color(0xFFF8FAFC),
               ),
               columns: [
                 const DataColumn(label: Text('#', style: _headerStyle)),
                 DataColumn(
                   label: const Text('Date & Time', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortTransactions('created_at'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortTransactions('created_at'),
                 ),
                 DataColumn(
                   label: const Text('Transaction Type', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortTransactions('transaction_type'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortTransactions('transaction_type'),
                 ),
                 DataColumn(
                   label: const Text('Item Name', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortTransactions('item_name'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortTransactions('item_name'),
                 ),
                 DataColumn(
                   label: const Text('Quantity', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortTransactions('quantity'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortTransactions('quantity'),
                 ),
                 DataColumn(
                   label: const Text('Rate (₹)', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortTransactions('rate'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortTransactions('rate'),
                 ),
                 DataColumn(
                   label: const Text('Total (₹)', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortTransactions('total'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortTransactions('total'),
                 ),
                 DataColumn(
                   label: const Text('Location', style: _headerStyle),
-                  onSort: (col, asc) => ref.read(inventoryProvider.notifier).sortTransactions('location'),
+                  onSort: (col, asc) => ref
+                      .read(inventoryProvider.notifier)
+                      .sortTransactions('location'),
                 ),
                 const DataColumn(label: Text('Remarks', style: _headerStyle)),
                 const DataColumn(label: Text('Action', style: _headerStyle)),
               ],
               rows: state.movements.asMap().entries.map((entry) {
-                final index = (state.txPage - 1) * state.txPageSize + entry.key + 1;
+                final index =
+                    (state.txPage - 1) * state.txPageSize + entry.key + 1;
                 final tx = entry.value;
 
                 final isPositive = tx.isStockIn;
                 final qtyPrefix = isPositive ? '+' : '-';
-                final qtyColor = isPositive ? const Color(0xFF16A34A) : const Color(0xFF1E293B);
+                final qtyColor = isPositive
+                    ? const Color(0xFF16A34A)
+                    : const Color(0xFF1E293B);
 
                 return DataRow(
                   cells: [
-                    DataCell(Text('$index', style: const TextStyle(fontSize: 12.5, fontFamily: 'Inter'))),
+                    DataCell(Text('$index',
+                        style: const TextStyle(
+                            fontSize: 12.5, fontFamily: 'Inter'))),
                     DataCell(
                       Text(
                         tx.formattedDateTime,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF475569),
                           fontFamily: 'Inter',
                           height: 1.25,
                         ),
@@ -509,7 +606,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                          color: isDark
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF0F172A),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -528,13 +627,17 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     DataCell(
                       Text(
                         currencyFmt.format(tx.unitCost),
-                        style: const TextStyle(fontSize: 12.5, fontFamily: 'Inter'),
+                        style: const TextStyle(
+                            fontSize: 12.5, fontFamily: 'Inter'),
                       ),
                     ),
                     DataCell(
                       Text(
                         currencyFmt.format(tx.totalCost),
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, fontFamily: 'Inter'),
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Inter'),
                       ),
                     ),
                     DataCell(
@@ -542,7 +645,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                         tx.storeName,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF334155),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -554,7 +659,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                           tx.notes ?? tx.referenceNumber ?? '-',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                             fontFamily: 'Inter',
                           ),
                           overflow: TextOverflow.ellipsis,
@@ -566,7 +673,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: Icon(Icons.remove_red_eye_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
+                            icon: Icon(Icons.remove_red_eye_outlined,
+                                size: 17,
+                                color: Theme.of(context).colorScheme.primary),
                             onPressed: () => widget.onViewTransaction?.call(tx),
                             tooltip: 'View Details',
                             padding: const EdgeInsets.all(4),
@@ -574,14 +683,16 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                           ),
                           const SizedBox(width: 6),
                           PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert, size: 17, color: Color(0xFF64748B)),
+                            icon: const Icon(Icons.more_vert,
+                                size: 17, color: Color(0xFF64748B)),
                             padding: EdgeInsets.zero,
                             itemBuilder: (ctx) => [
                               const PopupMenuItem(
                                 value: 'reverse',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.undo_rounded, size: 16, color: Colors.orange),
+                                    Icon(Icons.undo_rounded,
+                                        size: 16, color: Colors.orange),
                                     SizedBox(width: 8),
                                     Text('Reverse Movement'),
                                   ],
@@ -589,7 +700,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                               ),
                             ],
                             onSelected: (val) {
-                              if (val == 'reverse') widget.onReverseTransaction?.call(tx);
+                              if (val == 'reverse')
+                                widget.onReverseTransaction?.call(tx);
                             },
                           ),
                         ],
@@ -684,7 +796,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     );
   }
 
-  Widget _buildLargeChartView(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildLargeChartView(
+      BuildContext context, InventoryState state, bool isDark) {
     final summaries = state.txChartSummary;
     final distributions = state.txTypeDistribution;
     final topItems = state.txTopItems;
@@ -727,10 +840,26 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
           BarChartGroupData(
             x: i,
             barRods: [
-              BarChartRodData(toY: p, color: const Color(0xFF10B981), width: 9, borderRadius: BorderRadius.circular(3)),
-              BarChartRodData(toY: sl, color: Theme.of(context).colorScheme.primary, width: 9, borderRadius: BorderRadius.circular(3)),
-              BarChartRodData(toY: si, color: const Color(0xFF8B5CF6), width: 9, borderRadius: BorderRadius.circular(3)),
-              BarChartRodData(toY: so, color: const Color(0xFFEA580C), width: 9, borderRadius: BorderRadius.circular(3)),
+              BarChartRodData(
+                  toY: p,
+                  color: const Color(0xFF10B981),
+                  width: 9,
+                  borderRadius: BorderRadius.circular(3)),
+              BarChartRodData(
+                  toY: sl,
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 9,
+                  borderRadius: BorderRadius.circular(3)),
+              BarChartRodData(
+                  toY: si,
+                  color: const Color(0xFF8B5CF6),
+                  width: 9,
+                  borderRadius: BorderRadius.circular(3)),
+              BarChartRodData(
+                  toY: so,
+                  color: const Color(0xFFEA580C),
+                  width: 9,
+                  borderRadius: BorderRadius.circular(3)),
             ],
           ),
         );
@@ -794,10 +923,26 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
       }
     } else {
       pieSections.addAll([
-        PieChartSectionData(value: 40, color: const Color(0xFF10B981), radius: 24, showTitle: false),
-        PieChartSectionData(value: 30, color: Theme.of(context).colorScheme.primary, radius: 24, showTitle: false),
-        PieChartSectionData(value: 20, color: const Color(0xFF8B5CF6), radius: 24, showTitle: false),
-        PieChartSectionData(value: 10, color: const Color(0xFFEA580C), radius: 24, showTitle: false),
+        PieChartSectionData(
+            value: 40,
+            color: const Color(0xFF10B981),
+            radius: 24,
+            showTitle: false),
+        PieChartSectionData(
+            value: 30,
+            color: Theme.of(context).colorScheme.primary,
+            radius: 24,
+            showTitle: false),
+        PieChartSectionData(
+            value: 20,
+            color: const Color(0xFF8B5CF6),
+            radius: 24,
+            showTitle: false),
+        PieChartSectionData(
+            value: 10,
+            color: const Color(0xFFEA580C),
+            radius: 24,
+            showTitle: false),
       ]);
     }
 
@@ -873,7 +1018,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     color: isDark ? const Color(0xFF1E293B) : Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Column(
@@ -890,7 +1037,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                                  color: isDark
+                                      ? const Color(0xFFF8FAFC)
+                                      : const Color(0xFF0F172A),
                                   fontFamily: 'Inter',
                                 ),
                               ),
@@ -899,7 +1048,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                 'Inward vs outward volume across logged cycles',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
                                   fontFamily: 'Inter',
                                 ),
                               ),
@@ -908,10 +1059,16 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                           Wrap(
                             spacing: 10,
                             children: [
-                              _buildLegendItem(const Color(0xFF10B981), 'Purchase', isDark),
-                              _buildLegendItem(Theme.of(context).colorScheme.primary, 'Sale', isDark),
-                              _buildLegendItem(const Color(0xFF8B5CF6), 'Stock In', isDark),
-                              _buildLegendItem(const Color(0xFFEA580C), 'Stock Out', isDark),
+                              _buildLegendItem(
+                                  const Color(0xFF10B981), 'Purchase', isDark),
+                              _buildLegendItem(
+                                  Theme.of(context).colorScheme.primary,
+                                  'Sale',
+                                  isDark),
+                              _buildLegendItem(
+                                  const Color(0xFF8B5CF6), 'Stock In', isDark),
+                              _buildLegendItem(
+                                  const Color(0xFFEA580C), 'Stock Out', isDark),
                             ],
                           ),
                         ],
@@ -925,18 +1082,26 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                             barTouchData: BarTouchData(
                               enabled: true,
                               touchTooltipData: BarTouchTooltipData(
-                                tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                                  final m = (group.x.toInt() < months.length) ? months[group.x.toInt()] : '';
+                                tooltipPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
+                                getTooltipItem:
+                                    (group, groupIndex, rod, rodIndex) {
+                                  final m = (group.x.toInt() < months.length)
+                                      ? months[group.x.toInt()]
+                                      : '';
                                   String label = 'Item';
                                   if (rodIndex == 0) label = 'Purchase';
                                   if (rodIndex == 1) label = 'Sale';
                                   if (rodIndex == 2) label = 'Stock In';
                                   if (rodIndex == 3) label = 'Stock Out';
-                                  final val = (rod.toY * scale).toStringAsFixed(scale == 1.0 ? 0 : 1);
+                                  final val = (rod.toY * scale)
+                                      .toStringAsFixed(scale == 1.0 ? 0 : 1);
                                   return BarTooltipItem(
                                     '$m - $label\n$val units',
-                                    const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                                    const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600),
                                   );
                                 },
                               ),
@@ -956,7 +1121,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w500,
-                                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                            color: isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B),
                                             fontFamily: 'Inter',
                                           ),
                                         ),
@@ -976,21 +1143,27 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                       '$v$unit',
                                       style: TextStyle(
                                         fontSize: 10.5,
-                                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                        color: isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8),
                                         fontFamily: 'Inter',
                                       ),
                                     );
                                   },
                                 ),
                               ),
-                              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                              topTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false)),
+                              rightTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false)),
                             ),
                             gridData: FlGridData(
                               show: true,
                               drawVerticalLine: false,
                               getDrawingHorizontalLine: (val) => FlLine(
-                                color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFF1F5F9),
                                 strokeWidth: 1,
                               ),
                             ),
@@ -1015,7 +1188,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     color: isDark ? const Color(0xFF1E293B) : Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Column(
@@ -1026,7 +1201,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                          color: isDark
+                              ? const Color(0xFFF8FAFC)
+                              : const Color(0xFF0F172A),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -1035,7 +1212,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                         'Activity distribution across lifecycle',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -1059,11 +1238,15 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    totalTypeEvents > 0 ? '${topTypePct.toStringAsFixed(0)}%' : '100%',
+                                    totalTypeEvents > 0
+                                        ? '${topTypePct.toStringAsFixed(0)}%'
+                                        : '100%',
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w800,
-                                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? const Color(0xFFF8FAFC)
+                                          : const Color(0xFF0F172A),
                                       fontFamily: 'Inter',
                                     ),
                                   ),
@@ -1073,7 +1256,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 9.5,
-                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
                                       fontFamily: 'Inter',
                                     ),
                                   ),
@@ -1106,23 +1291,31 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                             col = const Color(0xFF06B6D4);
                           }
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
                               color: col.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: col.withValues(alpha: 0.2)),
+                              border:
+                                  Border.all(color: col.withValues(alpha: 0.2)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(width: 6, height: 6, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+                                Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                        color: col, shape: BoxShape.circle)),
                                 const SizedBox(width: 5),
                                 Text(
                                   '$name: $count',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
-                                    color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                                    color: isDark
+                                        ? const Color(0xFFF1F5F9)
+                                        : const Color(0xFF1E293B),
                                     fontFamily: 'Inter',
                                   ),
                                 ),
@@ -1146,7 +1339,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             child: Column(
@@ -1163,7 +1357,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                            color: isDark
+                                ? const Color(0xFFF8FAFC)
+                                : const Color(0xFF0F172A),
                             fontFamily: 'Inter',
                           ),
                         ),
@@ -1172,16 +1368,22 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                           'Fastest moving catalog items by movement frequency & total volume',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                             fontFamily: 'Inter',
                           ),
                         ),
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -1203,7 +1405,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     child: Center(
                       child: Text(
                         'No movement history recorded yet',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white60 : Colors.black45),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white60 : Colors.black45),
                       ),
                     ),
                   )
@@ -1221,10 +1425,14 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                         width: 220,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
                           ),
                         ),
                         child: Column(
@@ -1235,10 +1443,17 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: Icon(Icons.inventory_2_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                                  child: Icon(Icons.inventory_2_rounded,
+                                      size: 14,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -1249,7 +1464,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
-                                      color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                                      color: isDark
+                                          ? const Color(0xFFF1F5F9)
+                                          : const Color(0xFF1E293B),
                                       fontFamily: 'Inter',
                                     ),
                                   ),
@@ -1261,7 +1478,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                               'SKU: $sku',
                               style: TextStyle(
                                 fontSize: 10.5,
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
                                 fontFamily: 'Inter',
                               ),
                             ),
@@ -1274,7 +1493,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                     fontFamily: 'Inter',
                                   ),
                                 ),
@@ -1283,7 +1503,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                                    color: isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF475569),
                                     fontFamily: 'Inter',
                                   ),
                                 ),
@@ -1339,7 +1561,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     fontFamily: 'Inter',
                   ),
                 ),
@@ -1349,7 +1573,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
-                    color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                    color: isDark
+                        ? const Color(0xFFF8FAFC)
+                        : const Color(0xFF0F172A),
                     fontFamily: 'Inter',
                   ),
                 ),
@@ -1358,7 +1584,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   subtitle,
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
                     fontFamily: 'Inter',
                   ),
                 ),
@@ -1375,7 +1603,10 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
         children: [
-          Icon(Icons.history_rounded, size: 48, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+          Icon(Icons.history_rounded,
+              size: 48,
+              color:
+                  isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
           const SizedBox(height: 12),
           Text(
             'No transactions recorded yet',
@@ -1400,10 +1631,12 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     );
   }
 
-  Widget _buildPaginationBar(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildPaginationBar(
+      BuildContext context, InventoryState state, bool isDark) {
     final start = (state.txPage - 1) * state.txPageSize + 1;
     final end = (state.txPage * state.txPageSize).clamp(0, state.totalTxCount);
-    final totalPages = (state.totalTxCount / state.txPageSize).ceil().clamp(1, 9999);
+    final totalPages =
+        (state.totalTxCount / state.txPageSize).ceil().clamp(1, 9999);
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -1426,7 +1659,11 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
             children: [
               _buildPageArrow(
                 icon: Icons.keyboard_double_arrow_left,
-                onTap: state.txPage > 1 ? () => ref.read(inventoryProvider.notifier).setTxPage(state.txPage - 1) : null,
+                onTap: state.txPage > 1
+                    ? () => ref
+                        .read(inventoryProvider.notifier)
+                        .setTxPage(state.txPage - 1)
+                    : null,
                 isDark: isDark,
               ),
               const SizedBox(width: 6),
@@ -1434,7 +1671,11 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
               const SizedBox(width: 6),
               _buildPageArrow(
                 icon: Icons.keyboard_double_arrow_right,
-                onTap: state.txPage < totalPages ? () => ref.read(inventoryProvider.notifier).setTxPage(state.txPage + 1) : null,
+                onTap: state.txPage < totalPages
+                    ? () => ref
+                        .read(inventoryProvider.notifier)
+                        .setTxPage(state.txPage + 1)
+                    : null,
                 isDark: isDark,
               ),
             ],
@@ -1446,7 +1687,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 'Rows per page: ',
                 style: TextStyle(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   fontFamily: 'Inter',
                 ),
               ),
@@ -1455,10 +1698,14 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1),
                   ),
                 ),
                 child: DropdownButtonHideUnderline(
@@ -1467,7 +1714,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     icon: Icon(
                       Icons.keyboard_arrow_down,
                       size: 14,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                     items: [5, 10, 25, 50]
                         .map((s) => DropdownMenuItem(
@@ -1476,7 +1725,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                 '$s',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                                  color: isDark
+                                      ? const Color(0xFFF1F5F9)
+                                      : const Color(0xFF1E293B),
                                   fontFamily: 'Inter',
                                 ),
                               ),
@@ -1514,12 +1765,16 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
             height: 30,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              color: isCurrent
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: isCurrent
                     ? Theme.of(context).colorScheme.primary
-                    : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
               ),
             ),
             alignment: Alignment.center,
@@ -1530,7 +1785,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                 color: isCurrent
                     ? Colors.white
-                    : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                    : (isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF334155)),
                 fontFamily: 'Inter',
               ),
             ),
@@ -1541,7 +1798,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     return list;
   }
 
-  Widget _buildPageArrow({required IconData icon, VoidCallback? onTap, required bool isDark}) {
+  Widget _buildPageArrow(
+      {required IconData icon, VoidCallback? onTap, required bool isDark}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
@@ -1569,7 +1827,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
   // -------------------------------------------------------------
   // RIGHT SIDE PANEL: Summary Bar Chart + Quick Actions + Recent Activity
   // -------------------------------------------------------------
-  Widget _buildRightSidePanel(BuildContext context, InventoryState state, bool isDark) {
+  Widget _buildRightSidePanel(
+      BuildContext context, InventoryState state, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1618,10 +1877,13 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 for (int i = 0; i < summaries.length.clamp(0, 4); i++) {
                   final s = summaries[i];
                   final m = s['month']?.toString() ?? 'M${i + 1}';
-                  final p = ((s['purchase'] as num?)?.toDouble() ?? 0.0) / sbScale;
+                  final p =
+                      ((s['purchase'] as num?)?.toDouble() ?? 0.0) / sbScale;
                   final sl = ((s['sale'] as num?)?.toDouble() ?? 0.0) / sbScale;
-                  final si = ((s['stock_in'] as num?)?.toDouble() ?? 0.0) / sbScale;
-                  final so = ((s['stock_out'] as num?)?.toDouble() ?? 0.0) / sbScale;
+                  final si =
+                      ((s['stock_in'] as num?)?.toDouble() ?? 0.0) / sbScale;
+                  final so =
+                      ((s['stock_out'] as num?)?.toDouble() ?? 0.0) / sbScale;
                   sbMonths.add(m);
                   sbGroups.add(_buildBarGroup(i, p, sl, si, so));
                 }
@@ -1646,7 +1908,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                      color: isDark
+                          ? const Color(0xFFF8FAFC)
+                          : const Color(0xFF0F172A),
                       fontFamily: 'Inter',
                     ),
                   ),
@@ -1657,10 +1921,14 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     spacing: 10,
                     runSpacing: 6,
                     children: [
-                      _buildLegendItem(const Color(0xFF10B981), 'Purchase', isDark),
-                      _buildLegendItem(Theme.of(context).colorScheme.primary, 'Sale', isDark),
-                      _buildLegendItem(const Color(0xFF8B5CF6), 'Stock In', isDark),
-                      _buildLegendItem(const Color(0xFFEA580C), 'Stock Out', isDark),
+                      _buildLegendItem(
+                          const Color(0xFF10B981), 'Purchase', isDark),
+                      _buildLegendItem(Theme.of(context).colorScheme.primary,
+                          'Sale', isDark),
+                      _buildLegendItem(
+                          const Color(0xFF8B5CF6), 'Stock In', isDark),
+                      _buildLegendItem(
+                          const Color(0xFFEA580C), 'Stock Out', isDark),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -1685,7 +1953,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                     sbMonths[idx],
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
                                       fontFamily: 'Inter',
                                     ),
                                   );
@@ -1705,22 +1975,28 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                   '$v$sbUnit',
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                    color: isDark
+                                        ? const Color(0xFF64748B)
+                                        : const Color(0xFF94A3B8),
                                     fontFamily: 'Inter',
                                   ),
                                 );
                               },
                             ),
                           ),
-                          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                          topTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false)),
+                          rightTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false)),
                         ),
                         gridData: FlGridData(
                           show: true,
                           drawVerticalLine: false,
                           horizontalInterval: sbMaxY / 3,
                           getDrawingHorizontalLine: (val) => FlLine(
-                            color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFF1F5F9),
                             strokeWidth: 1,
                           ),
                         ),
@@ -1763,7 +2039,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+                      color: isDark
+                          ? const Color(0xFFF8FAFC)
+                          : const Color(0xFF0F172A),
                       fontFamily: 'Inter',
                     ),
                   ),
@@ -1780,8 +2058,10 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                             fontFamily: 'Inter',
                           ),
                         ),
-                        SizedBox(width: 4),
-                        Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 4),
+                        Icon(Icons.arrow_forward_rounded,
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary),
                       ],
                     ),
                   ),
@@ -1793,11 +2073,13 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   IconData icon = Icons.inventory_2_outlined;
                   Color color = const Color(0xFF2563EB);
                   Color bg = const Color(0xFFEFF6FF);
-                  if (m.transactionType == 'Purchase' || m.transactionType == 'Stock In') {
+                  if (m.transactionType == 'Purchase' ||
+                      m.transactionType == 'Stock In') {
                     icon = Icons.shopping_cart_outlined;
                     color = const Color(0xFF10B981);
                     bg = const Color(0xFFECFDF5);
-                  } else if (m.transactionType == 'Sale' || m.transactionType == 'Stock Out') {
+                  } else if (m.transactionType == 'Sale' ||
+                      m.transactionType == 'Stock Out') {
                     icon = Icons.shopping_bag_outlined;
                     color = const Color(0xFFEF4444);
                     bg = const Color(0xFFFEF2F2);
@@ -1812,7 +2094,8 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                       icon: icon,
                       color: color,
                       bg: bg,
-                      title: '${m.transactionType}: ${m.quantityFormatted} ${m.itemName}',
+                      title:
+                          '${m.transactionType}: ${m.quantityFormatted} ${m.itemName}',
                       time: m.formattedDateTime.replaceAll('\n', ' - '),
                       isDark: isDark,
                     ),
@@ -1857,15 +2140,32 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     );
   }
 
-  BarChartGroupData _buildBarGroup(int x, double y1, double y2, double y3, double y4) {
+  BarChartGroupData _buildBarGroup(
+      int x, double y1, double y2, double y3, double y4) {
     const width = 5.0;
     return BarChartGroupData(
       x: x,
       barRods: [
-        BarChartRodData(toY: y1, color: const Color(0xFF10B981), width: width, borderRadius: BorderRadius.circular(2)),
-        BarChartRodData(toY: y2, color: Theme.of(context).colorScheme.primary, width: width, borderRadius: BorderRadius.circular(2)),
-        BarChartRodData(toY: y3, color: const Color(0xFF8B5CF6), width: width, borderRadius: BorderRadius.circular(2)),
-        BarChartRodData(toY: y4, color: const Color(0xFFEA580C), width: width, borderRadius: BorderRadius.circular(2)),
+        BarChartRodData(
+            toY: y1,
+            color: const Color(0xFF10B981),
+            width: width,
+            borderRadius: BorderRadius.circular(2)),
+        BarChartRodData(
+            toY: y2,
+            color: Theme.of(context).colorScheme.primary,
+            width: width,
+            borderRadius: BorderRadius.circular(2)),
+        BarChartRodData(
+            toY: y3,
+            color: const Color(0xFF8B5CF6),
+            width: width,
+            borderRadius: BorderRadius.circular(2)),
+        BarChartRodData(
+            toY: y4,
+            color: const Color(0xFFEA580C),
+            width: width,
+            borderRadius: BorderRadius.circular(2)),
       ],
     );
   }
@@ -1899,7 +2199,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                  color: isDark
+                      ? const Color(0xFFF1F5F9)
+                      : const Color(0xFF1E293B),
                   fontFamily: 'Inter',
                 ),
                 overflow: TextOverflow.ellipsis,
@@ -1909,7 +2211,9 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 time,
                 style: TextStyle(
                   fontSize: 11,
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
                   fontFamily: 'Inter',
                 ),
               ),

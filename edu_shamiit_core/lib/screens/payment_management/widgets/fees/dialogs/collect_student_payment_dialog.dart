@@ -32,10 +32,12 @@ class CollectStudentPaymentDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CollectStudentPaymentDialog> createState() => _CollectStudentPaymentDialogState();
+  ConsumerState<CollectStudentPaymentDialog> createState() =>
+      _CollectStudentPaymentDialogState();
 }
 
-class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaymentDialog> {
+class _CollectStudentPaymentDialogState
+    extends ConsumerState<CollectStudentPaymentDialog> {
   final _formKey = GlobalKey<FormState>();
   CollectStep _step = CollectStep.form;
 
@@ -75,7 +77,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               : widget.defaultAmount.toInt().toString())
           : '4500',
     );
-    _refController.text = 'UPI-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
+    _refController.text =
+        'UPI-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
     _loadLookups();
     _checkAdvanceCredit();
   }
@@ -84,7 +87,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     final sid = _selectedStudentId ?? widget.studentId;
     if (sid == null || sid.isEmpty) return;
     try {
-      final detail = await PaymentManagementApiService.instance.getStudentFeeDetail(sid);
+      final detail =
+          await PaymentManagementApiService.instance.getStudentFeeDetail(sid);
       final summary = detail?['summary'] as Map<String, dynamic>? ?? {};
       final adv = (summary['advance_amount'] as num?)?.toDouble() ?? 0.0;
       if (mounted) {
@@ -103,9 +107,13 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
 
     Map<String, dynamic> res;
     if (invId != null && invId.isNotEmpty) {
-      res = await ref.read(studentFeeProvider.notifier).settleInvoiceFromAdvance(invId);
+      res = await ref
+          .read(studentFeeProvider.notifier)
+          .settleInvoiceFromAdvance(invId);
     } else {
-      res = await ref.read(studentFeeProvider.notifier).settleStudentInvoicesFromAdvance(sid);
+      res = await ref
+          .read(studentFeeProvider.notifier)
+          .settleStudentInvoicesFromAdvance(sid);
     }
 
     if (!mounted) return;
@@ -114,7 +122,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(res['message']?.toString() ?? 'Invoice successfully settled from Advance Credit Wallet!'),
+          content: Text(res['message']?.toString() ??
+              'Invoice successfully settled from Advance Credit Wallet!'),
           backgroundColor: const Color(0xFF16A34A),
         ),
       );
@@ -122,10 +131,12 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
         showDialog(
           context: context,
           builder: (ctx) => StudentFeeReceiptDialog(
-            studentName: _selectedStudentName ?? widget.studentName ?? 'Student',
+            studentName:
+                _selectedStudentName ?? widget.studentName ?? 'Student',
             className: widget.className,
             rollNumber: widget.rollNumber,
-            amount: (res['deducted_amount'] as num?)?.toDouble() ?? (widget.defaultAmount > 0 ? widget.defaultAmount : 0.0),
+            amount: (res['deducted_amount'] as num?)?.toDouble() ??
+                (widget.defaultAmount > 0 ? widget.defaultAmount : 0.0),
             paymentMethod: 'Advance Credit Wallet',
             receiptNumber: res['receipt_number']?.toString() ?? 'REC-ADV',
             transactionRef: 'ADV-WALLET',
@@ -136,7 +147,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(res['message']?.toString() ?? 'Failed to settle with advance credit'),
+          content: Text(res['message']?.toString() ??
+              'Failed to settle with advance credit'),
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
@@ -144,7 +156,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
   }
 
   Future<void> _loadLookups() async {
-    final methods = await PaymentLookupHelper.instance.getActiveLookup('STUDENT_FEE_PAYMENT_MODE');
+    final methods = await PaymentLookupHelper.instance
+        .getActiveLookup('STUDENT_FEE_PAYMENT_MODE');
     if (mounted) {
       setState(() {
         _paymentMethods = methods;
@@ -206,7 +219,10 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     } else {
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to generate Dynamic UPI QR. Please try again.'), backgroundColor: Colors.red),
+        const SnackBar(
+            content:
+                Text('Failed to generate Dynamic UPI QR. Please try again.'),
+            backgroundColor: Colors.red),
       );
     }
   }
@@ -225,7 +241,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           // Switch to 2-minute Grace Period
           setState(() {
             _inGracePeriod = true;
-            _statusMessage = 'QR validity period ended. Checking bank notification queue for in-flight transaction...';
+            _statusMessage =
+                'QR validity period ended. Checking bank notification queue for in-flight transaction...';
           });
         }
       } else {
@@ -236,7 +253,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           timer.cancel();
           setState(() {
             _isTimedOut = true;
-            _statusMessage = 'Payment timeout reached. If you have completed payment, please submit your UTR below.';
+            _statusMessage =
+                'Payment timeout reached. If you have completed payment, please submit your UTR below.';
           });
         }
       }
@@ -244,9 +262,11 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
 
     // 2.5-second polling of Payment Bridge status
     final intentId = _activeIntent!['intent_id'] as String;
-    _statusPollTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) async {
+    _statusPollTimer =
+        Timer.periodic(const Duration(milliseconds: 2500), (_) async {
       if (!mounted || _paymentConfirmed) return;
-      final st = await PaymentManagementApiService.instance.getPaymentIntentStatus(intentId);
+      final st = await PaymentManagementApiService.instance
+          .getPaymentIntentStatus(intentId);
       if (!mounted || st == null) return;
 
       final status = st['status'] as String?;
@@ -257,7 +277,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
         setState(() {
           _paymentConfirmed = true;
           _verifiedReceiptNumber = st['receipt_number']?.toString();
-          _statusMessage = 'Payment Verified by Payment Bridge! Receipt issued.';
+          _statusMessage =
+              'Payment Verified by Payment Bridge! Receipt issued.';
         });
 
         ref.read(studentFeeProvider.notifier).loadAllData();
@@ -269,20 +290,24 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           showDialog(
             context: context,
             builder: (ctx) => StudentFeeReceiptDialog(
-              studentName: _selectedStudentName ?? widget.studentName ?? 'Student',
+              studentName:
+                  _selectedStudentName ?? widget.studentName ?? 'Student',
               className: widget.className,
               rollNumber: widget.rollNumber,
-              amount: (_activeIntent!['total_amount'] as num?)?.toDouble() ?? 0.0,
+              amount:
+                  (_activeIntent!['total_amount'] as num?)?.toDouble() ?? 0.0,
               paymentMethod: 'UPI (Payment Bridge)',
               receiptNumber: _verifiedReceiptNumber ?? 'REC-2026-LIVE',
-              transactionRef: _activeIntent!['intent_reference'] ?? 'UPI-INTENT',
+              transactionRef:
+                  _activeIntent!['intent_reference'] ?? 'UPI-INTENT',
               date: DateTime.now(),
             ),
           );
         });
       } else if (status == 'PAYMENT_DETECTED') {
         setState(() {
-          _statusMessage = 'Payment detected by Payment Bridge! Finalizing ledger & receipt...';
+          _statusMessage =
+              'Payment detected by Payment Bridge! Finalizing ledger & receipt...';
         });
       }
     });
@@ -292,14 +317,18 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     final utr = _utrController.text.trim();
     if (utr.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid 12-digit transaction UTR / Reference'), backgroundColor: Colors.orange),
+        const SnackBar(
+            content: Text(
+                'Please enter a valid 12-digit transaction UTR / Reference'),
+            backgroundColor: Colors.orange),
       );
       return;
     }
 
     setState(() => _submitting = true);
     final intentId = _activeIntent!['intent_id'] as String;
-    final ok = await PaymentManagementApiService.instance.submitIntentUtr(intentId, utr);
+    final ok = await PaymentManagementApiService.instance
+        .submitIntentUtr(intentId, utr);
     if (!mounted) return;
     setState(() => _submitting = false);
 
@@ -308,12 +337,15 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
             children: [
-              Icon(Icons.verified_user_rounded, color: Theme.of(context).colorScheme.primary),
-              SizedBox(width: 8),
-              Text('UTR Submitted Safely', style: TextStyle(fontSize: 16)),
+              Icon(Icons.verified_user_rounded,
+                  color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 8),
+              const Text('UTR Submitted Safely',
+                  style: TextStyle(fontSize: 16)),
             ],
           ),
           content: const Text(
@@ -346,7 +378,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     if (targetStudentId == null || targetStudentId.isEmpty) return;
 
     setState(() => _submitting = true);
-    final ok = await PaymentManagementApiService.instance.collectStudentPayment({
+    final ok =
+        await PaymentManagementApiService.instance.collectStudentPayment({
       'student_id': targetStudentId,
       'invoice_id': widget.invoiceId,
       'amount': amt,
@@ -361,18 +394,22 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
         Navigator.of(context).pop();
         ref.read(studentFeeProvider.notifier).loadAllData();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Payment recorded and receipt issued!'), backgroundColor: Color(0xFF16A34A)),
+          const SnackBar(
+              content: Text('Payment recorded and receipt issued!'),
+              backgroundColor: Color(0xFF16A34A)),
         );
 
         showDialog(
           context: context,
           builder: (ctx) => StudentFeeReceiptDialog(
-            studentName: _selectedStudentName ?? widget.studentName ?? 'Student',
+            studentName:
+                _selectedStudentName ?? widget.studentName ?? 'Student',
             className: widget.className,
             rollNumber: widget.rollNumber,
             amount: amt,
             paymentMethod: _paymentMethod,
-            receiptNumber: 'REC-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}',
+            receiptNumber:
+                'REC-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}',
             transactionRef: _refController.text.trim(),
             date: DateTime.now(),
           ),
@@ -415,10 +452,12 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
       _selectedStudentId = state.studentFeesRoster.first.studentId;
       _selectedStudentName = state.studentFeesRoster.first.studentName;
     }
-    final displayName = _selectedStudentName ?? widget.studentName ?? 'Select Student';
+    final displayName =
+        _selectedStudentName ?? widget.studentName ?? 'Select Student';
 
     final isUpi = _paymentMethod.contains('UPI');
-    final isDirectBank = _paymentMethod.contains('Net Banking') || _paymentMethod.contains('Direct Bank');
+    final isDirectBank = _paymentMethod.contains('Net Banking') ||
+        _paymentMethod.contains('Direct Bank');
 
     return Form(
       key: _formKey,
@@ -437,7 +476,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                       color: const Color(0xFF16A34A).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.payments_rounded, color: Color(0xFF16A34A), size: 20),
+                    child: const Icon(Icons.payments_rounded,
+                        color: Color(0xFF16A34A), size: 20),
                   ),
                   const SizedBox(width: 10),
                   Column(
@@ -445,17 +485,28 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                     children: [
                       Text(
                         'Collect Fee Payment',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                       ),
                       Text(
                         displayName,
-                        style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     ],
                   ),
                 ],
               ),
-              IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.of(context).pop()),
+              IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () => Navigator.of(context).pop()),
             ],
           ),
           const Divider(height: 24),
@@ -468,7 +519,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               decoration: BoxDecoration(
                 color: const Color(0xFF10B981).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+                border: Border.all(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.35)),
               ),
               child: Row(
                 children: [
@@ -478,7 +530,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                       color: const Color(0xFF10B981).withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF047857), size: 20),
+                    child: const Icon(Icons.account_balance_wallet_rounded,
+                        color: Color(0xFF047857), size: 20),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -487,11 +540,15 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                       children: [
                         const Text(
                           'Advance Credit Wallet Balance Available',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF047857)),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              color: Color(0xFF047857)),
                         ),
                         Text(
                           'Student has ₹ ${NumberFormat('#,##,###.##').format(_availableAdvanceCredit)} in prepaid credit. Settle without requiring fresh UPI / cash payment.',
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF065F46)),
+                          style: const TextStyle(
+                              fontSize: 11.5, color: Color(0xFF065F46)),
                         ),
                       ],
                     ),
@@ -501,14 +558,20 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF059669),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                     ),
                     icon: _submitting
-                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
                         : const Icon(Icons.check_circle_rounded, size: 16),
                     label: const Text(
                       'Settle with Credit',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                     onPressed: _submitting ? null : _settleWithAdvanceCredit,
                   ),
@@ -518,41 +581,69 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           ],
 
           // Student selector if opened from global topbar
-          if (widget.studentId == null && state.studentFeesRoster.isNotEmpty) ...[
-            Text('Select Student', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          if (widget.studentId == null &&
+              state.studentFeesRoster.isNotEmpty) ...[
+            Text('Select Student',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B))),
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFCBD5E1)),
               ),
               child: Builder(
                 builder: (context) {
                   final Map<String, String> studentMap = {};
                   for (final s in state.studentFeesRoster) {
                     if (s.studentId.isNotEmpty) {
-                      studentMap[s.studentId] = '${s.studentName} (${s.className} - Roll: ${s.rollNumber})';
+                      studentMap[s.studentId] =
+                          '${s.studentName} (${s.className} - Roll: ${s.rollNumber})';
                     }
                   }
-                  final effectiveStudentId = studentMap.containsKey(_selectedStudentId) ? _selectedStudentId : studentMap.keys.firstOrNull;
+                  final effectiveStudentId =
+                      studentMap.containsKey(_selectedStudentId)
+                          ? _selectedStudentId
+                          : studentMap.keys.firstOrNull;
                   return DropdownButtonHideUnderline(
                     child: AppSearchableDropdown<String>.fromMenuItems(
                       value: effectiveStudentId,
                       isExpanded: true,
-                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      items: studentMap.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A))))).toList(),
+                      dropdownColor:
+                          isDark ? const Color(0xFF1E293B) : Colors.white,
+                      items: studentMap.entries
+                          .map((e) => DropdownMenuItem(
+                              value: e.key,
+                              child: Text(e.value,
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A)))))
+                          .toList(),
                       onChanged: (val) {
                         if (val != null) {
-                          final match = state.studentFeesRoster.where((s) => s.studentId == val).firstOrNull;
+                          final match = state.studentFeesRoster
+                              .where((s) => s.studentId == val)
+                              .firstOrNull;
                           setState(() {
                             _selectedStudentId = val;
                             _selectedStudentName = match?.studentName;
                             if (match != null && match.balanceAmount > 0) {
-                              _amountController.text = (match.balanceAmount * 100).round() % 100 != 0
-                                  ? match.balanceAmount.toStringAsFixed(2)
-                                  : match.balanceAmount.toInt().toString();
+                              _amountController.text =
+                                  (match.balanceAmount * 100).round() % 100 != 0
+                                      ? match.balanceAmount.toStringAsFixed(2)
+                                      : match.balanceAmount.toInt().toString();
                             }
                           });
                         }
@@ -566,7 +657,13 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           ],
 
           // Amount to Collect
-          Text('Amount to Collect (₹)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          Text('Amount to Collect (₹)',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
           const SizedBox(height: 6),
           TextFormField(
             controller: _amountController,
@@ -579,22 +676,34 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
             decoration: InputDecoration(
               prefixText: '₹ ',
               filled: true,
-              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              fillColor:
+                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
           ),
           const SizedBox(height: 16),
 
           // Payment Tender Method
-          Text('Payment Tender Method', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          Text('Payment Tender Method',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
             ),
             child: DropdownButtonHideUnderline(
               child: AppSearchableDropdown<String>.fromMenuItems(
@@ -611,12 +720,20 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                           'Cheque / DD',
                           'POS Debit/Credit Card',
                         ];
-                  if (_availableAdvanceCredit > 0 && !list.contains('Advance Credit Wallet')) {
+                  if (_availableAdvanceCredit > 0 &&
+                      !list.contains('Advance Credit Wallet')) {
                     list.insert(0, 'Advance Credit Wallet');
                   }
                   return list;
                 })()
-                    .map((m) => DropdownMenuItem(value: m, child: Text(m, style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)))))
+                    .map((m) => DropdownMenuItem(
+                        value: m,
+                        child: Text(m,
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A)))))
                     .toList(),
                 onChanged: (val) {
                   if (val != null) setState(() => _paymentMethod = val);
@@ -627,22 +744,37 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           const SizedBox(height: 16),
 
           if (!isUpi && !isDirectBank) ...[
-            Text('Txn Ref / Cheque No.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+            Text('Txn Ref / Cheque No.',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B))),
             const SizedBox(height: 6),
             TextFormField(
               controller: _refController,
               decoration: InputDecoration(
                 hintText: 'e.g. CHQ-001292, CASH-RCPT',
                 filled: true,
-                fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                fillColor:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
             ),
             const SizedBox(height: 16),
           ],
 
-          Text('Remarks / Note', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          Text('Remarks / Note',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
           const SizedBox(height: 6),
           TextFormField(
             controller: _remarksController,
@@ -650,9 +782,12 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
             decoration: InputDecoration(
               hintText: 'Optional receipt remarks or fee period...',
               filled: true,
-              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              fillColor:
+                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
           ),
           const SizedBox(height: 24),
@@ -661,20 +796,29 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+              TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel')),
               const SizedBox(width: 12),
               if (_paymentMethod == 'Advance Credit Wallet')
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF059669),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: _submitting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.check_circle_rounded, size: 18),
-                  label: const Text('Settle from Wallet', style: TextStyle(fontWeight: FontWeight.w600)),
+                  label: const Text('Settle from Wallet',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   onPressed: _submitting ? null : _settleWithAdvanceCredit,
                 )
               else if (isUpi)
@@ -682,13 +826,20 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: _submitting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                  label: const Text('Generate Dynamic UPI QR', style: TextStyle(fontWeight: FontWeight.w600)),
+                  label: const Text('Generate Dynamic UPI QR',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   onPressed: _submitting ? null : _generateDynamicQr,
                 )
               else if (isDirectBank)
@@ -696,25 +847,36 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0D9488),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: const Icon(Icons.account_balance_rounded, size: 18),
-                  label: const Text('View Bank Transfer Info', style: TextStyle(fontWeight: FontWeight.w600)),
-                  onPressed: () => setState(() => _step = CollectStep.bankTransfer),
+                  label: const Text('View Bank Transfer Info',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  onPressed: () =>
+                      setState(() => _step = CollectStep.bankTransfer),
                 )
               else
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                   icon: _submitting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
                       : const Icon(Icons.check_circle_rounded, size: 18),
-                  label: const Text('Receive & Print Slip', style: TextStyle(fontWeight: FontWeight.w600)),
+                  label: const Text('Receive & Print Slip',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                   onPressed: _submitting ? null : _submitOfflinePayment,
                 ),
             ],
@@ -732,18 +894,22 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     if (_activeIntent == null) return const SizedBox.shrink();
 
     final upiUri = _activeIntent!['upi_uri'] as String? ?? '';
-    final totalAmt = (_activeIntent!['total_amount'] as num?)?.toDouble() ?? 0.0;
+    final totalAmt =
+        (_activeIntent!['total_amount'] as num?)?.toDouble() ?? 0.0;
     final vpa = _activeIntent!['upi_vpa'] as String? ?? 'shami@okaxis';
-    final payee = _activeIntent!['payee_name'] as String? ?? 'EduSHAMIIT Institution';
+    final payee =
+        _activeIntent!['payee_name'] as String? ?? 'EduSHAMIIT Institution';
     final refCode = _activeIntent!['intent_reference'] as String? ?? '';
 
     final mins = _secondsRemaining ~/ 60;
     final secs = _secondsRemaining % 60;
-    final timerStr = '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+    final timerStr =
+        '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
 
     final graceMins = _graceSecondsRemaining ~/ 60;
     final graceSecs = _graceSecondsRemaining % 60;
-    final graceTimerStr = '${graceMins.toString().padLeft(2, '0')}:${graceSecs.toString().padLeft(2, '0')}';
+    final graceTimerStr =
+        '${graceMins.toString().padLeft(2, '0')}:${graceSecs.toString().padLeft(2, '0')}';
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -757,15 +923,32 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                  child: Icon(Icons.qr_code_2_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
+                  decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8)),
+                  child: Icon(Icons.qr_code_2_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Dynamic UPI Fee Payment', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
-                    Text('Reference: $refCode', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    Text('Dynamic UPI Fee Payment',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A))),
+                    Text('Reference: $refCode',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B))),
                   ],
                 ),
               ],
@@ -793,13 +976,26 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
             ),
             child: Column(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 60),
+                const Icon(Icons.check_circle_rounded,
+                    color: Color(0xFF16A34A), size: 60),
                 const SizedBox(height: 12),
-                const Text('Payment Confirmed!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF16A34A))),
+                const Text('Payment Confirmed!',
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF16A34A))),
                 const SizedBox(height: 6),
-                Text('Receipt: ${_verifiedReceiptNumber ?? "REC-2026-LIVE"}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                Text('Receipt: ${_verifiedReceiptNumber ?? "REC-2026-LIVE"}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 14)),
                 const SizedBox(height: 4),
-                Text('₹ ${totalAmt.toStringAsFixed(2)} received into $payee account', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                Text(
+                    '₹ ${totalAmt.toStringAsFixed(2)} received into $payee account',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))),
               ],
             ),
           ),
@@ -808,18 +1004,40 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: _inGracePeriod ? Colors.orange.withValues(alpha: 0.15) : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+              color: _inGracePeriod
+                  ? Colors.orange.withValues(alpha: 0.15)
+                  : Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: _inGracePeriod ? Colors.orange : Theme.of(context).colorScheme.primary),
+              border: Border.all(
+                  color: _inGracePeriod
+                      ? Colors.orange
+                      : Theme.of(context).colorScheme.primary),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(_inGracePeriod ? Icons.access_time_filled_rounded : Icons.timer_outlined, size: 16, color: _inGracePeriod ? Colors.orange : Theme.of(context).colorScheme.primary),
+                Icon(
+                    _inGracePeriod
+                        ? Icons.access_time_filled_rounded
+                        : Icons.timer_outlined,
+                    size: 16,
+                    color: _inGracePeriod
+                        ? Colors.orange
+                        : Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 6),
                 Text(
-                  _inGracePeriod ? 'Grace Period: $graceTimerStr' : 'Scan & Pay: $timerStr',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _inGracePeriod ? Colors.orange : Theme.of(context).colorScheme.primary),
+                  _inGracePeriod
+                      ? 'Grace Period: $graceTimerStr'
+                      : 'Scan & Pay: $timerStr',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: _inGracePeriod
+                          ? Colors.orange
+                          : Theme.of(context).colorScheme.primary),
                 ),
               ],
             ),
@@ -833,7 +1051,10 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 4)),
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4)),
               ],
             ),
             child: QrImageView(
@@ -841,8 +1062,11 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               version: QrVersions.auto,
               size: 200,
               backgroundColor: Colors.white,
-              eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Color(0xFF0F172A)),
-              dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Color(0xFF0F172A)),
+              eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.square, color: Color(0xFF0F172A)),
+              dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.square,
+                  color: Color(0xFF0F172A)),
             ),
           ),
           const SizedBox(height: 16),
@@ -853,7 +1077,10 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              border: Border.all(
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -863,7 +1090,9 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                   ),
                 ),
                 Text(
@@ -883,7 +1112,9 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           InkWell(
             onTap: () {
               Clipboard.setData(ClipboardData(text: vpa));
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('VPA copied to clipboard!'), duration: Duration(seconds: 1)));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('VPA copied to clipboard!'),
+                  duration: Duration(seconds: 1)));
             },
             borderRadius: BorderRadius.circular(8),
             child: Padding(
@@ -891,10 +1122,21 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Payee VPA: ', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-                  Text(vpa, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                  Text('Payee VPA: ',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B))),
+                  Text(vpa,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A))),
                   const SizedBox(width: 4),
-                  Icon(Icons.copy_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                  Icon(Icons.copy_rounded,
+                      size: 14, color: Theme.of(context).colorScheme.primary),
                 ],
               ),
             ),
@@ -908,7 +1150,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                color:
+                    isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               ),
             ),
             child: Column(
@@ -917,7 +1160,11 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.phone_android_rounded, size: 15, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    Icon(Icons.phone_android_rounded,
+                        size: 15,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                     const SizedBox(width: 6),
                     Text(
                       'Pay Using Installed UPI App',
@@ -934,14 +1181,17 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     elevation: 0,
                   ),
                   icon: const Icon(Icons.open_in_new_rounded, size: 15),
                   label: Text(
                     'Open UPI App (₹${totalAmt.toStringAsFixed(2)})',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
                   ),
                   onPressed: () => _launchUpiApp('universal', upiUri),
                 ),
@@ -990,12 +1240,20 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _statusMessage ?? 'Listening for Payment Bridge confirmation...',
-                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  _statusMessage ??
+                      'Listening for Payment Bridge confirmation...',
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -1015,9 +1273,12 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, color: Colors.amber, size: 20),
+                    Icon(Icons.info_outline_rounded,
+                        color: Colors.amber, size: 20),
                     SizedBox(width: 8),
-                    Text('Payment Confirmation Pending', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text('Payment Confirmation Pending',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700)),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -1035,8 +1296,10 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                     hintText: 'e.g. 438729106731',
                     filled: true,
                     fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1046,10 +1309,15 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                     icon: _submitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.send_rounded, size: 16),
                     label: const Text('Submit UTR for Verification'),
                     onPressed: _submitting ? null : _submitUtrManually,
@@ -1097,27 +1365,36 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           children: [
             const Row(
               children: [
-                Icon(Icons.account_balance_rounded, color: Color(0xFF0D9488), size: 20),
+                Icon(Icons.account_balance_rounded,
+                    color: Color(0xFF0D9488), size: 20),
                 SizedBox(width: 8),
-                Text('Direct Bank Transfer (NEFT/RTGS)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                Text('Direct Bank Transfer (NEFT/RTGS)',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ],
             ),
-            IconButton(icon: const Icon(Icons.close_rounded, size: 20), onPressed: () => Navigator.of(context).pop()),
+            IconButton(
+                icon: const Icon(Icons.close_rounded, size: 20),
+                onPressed: () => Navigator.of(context).pop()),
           ],
         ),
         const Divider(height: 20),
-
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF0FDFA),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF0D9488).withValues(alpha: 0.3)),
+            border: Border.all(
+                color: const Color(0xFF0D9488).withValues(alpha: 0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('INSTITUTION RECEIVING ACCOUNT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0D9488))),
+              const Text('INSTITUTION RECEIVING ACCOUNT',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0D9488))),
               const SizedBox(height: 8),
               _bankRow('Beneficiary', 'Shami Innovation Academy', isDark),
               _bankRow('Bank Name', 'State Bank of India', isDark),
@@ -1129,21 +1406,27 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           ),
         ),
         const SizedBox(height: 16),
-
-        Text('Enter Transfer Reference / UTR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+        Text('Enter Transfer Reference / UTR',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B))),
         const SizedBox(height: 6),
         TextFormField(
           controller: _refController,
           decoration: InputDecoration(
             hintText: 'e.g. UTR-98218921892',
             filled: true,
-            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            fillColor:
+                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           ),
         ),
         const SizedBox(height: 20),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1155,10 +1438,15 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0D9488),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
               icon: _submitting
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.check_circle_rounded, size: 16),
               label: const Text('Record Bank Transfer'),
               onPressed: _submitting ? null : _submitOfflinePayment,
@@ -1169,24 +1457,37 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     );
   }
 
-  Widget _bankRow(String label, String value, bool isDark, {bool copyable = false}) {
+  Widget _bankRow(String label, String value, bool isDark,
+      {bool copyable = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B))),
           Row(
             children: [
-              Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A))),
               if (copyable) ...[
                 const SizedBox(width: 4),
                 InkWell(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: value));
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label copied!'), duration: const Duration(seconds: 1)));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text('$label copied!'),
+                        duration: const Duration(seconds: 1)));
                   },
-                  child: Icon(Icons.copy_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
+                  child: Icon(Icons.copy_rounded,
+                      size: 13, color: Theme.of(context).colorScheme.primary),
                 ),
               ],
             ],
@@ -1222,7 +1523,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
       // Fallback to universal NPCI upi://pay scheme which triggers native OS app chooser
       try {
         final universalUri = Uri.parse(upiUri);
-        launched = await launchUrl(universalUri, mode: LaunchMode.externalApplication);
+        launched =
+            await launchUrl(universalUri, mode: LaunchMode.externalApplication);
       } catch (_) {
         launched = false;
       }
@@ -1231,7 +1533,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not open UPI app. Please scan the QR code above using any UPI app on your mobile device.'),
+          content: Text(
+              'Could not open UPI app. Please scan the QR code above using any UPI app on your mobile device.'),
           backgroundColor: Color(0xFFD97706),
           behavior: SnackBarBehavior.floating,
           duration: Duration(seconds: 4),

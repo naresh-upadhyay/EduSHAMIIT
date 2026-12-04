@@ -32,7 +32,8 @@ class RequestReturnDialog extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<RequestReturnDialog> createState() => _RequestReturnDialogState();
+  ConsumerState<RequestReturnDialog> createState() =>
+      _RequestReturnDialogState();
 }
 
 class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
@@ -47,13 +48,15 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
 
   String get _borrowId {
     if (widget.transaction != null) return widget.transaction!.id;
-    if (widget.borrowId != null && widget.borrowId!.isNotEmpty) return widget.borrowId!;
+    if (widget.borrowId != null && widget.borrowId!.isNotEmpty)
+      return widget.borrowId!;
     return widget.rawTransactionData?['id']?.toString() ?? '';
   }
 
   String get _transactionCode {
     if (widget.transaction != null) return widget.transaction!.transactionCode;
-    return widget.rawTransactionData?['transaction_code']?.toString() ?? 'TXN-0000';
+    return widget.rawTransactionData?['transaction_code']?.toString() ??
+        'TXN-0000';
   }
 
   String get _bookTitle {
@@ -82,15 +85,17 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
 
     try {
       await ref.read(circulationProvider.notifier).requestReturnLoan(
-        borrowId,
-        reason: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
-      );
+            borrowId,
+            reason:
+                _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+          );
 
       if (mounted) {
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Return request for "$_bookTitle" submitted successfully.'),
+            content: Text(
+                'Return request for "$_bookTitle" submitted successfully.'),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
           ),
@@ -101,11 +106,16 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
         setState(() => _isSubmitting = false);
         final errorText = e
             .toString()
-            .replaceAll(RegExp(r'^(ApiException:|Exception:|\s*Api)+', caseSensitive: false), '')
+            .replaceAll(
+                RegExp(r'^(ApiException:|Exception:|\s*Api)+',
+                    caseSensitive: false),
+                '')
             .trim();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(errorText.isNotEmpty ? errorText : 'Failed to submit return request.'),
+            content: Text(errorText.isNotEmpty
+                ? errorText
+                : 'Failed to submit return request.'),
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
@@ -132,7 +142,8 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
               color: const Color(0xFF10B981).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.keyboard_return_rounded, color: Color(0xFF10B981), size: 22),
+            child: const Icon(Icons.keyboard_return_rounded,
+                color: Color(0xFF10B981), size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -167,7 +178,8 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
               'Are you sure you want to request the return of this book? The librarian will verify the physical condition upon receipt.',
               style: TextStyle(
                 fontSize: 13.5,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                 height: 1.4,
               ),
             ),
@@ -175,10 +187,13 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  color: isDark
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
               child: Row(
@@ -186,7 +201,9 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
                   Icon(
                     Icons.book_rounded,
                     size: 20,
-                    color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
+                    color: isDark
+                        ? const Color(0xFF818CF8)
+                        : Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -199,7 +216,9 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
                             fontSize: 11,
                             fontFamily: 'monospace',
                             fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -208,7 +227,8 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF1E293B),
+                            color:
+                                isDark ? Colors.white : const Color(0xFF1E293B),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -226,13 +246,18 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
                 labelText: 'Notes for Librarian (Optional)',
                 hintText: 'e.g. Returning at main desk counter',
                 border: const OutlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 labelStyle: TextStyle(
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                   fontSize: 13,
                 ),
                 hintStyle: TextStyle(
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
                   fontSize: 12.5,
                 ),
               ),
@@ -247,7 +272,8 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+          onPressed:
+              _isSubmitting ? null : () => Navigator.of(context).pop(false),
           child: Text(
             'Cancel',
             style: TextStyle(
@@ -262,16 +288,19 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
             foregroundColor: Colors.white,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           onPressed: _isSubmitting ? null : _handleSubmit,
           child: _isSubmitting
               ? const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
                 )
-              : const Text('Submit Request', style: TextStyle(fontWeight: FontWeight.w600)),
+              : const Text('Submit Request',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
         ),
       ],
     );

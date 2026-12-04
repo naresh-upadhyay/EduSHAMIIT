@@ -43,14 +43,20 @@ class HostelIdCardDialog extends StatelessWidget {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF1E3A8A), Theme.of(context).colorScheme.primary],
+                    colors: [
+                      const Color(0xFF1E3A8A),
+                      Theme.of(context).colorScheme.primary
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 6),
                     ),
@@ -134,7 +140,8 @@ class HostelIdCardDialog extends StatelessWidget {
                                 style: TextStyle(
                                     fontSize: 32,
                                     fontWeight: FontWeight.w800,
-                                    color: Theme.of(context).colorScheme.primary),
+                                    color:
+                                        Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ),
@@ -156,7 +163,8 @@ class HostelIdCardDialog extends StatelessWidget {
                                   'Roll: ${student.rollNo}  |  Class: ${student.className}',
                                   style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.white.withValues(alpha: 0.9)),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.9)),
                                 ),
                                 const SizedBox(height: 6),
                                 Container(
@@ -179,7 +187,8 @@ class HostelIdCardDialog extends StatelessWidget {
                                   'Blood: ${student.bloodGroup}  |  ${student.emergencyContact}',
                                   style: TextStyle(
                                       fontSize: 10,
-                                      color: Colors.white.withValues(alpha: 0.8)),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.8)),
                                 ),
                               ],
                             ),
